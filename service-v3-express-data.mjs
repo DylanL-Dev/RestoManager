@@ -35,6 +35,24 @@ export function findArrivals(snapshot,query='',otherDates=false){
  }).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
 }
 
+export function findServiceRecords(snapshot,query,otherDates=false){
+ const words=normalize(query).replace(/\b(?:table\s*|t)(\d+)\b/g,'t$1').split(/\s+/).filter(Boolean);
+ if(!words.length)return [];
+ const matchesTable=(word,number)=>word===String(number)||word==='t'+number;
+ const rooms=new Map(snapshot.rooms.map(room=>[room.id,room]));
+ const tables=snapshot.tables.filter(table=>table.active!==false&&rooms.has(table.roomId)&&rooms.get(table.roomId).active!==false);
+ const records=snapshot.reservations.filter(row=>{
+  if(!isWaiting(row)&&row.status!=='seated')return false;
+  if(!otherDates&&!belongsToService(snapshot,row))return false;
+  const guest=normalize(row.client);
+  const room=normalize(row.hotelRoom);
+  return words.every(word=>row.tables.some(number=>matchesTable(word,number))||
+   (!/^t\d+$/.test(word)&&(guest.includes(word)||room===word||row.time===word)));
+ }).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
+ const matchingTables=tables.filter(table=>words.length===1&&matchesTable(words[0],table.number));
+ return [...records.map(row=>({row})),...matchingTables.map(table=>({table}))];
+}
+
 export function elapsedMinutes(snapshot,row){
  if(row.status==='seated'&&row.seatedAt&&Number.isFinite(Date.parse(row.seatedAt))){
   const seated=parisTime(Date.parse(row.seatedAt));

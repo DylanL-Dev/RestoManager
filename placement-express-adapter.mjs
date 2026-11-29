@@ -13,7 +13,8 @@ export function guardConnectedPlacement(placement,enabled=()=>false){
  return Object.freeze({...placement,
   seat:plan=>enabled()?placement.seat(plan):blocked(),
   walkIn:draft=>enabled()?placement.walkIn(draft):blocked(),
-  capabilities:()=>enabled()?placement.capabilities():{...placement.capabilities(),seat:false,swapAndSeat:false,walkIn:false}});
+  editInstalled:draft=>enabled()?placement.editInstalled(draft):blocked(),
+  capabilities:()=>enabled()?placement.capabilities():{...placement.capabilities(),seat:false,swapAndSeat:false,walkIn:false,editInstalled:false,moveSeated:false}});
 }
 
 // Les déplacements affichés par l'interface utilisent `client` comme libellé (« Ch. 215 »).
@@ -66,6 +67,7 @@ export function createLiveAdapter({read,placement=globalThis.RestoPlacement,sour
    return {primary:choices.filter(entry=>entry.plan.ok).slice(0,2),entries};
   },
   seat(plan){return placement.seat(plan)},
+  editInstalled(draft){return placement.editInstalled(draft)},
   // Même forme que suggestWalkIn(snapshot,guests) : les objets table de l'instantané affiché.
   suggestWalkIn(snapshot,guests){
    if(placement.capabilities().version===2)return placement.walkInGroups(Number(guests))
@@ -79,7 +81,7 @@ export function createLiveAdapter({read,placement=globalThis.RestoPlacement,sour
    const hotel=draft?.type==='hotel';
    return placement.walkIn({guests:Number(draft?.guests),tables:draft.tables??[Number(draft?.table)],
     type:hotel?'hotel':'exterieur',name:hotel?String(draft?.room||'').trim():'',
-    contract:draft.contract,revision:draft.revision,scope:draft.scope,confirmation:draft.confirmation});
+    guestName:draft.name,contract:draft.contract,revision:draft.revision,scope:draft.scope,confirmation:draft.confirmation});
   }
  };
 }

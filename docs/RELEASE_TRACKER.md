@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-OPS-04 — Recherche et gestion des clients installés dans Coup de feu — EN COURS DEV (29/11/2026)
+
+- Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `8756be9`. Recherche nom, chambre et table, fiche d’installation, correction et déplacement explicite sous révision, libération auditée par B3. Proposition SQL versionnée avec préflight et retour B3. [Rapport de recette](audits/RM-OPS-04_COUP_DE_FEU_20261129.md).
+
 ### RM-RELEASE-03 B3 — Occupants, fusions et permutations Coup de feu — CANDIDAT DEV (28/11/2026)
 
 - Suivi [#293](https://github.com/DylanL-Dev/RestoManager/issues/293), base DEV `de52ab6`. Le contrat v2 ajoute le deuxième occupant explicite, l’installation sur une fusion prévue, le passage sur une fusion autorisée et les permutations mono-table jusqu’à huit dossiers. Le lot préserve B2 et le correctif chambre #292. [Préflight, recette et retour arrière](audits/RM-RELEASE-03B3_COUP_DE_FEU_20261128.md).

@@ -56,7 +56,7 @@
       split(strong, 'cf-room', 'cf-name');
       split(meta, 'cf-time', 'cf-cov'); splitCovers(meta);
       $$(':scope > *', b).forEach(c => setCls(c, 'rm-allergy', /^allergie/i.test(c.textContent.trim())));
-      const t = toMin(meta?.textContent);
+      const t = 'searchResult' in b.dataset ? null : toMin(meta?.textContent);
       const d = t == null ? null : wrap(t - ref);
       const g = d == null ? null : d < -5 ? 'late' : d <= 5 ? 'now' : d <= 15 ? 'soon' : 'later';
       setData(b, 'rmTone', d == null ? null : d < -5 ? 'late' : d <= 0 ? 'now' : d <= 10 ? 'soon' : 'info');
@@ -172,7 +172,7 @@
     if (!hint || !hint.isConnected) {
       hint = el('div', 'cf-hint'); hint.setAttribute('aria-hidden', 'true');
       const a = el('span'); a.append(icon('pointer'), document.createTextNode('Touchez une arrivée'));
-      const b = el('span'); const k = el('kbd', null, '/'); b.append(k, document.createTextNode(' n° de chambre ou nom'));
+      const b = el('span'); const k = el('kbd', null, '/'); b.append(k, document.createTextNode(' nom, chambre ou table'));
       const c = el('span'); const k2 = el('kbd', null, '1'); const k3 = el('kbd', null, '2'); c.append(k2, k3, document.createTextNode(' choisir une table'));
       hint.append(a, b, c); booking?.after(hint);
     }
@@ -183,7 +183,7 @@
     }
     if (st.title !== lastTitle) {
       if ('cfMin' in ex.dataset) delete ex.dataset.cfMin;
-      if (lastTitle !== null && st.step !== 'find' && !reduce) {
+      if (lastTitle !== null && st.step !== 'find' && !reduce && !booking?.hasAttribute('data-installed')) {
         $$('[data-booking] > *, .rmExpressOptions > *', panel).forEach((n, i) => { n.style.setProperty('--i', i); n.classList.remove('cf-in'); void n.offsetWidth; n.classList.add('cf-in'); });
       }
       lastTitle = st.title;
@@ -499,6 +499,14 @@
         if (s) { s.value = d.r.hotelRoom || d.r.client || ''; s.dispatchEvent(new Event('input', { bubbles: true })); close(); s.focus(); }
       };
       acts.append(find);
+    }
+    if (dep && d) {
+      const fiche = h('button', 'cf-dep-btn', 'Ouvrir la fiche'); fiche.type = 'button';
+      fiche.onclick = () => {
+        close();
+        $('#rmExpress')?.dispatchEvent(new CustomEvent('restomanager:express-table', { detail: num }));
+      };
+      acts.append(fiche);
     }
     const hook = window.RestoExpressRelease;
     const canRelease = dep && d && typeof hook?.release === 'function';

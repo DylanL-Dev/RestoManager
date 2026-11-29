@@ -195,6 +195,7 @@ module.exports=async function verifyExpressV2(db){
  assert.match(loser.stderr,/40001/);
  assert.equal(await audit(),3);
  console.log('PASS B3 chaîne : statuts protégés, créneaux, maintien, salle et concurrence avec le mode complet');
+ await require('./rm-ops-04.cjs')(db,reset);
  const before=await snapshot();
  await runAs(sqlFile('ROLLBACK'));
  const after=await snapshot();

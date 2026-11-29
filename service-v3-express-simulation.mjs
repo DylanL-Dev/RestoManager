@@ -153,10 +153,10 @@ export function createSimulation(source=window,scope='demo'){
  return {read,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},
   close(){closed=true;listeners.clear();source.removeEventListener('storage',sync);},
   preview:previewPlacement,suggestions,suggestWalkIn,
-  release({reservationId,tables}){
+  release({reservationId,tables,revision}){
    return update(snapshot=>{
     const previous=snapshot.reservations.find(row=>row.id===reservationId);
-    if(previous?.status!=='seated'||!sameTables(previous.tables,tables)){
+    if((revision!==undefined&&revision!==snapshot.revision)||previous?.status!=='seated'||!sameTables(previous.tables,tables)){
      return {value:refusal('STALE','Ce client n’est plus installé sur ces tables. Vérifiez le plan.')};
     }
     const releaseRevision=snapshot.revision+1;
@@ -198,13 +198,30 @@ export function createSimulation(source=window,scope='demo'){
    });
    return {reservations,value:{ok:true,reservationId:current.reservationId,targetTables:current.targetTables,seatedAt,changes:current.changes,alreadyApplied:false}};
   });},
+  editInstalled(draft){return update(snapshot=>{
+   const current=snapshot.reservations.find(row=>row.id===draft.id&&row.status==='seated');
+   if(!current||snapshot.revision!==draft.revision)throw failure('STALE','Le dossier a changé. Rouvrez la fiche.');
+   const tables=draft.destination??current.tables;
+   const members=tables.map(number=>snapshot.tables.find(table=>table.number===number));
+   if(members.some(table=>!activeTable(snapshot,table))||
+      members.reduce((sum,table)=>sum+table.capacity,0)<draft.guests)throw Error('Capacité ou table invalide.');
+   const span={start:minute(snapshot.now.date,snapshot.now.time),end:Math.max(minute(snapshot.now.date,snapshot.now.time)+1,interval(current).end)};
+   if(draft.destination&&tables.some(number=>held(snapshot,number,span)||blockers(snapshot,number,span,[current.id]).length))
+    throw Error('Une table est occupée ou prévue sur ce créneau.');
+   const hotelRoom=draft.type==='hotel'?normalize(draft.room):'';
+   if(hotelRoom&&!/^[0-9]{1,6}[a-z]?$/.test(hotelRoom))throw Error('Numéro de chambre invalide.');
+   if(hotelRoom&&hotelRoom!==normalize(current.hotelRoom)&&snapshot.reservations.some(row=>row.id!==current.id&&normalize(row.hotelRoom)===hotelRoom&&
+      (row.status==='seated'||isWaiting(row)&&row.date===snapshot.now.date)))throw Error('Une réservation utilise déjà cette chambre.');
+   const amended={...current,client:draft.name.trim()||'Client de passage',type:draft.type,hotelRoom,guests:draft.guests,tables};
+   return {reservations:snapshot.reservations.map(row=>row===current?amended:row),value:{ok:true,verified:true}};
+  });},
   walkIn(draft){return update(snapshot=>{
    if(snapshot.revision!==draft.revision)throw failure('STALE','Le service a changé. Vérifiez les nouvelles propositions.');
    if(!suggestWalkIn(snapshot,draft.guests).some(table=>table.number===draft.table))throw Error('Cette table ne peut plus accueillir le passage.');
    const hotelRoom=draft.type==='hotel'?draft.room.trim():'';
    if(hotelRoom&&snapshot.reservations.some(row=>normalize(row.hotelRoom)===normalize(hotelRoom)&&
       (row.status==='seated'||isWaiting(row)&&row.date===snapshot.now.date)))throw Error('Une réservation utilise déjà cette chambre. Vérifiez le dossier.');
-   return {reservations:[...snapshot.reservations,{id:`passage-${snapshot.revision+1}`,client:hotelRoom?`Chambre ${hotelRoom}`:'Client extérieur',hotelRoom,
+   return {reservations:[...snapshot.reservations,{id:`passage-${snapshot.revision+1}`,client:draft.name?.trim()||(hotelRoom?`Chambre ${hotelRoom}`:'Client extérieur'),hotelRoom,type:draft.type==='hotel'?'hotel':'exterieur',
     date:snapshot.now.date,time:snapshot.now.time,duration:snapshot.duration,guests:draft.guests,tables:[draft.table],walkIn:true,
     status:'seated',seatedAt:new Date(snapshot.clock).toISOString()}]};
   });}

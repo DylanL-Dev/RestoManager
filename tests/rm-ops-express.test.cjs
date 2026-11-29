@@ -196,3 +196,21 @@ test('Express shortcuts live in the account and sidebar across screens',()=>{
  for(const id of ['mobileAccountSync','mobileAccountRefresh','mobileAccountLogout'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(js,/launch\.hidden=!canOpen\(\)\|\|!styled;/,'role-gated entry remains hidden until ready');
 });
+
+test('RM-OPS-04 distingue les fiches de table, les homonymes et les dossiers hors service',async()=>{
+ const [{findServiceRecords}]=await modules;
+ const first={id:'a',client:'Élodie Martin',hotelRoom:'8',tables:[2,3],status:'seated',date:'2030-01-01',time:'12:10'};
+ const second={...first,id:'b',tables:[8,9],status:'arrived'};
+ const previous={...first,id:'c',date:'2029-12-31'};
+ const cancelled={...first,id:'d',status:'cancelled'};
+ const state={now:{date:first.date,time:'12:15'},service:{start:'12:00',end:'14:00'},
+  reservations:[first,second,previous,cancelled],rooms:[{id:'R'}],
+  tables:[{number:8,roomId:'R'},{number:12,roomId:'R'}]};
+ const results=(q,all=false)=>findServiceRecords(state,q,all).map(({row,table})=>row?.id??'T'+table.number);
+ assert.deepEqual(results('eloDIE martin'),['a','b']);
+ assert.deepEqual(results('8'),['a','b','T8']);
+ assert.deepEqual(results('Table 8'),['b','T8']);
+ assert.deepEqual(results('t9'),['b']);
+ assert.deepEqual(results('T12'),['T12']);
+ assert.deepEqual(results('Élodie',true),['c','a','b']);
+});

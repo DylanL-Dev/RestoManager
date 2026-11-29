@@ -215,6 +215,38 @@ async function openDeparture(page,number){
  await tile.click();
  await departure(page).waitFor();
 }
+async function testInstalledFiche(){
+ const context=await newContext(390),page=await newPage(context);
+ const view=express(page),search=view.getByRole('searchbox');
+ await simulation(page);
+ await search.fill('table 4');
+ await view.locator('[data-arrivals]').getByRole('button',{name:/Fiche de table/}).click();
+ await view.locator('[data-booking]').getByRole('heading',{name:'T4',exact:true}).waitFor();
+ await view.getByRole('button',{name:'Passage',exact:true}).click();
+ const form=view.getByRole('region',{name:'Passage express'});
+ await form.getByLabel('Nom (facultatif)').fill('Élodie Fictive');
+ await form.locator('[data-walk-choice], [data-action=walk-table]').first().click();
+ await form.locator('[data-action=install-passage]').click();
+ await search.fill('elodie');
+ await view.locator('[data-arrivals]').getByRole('button',{name:/Élodie Fictive.*Installé/}).click();
+ await view.getByRole('button',{name:'Modifier',exact:true}).click();
+ const edit=view.getByRole('region',{name:'Modifier l’installation'});
+ await edit.getByLabel('Nom (facultatif)').fill('Camille Fictive');
+ await edit.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await view.locator('[data-booking]').getByRole('heading',{name:'Camille Fictive'}).waitFor();
+ await validateAxe(page);
+ const release=view.getByRole('button',{name:'Libérer la table'});
+ page.once('dialog',dialog=>dialog.dismiss());
+ await release.click();
+ assert.ok(await release.isVisible());
+ page.once('dialog',dialog=>dialog.accept());
+ await release.click();
+ await view.getByRole('button',{name:'Annuler la libération'}).click();
+ await release.waitFor();
+ assert.ok(await view.isVisible());
+ await context.close();
+ console.log('PASS RM-OPS-04 navigateur : recherche table et nom, passage nommé, correction et libération explicite avec annulation');
+}
 async function testCoupDeFeu(){
  for(const width of [320,375,768,1024,1440,1920]){
   const context=await newContext(width);
@@ -583,6 +615,11 @@ async function measureRush(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--ops04')){
+   await testInstalledFiche();
+   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+   return;
+  }
   for(const width of [360,390,768,834,1440]){
    const context=await newContext(width),page=await newPage(context),view=express(page);
    assert.deepEqual(await page.evaluate(()=>[window.scrollY,location.hash]),[0,'']);
@@ -803,6 +840,7 @@ async function measureRush(){
   assert.equal(await completeDraft.inputValue(),'Brouillon de l’équipe');
   await tablet.close();await phone.close();
   console.log('PASS Express + moteur : 200 couverts, téléphone et tablette, concurrence, panne, passage en aperçu et zéro écriture');
+  await testInstalledFiche();
   await testCoupDeFeu();
   await testPublishedSimulation();
   await testConnectedExpressService();

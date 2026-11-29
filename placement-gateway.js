@@ -57,6 +57,7 @@
   const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),installWalkin,serverFeatures=()=>({}),expressOnly=false}=deps;
   const inflight=new Map();
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
+  const installed=()=>v2()&&serverFeatures().expressInstalled===true;
 
   function input(extra){
    const state=getState();
@@ -195,7 +196,7 @@
    if(!Number.isInteger(guests)||guests<1||tables.length<1||tables.length>(versioned?4:1)||
     !tables.every(Number.isInteger)||new Set(tables).size!==tables.length||!['hotel','exterieur'].includes(draft?.type))
     throw new RestoEngineError('INVALID_INPUT');
-   if(versioned!==v2()||draft?.confirmation&&!versioned)throw new RestoEngineError('CAPABILITY_REQUIRED');
+   if(versioned!==v2()||draft?.confirmation&&!versioned||draft?.guestName&&!installed())throw new RestoEngineError('CAPABILITY_REQUIRED');
    if(!expressOnly&&typeof installWalkin!=='function')throw new RestoEngineError('RPC_MISSING');
    if(!isOnline())throw new RestoEngineError('OFFLINE');
    const scope=getState()?.scope;
@@ -212,9 +213,10 @@
     if(!engine.canWalkInGroup(data,tables))throw new RestoEngineError('STALE','Le groupe de tables a changé. Choisissez de nouveau.');
     let receipt;
     try{
-     receipt=await rpc('express_walkin_v2',{p_revision:state.revision,p_tables:tables.map(uuid),p_guests:guests,
+     const named=installed();
+     receipt=await rpc(named?'express_named_walkin_v1':'express_walkin_v2',{p_revision:state.revision,p_tables:tables.map(uuid),p_guests:guests,
       p_type:draft.type,p_room:draft.type==='hotel'?String(draft.name||'').trim().toLowerCase()||null:null,
-      p_confirmation:draft.confirmation??null});
+      p_confirmation:draft.confirmation??null,...(named?{p_name:draft.guestName||null}:{})});
     }catch(error){
      try{await refresh()}catch(_){}
      throw new RestoEngineError(classify(error),null,{cause:error});
@@ -268,10 +270,49 @@
    const promise=runWalkIn(draft).finally(()=>inflight.delete(key));
    inflight.set(key,promise);return promise;
   }
-  function capabilities(){
-   return {version:v2()?2:1,seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',swapWithoutSeat:false,releaseThenSeat:false,moveSeated:false,escortHold:false};
+  async function editInstalled(draft){
+   if(!installed())throw new RestoEngineError('CAPABILITY_REQUIRED');
+   if(!isOnline())throw new RestoEngineError('OFFLINE');
+   requireWrite();
+   if(await getRole()!=='fb_admin')throw new RestoEngineError('FORBIDDEN');
+   const scope=draft.scope;
+   requireExpressScope(scope);
+   await refresh();
+   const state=requireExpressScope(scope);
+   requireWrite();
+   const row=findRecord(draft.id);
+   if(!installed()||!isOnline()||state.revision!==draft.revision||row?.status!=='seated'||
+      !draft.version||row.editVersion!==draft.version)
+    throw new RestoEngineError('STALE');
+   let response;
+   try{
+    response=await rpc('express_edit_installed_v1',{p_revision:state.revision,p_id:draft.id,p_version:draft.version,
+     p_name:draft.name,p_type:draft.type,p_room:draft.type==='hotel'?draft.room:null,p_guests:draft.guests,
+     p_destination:draft.destination?.map(uuid)??null,p_confirmation:draft.confirmation??null});
+   }catch(error){
+    try{await refresh()}catch(_){}
+    throw new RestoEngineError(classify(error),error.code==='22023'?error.message:null,{cause:error});
+   }
+   if(response?.status==='room_conflict'&&response.revision===state.revision&&typeof response.token==='string'&&!draft.confirmation)
+    return {roomConflict:true,token:response.token,reservationId:response.reservation_id};
+   let verified=false;
+   try{
+    await refresh();
+    const current=findRecord(draft.id);
+    const name=String(draft.name??'').trim()||'Client de passage';
+    const room=draft.type==='hotel'?String(draft.room??'').trim().toLowerCase():'';
+    verified=getState()?.scope===scope&&current?.status==='seated'&&current.editVersion!==draft.version
+     &&current.client===name&&current.type===draft.type&&(current.hotelRoom??'')===room&&current.guests===draft.guests
+     &&sameTables(current.tables,draft.destination??row.tables);
+   }catch(_){}
+   if(response?.status!=='updated'||response.reservation_id!==draft.id)throw new RestoEngineError('RESULT_UNKNOWN');
+   return {ok:true,verified};
   }
-  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,walkIn,capabilities,classify};
+
+  function capabilities(){
+   return {version:v2()?2:1,seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',swapWithoutSeat:false,releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
+  }
+  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,walkIn,editInstalled,capabilities,classify};
  }
  const api={createPlacementGateway,RestoEngineError,classify,MESSAGES};
  root.RestoPlacementGateway=api;
