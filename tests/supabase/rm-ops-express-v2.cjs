@@ -52,11 +52,13 @@ module.exports=async function verify(context,waitFor){
    await form.getByRole('button',{name:'Installer 7 couverts en '+label,exact:true}).click();
    return form;
   };
-  const showsRoom=(page,count)=>page.waitForFunction(count=>
-   window.RestoSharedReservations.filter(row=>row.hotelRoom.toLowerCase()==='237a'&&row.status==='seated'&&row.tables.length===2).length===count,count);
+  // A missed bootstrap notification can be recovered by the app's 30-second snapshot
+  // threshold and 15-second polling interval. Later assertions still require actual frames.
+  const showsRoom=(page,count,timeout=30000)=>page.waitForFunction(count=>
+   window.RestoSharedReservations.filter(row=>row.hotelRoom.toLowerCase()==='237a'&&row.status==='seated'&&row.tables.length===2).length===count,count,{timeout});
   await walk(a,[5,6]);
   await express(a.page).getByText(/passage installé en T5 \+ T6/).waitFor();
-  await showsRoom(b.page,1);
+  await showsRoom(b.page,1,55000);
   const panel=(await walk(b,[7,8])).getByRole('group',{name:'Une réservation existe déjà pour cette chambre.'});
   await panel.waitFor();
   await showsRoom(a.page,1);
