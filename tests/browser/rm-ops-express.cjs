@@ -618,7 +618,11 @@ async function measureRush(){
   const context=await newContext(width),page=await newPage(context,'fb_admin',tenantA,'b3-rush-'+availability);
   await enter(page);
   const view=express(page);
-  assert.equal(await view.locator('[data-arrivals] button').count(),arrivals);
+  const imminent=view.locator('[data-arrival-category=imminent]');
+  const upcoming=view.locator('[data-arrival-category=upcoming]');
+  assert.equal(await imminent.locator('button[data-action=select]:visible').count(),arrivals);
+  assert.equal(await upcoming.locator('.rmExpressArrivalCount').textContent(),String(50-arrivals));
+  assert.equal(await upcoming.locator('button[data-action=select]:visible').count(),0);
   const metrics=await page.evaluate(()=>{
    const now=Date.now(),reservations=window.RestoSharedReservations;
    const tablePlan=TableStore.get().tables;
@@ -670,6 +674,7 @@ async function measureRush(){
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
+  if(process.argv.includes('--rush')){await measureRush();return;}
   if(process.argv.includes('--ops04')){
    for(const width of [390,834,1440])await testInstalledFiche(width);
    assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
