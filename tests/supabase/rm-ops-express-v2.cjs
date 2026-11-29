@@ -89,6 +89,9 @@ module.exports=async function verify(context,waitFor){
   await draft.getByRole('button',{name:'Enregistrer',exact:true}).click();
   await b.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.client==='Élodie Fictive'),booking(2));
   await reception.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.client==='Élodie Fictive'),booking(2));
+  const installedList=express(b.page).locator('[data-arrival-category=seated]');
+  await installedList.getByRole('button',{name:/Installés/}).click();
+  await installedList.getByRole('button',{name:/Élodie Fictive.*Installé/}).waitFor();
   await waitFor(()=>reception.realtimeEvents.some(event=>event.id===booking(2)&&event.type==='UPDATE'),'Realtime Réception');
   await waitFor(()=>b.realtimeEvents.filter(event=>event.id===booking(2)&&event.type==='UPDATE').length>=2,'Realtime installed edit');
   await view.getByRole('searchbox').fill('elodie');

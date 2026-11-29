@@ -1,4 +1,4 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,elapsedMinutes,findArrivals,findServiceRecords,isWaiting,liveSnapshot,parisTime,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops04';
+import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops04-arrivals';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops04';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
@@ -53,7 +53,7 @@ export function mountExpress(main,readPlan){
   <div class="rmExpressRoomTabs" role="group" aria-label="Filtrer les tables par salle" aria-controls="rmExpressFloor" hidden></div>
   <p class="rmExpressFeedback" role="status" data-feedback></p>
   <div class="rmExpressColumns">
-   <div class="rmExpressStack">
+   <div class="rmExpressStack" data-arrival-stack>
     <section class="rmExpressPanel" data-handoffs hidden><h2>${icon('users')} À reprendre</h2><div data-handoff-list></div></section>
     <section class="rmExpressPanel"><h2 data-list-title>Arrivées</h2><p class="rmExpressLiveArrivals" data-live-arrivals></p><button type="button" data-action="other-dates" aria-pressed="false" hidden>Inclure les autres services et dates</button><div data-arrivals></div></section>
    </div>
@@ -115,6 +115,7 @@ export function mountExpress(main,readPlan){
  let occupant=null,passageGeneration=0,lastPassageStamp=null;
  function invalidateOccupant(){occupant=null;passageGeneration++;}
  const handoffs=new Set();
+ const collapsedArrivals=new Set(['upcoming','seated']);
  const canOpen=()=>{
   const context=window.RestoNotificationContext;
   return Boolean(context?.role==='fb_admin'&&context.restaurantId&&context.userId&&!window.RestoReception);
@@ -181,7 +182,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops04',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops04-arrivals',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{styled=true;update();});
  document.head.append(style);
@@ -233,7 +234,7 @@ export function mountExpress(main,readPlan){
  function resetView(){
   selectedId=selectedTable=selectedPlan=passageTable=roomId=inspectedTable=quickUndo=editing=null;
   invalidateOccupant();lastPassageStamp=null;
-  passage=otherDates=false;handoffs.clear();search.value='';message('');
+  passage=otherDates=false;collapsedArrivals.clear();collapsedArrivals.add('upcoming');collapsedArrivals.add('seated');handoffs.clear();search.value='';message('');
   $('[data-guests]').value='2';$('[data-guest-name]').value='';$('[data-guest-type]').value='external';$('[data-guest-room]').value='';
   $('[data-other-tables]').open=false;
   $('.cf-swap')?.remove();
@@ -323,9 +324,8 @@ export function mountExpress(main,readPlan){
 
  function drawArrivals(snapshot){
   const query=search.value.trim();
-  const upcoming=findArrivals(snapshot).filter(row=>elapsedMinutes(snapshot,row)>=-15&&elapsedMinutes(snapshot,row)<20);
   const other=$('[data-action=other-dates]');other.hidden=!query;other.setAttribute('aria-pressed',String(otherDates));
-  $('[data-list-title]').textContent=query?'Résultats':'Arrivées proches';
+  $('[data-list-title]').textContent=query?'Résultats':'Arrivées du service';
   const results=query?findServiceRecords(snapshot,query,otherDates).map(({row,table})=>{
    if(table)return tableButton(snapshot,table,`Fiche de table · ${tableStatus(snapshot,table.number).label}`,'inspect-table');
    const card=arrivalCard(row,snapshot.now.date);card.dataset.searchResult='';
@@ -334,12 +334,40 @@ export function mountExpress(main,readPlan){
     roomName(snapshot,assignedRoom(snapshot,row)),tableLabel(row.tables)||'Sans table',
     belongsToService(snapshot,row)?'':'Hors service actuel'].filter(Boolean).join(' · ')));
    return card;
-  }):upcoming.map(row=>arrivalCard(row,snapshot.now.date));
+  }):drawArrivalCategories(snapshot);
   groups.replaceChildren(...results);
-  if(!results.length)groups.append(element('p',query?'Aucun dossier ni table ne correspond à cette recherche.':'Aucune arrivée proche.','rmExpressMuted'));
+  if(!query)symbols();
+  if(!results.length)groups.append(element('p',query?'Aucun dossier ni table ne correspond à cette recherche.':'Aucune arrivée dans ce service.','rmExpressMuted'));
   const carrying=snapshot.reservations.filter(row=>handoffs.has(row.id)&&isWaiting(row));
   $('[data-handoffs]').hidden=!demo||!carrying.length;
   $('[data-handoff-list]').replaceChildren(...carrying.map(row=>arrivalCard(row,snapshot.now.date)));
+ }
+
+ function drawArrivalCategories(snapshot){
+  if(!snapshot.loaded)return [];
+  const categories=serviceArrivals(snapshot);
+  const labels={arrived:'Arrivés',late:'En retard',imminent:'Imminentes · 15 min',upcoming:'À venir',seated:'Installés'};
+  return Object.entries(categories).map(([key,entries])=>{
+   const section=element('section','','rmExpressArrivalCategory');section.dataset.arrivalCategory=key;
+   const heading=element('h3');
+   const toggle=button('', 'toggle-arrivals',key);
+   const id='rmExpressArrivals-'+key,expanded=!collapsedArrivals.has(key);
+   toggle.setAttribute('aria-controls',id);toggle.setAttribute('aria-expanded',String(expanded));
+   toggle.append(element('span',labels[key]),element('span',String(entries.length),'rmExpressArrivalCount'));
+   toggle.insertAdjacentHTML('beforeend',icon('chevron-down'));
+   heading.append(toggle);
+   const list=element('div','','rmExpressArrivalCategoryList');list.id=id;list.hidden=!expanded;
+   list.append(...entries.map(({row,minutes})=>{
+    const card=arrivalCard(row,snapshot.now.date);
+    card.dataset.minutesToArrival=String(minutes);
+    const status=key==='arrived'?'Arrivé · à installer':key==='seated'?'Installé':key==='late'?'Attendu · en retard':'Attendu';
+    card.append(element('small',status,'rmExpressArrivalStatus'));
+    return card;
+   }));
+   if(!entries.length)list.append(element('p','Aucun dossier','rmExpressMuted'));
+   section.append(heading,list);
+   return section;
+  });
  }
 
  function roomName(snapshot,id){return snapshot.rooms.find(room=>room.id===id)?.name??'';}
@@ -693,6 +721,10 @@ export function mountExpress(main,readPlan){
    update();
    if(action==='all-rooms')$('[data-action=room]').focus();
    return;
+  }
+  if(action==='toggle-arrivals'){
+   if(collapsedArrivals.has(value))collapsedArrivals.delete(value);else collapsedArrivals.add(value);
+   update();return;
   }
   if(action==='other-dates')otherDates=!otherDates;
   if(action==='select'||action==='inspect-table'){

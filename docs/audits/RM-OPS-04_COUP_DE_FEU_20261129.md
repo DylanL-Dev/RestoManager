@@ -12,6 +12,12 @@ Les 15 derniers commits de DEV ont été vérifiés. B3 est intégré par #294. 
 - « Libérer la table » demande de confirmer qu’elle est vide, y compris avant la fin prévue. Le RPC audité B3 permet l’annulation pendant huit secondes si la table et les autres occupants le permettent. Le panneau B3 de vérification garde son parcours et ouvre aussi la fiche.
 - Le nom est facultatif dès la création d’un passage. Le stockage garde le libellé de passage lorsque le nom est vide. Le formulaire Restaurant affiche les nouvelles actions connectées seulement si le serveur annonce la capacité. La simulation DEV conserve ses données fictives locales.
 
+## Complément arrivées du service
+
+La liste affiche les dossiers arrivés à installer, les retards, les arrivées imminentes jusqu’à 15 minutes incluses, le reste du service et les clients installés. Le tri est chronologique dans chaque catégorie. Les sections « À venir » et « Installés » sont repliées au départ et affichent leur total. Le clic sur un dossier ouvre directement la fiche et les options d’installation existantes. Sur mobile, la liste passe avant l’affluence et le plan. La recherche universelle reste accessible en tête.
+
+Les compteurs et catégories se recalculent à la réception d’un instantané et au fil de l’horloge de Paris. Les retards restent affichés tant que le dossier fait partie des arrivées du service. Les tests couvrent un retard de plus de 20 minutes, le passage dans la fenêtre des 15 minutes, le changement de statut via instantané et la mise à jour de la liste des installés côté second pupitre. Les écritures utilisent le parcours de placement existant.
+
 ## Sécurité et concurrence
 
 Le contrat `express_installed: 1` utilise les RPC publiques invocatrices `express_named_walkin_v1` et `express_edit_installed_v1`. Leurs implémentations privées sont détenues par `resto_service_writer` sans contournement RLS. Elles contrôlent le profil Restaurant, l’établissement, la révision et la version du dossier. Une erreur réseau entraîne une relecture et une demande de vérification, sans réémission automatique.

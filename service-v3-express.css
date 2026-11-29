@@ -56,6 +56,19 @@ html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
 .rmExpress .rmExpressArrival{
  display:grid;width:100%;justify-content:stretch;gap:2px;min-height:54px;overflow-wrap:anywhere;
 }
+.rmExpressArrivalCategory,.rmExpressArrivalCategoryList{display:grid;gap:5px;min-width:0}
+.rmExpressArrivalCategory h3>button{width:100%;justify-content:flex-start}
+.rmExpressArrivalCount{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.rmExpressArrivalCategory button[aria-expanded="true"]>svg{rotate:180deg}
+.rmExpressArrivalStatus{grid-column:2/-1;color:var(--express-muted);font-weight:650}
+[data-arrival-category="late"] .rmExpressArrivalStatus{color:var(--express-red)}
+[data-arrival-category="arrived"] .rmExpressArrivalStatus{color:var(--express-soft-text)}
+@media(max-width:760px){
+ html body #rmExpress[data-cf27]{grid-template-areas:"head" "search" "access" "arrivals" "pulse" "rooms" "cols"}
+ html body #rmExpress[data-cf27]>.rmExpressColumns{display:contents}
+ #rmExpress[data-cf27] [data-arrival-stack]{grid-area:arrivals}
+ #rmExpress[data-cf27] [data-workspace]{grid-area:cols}
+}
 .rmExpressArrival span,.rmExpressTile small{font-size:.8rem;color:var(--express-muted)}
 .rmExpressAllergy{color:var(--express-red);font-size:.875rem;font-weight:700}
 .rmExpressNote{font-size:.875rem;white-space:pre-wrap;overflow-wrap:anywhere}

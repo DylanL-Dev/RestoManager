@@ -2,7 +2,7 @@
 
 ### RM-OPS-04 — Recherche et gestion des clients installés dans Coup de feu — EN COURS DEV (29/11/2026)
 
-- Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `8756be9`, [PR brouillon #297](https://github.com/DylanL-Dev/RestoManager/pull/297). Recherche nom, chambre et table, fiche d’installation, correction et déplacement explicite sous révision, libération auditée par B3. Proposition SQL versionnée avec préflight et retour B3. [Rapport de recette](audits/RM-OPS-04_COUP_DE_FEU_20261129.md).
+- Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `8756be9`, [PR brouillon #297](https://github.com/DylanL-Dev/RestoManager/pull/297). Recherche nom, chambre et table, fiche d’installation, correction et déplacement explicite sous révision, libération auditée par B3. Proposition SQL versionnée avec préflight et retour B3. [Rapport de recette](audits/RM-OPS-04_COUP_DE_FEU_20261129.md). Liste d’arrivées complétée dans la même PR avec catégories, compteurs actualisés et priorité mobile.
 
 ### RM-RELEASE-03 B3 — Occupants, fusions et permutations Coup de feu — CANDIDAT DEV (28/11/2026)
 

@@ -214,3 +214,17 @@ test('RM-OPS-04 distingue les fiches de table, les homonymes et les dossiers hor
  assert.deepEqual(results('T12'),['T12']);
  assert.deepEqual(results('Élodie',true),['c','a','b']);
 });
+
+test('arrivées du service : retard durable, fenêtre inclusive et tri par catégorie',async()=>{
+ const [{serviceArrivals}]=await modules;
+ const now={date:'2032-11-08',time:'19:45'};
+ const row=(id,time,status='reserved',date=now.date)=>({id,time,status,date});
+ const state={now,service:{start:'19:00',end:'22:00'},reservations:[
+  row('later','20:01'),row('edge','20:00'),row('old','19:01'),row('arrived','19:05','arrived'),
+  row('late','19:44','late'),row('seated','19:30','seated'),row('now','19:45','confirmed'),
+  row('cancelled','19:40','cancelled'),row('tomorrow','19:50','reserved','2032-11-09'),row('other shift','12:15')]};
+ const ids=groups=>Object.fromEntries(Object.entries(groups).map(([key,entries])=>[key,entries.map(({row})=>row.id)]));
+ assert.deepEqual(ids(serviceArrivals(state)),{arrived:['arrived'],late:['old','late'],imminent:['now','edge'],upcoming:['later'],seated:['seated']});
+ state.now={...now,time:'19:46'};
+ assert.deepEqual(ids(serviceArrivals(state)),{arrived:['arrived'],late:['old','late','now'],imminent:['edge','later'],upcoming:[],seated:['seated']});
+});
