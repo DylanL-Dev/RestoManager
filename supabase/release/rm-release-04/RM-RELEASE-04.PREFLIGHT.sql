@@ -60,6 +60,10 @@ checks(step,item,verdict,detail) as (
         and has_function_privilege('resto_service_writer','private.restaurant_service_open_at_v1(uuid,timestamp with time zone)','execute')
        then 'OK' else 'ARRÊT' end, 'requis par Express'
  union all
+ select 'D rôle d''écriture','hérite de authenticated','INFO',
+  case when pg_has_role('resto_service_writer','authenticated','usage') then 'oui (comme DEV, migration 20261109210500)'
+       else 'non : le droit interne sur install_walkin_group_v4 sera accordé explicitement' end
+ union all
  select 'D rôle d''écriture','execute public.install_walkin_group_v4',
   case when to_regprocedure('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)') is null then 'ARRÊT'
        when has_function_privilege('resto_service_writer','public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','execute') then 'OK'

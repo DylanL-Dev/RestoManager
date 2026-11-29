@@ -1,5 +1,13 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-04 — Livraison officielle unique du mode Coup de feu — EN PRÉPARATION (29/11/2026)
+
+- Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299), base DEV `ee6629a`, agent `claude`. Préparation sans fusion, sans publication, sans migration ni accès Supabase. Aucun fichier applicatif DEV modifié.
+- Migration consolidée générée (RM-005 passages, B2, adaptation PROD, #292, B3, RM-OPS-04), retour arrière non destructif, préflight et postflight en lecture seule : `supabase/release/rm-release-04/`. Le SQL B2 a l'empreinte SHA-256 de l'activation DEV (`c893524e…`).
+- Preuves sur bases jetables : migration consolidée sur le catalogue PROD du 17/11, avec 28 fonctions identiques à la chaîne DEV, comportements B3 et RM-OPS-04, atomicité, retour arrière ×2 sans perte et réinstallation (12/12). Paquet V3/MAIN généré : suite MAIN 253/253, navigateur 5/5.
+- Écarts PROD traités : mise en forme de la garde chambre, défaut NULL (#292), passages à 3 tables, droit interne du rôle d'écriture. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
+- Décisions attendues : inclusion des passages RM-005, #298, préflight PROD, puis autorisations séparées (migration PROD, V3, MAIN).
+
 ### RM-OPS-04.1 — Fermeture des fiches et gestes mobiles Coup de feu — EN COURS DEV (29/11/2026)
 
 - Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `c86e3f6`. Croix Lucide, confirmation de fermeture en cas de saisie, retour aux arrivées et disposition mobile du bouton « Je l’accompagne ». [Périmètre et recette](audits/RM-OPS-04.1_FICHES_COUP_DE_FEU_20261129.md).
