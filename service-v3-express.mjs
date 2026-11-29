@@ -55,10 +55,13 @@ export function mountExpress(main,readPlan){
   <div class="rmExpressColumns">
    <div class="rmExpressStack" data-arrival-stack>
     <section class="rmExpressPanel" data-handoffs hidden><h2>${icon('users')} À reprendre</h2><div data-handoff-list></div></section>
-    <section class="rmExpressPanel"><h2 data-list-title>Arrivées</h2><p class="rmExpressLiveArrivals" data-live-arrivals></p><button type="button" data-action="other-dates" aria-pressed="false" hidden>Inclure les autres services et dates</button><div data-arrivals></div></section>
+    <section class="rmExpressPanel"><h2 data-list-title tabindex="-1">Arrivées</h2><p class="rmExpressLiveArrivals" data-live-arrivals></p><button type="button" data-action="other-dates" aria-pressed="false" hidden>Inclure les autres services et dates</button><div data-arrivals></div></section>
    </div>
    <div class="rmExpressStack" data-workspace>
-    <section class="rmExpressPanel" data-reservation aria-label="Réservation sélectionnée">
+    <section class="rmExpressPanel" data-reservation aria-label="Fiche Coup de feu">
+     <div class="rmExpressSheetControls" data-sheet-controls hidden>
+      <button type="button" class="rmExpressSheetClose" data-action="dismiss-sheet" aria-label="Fermer la fiche" title="Fermer la fiche">${icon('x')}</button>
+     </div>
      <div data-booking></div>
      <section data-installed-editor hidden aria-label="Modifier l’installation">
       <div class="rmExpressFields">
@@ -81,7 +84,7 @@ export function mountExpress(main,readPlan){
      </div>
     </section>
     <section class="rmExpressPanel" data-passage hidden aria-label="Passage express">
-     <div class="rmExpressHeading"><h2 tabindex="-1">Passage express</h2><button type="button" data-action="cancel-passage">Retour aux arrivées</button></div>
+     <div class="rmExpressHeading rmExpressSheetControls"><h2 tabindex="-1">Passage express</h2><button type="button" class="rmExpressSheetClose" data-action="dismiss-sheet" aria-label="Fermer la fiche" title="Fermer la fiche">${icon('x')}</button></div>
      <p class="rmExpressMuted" data-passage-readonly hidden>Aperçu du passage. Utilisez le mode complet pour l’enregistrer.</p>
      <div class="rmExpressFields">
       <label>Couverts<input type="number" min="1" max="40" value="2" data-guests></label>
@@ -109,7 +112,7 @@ export function mountExpress(main,readPlan){
  const feedback=$('[data-feedback]');
 
  let open=false,demo=null,live=null,simulation=null,selectedId=null,selectedTable=null,selectedPlan=null,otherDates=false;
- let inspectedTable=null,quickUndo=null,editing=null;
+ let inspectedTable=null,quickUndo=null,editing=null,dismissPending=false,passageInitial=null;
  let passage=false,passageTable=null,busy=false,previousFocus=null,previousScroll=0,lastNotice='';
  let scope=null,roomId=null,roomTabSignature='',demoRelease=null;
  let occupant=null,passageGeneration=0,lastPassageStamp=null;
@@ -182,7 +185,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops04-arrivals',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops04-1-sheet',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{styled=true;update();});
  document.head.append(style);
@@ -282,7 +285,10 @@ export function mountExpress(main,readPlan){
   drawBooking(snapshot,room);
   drawInstalledEditor(snapshot);
   drawFloor(room?[room]:rooms,snapshot.loaded);
-  root.classList.toggle('rmExpressSelection',Boolean(selectedId||inspectedTable||passage));
+  const hasSheet=selectedId!==null||inspectedTable!==null;
+  root.classList.toggle('rmExpressSelection',hasSheet||passage);
+  $('[data-sheet-controls]').hidden=!hasSheet;
+  for(const close of root.querySelectorAll('[data-action=dismiss-sheet]'))close.disabled=busy;
   root.classList.toggle('rmExpressRoomView',Boolean(room));
   $('[data-reservation]').hidden=passage;$('[data-passage]').hidden=!passage;
   if(passage)drawPassage(snapshot,room);
@@ -565,6 +571,7 @@ export function mountExpress(main,readPlan){
   const select=$('[data-edit-destination]');
   select.replaceChildren(option(`Conserver ${tableLabel(row.tables)}`,''),
    ...destinations.map(table=>option(`${tableLabel(numbersOf(table))} · ${roomName(state,table.roomId)} · ${covers(table.capacity)}`,groupKey(table))));
+  editing.initial=sheetValues('[data-installed-editor]');
   update();
   $(move?'[data-edit-destination]':'[data-edit-name]').focus();
  }
@@ -696,6 +703,41 @@ export function mountExpress(main,readPlan){
  $('[data-installed-editor]').addEventListener('input',()=>{if(editing){editing.challenge=null;drawInstalledEditor(snapshot());}});
  $('[data-guest-room]').addEventListener('input',()=>{invalidateOccupant();update();});
  window.addEventListener('offline',invalidateOccupant);
+ function sheetValues(panel){
+  return JSON.stringify([...$(panel).querySelectorAll('input,select')].map(field=>field.value));
+ }
+
+ async function dismissSheet(){
+  if(busy||dismissPending)return;
+  const draft=editing,opening=passage,requestedScope=scope,record=selectedId,table=inspectedTable;
+  const panel=draft?'[data-installed-editor]':opening?'[data-passage]':null;
+  const initial=draft?.initial??passageInitial;
+  const values=panel?sheetValues(panel):null;
+  if(panel&&(values!==initial||opening&&passageTable!==null)){
+   dismissPending=true;
+   const warning='Vos modifications non enregistrées seront perdues si vous fermez la fiche.';
+   let accepted;
+   try{
+    accepted=window.RestoDialog?await window.RestoDialog.confirm(warning,{
+     title:'Modifications non enregistrées',acceptLabel:'Fermer sans enregistrer',danger:true
+    }):window.confirm(warning);
+   }finally{dismissPending=false;}
+   if(!accepted||!open||busy||scope!==requestedScope||editing!==draft||passage!==opening||
+      selectedId!==record||inspectedTable!==table||sheetValues(panel)!==values)return;
+  }
+  selectedId=inspectedTable=selectedTable=selectedPlan=passageTable=editing=passageInitial=null;
+  passage=otherDates=false;
+  invalidateOccupant();
+  $('[data-guests]').value='2';$('[data-guest-type]').value='external';
+  $('[data-guest-room]').value='';$('[data-guest-name]').value='';
+  $('[data-other-tables]').open=false;
+  delete root.dataset.cfMin;
+  $('[data-reservation]').scrollTop=0;$('[data-passage]').scrollTop=0;
+  search.value='';message('');
+  update();
+  $('[data-list-title]').focus();
+ }
+
  function selectRecord(id,table){
   editing=null;selectedId=id??null;inspectedTable=selectedId?null:table;
   selectedTable=selectedPlan=null;invalidateOccupant();passage=false;
@@ -711,6 +753,7 @@ export function mountExpress(main,readPlan){
   const {action,value}=target.dataset;
   if(action==='close'){setOpen(false);return;}
   if(action==='simulation'){void switchSource();return;}
+  if(action==='dismiss-sheet'){void dismissSheet();return;}
   if(action==='room'||action==='all-rooms'){
    invalidateOccupant();
    roomId=value||null;
@@ -786,9 +829,8 @@ export function mountExpress(main,readPlan){
    });return;
   }
   if(action==='passage'&&canPreviewPassage(snapshot())&&!busy){
-   passage=true;editing=null;passageTable=null;invalidateOccupant();message('');update();$('[data-passage] h2').focus();return;
+   passage=true;editing=null;passageTable=null;passageInitial=sheetValues('[data-passage]');invalidateOccupant();message('');update();$('[data-passage] h2').focus();return;
   }
-  if(action==='cancel-passage'){passage=false;invalidateOccupant();message('');$('[data-action=passage]').focus();}
   if(action==='walk-table'&&canPreviewPassage(snapshot())&&!busy){passageTable=value;invalidateOccupant();}
   if(action==='install-passage'){submitPassage(null);return;}
   if(action==='confirm-occupant'&&occupant){submitPassage(occupant);return;}

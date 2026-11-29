@@ -148,7 +148,7 @@
   function state(ex) {
     const passage = visible($('[data-passage]', ex));
     const title = ($('[data-booking] h2', ex)?.textContent || '').trim();
-    const selected = passage || (!!title && !/^placement$/i.test(title));
+    const selected = ex.classList.contains('rmExpressSelection');
     const install = passage ? !!$$('[data-passage] .rmExpressTile[aria-pressed="true"]', ex).length : visible($('[data-install]', ex));
     return { passage, selected, step: !selected ? 'find' : !install ? 'table' : 'install', title };
   }
@@ -168,8 +168,12 @@
     }
     if (!handle || !handle.isConnected) {
       handle = el('button', 'cf-handle'); handle.type = 'button'; handle.setAttribute('aria-label', 'Réduire ou agrandir la fiche');
-      handle.addEventListener('click', () => { if ('cfMin' in ex.dataset) delete ex.dataset.cfMin; else ex.dataset.cfMin = ''; });
-      panel.prepend(handle);
+      handle.addEventListener('click', () => {
+        const minimized = ex.toggleAttribute('data-cf-min');
+        handle.setAttribute('aria-expanded', String(!minimized));
+        if (minimized) panel.scrollTop = 0;
+      });
+      $('[data-sheet-controls]', panel).prepend(handle);
     }
     if (st.title !== lastTitle) {
       if ('cfMin' in ex.dataset) delete ex.dataset.cfMin;
@@ -178,6 +182,8 @@
       }
       lastTitle = st.title;
     }
+    const expanded = String(!('cfMin' in ex.dataset));
+    if (handle.getAttribute('aria-expanded') !== expanded) handle.setAttribute('aria-expanded', expanded);
   }
   function options(ex) {
     const box = $('.rmExpressOptions', ex); if (!box) return;
