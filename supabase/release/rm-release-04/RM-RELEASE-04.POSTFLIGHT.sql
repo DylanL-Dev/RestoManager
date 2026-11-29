@@ -1,0 +1,90 @@
+-- RM-RELEASE-04 — Postflight, LECTURE SEULE. À exécuter après la migration (PROD) ou, dès maintenant,
+-- sur Supabase DEV pour prouver que le catalogue hébergé correspond au dépôt. Aucune donnée client.
+-- Empreintes de référence : chaîne DEV (RM-005 passages, B2, #292, B3, RM-OPS-04) rejouée sur base jetable,
+-- identique à la migration consolidée appliquée sur la base « catalogue PROD 17/11 » (tests/postgres/rm-release-04.cjs).
+begin transaction read only;
+set local statement_timeout = '15s';
+
+with expected(sig,hash) as (values
+ ('private.install_walkin_v3(uuid,integer,text,text)','ba4169f612685c3084d7077771b0d39b'),
+ ('public.install_walkin_group_v3(uuid[],integer,text,text)','039236fb2714af1f3def330220c742f9'),
+ ('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','4f541533943175c79158f3293d846590'),
+ ('public.reception_update_reservation_with_table_v1(uuid,uuid,text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)','daddcd1fcd2953e34559ba5aea77c618'),
+ ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)','2663cde9c9c3c5f847d3b634fbd665f7'),
+ ('private.express_check_tables_v2(uuid,uuid[],integer,tstzrange,timestamp with time zone,uuid)','202a580ca8ed50fea103b6dc0a0bcb40'),
+ ('private.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)','02da9e87be89317a38818e066ddef96a'),
+ ('private.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)','2f627c62847464a64fc82d29f2ffde9f'),
+ ('private.express_seat_v1(text,uuid,text,uuid,jsonb)','11a6bfeb8a0e019882704dfc3e5f8970'),
+ ('private.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)','f75465e465e32245cb32de73fb29e1eb'),
+ ('private.express_walkin_v1(text,uuid,integer,text,text)','54f8783d2d4024d95c45584ae2691602'),
+ ('private.express_walkin_v2(text,uuid[],integer,text,text,uuid)','e312848ee8833c584f25bcce95e37f49'),
+ ('private.lock_express_service_v1(text)','ed56e05a26842e5590e3ad56a926ce0b'),
+ ('private.quick_release_v1(uuid,uuid,uuid[],boolean)','8afc901fb551982451cc9e30ae0877be'),
+ ('private.rm_ops_seat_span(timestamp with time zone,timestamp with time zone,timestamp with time zone)','6679903c777a68929abe189b0eb10e73'),
+ ('public.apply_smart_placement_v3(uuid,jsonb)','18ecbde3e3b5868fdc143b853188cf96'),
+ ('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)','ef3fc1703b38eb3c886d7a31a11078c7'),
+ ('public.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)','cb0f45693f7925797707c9f2b0e85f07'),
+ ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)','1758b2933455d0d72d865a979f73698b'),
+ ('public.express_seat_v1(text,uuid,text,uuid,jsonb)','e11860db8dce48179585b1bd6af7724e'),
+ ('public.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)','8a9de04207da79bc87bfaf0484ed134f'),
+ ('public.express_walkin_v1(text,uuid,integer,text,text)','ab1773250dec3070981d11f1a872bd1c'),
+ ('public.express_walkin_v2(text,uuid[],integer,text,text,uuid)','4b1d9756df37d4ba7db903ae405ee946'),
+ ('public.move_seated_party_v1(uuid,uuid,uuid)','80f9f60fa45cc769ad923ab31338bb9f'),
+ ('public.quick_release_v1(uuid,uuid,uuid[],boolean)','6ccd735338af9f68d6fa827240e4cbe6'),
+ ('public.seat_reservation_v1(uuid,text,uuid)','625daa80134bf78fbf0f50c7dc9f824a'),
+ ('public.seat_with_release_v1(uuid,text,uuid,uuid[],boolean)','4d6e7ae459e9d273fa33cbaf78a67d6b'),
+ ('public.service_sync_state_v1()','675252cbfe284cfa54d68ef65e0f2843')
+),
+entrypoints(sig,authenticated) as (values
+ ('public.apply_smart_placement_v3(uuid,jsonb)',true),
+ ('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)',false),
+ ('public.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)',true),
+ ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)',true),
+ ('public.express_seat_v1(text,uuid,text,uuid,jsonb)',true),
+ ('public.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)',true),
+ ('public.express_walkin_v1(text,uuid,integer,text,text)',true),
+ ('public.express_walkin_v2(text,uuid[],integer,text,text,uuid)',true),
+ ('public.move_seated_party_v1(uuid,uuid,uuid)',false),
+ ('public.quick_release_v1(uuid,uuid,uuid[],boolean)',true),
+ ('public.seat_reservation_v1(uuid,text,uuid)',false),
+ ('public.seat_with_release_v1(uuid,text,uuid,uuid[],boolean)',false),
+ ('public.service_sync_state_v1()',true)
+),
+tables(name) as (values ('public.placement_events'),('private.quick_release_audit'),('private.quick_release_receipts'),
+ ('private.express_occupant_confirmation'),('private.express_installed_confirmation')),
+checks(step,item,verdict,detail) as (
+ select '1 empreintes',e.sig,
+  case when p.oid is null then 'ÉCART' when md5(p.prosrc)=e.hash then 'OK' else 'ÉCART' end,
+  coalesce(md5(p.prosrc),'absente')
+ from expected e left join pg_proc p on p.oid=to_regprocedure(e.sig)
+ union all
+ select '2 droits',s.sig,
+  case when to_regprocedure(s.sig) is not null
+        and not has_function_privilege('anon',s.sig,'execute')
+        and has_function_privilege('authenticated',s.sig,'execute')=s.authenticated then 'OK' else 'ÉCART' end,
+  'anon refusé, authenticated '||case when s.authenticated then 'autorisé' else 'refusé (interne)' end
+ from entrypoints s
+ union all
+ select '3 tables',t.name,
+  case when c.oid is not null and c.relrowsecurity and c.relforcerowsecurity
+        and not has_table_privilege('anon',t.name,'select,insert,update,delete')
+        and not has_table_privilege('authenticated',t.name,'update,delete,truncate') then 'OK' else 'ÉCART' end,
+  coalesce('rls='||c.relrowsecurity||'/'||c.relforcerowsecurity,'absente')
+ from tables t left join pg_class c on c.oid=to_regclass(t.name)
+ union all
+ select '4 rôle d''écriture','execute public.install_walkin_group_v4',
+  case when has_function_privilege('resto_service_writer','public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','execute')
+        and not has_function_privilege('anon','public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','execute') then 'OK' else 'ÉCART' end,
+  'appel interne Express v2 autorisé, anon refusé'
+ union all
+ select '4 rôle d''écriture','resto_service_writer',
+  case when has_schema_privilege('resto_service_writer','public','create') or has_schema_privilege('resto_service_writer','private','create')
+       then 'ÉCART' else 'OK' end,'aucun droit de création'
+)
+select step,item,verdict,detail from checks
+union all
+select '9 synthèse','—',case when count(*) filter (where verdict='ÉCART')=0 then 'CONFORME' else 'NON CONFORME' end,
+ count(*) filter (where verdict='OK')||' OK, '||count(*) filter (where verdict='ÉCART')||' écart(s)'
+from checks
+order by 1,2;
+rollback;

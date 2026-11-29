@@ -143,5 +143,8 @@ const out=process.env.BROWSER_ARTIFACTS||path.resolve('test-results/rm012-postgr
  // in the existing standard CI job. Do not apply it to any hosted database.
  if(process.env.RM012_POLICY!=='1'&&process.env.RM015_SCHEMA!=='1'){
   require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'rm-ops-quick-release.cjs')],{stdio:'inherit',timeout:180000});
+  // RM-RELEASE-04: consolidated Coup de feu migration, preflight, postflight and non-destructive
+  // rollback on a separate disposable database built from the read-only PROD catalogue of 17/11.
+  require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'rm-release-04.cjs')],{stdio:'inherit',timeout:300000});
  }
 })().catch(error=>{console.error(error);process.exitCode=1});

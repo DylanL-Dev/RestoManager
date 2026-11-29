@@ -7,7 +7,7 @@ const uid=n=>'20000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const rid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const booking=n=>'50000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const lit=v=>v===null||v===undefined?'null':typeof v==='number'?String(v):"'"+String(v).replaceAll("'","''")+"'";
-async function start({applyMigration=true,withPolicy=false}={}){
+async function start({applyMigration=true,withPolicy=false,prodLike=false}={}){
  const container='rm012-tests-'+process.pid+'-'+Math.random().toString(16).slice(2,8),env={...process.env};
  for(const key of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])delete env[key];
  async function docker(args,input='',onData){return new Promise((resolve,reject)=>{
@@ -37,6 +37,12 @@ async function start({applyMigration=true,withPolicy=false}={}){
   await ok('alter table public.restaurant_hours add column saturday_lunch_closed boolean not null default false,add column sunday_lunch_closed boolean not null default false,add column arrival_limit_percent integer not null default 60;');
   await apply('supabase/migrations/20261112211500_weekly_schedule_dev.sql');
   await apply('supabase/migrations/20261112212500_weekly_hours_rls_dev.sql');
+  // RM-RELEASE-04 (opt-in): MAIN's RM-005 hotfix, then the read-only PROD catalogue of 17/11,
+  // exactly as MAIN's own RM-012 harness. Disposable database only.
+  if(prodLike){
+   await apply('tests/postgres/fixtures/prod-20261117/main-20261111221500_rm005_room_occupant_main_targeted.sql');
+   await apply('tests/postgres/fixtures/prod-20261117/prod-closeout-snapshot-20261117.sql');
+  }
   await ok('set check_function_bodies=on;');
   const body=fs.readFileSync(path.join(root,'supabase/migrations',migration),'utf8');
   if(applyMigration){await ok(body);await ok(body)}
