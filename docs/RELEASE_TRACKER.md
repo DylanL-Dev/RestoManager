@@ -2,7 +2,11 @@
 
 ### RM-OPS-04 — Recherche et gestion des clients installés dans Coup de feu — EN COURS DEV (29/11/2026)
 
-- Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `8756be9`, [PR brouillon #297](https://github.com/DylanL-Dev/RestoManager/pull/297). Recherche nom, chambre et table, fiche d’installation, correction et déplacement explicite sous révision, libération auditée par B3. Proposition SQL versionnée avec préflight et retour B3. [Rapport de recette](audits/RM-OPS-04_COUP_DE_FEU_20261129.md). Liste d’arrivées complétée dans la même PR avec catégories, compteurs actualisés et priorité mobile.
+- Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `f2cb517`, [PR brouillon #297](https://github.com/DylanL-Dev/RestoManager/pull/297). Recherche nom, chambre et table, fiche d’installation, correction et déplacement explicite sous révision, libération auditée par B3. Proposition SQL versionnée avec préflight et retour B3. [Rapport de recette](audits/RM-OPS-04_COUP_DE_FEU_20261129.md). Liste d’arrivées complétée dans la même PR avec catégories, compteurs actualisés et priorité mobile.
+
+### RM-RELEASE-03 B4 — Connexion des comptes Réception par adresse individuelle — CANDIDAT DEV (28/11/2026)
+
+- Suivi [#266](https://github.com/DylanL-Dev/RestoManager/issues/266) et [#284](https://github.com/DylanL-Dev/RestoManager/issues/284), base DEV `8756be9`. Le formulaire utilise le rôle du profil authentifié pour les adresses e-mail individuelles sur DEV. Les alias équipe gardent leur rôle attitré. [Cause, contrôles et recette](audits/RM-RELEASE-03B4_CONNEXION_RECEPTION_20261128.md).
 
 ### RM-RELEASE-03 B3 — Occupants, fusions et permutations Coup de feu — CANDIDAT DEV (28/11/2026)
 
