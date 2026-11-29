@@ -40,6 +40,7 @@ module.exports=async function verify(context,waitFor){
    await page.locator(mobile?'#mobileAccountMenu':'.sidebar').getByRole('button',{name:'Mode Coup de feu',exact:true}).press('Enter');
    await express(page).waitFor();
   }
+  await waitFor(()=>[a,b,c].every(device=>device.realtimeSubscriptions.length>0),'Realtime abonnements Restaurant B3');
   const walk=async({page},numbers)=>{
    await express(page).getByRole('button',{name:'Passage',exact:true}).click();
    const form=express(page).getByRole('region',{name:'Passage express'});
@@ -53,7 +54,9 @@ module.exports=async function verify(context,waitFor){
   };
   const showsRoom=(page,count)=>page.waitForFunction(count=>
    window.RestoSharedReservations.filter(row=>row.hotelRoom.toLowerCase()==='237a'&&row.status==='seated'&&row.tables.length===2).length===count,count);
-  await walk(a,[5,6]);await showsRoom(b.page,1);
+  await walk(a,[5,6]);
+  await express(a.page).getByText(/passage installé en T5 \+ T6/).waitFor();
+  await showsRoom(b.page,1);
   const panel=(await walk(b,[7,8])).getByRole('group',{name:'Une réservation existe déjà pour cette chambre.'});
   await panel.waitFor();
   await showsRoom(a.page,1);
@@ -72,6 +75,7 @@ module.exports=async function verify(context,waitFor){
   await b.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.status==='seated'&&row.tables.length===2),booking(2));
   await waitFor(()=>b.realtimeEvents.some(event=>event.id===booking(2)&&event.type==='UPDATE'),'Realtime group seat');
   const reception=await open(accounts[2],false,768);
+  await waitFor(()=>reception.realtimeSubscriptions.length>0,'Realtime abonnement Réception');
   const ops04=name=>sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-ops-04','installed-v1.'+name+'.sql'),'utf8'));
   await ops04('PROPOSAL');
   await waitFor(async()=>{
