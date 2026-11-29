@@ -229,6 +229,11 @@ async function testArrivalCategories(){
  const cards=key=>category(key).locator('button[data-action=select]');
  const toggle=key=>category(key).locator('button[data-action=toggle-arrivals]');
  await cards('late').getByText('Retard fictif',{exact:true}).waitFor();
+ await page.waitForFunction(()=>{
+  const list=document.querySelector('#rmExpress [data-arrival-stack]');
+  const pulse=document.querySelector('#rmExpress .cf-pulse');
+  return pulse&&list.getBoundingClientRect().top<pulse.getBoundingClientRect().top;
+ });
  await cards('arrived').getByText('Arrivé · à installer',{exact:true}).waitFor();
  assert.equal(await toggle('upcoming').getAttribute('aria-expanded'),'false');
  assert.equal(await toggle('upcoming').locator('.rmExpressArrivalCount').textContent(),'2');

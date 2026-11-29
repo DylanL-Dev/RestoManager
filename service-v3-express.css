@@ -64,10 +64,10 @@ html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
 [data-arrival-category="late"] .rmExpressArrivalStatus{color:var(--express-red)}
 [data-arrival-category="arrived"] .rmExpressArrivalStatus{color:var(--express-soft-text)}
 @media(max-width:760px){
- html body #rmExpress[data-cf27]{grid-template-areas:"head" "search" "access" "arrivals" "pulse" "rooms" "cols"}
- html body #rmExpress[data-cf27]>.rmExpressColumns{display:contents}
- #rmExpress[data-cf27] [data-arrival-stack]{grid-area:arrivals}
- #rmExpress[data-cf27] [data-workspace]{grid-area:cols}
+ html body #rmExpress[data-cf27]:not(.rmExpressSelection){grid-template-areas:"head" "search" "access" "arrivals" "pulse" "rooms" "cols"}
+ html body #rmExpress[data-cf27]:not(.rmExpressSelection)>.rmExpressColumns{display:contents}
+ #rmExpress[data-cf27]:not(.rmExpressSelection) [data-arrival-stack]{grid-area:arrivals}
+ #rmExpress[data-cf27]:not(.rmExpressSelection) [data-workspace]{grid-area:cols}
 }
 .rmExpressArrival span,.rmExpressTile small{font-size:.8rem;color:var(--express-muted)}
 .rmExpressAllergy{color:var(--express-red);font-size:.875rem;font-weight:700}
