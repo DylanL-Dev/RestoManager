@@ -74,6 +74,10 @@ module.exports=async function verify(context,waitFor){
   const reception=await open(accounts[2],false,768);
   const ops04=name=>sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-ops-04','installed-v1.'+name+'.sql'),'utf8'));
   await ops04('PROPOSAL');
+  await waitFor(async()=>{
+   const {data,error}=await accounts[0].client.rpc('service_sync_state_v1');
+   return !error&&data?.capabilities?.express_installed===1;
+  },'RM-OPS-04 capabilities');
   await a.page.evaluate(()=>window.RestoRefreshSharedService());
   await b.page.evaluate(()=>window.RestoRefreshSharedService());
   const draft=view.locator('[data-installed-editor]');

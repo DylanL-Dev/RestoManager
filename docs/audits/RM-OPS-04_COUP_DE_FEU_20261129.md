@@ -1,6 +1,8 @@
 # RM-OPS-04 — Recherche et gestion des clients installés dans Coup de feu
 
-Candidat DEV issu de `8756be96476cd7649fecdfc54e1b05336c1463ae`. Branche `codex/rm-ops-04-express-search-edit`. [Issue #296](https://github.com/DylanL-Dev/RestoManager/issues/296).
+Candidat DEV issu de `8756be96476cd7649fecdfc54e1b05336c1463ae`. Branche `codex/rm-ops-04-express-search-edit`. [Issue #296](https://github.com/DylanL-Dev/RestoManager/issues/296) · [PR brouillon #297](https://github.com/DylanL-Dev/RestoManager/pull/297).
+
+Les 15 derniers commits de DEV ont été vérifiés. B3 est intégré par #294. Les PR ouvertes #295 (connexion Réception) et #269 (portail) partagent le registre. L’entrée RM-OPS-04 est ajoutée en tête et les entrées précédentes sont conservées.
 
 ## Parcours
 
@@ -24,12 +26,13 @@ Un passage nommé repasse par B3 pour la création et la garde de chambre. Une c
 | --- | --- |
 | Installation verrouillée `npm ci` | Réussie |
 | Syntaxe et suite Node | Réussies, 101 fichiers de tests |
+| Playwright ciblé à 390 px | Recherche, création, correction, déplacement, axe, libération et annulation réussis |
 | PostgreSQL 17 isolé | Réussi, y compris B3, droits, confirmations concurrentes, édition de fusion, déplacement, journal, libération anticipée et retour arrière |
 | PWA hors ligne, cache et activation en deux onglets | 12 scénarios réussis dans Chromium |
 | Auth/PostgREST/Realtime isolé pour le scénario ciblé | Démarrage bloqué par l’espace disque Docker pendant l’extraction de l’image Realtime épinglée |
 | Recette hébergée et appareils physiques | Hors de cette livraison |
 
-Les parcours navigateur couvrent la recherche par table et par nom, les actions de la fiche et les régressions B3. Les scénarios reproductibles figurent dans `tests/browser/rm-ops-express.cjs`, `tests/postgres/rm-ops-04.cjs` et `tests/supabase/rm-ops-express-v2.cjs`. Les exécutions locales utilisent des réservations fictives. Les résultats finaux de la CI sont consultables sur la PR du candidat.
+Les parcours navigateur couvrent la recherche par table et par nom, les actions de la fiche et les régressions B3. Les scénarios reproductibles figurent dans `tests/browser/rm-ops-express.cjs`, `tests/postgres/rm-ops-04.cjs` et `tests/supabase/rm-ops-express-v2.cjs`. Les exécutions locales utilisent des réservations fictives. Le script CI existant exécute aussi `npm run test:express:supabase` sur des conteneurs distincts. Les résultats de la CI sont consultables sur la PR du candidat.
 
 ## Proposition SQL
 

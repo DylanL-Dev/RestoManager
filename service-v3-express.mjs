@@ -66,7 +66,7 @@ export function mountExpress(main,readPlan){
        <label>Type de client<select data-edit-type><option value="exterieur">Extérieur</option><option value="hotel">Hôtel</option></select></label>
        <label data-edit-room-field>Chambre (facultatif)<input data-edit-room maxlength="7"></label>
        <label>Couverts<input type="number" data-edit-guests min="1" max="40"></label>
-       <label>Table<select data-edit-destination></select></label>
+       <label><span id="rmExpressDestinationLabel">Table de destination</span><select data-edit-destination aria-labelledby="rmExpressDestinationLabel"></select></label>
       </div>
       <p data-edit-conflict hidden>Cette chambre est déjà utilisée. Confirmez uniquement si le client est un occupant distinct.</p>
       <button type="button" class="rmExpressPrimary" data-action="save-installed">Enregistrer</button>
