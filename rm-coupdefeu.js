@@ -25,7 +25,7 @@
   // En simulation : horloge fictive de l'app ; sinon : heure de Paris
   const refMin = ex => (isSim(ex) ? toMin($('.rmExpressActions', ex)?.textContent) : null) ?? nowMin();
   const wrap = d => (d < -720 ? d + 1440 : d > 720 ? d - 1440 : d);
-  const fmtEta = d => d < -5 ? `+${-d} min` : d <= 0 ? 'Là' : d < 60 ? `${d} min` : `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, '0')}`;
+  const fmtEta = d => d < 0 ? `+${-d} min` : d <= 0 ? 'Là' : d < 60 ? `${d} min` : `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, '0')}`;
 
   /* ---------- Découpe de texte sans changer textContent ----------
      « Ch. 348 · Groupe 2-18 » devient <span.cf-room>Ch. 348</span><span.cf-sep> · </span><span.cf-name>…
@@ -49,30 +49,20 @@
   }
 
   /* ---------- File d'arrivées ---------- */
-  const GROUPS = { late: 'En retard', now: 'Maintenant', soon: 'Dans 15 min', later: 'Plus tard' };
-  function arrivals(ex, ref) {
+  function arrivals(ex) {
     const items = $$('.rmExpressArrival', ex).map(b => {
       const strong = $('strong', b), meta = $(':scope > span', b);
       split(strong, 'cf-room', 'cf-name');
       split(meta, 'cf-time', 'cf-cov'); splitCovers(meta);
       $$(':scope > *', b).forEach(c => setCls(c, 'rm-allergy', /^allergie/i.test(c.textContent.trim())));
-      const t = toMin(meta?.textContent);
-      const d = t == null ? null : wrap(t - ref);
-      const g = d == null ? null : d < -5 ? 'late' : d <= 5 ? 'now' : d <= 15 ? 'soon' : 'later';
-      setData(b, 'rmTone', d == null ? null : d < -5 ? 'late' : d <= 0 ? 'now' : d <= 10 ? 'soon' : 'info');
+      const category = b.closest('[data-arrival-category]')?.dataset.arrivalCategory;
+      const d = ['late', 'imminent', 'upcoming'].includes(category) ? Number(b.dataset.minutesToArrival) : null;
+      setData(b, 'rmTone', d == null ? null : category === 'late' ? 'late' : d <= 10 ? 'soon' : 'info');
       setData($('.cf-time', b), 'eta', d == null ? null : fmtEta(d));
-      return { b, d, g, cov: parseInt($('.cf-cov', b)?.textContent || '0', 10) || 0 };
+      return { b, d, category, cov: parseInt($('.cf-cov', b)?.textContent || '0', 10) || 0 };
     });
-    const count = {}; items.forEach(x => { if (x.g) count[x.g] = (count[x.g] || 0) + 1; });
-    let prev = null, next = null, best = Infinity;
-    items.forEach(x => {
-      const first = x.g && x.g !== prev;
-      setData(x.b, 'rmGroup', first ? `${GROUPS[x.g]} · ${count[x.g]}` : null);
-      setData(x.b, 'rmGkey', first ? x.g : null);
-      if (x.g) prev = x.g;
-      if (x.d != null && x.d >= -5 && x.d < best) { best = x.d; next = x.b; }
-    });
-    items.forEach(x => setCls(x.b, 'rm-next', x.b === next));
+    const next = items.find(x => x.category === 'imminent');
+    items.forEach(x => setCls(x.b, 'rm-next', x === next));
     return items;
   }
 
@@ -114,7 +104,7 @@
     const searching = !!($('.rmExpressSearch input', ex)?.value || '').trim();
     const buckets = [0, 0, 0, 0];
     if (!searching) {
-      items.forEach(x => { if (x.d == null) return; const k = x.d < -5 ? 0 : x.d <= 10 ? 1 : x.d <= 20 ? 2 : x.d <= 30 ? 3 : -1; if (k >= 0) buckets[k] += x.cov; });
+      items.forEach(x => { if (x.d == null) return; const k = x.category === 'late' ? 0 : x.d <= 10 ? 1 : x.d <= 20 ? 2 : x.d <= 30 ? 3 : -1; if (k >= 0) buckets[k] += x.cov; });
     }
     const max = Math.max(1, ...buckets), peak = buckets.indexOf(Math.max(...buckets));
     $$('.cf-slot', p).forEach((s, i) => {
@@ -172,7 +162,7 @@
     if (!hint || !hint.isConnected) {
       hint = el('div', 'cf-hint'); hint.setAttribute('aria-hidden', 'true');
       const a = el('span'); a.append(icon('pointer'), document.createTextNode('Touchez une arrivée'));
-      const b = el('span'); const k = el('kbd', null, '/'); b.append(k, document.createTextNode(' n° de chambre ou nom'));
+      const b = el('span'); const k = el('kbd', null, '/'); b.append(k, document.createTextNode(' nom, chambre ou table'));
       const c = el('span'); const k2 = el('kbd', null, '1'); const k3 = el('kbd', null, '2'); c.append(k2, k3, document.createTextNode(' choisir une table'));
       hint.append(a, b, c); booking?.after(hint);
     }
@@ -183,7 +173,7 @@
     }
     if (st.title !== lastTitle) {
       if ('cfMin' in ex.dataset) delete ex.dataset.cfMin;
-      if (lastTitle !== null && st.step !== 'find' && !reduce) {
+      if (lastTitle !== null && st.step !== 'find' && !reduce && !booking?.hasAttribute('data-installed')) {
         $$('[data-booking] > *, .rmExpressOptions > *', panel).forEach((n, i) => { n.style.setProperty('--i', i); n.classList.remove('cf-in'); void n.offsetWidth; n.classList.add('cf-in'); });
       }
       lastTitle = st.title;
@@ -313,13 +303,13 @@
     const tgt = e.target, typing = tgt && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName));
     if (e.key === '/' && !typing) { const s = $('.rmExpressSearch input', ex); if (s) { e.preventDefault(); e.stopPropagation(); s.focus(); s.select(); } return; }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (tgt?.classList?.contains('rmExpressArrival') || tgt === $('.rmExpressSearch input', ex))) {
-      const list = $$('.rmExpressArrival', ex); if (!list.length) return;
+      const list = $$('.rmExpressArrival', ex).filter(visible); if (!list.length) return;
       const i = list.indexOf(tgt); const n = i < 0 ? list[0] : list[i + (e.key === 'ArrowDown' ? 1 : -1)];
       if (n) { e.preventDefault(); n.focus(); n.scrollIntoView({ block: 'nearest' }); }
       return;
     }
     if (e.key === 'Enter' && tgt === $('.rmExpressSearch input', ex) && !e.isComposing) {
-      const first = $('.rmExpressArrival', ex);
+      const first = $$('[data-arrivals] button[data-action=select], [data-arrivals] button[data-action=inspect-table]', ex).find(visible);
       if (first) { e.preventDefault(); first.click(); requestAnimationFrame(() => { const t = $('.rmExpressOptions > .rmExpressTile', ex); (t && visible(t) ? t : first).focus({ preventScroll: true }); }); }
       return;
     }
@@ -348,7 +338,7 @@
     setData(ex, 'rmSim', isSim(ex) ? '' : null);
     setData(ex, 'cfSync', /^À jour/.test($('[data-sync]', ex)?.textContent || '') ? 'ok' : 'pending');
     const ref = refMin(ex);
-    const items = arrivals(ex, ref);
+    const items = arrivals(ex);
     updatePulse(ex, items);
     rooms(ex);
     const st = state(ex);
@@ -499,6 +489,14 @@
         if (s) { s.value = d.r.hotelRoom || d.r.client || ''; s.dispatchEvent(new Event('input', { bubbles: true })); close(); s.focus(); }
       };
       acts.append(find);
+    }
+    if (dep && d) {
+      const fiche = h('button', 'cf-dep-btn', 'Ouvrir la fiche'); fiche.type = 'button';
+      fiche.onclick = () => {
+        close();
+        $('#rmExpress')?.dispatchEvent(new CustomEvent('restomanager:express-table', { detail: num }));
+      };
+      acts.append(fiche);
     }
     const hook = window.RestoExpressRelease;
     const canRelease = dep && d && typeof hook?.release === 'function';

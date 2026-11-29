@@ -98,3 +98,32 @@ test('B3 passage : une réponse incertaine est relue sans réémission et un re�
  await assert.rejects(g.walkIn(confirm),{code:'CAPABILITY_REQUIRED'});
  assert.equal(writes,2);
 });
+
+test('RM-OPS-04 édition : capacité, contexte et version exigés, échec réseau relu sans réécriture',async()=>{
+ const current={...row(1,2),status:'seated'};
+ const state={scope:'établissement-a',revision:'1',reservations:[current],tablePlan:[table(1),table(2)]};
+ let capable=false,role='fb_admin',refreshes=0,writes=0;
+ const gateway=createPlacementGateway({engine,expressOnly:true,getState:()=>state,tableId:uuid,now:()=>now,
+  getRole:async()=>role,serverFeatures:()=>({expressService:true,expressServiceV2:true,expressInstalled:capable}),
+  refresh:async()=>{refreshes++},
+  rpc:async(name,args)=>{
+   writes++;
+   assert.equal(name,'express_edit_installed_v1');
+   assert.equal(args.p_version,current.editVersion);
+   assert.deepEqual(args.p_destination,[uuid(2)]);
+   throw TypeError('Failed to fetch');
+  }});
+ const request={id:'1',scope:state.scope,revision:state.revision,version:current.editVersion,
+  name:'Camille Fictive',type:'exterieur',room:'',guests:2,destination:[2]};
+ await assert.rejects(gateway.editInstalled(request),{code:'CAPABILITY_REQUIRED'});
+ capable=true;
+ role='reception';
+ await assert.rejects(gateway.editInstalled(request),{code:'FORBIDDEN'});
+ role='fb_admin';
+ await assert.rejects(gateway.editInstalled({...request,scope:'établissement-b'}),{code:'NOT_SYNCED'});
+ await assert.rejects(gateway.editInstalled({...request,version:'ancienne'}),{code:'STALE'});
+ assert.equal(writes,0);
+ await assert.rejects(gateway.editInstalled(request),{code:'RESULT_UNKNOWN'});
+ assert.equal(writes,1);
+ assert.equal(refreshes,3);
+});

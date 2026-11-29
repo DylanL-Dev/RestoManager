@@ -26,6 +26,12 @@ function makeSnapshot(tenant,change){
  if(change==='mixed')tables.push({...table(102,1),restaurant_id:tenantA});
  const reservations=tenant===tenantB?[makeRow(214,'Leroy DEV fictif','18:51'),makeRow(215,'Bernard DEV fictif','18:33')]
   :[makeRow(214,refreshed?'Dupont après synchronisation':'Dupont DEV fictif','18:48'),makeRow(215,'Martin DEV fictif','18:49')];
+ if(change==='arrival-categories')reservations.push(
+  {...makeRow(310,'Retard fictif','18:12')},
+  {...makeRow(311,'Arrivé fictif','18:42'),status:'arrived'},
+  {...makeRow(312,'Service plus tard','20:10')},
+  {...makeRow(313,'Bientôt imminent','19:00')},
+  {...makeRow(314,'Installé fictif','18:30'),status:'seated',seated_at:iso+'T18:38:00Z'});
  if(tenant===tenantB)Object.assign(reservations[1],{status:'seated',seated_at:iso+'T18:33:00Z'});
  const snapshot={revision:String(++revision),syncSequence:revision,capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1},
   hours:owned({lunch_enabled:true,lunch_start:'12:00:00',lunch_end:'14:00:00',dinner_enabled:true,dinner_start:'19:00:00',dinner_end:'23:00:00',duration:90,arrival_limit_percent:tenant===tenantB?40:70}),
@@ -215,6 +221,86 @@ async function openDeparture(page,number){
  await tile.click();
  await departure(page).waitFor();
 }
+async function testArrivalCategories(){
+ const context=await newContext(390),page=await newPage(context,'fb_admin',tenantA,'arrival-categories');
+ await enter(page);
+ const view=express(page);
+ const category=key=>view.locator('[data-arrival-category="'+key+'"]');
+ const cards=key=>category(key).locator('button[data-action=select]');
+ const toggle=key=>category(key).locator('button[data-action=toggle-arrivals]');
+ await cards('late').getByText('Retard fictif',{exact:true}).waitFor();
+ await page.waitForFunction(()=>{
+  const list=document.querySelector('#rmExpress [data-arrival-stack]');
+  const pulse=document.querySelector('#rmExpress .cf-pulse');
+  return pulse&&list.getBoundingClientRect().top<pulse.getBoundingClientRect().top;
+ });
+ await cards('arrived').getByText('Arrivé · à installer',{exact:true}).waitFor();
+ assert.equal(await toggle('upcoming').getAttribute('aria-expanded'),'false');
+ assert.equal(await toggle('upcoming').locator('.rmExpressArrivalCount').textContent(),'2');
+ await toggle('upcoming').click();
+ assert.deepEqual(await cards('upcoming').locator('strong').allTextContents(),['Ch. 313 · Bientôt imminent','Ch. 312 · Service plus tard']);
+ assert.ok(await toggle('upcoming').evaluate(node=>node===document.activeElement));
+ await page.clock.runFor(60000);
+ await cards('imminent').getByText('Bientôt imminent',{exact:true}).waitFor();
+ assert.equal(await toggle('upcoming').locator('.rmExpressArrivalCount').textContent(),'1');
+ await page.evaluate(id=>{
+  window.RestoSharedReservations=window.RestoSharedReservations.map(row=>row.id===id?{...row,status:'arrived'}:row);
+  window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
+ },id(313));
+ await cards('arrived').getByText('Bientôt imminent',{exact:true}).waitFor();
+ assert.equal(await toggle('arrived').locator('.rmExpressArrivalCount').textContent(),'2');
+ await toggle('seated').click();
+ await cards('seated').getByText('Installé fictif',{exact:true}).waitFor();
+ const search=view.getByRole('searchbox');
+ await search.fill('retard');
+ await view.locator('[data-arrivals]').getByRole('button',{name:/Retard fictif/}).waitFor();
+ await search.clear();
+ await validateAxe(page);
+ await cards('arrived').filter({hasText:'Arrivé fictif'}).click();
+ await view.locator('[data-booking] h2').waitFor();
+ assert.match(await view.locator('[data-booking] h2').textContent(),/Arrivé fictif/);
+ await context.close();
+ console.log('PASS Arrivées du service : catégories, compteurs, recherche, horloge, instantané et fiche mobile');
+}
+async function testInstalledFiche(width){
+ const context=await newContext(width),page=await newPage(context);
+ const view=express(page),search=view.getByRole('searchbox');
+ await simulation(page);
+ if(width===834)await page.evaluate(()=>{document.documentElement.dataset.theme='dark';});
+ await search.fill('table 4');
+ await view.locator('[data-arrivals]').getByRole('button',{name:/Fiche de table/}).click();
+ await view.locator('[data-booking]').getByRole('heading',{name:'T4',exact:true}).waitFor();
+ await view.getByRole('button',{name:'Passage',exact:true}).click();
+ const form=view.getByRole('region',{name:'Passage express'});
+ await form.getByLabel('Nom (facultatif)').fill('Élodie Fictive');
+ await form.locator('[data-walk-choice], [data-action=walk-table]').first().click();
+ await form.locator('[data-action=install-passage]').click();
+ await search.fill('elodie');
+ await view.locator('[data-arrivals]').getByRole('button',{name:/Élodie Fictive.*Installé/}).click();
+ await view.getByRole('button',{name:'Modifier',exact:true}).click();
+ const edit=view.getByRole('region',{name:'Modifier l’installation'});
+ await edit.getByLabel('Nom (facultatif)').fill('Camille Fictive');
+ await edit.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await view.locator('[data-booking]').getByRole('heading',{name:'Camille Fictive'}).waitFor();
+ await validateAxe(page);
+ await view.getByRole('button',{name:'Changer de table',exact:true}).click();
+ const destination=edit.getByRole('combobox',{name:'Table de destination',exact:true});
+ const [target]=await destination.selectOption({index:1});
+ page.once('dialog',dialog=>dialog.accept());
+ await edit.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await view.locator('[data-booking]').getByText(new RegExp('Installation déclarée · T'+target)).waitFor();
+ const release=view.getByRole('button',{name:'Libérer la table'});
+ page.once('dialog',dialog=>dialog.dismiss());
+ await release.click();
+ assert.ok(await release.isVisible());
+ page.once('dialog',dialog=>dialog.accept());
+ await release.click();
+ await view.getByRole('button',{name:'Annuler la libération'}).click();
+ await release.waitFor();
+ assert.ok(await view.isVisible());
+ await context.close();
+ console.log(`PASS RM-OPS-04 navigateur ${width} px : recherche table et nom, passage nommé, correction, déplacement et libération explicite avec annulation`);
+}
 async function testCoupDeFeu(){
  for(const width of [320,375,768,1024,1440,1920]){
   const context=await newContext(width);
@@ -225,7 +311,7 @@ async function testCoupDeFeu(){
   assert.deepEqual(await page.evaluate(()=>[window.RestoCF27.version,window.RestoCF27Departs.version]),['2027.4','2027.4']);
   assert.match(await view.getByText('Simulation · données fictives').evaluate(node=>getComputedStyle(node).backgroundImage),/repeating-linear-gradient/);
   await view.locator('[data-arrivals] [data-cf-split]').first().waitFor();
-  await view.locator('[data-arrivals] [data-rm-group]').first().waitFor();
+  await view.locator('[data-arrivals] [data-arrival-category] button[aria-expanded]').first().waitFor();
   await tabs(page).locator('button[data-express-free]').first().waitFor();
   for(const theme of ['light','dark']){
    await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
@@ -532,7 +618,11 @@ async function measureRush(){
   const context=await newContext(width),page=await newPage(context,'fb_admin',tenantA,'b3-rush-'+availability);
   await enter(page);
   const view=express(page);
-  assert.equal(await view.locator('[data-arrivals] button').count(),arrivals);
+  const imminent=view.locator('[data-arrival-category=imminent]');
+  const upcoming=view.locator('[data-arrival-category=upcoming]');
+  assert.equal(await imminent.locator('button[data-action=select]:visible').count(),arrivals);
+  assert.equal(await upcoming.locator('.rmExpressArrivalCount').textContent(),String(50-arrivals));
+  assert.equal(await upcoming.locator('button[data-action=select]:visible').count(),0);
   const metrics=await page.evaluate(()=>{
    const now=Date.now(),reservations=window.RestoSharedReservations;
    const tablePlan=TableStore.get().tables;
@@ -583,6 +673,13 @@ async function measureRush(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
+  if(process.argv.includes('--rush')){await measureRush();return;}
+  if(process.argv.includes('--ops04')){
+   for(const width of [390,834,1440])await testInstalledFiche(width);
+   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+   return;
+  }
   for(const width of [360,390,768,834,1440]){
    const context=await newContext(width),page=await newPage(context),view=express(page);
    assert.deepEqual(await page.evaluate(()=>[window.scrollY,location.hash]),[0,'']);
@@ -803,6 +900,8 @@ async function measureRush(){
   assert.equal(await completeDraft.inputValue(),'Brouillon de l’équipe');
   await tablet.close();await phone.close();
   console.log('PASS Express + moteur : 200 couverts, téléphone et tablette, concurrence, panne, passage en aperçu et zéro écriture');
+  for(const width of [390,834,1440])await testInstalledFiche(width);
+  await testArrivalCategories();
   await testCoupDeFeu();
   await testPublishedSimulation();
   await testConnectedExpressService();

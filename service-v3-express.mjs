@@ -1,9 +1,9 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,elapsedMinutes,findArrivals,isWaiting,liveSnapshot,parisTime,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-b3';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-b3';
+import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops04-arrivals';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops04';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
 const symbols=()=>window.lucide?.createIcons();
-const labelFor=row=>row.hotelRoom?`Ch. ${row.hotelRoom} · ${row.client}`:row.client;
+const labelFor=row=>[row.hotelRoom?`Ch. ${row.hotelRoom}`:'',row.client].filter(Boolean).join(' · ')||'Sans nom';
 const covers=count=>`${count} couvert${count===1?'':'s'}`;
 const numbersOf=table=>table.numbers??[table.number];
 const groupKey=table=>numbersOf(table).join(',');
@@ -41,7 +41,7 @@ export function mountExpress(main,readPlan){
    <p data-access></p>${simulationAllowed?'<button type="button" data-action="simulation">Simuler un service</button>':''}
   </div>
   <div class="rmExpressSearch">
-   <label>${icon('search')}<span class="rmExpressVisuallyHidden">Chambre ou nom</span><input type="search" placeholder="Chambre ou nom" autocomplete="off"></label>
+   <label>${icon('search')}<span class="rmExpressVisuallyHidden">Nom, chambre ou table</span><input type="search" placeholder="Nom, chambre ou table" autocomplete="off"></label>
    <button type="button" class="rmExpressPrimary" data-action="passage" aria-label="Passage">${icon('plus')}<span>Passage</span></button>
   </div>
   <div class="rmExpressMetrics" aria-label="Affluence du service">
@@ -53,13 +53,25 @@ export function mountExpress(main,readPlan){
   <div class="rmExpressRoomTabs" role="group" aria-label="Filtrer les tables par salle" aria-controls="rmExpressFloor" hidden></div>
   <p class="rmExpressFeedback" role="status" data-feedback></p>
   <div class="rmExpressColumns">
-   <div class="rmExpressStack">
+   <div class="rmExpressStack" data-arrival-stack>
     <section class="rmExpressPanel" data-handoffs hidden><h2>${icon('users')} À reprendre</h2><div data-handoff-list></div></section>
     <section class="rmExpressPanel"><h2 data-list-title>Arrivées</h2><p class="rmExpressLiveArrivals" data-live-arrivals></p><button type="button" data-action="other-dates" aria-pressed="false" hidden>Inclure les autres services et dates</button><div data-arrivals></div></section>
    </div>
    <div class="rmExpressStack" data-workspace>
     <section class="rmExpressPanel" data-reservation aria-label="Réservation sélectionnée">
      <div data-booking></div>
+     <section data-installed-editor hidden aria-label="Modifier l’installation">
+      <div class="rmExpressFields">
+       <label>Nom (facultatif)<input data-edit-name maxlength="120" autocomplete="off"></label>
+       <label>Type de client<select data-edit-type><option value="exterieur">Extérieur</option><option value="hotel">Hôtel</option></select></label>
+       <label data-edit-room-field>Chambre (facultatif)<input data-edit-room maxlength="7"></label>
+       <label>Couverts<input type="number" data-edit-guests min="1" max="40"></label>
+       <label><span id="rmExpressDestinationLabel">Table de destination</span><select data-edit-destination aria-labelledby="rmExpressDestinationLabel"></select></label>
+      </div>
+      <p data-edit-conflict hidden>Cette chambre est déjà utilisée. Confirmez uniquement si le client est un occupant distinct.</p>
+      <button type="button" class="rmExpressPrimary" data-action="save-installed">Enregistrer</button>
+      <button type="button" data-action="cancel-installed">Annuler</button>
+     </section>
      <div class="rmExpressOptions" data-suggestions></div>
      <details data-other-tables hidden><summary>Autre table</summary><div class="rmExpressTiles" data-all-tables></div></details>
      <div class="rmExpressConfirm" data-install hidden>
@@ -73,6 +85,7 @@ export function mountExpress(main,readPlan){
      <p class="rmExpressMuted" data-passage-readonly hidden>Aperçu du passage. Utilisez le mode complet pour l’enregistrer.</p>
      <div class="rmExpressFields">
       <label>Couverts<input type="number" min="1" max="40" value="2" data-guests></label>
+      <label data-guest-name-field hidden>Nom (facultatif)<input maxlength="120" data-guest-name autocomplete="off"></label>
       <label>Type de client<select data-guest-type><option value="external">Extérieur</option><option value="hotel">Hôtel</option></select></label>
       <label data-room-field hidden>Chambre (facultatif)<input type="text" maxlength="12" data-guest-room></label>
      </div>
@@ -96,11 +109,13 @@ export function mountExpress(main,readPlan){
  const feedback=$('[data-feedback]');
 
  let open=false,demo=null,live=null,simulation=null,selectedId=null,selectedTable=null,selectedPlan=null,otherDates=false;
+ let inspectedTable=null,quickUndo=null,editing=null;
  let passage=false,passageTable=null,busy=false,previousFocus=null,previousScroll=0,lastNotice='';
  let scope=null,roomId=null,roomTabSignature='',demoRelease=null;
  let occupant=null,passageGeneration=0,lastPassageStamp=null;
  function invalidateOccupant(){occupant=null;passageGeneration++;}
  const handoffs=new Set();
+ const collapsedArrivals=new Set(['upcoming','seated']);
  const canOpen=()=>{
   const context=window.RestoNotificationContext;
   return Boolean(context?.role==='fb_admin'&&context.restaurantId&&context.userId&&!window.RestoReception);
@@ -140,6 +155,8 @@ export function mountExpress(main,readPlan){
    if(!open||demo||scope!==currentScope()||!window.RestoQuickRelease?.supportsUndo())
     return {ok:false,message:'Le contexte du service a changé.'};
    const requestedScope=scope;
+   if(details.version!==undefined&&snapshot().reservations.find(row=>row.id===details.reservationId)?.editVersion!==details.version)
+    return {ok:false,message:'Le dossier a changé. Vérifiez la fiche.'};
    try{
     const undo=await window.RestoQuickRelease.releaseShared(details);
     if(!open||demo||scope!==requestedScope||scope!==currentScope())return {ok:false,message:'Le contexte du service a changé.'};
@@ -165,7 +182,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-b3',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops04-arrivals',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{styled=true;update();});
  document.head.append(style);
@@ -189,7 +206,7 @@ export function mountExpress(main,readPlan){
   mobileLaunch.setAttribute('aria-expanded',String(open));
   if(open){update();$('#rmExpressTitle').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
   else{
-   window.RestoCF27Departs?.close();lastSharedRelease=null;invalidateOccupant();
+   window.RestoCF27Departs?.close();lastSharedRelease=quickUndo=editing=null;invalidateOccupant();
    const target=previousFocus?.getClientRects().length?previousFocus:desktop.matches?launch:accountToggle;
    target?.focus({preventScroll:true});
    window.scrollTo({top:previousScroll,behavior:'instant'});
@@ -215,10 +232,10 @@ export function mountExpress(main,readPlan){
  }
 
  function resetView(){
-  selectedId=selectedTable=selectedPlan=passageTable=roomId=null;
+  selectedId=selectedTable=selectedPlan=passageTable=roomId=inspectedTable=quickUndo=editing=null;
   invalidateOccupant();lastPassageStamp=null;
-  passage=otherDates=false;handoffs.clear();search.value='';message('');
-  $('[data-guests]').value='2';$('[data-guest-type]').value='external';$('[data-guest-room]').value='';
+  passage=otherDates=false;collapsedArrivals.clear();collapsedArrivals.add('upcoming');collapsedArrivals.add('seated');handoffs.clear();search.value='';message('');
+  $('[data-guests]').value='2';$('[data-guest-name]').value='';$('[data-guest-type]').value='external';$('[data-guest-room]').value='';
   $('[data-other-tables]').open=false;
   $('.cf-swap')?.remove();
   $('[data-all-tables]').replaceChildren();$('[data-passage-tables]').replaceChildren();
@@ -263,8 +280,9 @@ export function mountExpress(main,readPlan){
   drawRoomTabs(rooms,snapshot.loaded);
   drawArrivals(snapshot);
   drawBooking(snapshot,room);
+  drawInstalledEditor(snapshot);
   drawFloor(room?[room]:rooms,snapshot.loaded);
-  root.classList.toggle('rmExpressSelection',Boolean(selectedId||passage));
+  root.classList.toggle('rmExpressSelection',Boolean(selectedId||inspectedTable||passage));
   root.classList.toggle('rmExpressRoomView',Boolean(room));
   $('[data-reservation]').hidden=passage;$('[data-passage]').hidden=!passage;
   if(passage)drawPassage(snapshot,room);
@@ -306,15 +324,50 @@ export function mountExpress(main,readPlan){
 
  function drawArrivals(snapshot){
   const query=search.value.trim();
-  const matches=findArrivals(snapshot,query,otherDates);
-  const upcoming=query?matches:matches.filter(row=>elapsedMinutes(snapshot,row)>=-15&&elapsedMinutes(snapshot,row)<20);
   const other=$('[data-action=other-dates]');other.hidden=!query;other.setAttribute('aria-pressed',String(otherDates));
-  $('[data-list-title]').textContent=query?'Résultats':'Arrivées proches';
-  groups.replaceChildren(...upcoming.map(row=>arrivalCard(row,snapshot.now.date)));
-  if(!upcoming.length)groups.append(element('p',query?'Aucune réservation ne correspond à cette recherche.':'Aucune arrivée proche.','rmExpressMuted'));
+  $('[data-list-title]').textContent=query?'Résultats':'Arrivées du service';
+  const results=query?findServiceRecords(snapshot,query,otherDates).map(({row,table})=>{
+   if(table)return tableButton(snapshot,table,`Fiche de table · ${tableStatus(snapshot,table.number).label}`,'inspect-table');
+   const card=arrivalCard(row,snapshot.now.date);card.dataset.searchResult='';
+   const status=row.status==='seated'?'Installé':row.status==='arrived'?'Arrivé':row.status==='late'?'En retard':'Attendu';
+   card.append(element('small',[status,row.walkIn?'Passage':'Réservation',row.type==='hotel'||row.hotelRoom?'Hôtel':'Extérieur',
+    roomName(snapshot,assignedRoom(snapshot,row)),tableLabel(row.tables)||'Sans table',
+    belongsToService(snapshot,row)?'':'Hors service actuel'].filter(Boolean).join(' · ')));
+   return card;
+  }):drawArrivalCategories(snapshot);
+  groups.replaceChildren(...results);
+  if(!query)symbols();
+  if(!results.length)groups.append(element('p',query?'Aucun dossier ni table ne correspond à cette recherche.':'Aucune arrivée dans ce service.','rmExpressMuted'));
   const carrying=snapshot.reservations.filter(row=>handoffs.has(row.id)&&isWaiting(row));
   $('[data-handoffs]').hidden=!demo||!carrying.length;
   $('[data-handoff-list]').replaceChildren(...carrying.map(row=>arrivalCard(row,snapshot.now.date)));
+ }
+
+ function drawArrivalCategories(snapshot){
+  if(!snapshot.loaded)return [];
+  const categories=serviceArrivals(snapshot);
+  const labels={arrived:'Arrivés',late:'En retard',imminent:'Imminentes · 15 min',upcoming:'À venir',seated:'Installés'};
+  return Object.entries(categories).map(([key,entries])=>{
+   const section=element('section','','rmExpressArrivalCategory');section.dataset.arrivalCategory=key;
+   const heading=element('h3');
+   const toggle=button('', 'toggle-arrivals',key);
+   const id='rmExpressArrivals-'+key,expanded=!collapsedArrivals.has(key);
+   toggle.setAttribute('aria-controls',id);toggle.setAttribute('aria-expanded',String(expanded));
+   toggle.append(element('span',labels[key]),element('span',String(entries.length),'rmExpressArrivalCount'));
+   toggle.insertAdjacentHTML('beforeend',icon('chevron-down'));
+   heading.append(toggle);
+   const list=element('div','','rmExpressArrivalCategoryList');list.id=id;list.hidden=!expanded;
+   list.append(...entries.map(({row,minutes})=>{
+    const card=arrivalCard(row,snapshot.now.date);
+    card.dataset.minutesToArrival=String(minutes);
+    const status=key==='arrived'?'Arrivé · à installer':key==='seated'?'Installé':key==='late'?'Attendu · en retard':'Attendu';
+    card.append(element('small',status,'rmExpressArrivalStatus'));
+    return card;
+   }));
+   if(!entries.length)list.append(element('p','Aucun dossier','rmExpressMuted'));
+   section.append(heading,list);
+   return section;
+  });
  }
 
  function roomName(snapshot,id){return snapshot.rooms.find(room=>room.id===id)?.name??'';}
@@ -340,8 +393,27 @@ export function mountExpress(main,readPlan){
 
  function drawBooking(snapshot,room){
   const row=snapshot.reservations.find(item=>item.id===selectedId);
+  booking.toggleAttribute('data-installed',row?.status==='seated');
   const notes=$('[data-suggestions]'),allTables=$('[data-other-tables]'),install=$('[data-install]');
   booking.replaceChildren();notes.replaceChildren();allTables.hidden=true;install.hidden=true;
+  const actions=element('div','','rmExpressFicheActions');
+  if(quickUndo?.reservationId===selectedId&&Date.now()<quickUndo.expiresAt){
+   const undo=button('Annuler la libération','undo-release');
+   undo.disabled=busy||!canPreview(snapshot);actions.append(undo);
+  }
+  if(inspectedTable!==null){
+   const table=snapshot.tables.find(item=>item.number===inspectedTable);
+   if(table){
+    const title=element('h2',tableLabel([table.number]));title.tabIndex=-1;
+    booking.append(title,element('p',[roomName(snapshot,table.roomId),covers(table.capacity),tableStatus(snapshot,table.number).label].filter(Boolean).join(' · ')));
+    const records=element('div','','rmExpressTableRecords');
+    for(const record of snapshot.reservations.filter(item=>item.tables.includes(table.number)&&belongsToService(snapshot,item)&&isWaiting(item))){
+     records.append(arrivalCard(record,snapshot.now.date));
+    }
+    if(records.childElementCount)booking.append(records);
+    return;
+   }
+  }
   if(!row){
    booking.append(element('h2','Placement'),element('p',selectedId?'Cette réservation ne figure plus dans la dernière vue.':'Choisissez une réservation ou recherchez une chambre.','rmExpressMuted'));
    return;
@@ -351,7 +423,23 @@ export function mountExpress(main,readPlan){
   if(row.allergies)booking.append(element('p',`Allergie : ${row.allergies}`,'rmExpressAllergy'));
   if(row.notes)booking.append(element('p',row.notes,'rmExpressNote'));
   if(!isWaiting(row)){
-   booking.append(element('p',row.status==='seated'?`Installation déclarée · ${row.tables.map(number=>'T'+number).join(' + ')}`:'Réservation terminée.'));
+   booking.append(element('p',row.status==='seated'?`Installation déclarée · ${tableLabel(row.tables)}${Number.isFinite(Date.parse(row.seatedAt))?` · Installé à ${parisTime(Date.parse(row.seatedAt)).time}`:''}`:'Réservation terminée.'));
+   if(row.status==='seated'&&!belongsToService(snapshot,row))
+    booking.append(element('p','Dossier hors du service actuel · consultation','rmExpressMuted'));
+   if(row.status==='seated'&&canPreviewPassage(snapshot)&&belongsToService(snapshot,row)&&writesAvailable('editInstalled')){
+    for(const [action,label,glyph] of [['edit-installed','Modifier','pencil'],['move-installed','Changer de table','arrow-left-right']]){
+     const control=button(label,action,row.id);
+     control.insertAdjacentHTML('afterbegin',icon(glyph));control.disabled=!canAct('editInstalled');
+     actions.append(control);
+    }
+   }
+   if(row.status==='seated'&&row.tables.length&&belongsToService(snapshot,row)&&window.RestoExpressRelease){
+    const release=button('Libérer la table','quick-release',row.id);
+    release.insertAdjacentHTML('afterbegin',icon('check'));
+    release.disabled=busy||!canPreview(snapshot);
+    actions.append(release);
+   }
+   if(actions.childElementCount){booking.append(actions);symbols();}
    return;
   }
   if(!demo){
@@ -436,7 +524,7 @@ export function mountExpress(main,readPlan){
     section.append(element('p',active?`${config} · ${status}`:`${config} · Aucune table active`,'rmExpressRoomMeta'));
     const tiles=element('div','','rmExpressTiles');
     for(const {table,state} of room.tables){
-     const tile=element('div','','rmExpressTile');tile.dataset.state=state.kind;
+     const tile=button('','inspect-table',String(table.number));tile.className='rmExpressTile';tile.dataset.state=state.kind;
      tile.append(element('strong',`T${table.number}`),element('small',state.label));tiles.append(tile);
     }
     if(active)section.append(tiles);
@@ -444,6 +532,62 @@ export function mountExpress(main,readPlan){
    floor.append(section);
   }
   if(!rooms.length)floor.append(element('p',loaded?'Aucune salle active configurée.':'Plan du restaurant en attente.','rmExpressMuted'));
+ }
+
+ function drawInstalledEditor(state){
+  const editor=$('[data-installed-editor]');
+  editor.hidden=!editing||passage;
+  if(!editing)return;
+  const current=state.reservations.find(row=>row.id===editing.id);
+  const stale=current?.status!=='seated'||state.revision!==editing.revision||
+   current.editVersion!==editing.version||!canPreviewPassage(state)||!belongsToService(state,current);
+  if(stale||!canPreview(state))editing.challenge=null;
+  const type=$('[data-edit-type]').value;
+  $('[data-edit-room-field]').hidden=type!=='hotel';
+  $('[data-edit-conflict]').hidden=!editing.challenge;
+  const save=$('[data-action=save-installed]');
+  save.disabled=stale||!canAct('editInstalled');
+  save.textContent=stale?'Dossier actualisé · rouvrir la fiche':editing.challenge?'Confirmer l’occupant distinct':'Enregistrer';
+  for(const input of editor.querySelectorAll('input,select'))input.disabled=busy;
+ }
+
+ function startInstalledEditor(state,move){
+  const row=state.reservations.find(item=>item.id===selectedId);
+  if(!canAct('editInstalled')||row?.status!=='seated'||!canPreviewPassage(state)||!belongsToService(state,row))return;
+  editing={id:row.id,revision:state.revision,version:row.editVersion,scope:state.scope,challenge:null};
+  const name=row.walkIn&&['Client de passage','Client extérieur',row.hotelRoom,`Chambre ${row.hotelRoom}`].includes(row.client)?'':row.client;
+  $('[data-edit-name]').value=name??'';
+  $('[data-edit-type]').value=row.type==='hotel'||row.hotelRoom?'hotel':'exterieur';
+  $('[data-edit-room]').value=row.hotelRoom??'';
+  $('[data-edit-guests]').value=row.guests;
+  const option=(label,value)=>{const node=element('option',label);node.value=value;return node;};
+  const destinations=adapter().suggestWalkIn(state,row.guests).filter(table=>!numbersOf(table).some(number=>row.tables.includes(number)));
+  const select=$('[data-edit-destination]');
+  select.replaceChildren(option(`Conserver ${tableLabel(row.tables)}`,''),
+   ...destinations.map(table=>option(`${tableLabel(numbersOf(table))} · ${roomName(state,table.roomId)} · ${covers(table.capacity)}`,groupKey(table))));
+  update();
+  $(move?'[data-edit-destination]':'[data-edit-name]').focus();
+ }
+
+ function submitInstalledEditor(){
+  const draft=editing,state=snapshot();
+  if(!draft||state.revision!==draft.revision||!canAct('editInstalled'))return;
+  const guests=$('[data-edit-guests]'),room=$('[data-edit-room]'),destination=$('[data-edit-destination]').value;
+  if(!guests.reportValidity()||!Number.isInteger(guests.valueAsNumber))return;
+  if(destination&&!draft.challenge&&!window.confirm(`Confirmez le déplacement du client vers ${tableLabel(parseTables(destination))}.`))return;
+  const form={...draft,name:$('[data-edit-name]').value,type:$('[data-edit-type]').value,room:room.value,
+   guests:guests.valueAsNumber,destination:destination?parseTables(destination):null,confirmation:draft.challenge};
+  draft.challenge=null;
+  void run('editInstalled',async(active,sameContext)=>{
+   const result=await active.editInstalled(form);
+   if(!open||!sameContext()||editing!==draft)return;
+   if(result.roomConflict&&snapshot().revision===draft.revision){
+    draft.challenge=result.token;update();$('[data-action=save-installed]').focus();return;
+   }
+   if(result.roomConflict)throw Error('Le dossier a changé. Rouvrez la fiche.');
+   editing=null;
+   message(result.verified?'Installation modifiée.':'Modification reçue. Synchronisation en attente.');
+  });
  }
 
  function drawPassage(snapshot,room){
@@ -465,9 +609,10 @@ export function mountExpress(main,readPlan){
   }
   appendOtherRooms(options,snapshot,room);
   $('[data-room-field]').hidden=$('[data-guest-type]').value!=='hotel';
+  $('[data-guest-name-field]').hidden=!writesAvailable('editInstalled');
   const confirm=$('[data-action=install-passage]');
   $('[data-passage-readonly]').hidden=writesAvailable('walkIn');
-  for(const key of ['guests','guest-type','guest-room'])$('[data-'+key+']').disabled=busy;
+  for(const key of ['guests','guest-type','guest-room','guest-name'])$('[data-'+key+']').disabled=busy;
   $('[data-occupant]').hidden=!occupant;
   $('[data-action=confirm-occupant]').disabled=!canAct('walkIn');
   confirm.hidden=!writesAvailable('walkIn')||!choices.length||Boolean(occupant);
@@ -478,7 +623,7 @@ export function mountExpress(main,readPlan){
  function passageStamp(state){
   const chosen=state.tables.filter(t=>passageTable&&parseTables(passageTable).includes(t.number));
   return JSON.stringify([state.scope,state.revision,state.now.date,state.service,roomId,passageTable,
-   chosen.map(t=>[t.id,t.roomId,t.capacity]),$('[data-guests]').value,$('[data-guest-type]').value,$('[data-guest-room]').value]);
+   chosen.map(t=>[t.id,t.roomId,t.capacity]),$('[data-guests]').value,$('[data-guest-type]').value,$('[data-guest-room]').value,$('[data-guest-name]').value]);
  }
 
  function submitPassage(challenge){
@@ -488,7 +633,7 @@ export function mountExpress(main,readPlan){
   const generation=passageGeneration;
   const draft={contract:!demo&&live.capabilities().version===2?2:undefined,revision:state.revision,scope:state.scope,
    guests:$('[data-guests]').valueAsNumber,table:tables[0],tables,type:$('[data-guest-type]').value,room:$('[data-guest-room]').value,
-   confirmation:challenge?.token};
+   name:writesAvailable('editInstalled')?$('[data-guest-name]').value:'',confirmation:challenge?.token};
   occupant=null;
   void run('walkIn',async(adapter,sameContext)=>{
    const result=await adapter.walkIn(draft);if(!sameContext()||!open||!passage)return;
@@ -499,7 +644,7 @@ export function mountExpress(main,readPlan){
     update();$('#rmExpressOccupantTitle').focus();
     return;
    }
-   passage=false;passageTable=null;$('[data-guest-room]').value='';
+   passage=false;passageTable=null;$('[data-guest-room]').value='';$('[data-guest-name]').value='';
    const status=result?.verified===false?' Synchronisation en attente.':'';
    message(`${demo?'Simulation · ':''}passage installé en ${tableLabel(tables)}.${status}`);
   });
@@ -522,7 +667,7 @@ export function mountExpress(main,readPlan){
    const requestedScope=scope;
    simulationToggle.disabled=true;
    try{
-    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-devonly1');
+    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops04');
     if(requestedScope!==currentScope()||!open)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}
@@ -547,8 +692,20 @@ export function mountExpress(main,readPlan){
  search.addEventListener('input',()=>{if(!search.value.trim())otherDates=false;update();});
  $('[data-guests]').addEventListener('input',()=>{passageTable=null;invalidateOccupant();update();});
  $('[data-guest-type]').addEventListener('change',()=>{invalidateOccupant();update();});
+ $('[data-guest-name]').addEventListener('input',()=>{invalidateOccupant();update();});
+ $('[data-installed-editor]').addEventListener('input',()=>{if(editing){editing.challenge=null;drawInstalledEditor(snapshot());}});
  $('[data-guest-room]').addEventListener('input',()=>{invalidateOccupant();update();});
  window.addEventListener('offline',invalidateOccupant);
+ function selectRecord(id,table){
+  editing=null;selectedId=id??null;inspectedTable=selectedId?null:table;
+  selectedTable=selectedPlan=null;invalidateOccupant();passage=false;
+  $('[data-other-tables]').open=false;message('');update();
+  $('[data-booking] h2')?.focus();
+ }
+ root.addEventListener('restomanager:express-table',event=>{
+  const row=snapshot().reservations.find(item=>item.status==='seated'&&item.tables.includes(Number(event.detail)));
+  if(row)selectRecord(row.id,null);
+ });
  root.addEventListener('click',event=>{
   const target=event.target.closest('button[data-action]');if(!target||target.disabled)return;
   const {action,value}=target.dataset;
@@ -565,11 +722,48 @@ export function mountExpress(main,readPlan){
    if(action==='all-rooms')$('[data-action=room]').focus();
    return;
   }
+  if(action==='toggle-arrivals'){
+   if(collapsedArrivals.has(value))collapsedArrivals.delete(value);else collapsedArrivals.add(value);
+   update();return;
+  }
   if(action==='other-dates')otherDates=!otherDates;
-  if(action==='select'){
-   selectedId=value;selectedTable=selectedPlan=null;invalidateOccupant();passage=false;$('[data-other-tables]').open=false;message('');
-   update();
-   if(window.matchMedia('(max-width: 719px)').matches)$('[data-booking] h2')?.focus();
+  if(action==='select'||action==='inspect-table'){
+   const table=action==='inspect-table'?Number(value):null;
+   const id=table===null?value:snapshot().reservations.find(row=>row.status==='seated'&&row.tables.includes(table))?.id;
+   selectRecord(id,table);
+   return;
+  }
+  if(action==='edit-installed'||action==='move-installed'){startInstalledEditor(snapshot(),action==='move-installed');return;}
+  if(action==='save-installed'){submitInstalledEditor();return;}
+  if(action==='cancel-installed'){editing=null;update();$('[data-action=edit-installed]')?.focus();return;}
+  if(action==='quick-release'||action==='undo-release'){
+   const state=snapshot(),hook=window.RestoExpressRelease;
+   if(busy||!hook||!canPreview(state))return;
+   const row=state.reservations.find(item=>item.id===selectedId);
+   const undo=action==='undo-release';
+   const details=undo?quickUndo:row?.status==='seated'&&belongsToService(state,row)&&{
+    reservationId:row.id,tables:[...row.tables],version:row.editVersion,revision:state.revision
+   };
+   if(!details||undo&&Date.now()>=details.expiresAt)return;
+   if(!undo&&!window.confirm(`Confirmez que ${tableLabel(details.tables)} est vide. Libérer maintenant ?`))return;
+   const expectedScope=scope;
+   const pending=hook[undo?'undo':'release'](details);
+   editing=null;busy=true;message('');update();
+   void (async()=>{
+    try{
+     const result=await pending;
+     if(!open||scope!==expectedScope||scope!==currentScope()||hook!==window.RestoExpressRelease)return;
+     quickUndo=result.ok&&!undo?{...details,expiresAt:Date.now()+8000}:null;
+     if(quickUndo){
+      const receipt=quickUndo;
+      window.setTimeout(()=>{if(quickUndo===receipt){quickUndo=null;update();}},8000);
+     }
+     message(result.ok?(undo?'Libération annulée.':`${tableLabel(details.tables)} libérée.`):result.message);
+    }catch(error){if(open&&scope===expectedScope)message(error.message);}
+    finally{
+     if(scope===expectedScope){busy=false;update();}
+    }
+   })();
    return;
   }
   if(action==='handoff'&&canAct()){
@@ -592,7 +786,7 @@ export function mountExpress(main,readPlan){
    });return;
   }
   if(action==='passage'&&canPreviewPassage(snapshot())&&!busy){
-   passage=true;passageTable=null;invalidateOccupant();message('');update();$('[data-passage] h2').focus();return;
+   passage=true;editing=null;passageTable=null;invalidateOccupant();message('');update();$('[data-passage] h2').focus();return;
   }
   if(action==='cancel-passage'){passage=false;invalidateOccupant();message('');$('[data-action=passage]').focus();}
   if(action==='walk-table'&&canPreviewPassage(snapshot())&&!busy){passageTable=value;invalidateOccupant();}

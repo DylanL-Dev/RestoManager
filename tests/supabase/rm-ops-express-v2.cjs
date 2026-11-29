@@ -40,6 +40,7 @@ module.exports=async function verify(context,waitFor){
    await page.locator(mobile?'#mobileAccountMenu':'.sidebar').getByRole('button',{name:'Mode Coup de feu',exact:true}).press('Enter');
    await express(page).waitFor();
   }
+  await waitFor(()=>[a,b,c].every(device=>device.realtimeSubscriptions.length>0),'Realtime abonnements Restaurant B3');
   const walk=async({page},numbers)=>{
    await express(page).getByRole('button',{name:'Passage',exact:true}).click();
    const form=express(page).getByRole('region',{name:'Passage express'});
@@ -51,9 +52,13 @@ module.exports=async function verify(context,waitFor){
    await form.getByRole('button',{name:'Installer 7 couverts en '+label,exact:true}).click();
    return form;
   };
-  const showsRoom=(page,count)=>page.waitForFunction(count=>
-   window.RestoSharedReservations.filter(row=>row.hotelRoom.toLowerCase()==='237a'&&row.status==='seated'&&row.tables.length===2).length===count,count);
-  await walk(a,[5,6]);await showsRoom(b.page,1);
+  // A missed bootstrap notification can be recovered by the app's 30-second snapshot
+  // threshold and 15-second polling interval. Later assertions still require actual frames.
+  const showsRoom=(page,count,timeout=30000)=>page.waitForFunction(count=>
+   window.RestoSharedReservations.filter(row=>row.hotelRoom.toLowerCase()==='237a'&&row.status==='seated'&&row.tables.length===2).length===count,count,{timeout});
+  await walk(a,[5,6]);
+  await express(a.page).getByText(/passage installé en T5 \+ T6/).waitFor();
+  await showsRoom(b.page,1,55000);
   const panel=(await walk(b,[7,8])).getByRole('group',{name:'Une réservation existe déjà pour cette chambre.'});
   await panel.waitFor();
   await showsRoom(a.page,1);
@@ -71,7 +76,38 @@ module.exports=async function verify(context,waitFor){
   await view.getByRole('button',{name:'Installer 102 en T2 + T4'}).click();
   await b.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.status==='seated'&&row.tables.length===2),booking(2));
   await waitFor(()=>b.realtimeEvents.some(event=>event.id===booking(2)&&event.type==='UPDATE'),'Realtime group seat');
-  for(const device of [a,b,c])assert.deepEqual(device.errors,[]);
+  const reception=await open(accounts[2],false,768);
+  await waitFor(()=>reception.realtimeSubscriptions.length>0,'Realtime abonnement Réception');
+  const ops04=name=>sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-ops-04','installed-v1.'+name+'.sql'),'utf8'));
+  await ops04('PROPOSAL');
+  await waitFor(async()=>{
+   const {data,error}=await accounts[0].client.rpc('service_sync_state_v1');
+   return !error&&data?.capabilities?.express_installed===1;
+  },'RM-OPS-04 capabilities');
+  await a.page.evaluate(()=>window.RestoRefreshSharedService());
+  await b.page.evaluate(()=>window.RestoRefreshSharedService());
+  const draft=view.locator('[data-installed-editor]');
+  await view.getByRole('searchbox').fill('table 4');
+  const installed=view.locator('[data-arrivals]').getByRole('button',{name:/Ch. 102.*Installé/});
+  await installed.click();
+  await view.getByRole('button',{name:'Modifier',exact:true}).click();
+  await draft.getByLabel('Nom (facultatif)').fill('Élodie Fictive');
+  await draft.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await b.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.client==='Élodie Fictive'),booking(2));
+  await reception.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.client==='Élodie Fictive'),booking(2));
+  const installedList=express(b.page).locator('[data-arrival-category=seated]');
+  await installedList.getByRole('button',{name:/Installés/}).click();
+  await installedList.getByRole('button',{name:/Élodie Fictive.*Installé/}).waitFor();
+  await waitFor(()=>reception.realtimeEvents.some(event=>event.id===booking(2)&&event.type==='UPDATE'),'Realtime Réception');
+  await waitFor(()=>b.realtimeEvents.filter(event=>event.id===booking(2)&&event.type==='UPDATE').length>=2,'Realtime installed edit');
+  await view.getByRole('searchbox').fill('elodie');
+  await view.locator('[data-arrivals]').getByRole('button',{name:/Élodie Fictive.*Installé/}).click();
+  assert.ok(await view.getByRole('button',{name:'Libérer la table'}).isEnabled());
+  assert.equal(await c.page.evaluate(()=>window.RestoSharedReservations.some(row=>row.client==='Élodie Fictive')),false);
+  assert.ok(!c.realtimeEvents.some(event=>event.id===booking(2)));
+  await ops04('ROLLBACK');
+  passed('RM-OPS-04 Auth/PostgREST/Realtime : fiche fusionnée, édition, recherche et synchronisation entre établissements isolés');
+  for(const device of [a,b,c,reception])assert.deepEqual(device.errors,[]);
   passed('B3 Auth/PostgREST/Realtime : deuxième occupant, fusion passage et réservation, isolation de trois comptes');
  }});
  await apply('express-service-v2.ROLLBACK.sql');

@@ -196,3 +196,35 @@ test('Express shortcuts live in the account and sidebar across screens',()=>{
  for(const id of ['mobileAccountSync','mobileAccountRefresh','mobileAccountLogout'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(js,/launch\.hidden=!canOpen\(\)\|\|!styled;/,'role-gated entry remains hidden until ready');
 });
+
+test('RM-OPS-04 distingue les fiches de table, les homonymes et les dossiers hors service',async()=>{
+ const [{findServiceRecords}]=await modules;
+ const first={id:'a',client:'Élodie Martin',hotelRoom:'8',tables:[2,3],status:'seated',date:'2030-01-01',time:'12:10'};
+ const second={...first,id:'b',tables:[8,9],status:'arrived'};
+ const previous={...first,id:'c',date:'2029-12-31'};
+ const cancelled={...first,id:'d',status:'cancelled'};
+ const state={now:{date:first.date,time:'12:15'},service:{start:'12:00',end:'14:00'},
+  reservations:[first,second,previous,cancelled],rooms:[{id:'R'}],
+  tables:[{number:8,roomId:'R'},{number:12,roomId:'R'}]};
+ const results=(q,all=false)=>findServiceRecords(state,q,all).map(({row,table})=>row?.id??'T'+table.number);
+ assert.deepEqual(results('eloDIE martin'),['a','b']);
+ assert.deepEqual(results('8'),['a','b','T8']);
+ assert.deepEqual(results('Table 8'),['b','T8']);
+ assert.deepEqual(results('t9'),['b']);
+ assert.deepEqual(results('T12'),['T12']);
+ assert.deepEqual(results('Élodie',true),['c','a','b']);
+});
+
+test('arrivées du service : retard durable, fenêtre inclusive et tri par catégorie',async()=>{
+ const [{serviceArrivals}]=await modules;
+ const now={date:'2032-11-08',time:'19:45'};
+ const row=(id,time,status='reserved',date=now.date)=>({id,time,status,date});
+ const state={now,service:{start:'19:00',end:'22:00'},reservations:[
+  row('later','20:01'),row('edge','20:00'),row('old','19:01'),row('arrived','19:05','arrived'),
+  row('late','19:44','late'),row('seated','19:30','seated'),row('now','19:45','confirmed'),
+  row('cancelled','19:40','cancelled'),row('tomorrow','19:50','reserved','2032-11-09'),row('other shift','12:15')]};
+ const ids=groups=>Object.fromEntries(Object.entries(groups).map(([key,entries])=>[key,entries.map(({row})=>row.id)]));
+ assert.deepEqual(ids(serviceArrivals(state)),{arrived:['arrived'],late:['old','late'],imminent:['now','edge'],upcoming:['later'],seated:['seated']});
+ state.now={...now,time:'19:46'};
+ assert.deepEqual(ids(serviceArrivals(state)),{arrived:['arrived'],late:['old','late','now'],imminent:['edge','later'],upcoming:[],seated:['seated']});
+});

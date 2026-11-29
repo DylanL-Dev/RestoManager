@@ -56,9 +56,35 @@ html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
 .rmExpress .rmExpressArrival{
  display:grid;width:100%;justify-content:stretch;gap:2px;min-height:54px;overflow-wrap:anywhere;
 }
+.rmExpressArrivalCategory,.rmExpressArrivalCategoryList{display:grid;gap:5px;min-width:0}
+.rmExpressArrivalCategory h3>button{width:100%;justify-content:flex-start}
+.rmExpressArrivalCount{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.rmExpressArrivalCategory button[aria-expanded="true"]>svg{rotate:180deg}
+.rmExpressArrivalStatus{grid-column:2/-1;color:var(--express-muted);font-weight:650}
+[data-arrival-category="late"] .rmExpressArrivalStatus{color:var(--express-red)}
+[data-arrival-category="arrived"] .rmExpressArrivalStatus{color:var(--express-soft-text)}
+@media(max-width:760px){
+ html body #rmExpress[data-cf27]:not(.rmExpressSelection){grid-template-areas:"head" "search" "access" "arrivals" "pulse" "rooms" "cols"}
+ html body #rmExpress[data-cf27]:not(.rmExpressSelection)>.rmExpressColumns{display:contents}
+ #rmExpress[data-cf27]:not(.rmExpressSelection) [data-arrival-stack]{grid-area:arrivals}
+ #rmExpress[data-cf27]:not(.rmExpressSelection) [data-workspace]{grid-area:cols}
+}
 .rmExpressArrival span,.rmExpressTile small{font-size:.8rem;color:var(--express-muted)}
 .rmExpressAllergy{color:var(--express-red);font-size:.875rem;font-weight:700}
 .rmExpressNote{font-size:.875rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.rmExpress [data-arrivals] .rmExpressTile{width:100%;text-align:left;margin-top:5px}
+.rmExpressFicheActions,.rmExpressTableRecords{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.rmExpressFicheActions button,.rmExpress [data-installed-editor] button{min-height:44px}
+.rmExpressFicheActions button{display:inline-flex;align-items:center}
+html body #rmExpress[data-cf27] [data-reservation]:has([data-installed]){animation:none}
+html body #rmExpress[data-cf27] .rmExpressArrival[data-search-result]{
+ display:flex;flex-direction:column;align-items:flex-start;gap:4px
+}
+html body #rmExpress[data-cf27] .rmExpressArrival[data-search-result]>:is(strong,span){display:block}
+html body #rmExpress[data-cf27] .rmExpressArrival[data-search-result] :is(.cf-time,.cf-cov,.cf-sep){display:inline}
+html body #rmExpress[data-cf27] .rmExpressArrival[data-search-result] .cf-time{background:none;font:inherit}
+.rmExpress [data-booking] button svg{width:16px;height:16px;margin-inline-end:6px}
+.rmExpress [data-installed-editor]{display:grid;gap:8px;margin-block-start:12px}
 .rmExpress [data-booking]{display:grid;justify-items:start;gap:5px;overflow-wrap:anywhere}
 .rmExpressOptions,.rmExpressTiles,.rmExpressFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .rmExpressOptions:empty{display:none}
