@@ -73,6 +73,11 @@ html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
 .rmExpressAllergy{color:var(--express-red);font-size:.875rem;font-weight:700}
 .rmExpressNote{font-size:.875rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .rmExpress [data-arrivals] .rmExpressTile{width:100%;text-align:left;margin-top:5px}
+.rmExpressSheetControls{
+ position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;
+ min-height:44px;background:var(--cf-surface,var(--express-surface));
+}
+.rmExpress .rmExpressSheetClose{width:44px;min-width:44px;height:44px;padding:0;flex:none}
 .rmExpressFicheActions,.rmExpressTableRecords{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .rmExpressFicheActions button,.rmExpress [data-installed-editor] button{min-height:44px}
 .rmExpressFicheActions button{display:inline-flex;align-items:center}

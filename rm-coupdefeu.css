@@ -337,7 +337,7 @@ html body #rmExpress[data-cf27] [data-booking] > p .cf-cov { display: inline-fle
 html body #rmExpress[data-cf27] [data-booking] > p .cf-cov::before { content: ""; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--cf-i-users) center / contain no-repeat; mask: var(--cf-i-users) center / contain no-repeat; opacity: .7; }
 html body #rmExpress[data-cf27] [data-booking] > button {
   grid-column: 2; grid-row: 1 / span 2; align-self: start; display: inline-flex; align-items: center; gap: 8px;
-  min-height: 40px; padding: 0 14px; border-radius: 12px; cursor: pointer; background: var(--cf-surface); color: var(--cf-ink-2);
+  min-height: 44px; padding: 0 14px; border-radius: 12px; cursor: pointer; background: var(--cf-surface); color: var(--cf-ink-2);
   border: 1px solid var(--cf-line-2); font: 700 13px/1 Inter, system-ui, sans-serif; box-shadow: none;
 }
 html body #rmExpress[data-cf27] [data-booking] > button::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--cf-i-usercheck) center / contain no-repeat; mask: var(--cf-i-usercheck) center / contain no-repeat; }
@@ -423,7 +423,7 @@ html body #rmExpress[data-cf27] [data-passage] { padding: 18px; }
 html body #rmExpress[data-cf27] [data-passage] .rmExpressHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 html body #rmExpress[data-cf27] [data-passage] h2 { display: inline-flex; align-items: center; gap: 10px; margin: 0; font: 800 24px/1.1 Inter, system-ui, sans-serif; letter-spacing: -.02em; color: var(--cf-ink); }
 html body #rmExpress[data-cf27] [data-passage] h2::before { content: ""; width: 36px; height: 36px; border-radius: 11px; background: var(--cf-accent-soft) var(--cf-bg-userplus) center / 18px no-repeat; }
-html body #rmExpress[data-cf27] [data-passage] .rmExpressHeading button { min-height: 38px; padding: 0 12px; border-radius: 11px; background: var(--cf-surface); color: var(--cf-ink-2); border: 1px solid var(--cf-line-2); font: 700 13px/1 Inter, system-ui, sans-serif; cursor: pointer; box-shadow: none; }
+html body #rmExpress[data-cf27] [data-passage] .rmExpressHeading button { min-height: 44px; padding: 0 12px; border-radius: 11px; background: var(--cf-surface); color: var(--cf-ink-2); border: 1px solid var(--cf-line-2); font: 700 13px/1 Inter, system-ui, sans-serif; cursor: pointer; box-shadow: none; }
 html body #rmExpress[data-cf27] [data-passage] .rmExpressFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 16px 0 6px; }
 html body #rmExpress[data-cf27] [data-passage] .rmExpressFields label { display: grid; gap: 6px; font: 700 12px/1 Inter, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--cf-muted); }
 html body #rmExpress[data-cf27] [data-passage] .rmExpressFields input,
@@ -689,14 +689,19 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
   html body #rmExpress[data-cf27]:is([data-rm-step="table"], [data-rm-step="install"]) [data-reservation],
   html body #rmExpress[data-cf27] [data-passage]:not([hidden]) {
     position: fixed; z-index: 55; left: 8px; right: 8px; bottom: calc(var(--rm-bottom-offset, 0px) + 8px + env(safe-area-inset-bottom, 0px));
-    max-height: min(72vh, 620px); overflow: auto; overscroll-behavior: contain; padding-top: 26px;
+    max-height: min(72vh, 620px); max-height: min(72dvh, 620px); overflow: auto; scroll-padding-top: 54px; overscroll-behavior: contain; padding-top: 0;
     border-radius: 24px; box-shadow: 0 -10px 50px -12px rgba(0, 0, 0, .45);
   }
   html body #rmExpress[data-cf27][data-cf-min]:is([data-rm-step="table"], [data-rm-step="install"]) [data-reservation] { max-height: 120px; overflow: hidden; }
   html body #rmExpress[data-cf27]:is([data-rm-step="table"], [data-rm-step="install"]) .cf-handle {
-    display: block; position: absolute; left: 50%; top: 8px; width: 64px; height: 18px; margin-left: -32px; padding: 0; border: 0; background: transparent; cursor: pointer;
+    display: grid; place-items: center; grid-area: handle; width: 64px; min-height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer;
   }
-  html body #rmExpress[data-cf27] .cf-handle::before { content: ""; display: block; width: 44px; height: 5px; margin: 6px auto 0; border-radius: 99px; background: var(--cf-line-2); }
+  html body #rmExpress[data-cf27] .cf-handle::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 99px; background: var(--cf-line-2); }
+  html body #rmExpress[data-cf27] [data-sheet-controls] {
+    display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: ". handle close";
+  }
+  html body #rmExpress[data-cf27] [data-sheet-controls] .rmExpressSheetClose { grid-area: close; justify-self: end; }
+  html body #rmExpress[data-cf27] [data-booking] > [data-action="handoff"] { grid-column: 1 / -1; grid-row: auto; }
   html body #rmExpress[data-cf27] [data-booking] h2 { font-size: 22px; }
   html body #rmExpress[data-cf27] [data-booking] > p { grid-column: 1 / -1; }
   html body #rmExpress[data-cf27] .rmExpressAccess { flex-wrap: nowrap; }
