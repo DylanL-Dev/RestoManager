@@ -84,3 +84,51 @@
 - il exécute 6 parcours navigateur, dont un contrôle PWA réel : un seul cache `-main` de 102 ressources, simulation absente, coquille servie hors ligne, aucune requête externe, y compris celles du service worker.
 
 **Contrôles propriétaire.** `supabase/release/rm-release-04/CONTROLES-PROPRIETAIRE.md` donne l'ordre d'exécution et le résultat attendu des trois contrôles : RM-012 (copie exacte de #298), postflight DEV et préflight PROD.
+
+## 8. Écart `confirm_reservation` : origine et correction (30/11/2026, soir)
+
+**Données.** Définitions réelles DEV et PROD lues en lecture seule par ChatGPT avec l'autorisation du propriétaire. Elles sont conservées comme références de test dans `tests/postgres/fixtures/hosted-20261130/`. Les empreintes `md5(prosrc)` et `md5(pg_get_functiondef)` sont recalculées et identiques : DEV `17452a7f` / `b578d10e`, PROD `6d2361e6` / `43931c27`.
+
+**Origine (vérifiée).** La migration RM-015 `20261118190351_rm015_secure_public_booking.sql` (DEV et PROD, 18/11) rend `table_holds.held_by` nullable pour les verrous web publics. Elle réécrit aussi, dans toutes les fonctions, `held_by<>` en `held_by IS DISTINCT FROM`. C'est la seule différence entre le relevé PROD du 17/11 et la PROD réelle. Les anciennes empreintes du lot étaient les textes réels avec `<>` :
+
+| Ancienne | Réelle | État |
+|---|---|---|
+| `9ff8d7a9` | `6d2361e6` | PROD |
+| `6fb2fa95` | `ee21d444` | DEV avant #292 |
+| `2663cde9` | `17452a7f` | DEV après #292 |
+
+Aucune autre migration après le 17/11 ne modifie cette fonction : la réécriture `auth.uid()` de `20261119085721` ne vise que les fonctions `rm015_*`.
+
+**Chaîne prouvée octet pour octet :**
+1. PROD réelle + mise en forme de la garde = `ee21d444`.
+2. Puis #292 = `17452a7f`, soit la DEV réelle.
+3. L'inverse redonne `6d2361e6`.
+
+**Compatibilité RM-015.**
+- Le lot ne contient aucune comparaison `held_by<>`. Ses contrôles de verrou bloquent tout verrou actif, y compris un verrou web dont `held_by` est `NULL`.
+- `rm012_sync_api` (capacité `public_booking`) et `ranked_booking_sets` ne sont pas remplacées. `service_sync_state_v1` ajoute ses capacités par `jsonb_set`.
+
+**Adaptation.**
+- Empreintes réelles dans le générateur, puis préflight, migration et restauration régénérés. `DISABLE` est inchangé.
+- Postflight épinglé sur `17452a7f`.
+- La base PROD reconstituée rejoue les deux blocs `held_by` extraits à l'identique de la migration RM-015.
+- Le test exige l'égalité exacte des définitions à chaque étape :
+  - base = PROD réelle ;
+  - après migration et après désactivation = DEV réelle ;
+  - après restauration = PROD réelle.
+
+**Comportement mesuré** (8 cas, transactions annulées) :
+
+| Cas | PROD actuelle | Après lot |
+|---|---|---|
+| Chambre occupée, même établissement | Conflit | Conflit |
+| Chambre libre | Acceptée | Acceptée |
+| Chambre occupée dans un autre établissement | Acceptée (RLS forcée) | Acceptée (filtre explicite #292) |
+| 2e occupant confirmé (`fb_admin`) | Accepté | Accepté |
+| 2e occupant demandé par la réception | Conflit | Conflit |
+| Marqueur 2e occupant sans confirmation (`fb_admin`) | **Acceptée — défaut** | Conflit |
+| Notes `NULL` (`fb_admin`) | **Acceptée — défaut** | Conflit |
+| Verrou web RM-015 (`held_by` NULL) | Conflit de table | Conflit de table |
+
+En PROD actuelle, la logique `NULL` de la garde laisse un `fb_admin` réserver une chambre déjà occupée sur le même créneau. #292 corrige ce défaut ; la désactivation le conserve, la restauration complète le réintroduit volontairement (retour exact).
+

@@ -45,6 +45,14 @@ async function start({applyMigration=true,withPolicy=false,prodLike=false}={}){
    // Walk-in functions are absent from that catalogue: PROD received them via RM-005 phases A/B/C on 14/11
    // (archive #121). Exact replay of the archived scripts, see the fixture header.
    await apply('tests/postgres/fixtures/prod-20261117/rm005-phase-abc-walkins-20261114.sql');
+   // RM-015 (PROD 18/11, migration 20261118190351) after that catalogue: nullable held_by for public web holds
+   // and the global held_by<> → IS DISTINCT FROM rewrite. Extracted verbatim from the migration file; this is
+   // the only change to confirm_reservation between 17/11 and the real definitions read on 30/11.
+   const rm015=fs.readFileSync(path.join(root,'supabase/migrations/20261118190351_rm015_secure_public_booking.sql'),'utf8');
+   const nullable=rm015.match(/^alter table public\.table_holds alter column held_by drop not null;$/m);
+   const nullSafe=rm015.match(/^do \$\$declare f record;body text;begin\n for f in [^\n]*held_by\[\[:space:\]\]\*<>[^\n]*\n[^\n]*\n end loop;\nend \$\$;$/m);
+   assert.ok(nullable&&nullSafe,'RM-015 : blocs held_by introuvables dans 20261118190351');
+   await ok(nullable[0]+'\n'+nullSafe[0]);
   }
   await ok('set check_function_bodies=on;');
   const body=fs.readFileSync(path.join(root,'supabase/migrations',migration),'utf8');

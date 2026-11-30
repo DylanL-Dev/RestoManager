@@ -15,6 +15,47 @@ const verdict=(table,step,item)=>table.find(row=>row[0]===step&&(item===undefine
 const placementSignature='public.apply_smart_placement_v3(uuid,jsonb)';
 const group4='public.install_walkin_group_v4(uuid[],integer,text,text,boolean)';
 const confirmSignature='private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)';
+// Real hosted definitions read-only on 30/11 (pg_get_functiondef), header comments removed.
+const hosted=env=>fs.readFileSync(path.resolve(__dirname,`fixtures/hosted-20261130/confirm_reservation.${env}.sql`),'utf8').replace(/^(?:--[^\n]*\n)+/,'').trim();
+const realProd=hosted('prod'),realDev=hosted('dev');
+const pad=(prefix,n)=>prefix+String(n).padStart(12,'0');
+const [restaurant,user,table]=[n=>pad('10000000-0000-4000-8000-',n),n=>pad('20000000-0000-4000-8000-',n),n=>pad('40000000-0000-4000-8000-',n)];
+// confirm_reservation behaviour (hotel room, tenant isolation, second occupant, NULL notes, RM-015 web hold).
+// Every attempt runs in a rolled-back transaction: no data left behind.
+// PROD (6d2361e6): SQL NULL logic lets an fb_admin double-book a room (notes NULL, or marker without the
+// second-occupant confirmation). Another restaurant's room never blocks: forced RLS already hides its rows from
+// resto_service_writer; #292 adds the explicit restaurant_id filter (defence in depth) and the NULL-safe guard.
+const PROD_BEHAVIOUR={hotel:'ROOM_CONFLICT',free:'OK',otherTenant:'OK',second:'OK',secondUnconfirmed:'OK',secondReception:'ROOM_CONFLICT',nullNotes:'OK',webHold:'TABLE_CONFLICT'};
+const LOT_BEHAVIOUR={...PROD_BEHAVIOUR,secondUnconfirmed:'ROOM_CONFLICT',nullNotes:'ROOM_CONFLICT'};
+async function behaviour(db){
+ const slot=`((current_timestamp at time zone 'Europe/Paris')::date+3+time '20:00') at time zone 'Europe/Paris'`,until=`${slot}+interval '90 minutes'`;
+ const attempt=async({by,on,room,notes=null,confirmed=false,webHold=false})=>{
+  const result=await db.sql(`begin;
+   insert into public.reservations(guest_name,hotel_room,party_size,starts_at,ends_at,notes,restaurant_id) values
+    ('Occupant fictif A','801',2,${slot},${until},'[RESTOMANAGER:HOTEL]',${lit(restaurant(1))}),
+    ('Occupant fictif B','802',2,${slot},${until},'[RESTOMANAGER:HOTEL]',${lit(restaurant(2))});
+   insert into public.table_holds(table_id,held_by,starts_at,ends_at,expires_at,restaurant_id)
+    select ${lit(table(on))},${lit(user(by))},${slot},${until},clock_timestamp()+interval '3 minutes',restaurant_id from public.restaurant_tables where id=${lit(table(on))};
+   ${webHold?`insert into public.table_holds(table_id,held_by,starts_at,ends_at,expires_at,restaurant_id)
+    select ${lit(table(on))},null,${slot},${until},clock_timestamp()+interval '3 minutes',restaurant_id from public.restaurant_tables where id=${lit(table(on))};`:''}
+   select set_config('request.jwt.claim.sub',${lit(user(by))},true);
+   ${confirmed?"select set_config('restomanager.second_occupant_confirmed','yes',true);":''}
+   select private.confirm_reservation('Client fictif',${lit(room)},2,${slot},${until},array[${lit(table(on))}]::uuid[],${lit(notes)}) is not null;
+   rollback;`);
+  return result.code===0?'OK':(result.stderr.match(/ROOM_CONFLICT|TABLE_CONFLICT|HOLD_EXPIRED|ROOM_REQUIRED|INVALID_INPUT|FORBIDDEN/)||[result.stderr.slice(0,300)])[0];
+ };
+ const marker='[RM:WALKIN_SEPARATE_OCCUPANT_V1]';
+ return {
+  hotel:await attempt({by:3,on:5,room:'801',notes:'[RESTOMANAGER:HOTEL]'}),
+  free:await attempt({by:3,on:5,room:'803',notes:'[RESTOMANAGER:HOTEL]'}),
+  otherTenant:await attempt({by:3,on:5,room:'802',notes:'[RESTOMANAGER:HOTEL]'}),
+  second:await attempt({by:1,on:6,room:'801',notes:marker,confirmed:true}),
+  secondUnconfirmed:await attempt({by:1,on:6,room:'801',notes:marker}),
+  secondReception:await attempt({by:3,on:6,room:'801',notes:marker,confirmed:true}),
+  nullNotes:await attempt({by:1,on:6,room:'801'}),
+  webHold:await attempt({by:3,on:5,room:null,webHold:true})
+ };
+}
 
 (async()=>{
  const db=await start({prodLike:true});
@@ -40,6 +81,9 @@ const confirmSignature='private.confirm_reservation(text,text,integer,timestamp 
 
   // 1. Préflight en lecture seule sur l'état PROD reconstitué : GO, toutes les définitions connues en version PROD.
   for(const [signature,entry] of Object.entries(known))assert.equal(await hash(signature),entry.prod,'base PROD reconstituée : '+signature);
+  assert.equal(await definition(confirmSignature),realProd,'base reconstituée = définition PROD réelle du 30/11 (RM-015 inclus)');
+  assert.deepEqual(await behaviour(db),PROD_BEHAVIOUR,'comportement PROD actuel de confirm_reservation');
+  console.log('PASS base PROD = définition réelle 6d2361e6 ; comportement actuel relevé (dont défaut NULL de la garde chambre), verrou web RM-015 bloquant');
   const rm012=rows(await db.ok(read('RM-012-VERIF.sql')));
   assert.ok(rm012.length>0,'RM-012-VERIF exécutable en lecture seule');
   const before=await preflight();
@@ -82,6 +126,8 @@ const confirmSignature='private.confirm_reservation(text,text,integer,timestamp 
   const changed=(await preexisting()).filter(line=>!pristine.includes(line)).map(line=>line.split('|')[0]).sort();
   assert.deepEqual(changed,[confirmSignature,group4,placementSignature,'public.service_sync_state_v1()'].sort(),'objets préexistants modifiés');
   assert.equal(await hash(group4),known[group4].prod,'passages RM-005 PROD non remplacés');
+  assert.equal(await definition(confirmSignature),realDev,'migration sur PROD réelle = définition DEV réelle, octet pour octet');
+  assert.deepEqual(await behaviour(db),LOT_BEHAVIOUR,'#292 : cloisonnement par établissement et garde NULL-safe, RM-015 conservé');
   assert.equal(verdict(await preflight(),'Z synthèse')[2],'GO');
   console.log('PASS migration consolidée ×2 (non-superutilisateur) : 27 empreintes conformes, 4 objets préexistants modifiés seulement, passages PROD conservés');
 
@@ -112,6 +158,8 @@ const confirmSignature='private.confirm_reservation(text,text,integer,timestamp 
   assert.equal(await hash(placementSignature),known[placementSignature].prod);
   assert.equal(await hash('public.service_sync_state_v1()'),known['public.service_sync_state_v1()'].prod);
   assert.equal(await hash(confirmSignature),known[confirmSignature].lot[0],'#292 conservé par la désactivation');
+  assert.equal(await definition(confirmSignature),realDev);
+  assert.deepEqual(await behaviour(db),LOT_BEHAVIOUR,'désactivation : comportement #292 conservé');
   console.log('PASS désactivation ×2 : capacités retirées, RPC fermées, placement v3 et synchronisation PROD rétablis, #292 conservé, données et structures conservées');
 
   // 7. Réinstallation après désactivation, puis RESTAURATION COMPLÈTE ×2 : catalogue préexistant identique à l'état PROD d'origine.
@@ -123,6 +171,8 @@ const confirmSignature='private.confirm_reservation(text,text,integer,timestamp 
   assert.deepEqual(await preexisting(),pristine,'restauration complète : toutes les fonctions préexistantes identiques à PROD (corps, droits, propriétaire, commentaire)');
   assert.deepEqual([await counts(),await structure()],[keptBeforeRestore,columns]);
   assert.equal(verdict(await preflight(),'Z synthèse')[2],'GO');
+  assert.equal(await definition(confirmSignature),realProd,'restauration = définition PROD réelle 6d2361e6, octet pour octet');
+  assert.deepEqual(await behaviour(db),PROD_BEHAVIOUR,'restauration : comportement PROD d\'origine');
   console.log('PASS restauration complète ×2 : 100 % des fonctions préexistantes revenues à la définition PROD, objets du lot fermés, données conservées');
 
   // 8. Restauration refusée si une définition a dérivé ; réinstallation après restauration complète.

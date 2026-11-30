@@ -4,7 +4,7 @@
 --  1. RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées — source sha256 b31961f73066cd3f316fdf2899dd8186b83142a9c7dfa91b26c661e29c6f126a
 --  2. B3 → B2 (express-service-v2.ROLLBACK.sql sans purge des confirmations) — source sha256 5d4af2d63c2bafb419e54764a9ffb6b60b7607d6809e7cdbb7a90b20e28f2f29
 --  3. B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback) — source sha256 1633482ee7223ca3d17f913b8b1fd5bca03143468b096bbaf3362d7be65df287
---  4. Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD — source sha256 97f096d35f24d77750645d0c4f947af3baa1400d6fe8329137020e2ccc4113fd
+--  4. Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD — source sha256 acacf64dafeb5dd8a1f17da00e517da200e874e79a9ed726de0a8eb3cc5946e2
 -- PROD uniquement. Désactivation, puis retour exact de chaque objet préexistant modifié par la migration :
 -- apply_smart_placement_v3, service_sync_state_v1, private.confirm_reservation, droit interne sur install_walkin_group_v4.
 -- ATTENTION : réintroduit les défauts PROD corrigés par #292 (garde NULL, contrôle de chambre non limité à l'établissement).
@@ -92,7 +92,7 @@ declare
  drift text;
 begin
  select prosrc into strict old_body from pg_proc where oid=target;
- if md5(old_body) not in ('9ff8d7a9a28e10423248cb0401bd0a46','6fb2fa95bb901755a1699219916b660b','2663cde9c9c3c5f847d3b634fbd665f7') then
+ if md5(old_body) not in ('6d2361e6b3f99dc8ed20abbbbab58273','ee21d4447239814de0076fd0432cb686','17452a7f9a73563afb6a379cbd01227f') then
   raise exception 'RM-RELEASE-04 : confirm_reservation inconnue (%), restauration refusée.',md5(old_body);
  end if;
  new_body:=old_body;
@@ -103,7 +103,7 @@ begin
   new_body:=replace(replace(new_body,fixed,broken),room_new,room_old);
  end if;
  if strpos(new_body,dev_layout)>0 then new_body:=replace(new_body,dev_layout,prod_layout); end if;
- if md5(new_body)<>'9ff8d7a9a28e10423248cb0401bd0a46' then
+ if md5(new_body)<>'6d2361e6b3f99dc8ed20abbbbab58273' then
   raise exception 'RM-RELEASE-04 : restauration de confirm_reservation non conforme (%).',md5(new_body);
  end if;
  if new_body<>old_body then execute replace(pg_get_functiondef(target),old_body,new_body); end if;
@@ -115,7 +115,7 @@ begin
   from (values
  ('public.apply_smart_placement_v3(uuid,jsonb)','4d7538c16784ba283ab62ead4c8a4054'),
  ('public.service_sync_state_v1()','4fff7cd8e1d7c14df367529fae939851'),
- ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)','9ff8d7a9a28e10423248cb0401bd0a46'),
+ ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)','6d2361e6b3f99dc8ed20abbbbab58273'),
  ('private.install_walkin_v3(uuid,integer,text,text)','ba4169f612685c3084d7077771b0d39b'),
  ('public.install_walkin_group_v3(uuid[],integer,text,text)','039236fb2714af1f3def330220c742f9'),
  ('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','517bce2f40418ad8e15cf9bdd5ae5b2c'),

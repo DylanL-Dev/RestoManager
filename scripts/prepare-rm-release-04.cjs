@@ -112,10 +112,14 @@ const sourceName=step=>step.file||step.label;
 // Every pre-existing object the migration modifies or calls, with each definition it may legitimately
 // have (md5 of prosrc): PROD before the lot, DEV, and the intermediate/final states of this lot (re-run).
 // PROD walk-ins come from RM-005 phases A/B/C (14/11, archive #121). Anything else stops BEFORE any change.
+// confirm_reservation: REAL hosted definitions read-only on 30/11 (tests/postgres/fixtures/hosted-20261130):
+//  prod 6d2361e6 = catalogue of 17/11 + RM-015 20261118190351 (held_by<> → IS DISTINCT FROM, web holds);
+//  dev  ee21d444 = DEV before #292 = PROD with the single-line guard layout;
+//  lot  17452a7f = DEV after #292 (20261128122725) = result of this lot on PROD, byte for byte.
 const known={
  'public.apply_smart_placement_v3(uuid,jsonb)':{prod:'4d7538c16784ba283ab62ead4c8a4054',lot:['18ecbde3e3b5868fdc143b853188cf96']},
  'public.service_sync_state_v1()':{prod:'4fff7cd8e1d7c14df367529fae939851',lot:['21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843']},
- 'private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)':{prod:'9ff8d7a9a28e10423248cb0401bd0a46',dev:['6fb2fa95bb901755a1699219916b660b'],lot:['2663cde9c9c3c5f847d3b634fbd665f7']},
+ 'private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)':{prod:'6d2361e6b3f99dc8ed20abbbbab58273',dev:['ee21d4447239814de0076fd0432cb686'],lot:['17452a7f9a73563afb6a379cbd01227f']},
  'private.install_walkin_v3(uuid,integer,text,text)':{prod:'ba4169f612685c3084d7077771b0d39b'},
  'public.install_walkin_group_v3(uuid[],integer,text,text)':{prod:'039236fb2714af1f3def330220c742f9'},
  'public.install_walkin_group_v4(uuid[],integer,text,text,boolean)':{prod:'517bce2f40418ad8e15cf9bdd5ae5b2c',dev:['4f541533943175c79158f3293d846590']},

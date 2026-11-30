@@ -3,6 +3,8 @@
 -- Empreintes de référence : chaîne DEV (B2, #292, B3, RM-OPS-04) rejouée sur base jetable ; passages RM-005 :
 -- version DEV ou version PROD des phases A/B/C (identiques hors espaces pour install_walkin_group_v4),
 -- identique à la migration consolidée appliquée sur la base « catalogue PROD 17/11 » (tests/postgres/rm-release-04.cjs).
+-- confirm_reservation : 17452a7f = définition DEV réelle lue le 30/11 (tests/postgres/fixtures/hosted-20261130),
+-- obtenue octet pour octet par la migration à partir de la définition PROD réelle 6d2361e6 (RM-015 inclus).
 begin transaction read only;
 set local statement_timeout = '15s';
 
@@ -10,7 +12,7 @@ with expected(sig,hashes) as (values
  ('private.install_walkin_v3(uuid,integer,text,text)',array['ba4169f612685c3084d7077771b0d39b']),
  ('public.install_walkin_group_v3(uuid[],integer,text,text)',array['039236fb2714af1f3def330220c742f9']),
  ('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)',array['4f541533943175c79158f3293d846590','517bce2f40418ad8e15cf9bdd5ae5b2c']),
- ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)',array['2663cde9c9c3c5f847d3b634fbd665f7']),
+ ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)',array['17452a7f9a73563afb6a379cbd01227f']),
  ('private.express_check_tables_v2(uuid,uuid[],integer,tstzrange,timestamp with time zone,uuid)',array['202a580ca8ed50fea103b6dc0a0bcb40']),
  ('private.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)',array['02da9e87be89317a38818e066ddef96a']),
  ('private.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)',array['2f627c62847464a64fc82d29f2ffde9f']),
