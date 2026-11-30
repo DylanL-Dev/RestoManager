@@ -66,6 +66,8 @@ function render(focus=true,focusId){
  const key=String(step),enter=key===shownStep?'':shownStep&&stepOrder(step)<stepOrder(shownStep)?'back':'forward';shownStep=key;
  card.innerHTML='<div class="rmStage"'+(enter?' data-enter="'+enter+'"':'')+'>'+(step===1?venue():step===2?coordinates():step===3?review():step==='uncertain'?header('Vérifions le résultat','Une réponse manque. Votre demande peut avoir été enregistrée.')+button('recover','Vérifier ma demande')+ '<p class="hint">Évitez de recommencer une nouvelle réservation avant cette vérification.</p>':record?statusView():header('Ce lien n’est plus disponible','Vérifiez votre lien ou contactez le restaurant.'))+(notice?'<p class="error-box'+(notice!==shownNotice?' rmNew':'')+'" role="alert">'+icon('triangle-alert')+'<span>'+esc(notice)+'</span></p>':'')+'</div>';
  if(busy)for(const n of card.querySelectorAll('input,select,textarea,button'))n.disabled=true;symbols();
+ // Zone défilante toujours atteignable au clavier, même quand ses jours sont momentanément désactivés (chargement).
+ for(const strip of card.querySelectorAll('.rmDayStrip')){if(strip.querySelector('input:not(:disabled)'))strip.removeAttribute('tabindex');else{strip.tabIndex=0;strip.setAttribute('role','group');strip.setAttribute('aria-label','Jours proches, en cours de vérification');}}
  const day=card.querySelector('.rmDayStrip input:checked');if(day){const strip=day.closest('.rmDayStrip'),cell=day.parentElement;strip.scrollLeft=Math.max(0,cell.offsetLeft-strip.offsetLeft-(strip.clientWidth-cell.offsetWidth)/2);}
  shownNotice=notice;freshSlots=false;
  if(popId){$(popId)?.nextElementSibling?.classList.add('rm-pop');popId='';}

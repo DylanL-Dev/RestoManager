@@ -91,6 +91,14 @@ async function toConfirmation(page){
   if(captureOnly)return;
   // Bande de jours : fermetures publiées, sélection et synchronisation avec le champ date.
   {const {c,page,store,errors}=await context(390);
+   // Pendant une vérification, les jours sont désactivés : la zone défilante doit rester focalisable (axe scrollable-region-focusable).
+   let release;const held=new Promise(r=>{release=r;});let hold=true;
+   await page.route('**/__rm015-experience',async route=>{const b=route.request().postDataJSON();if(hold&&b.action==='hold'){hold=false;await held;}return route.fallback();});
+   await page.locator('.slots input:not(:disabled)').first().check();await page.getByRole('button',{name:/^Continuer/}).click();await page.getByRole('button',{name:'Vérification…'}).waitFor();
+   assert.equal(await page.locator('.rmDayStrip input:not(:disabled)').count(),0);assert.equal(await page.locator('.rmDayStrip').getAttribute('tabindex'),'0');
+   await axe(page,'day strip while busy 390');release();await page.getByLabel('Prénom *',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Votre venue',exact:false}).click();await page.locator('.slots input:not(:disabled)').first().waitFor({state:'attached'});
+   assert.equal(await page.locator('.rmDayStrip').getAttribute('tabindex'),null,'no extra tab stop once days are enabled');
    assert.equal(await page.locator('.rmDayStrip input').count(),14);
    assert.equal(await page.locator('#visitDay-2032-11-09').isDisabled(),true,'Tuesday published as closed');
    assert.match(await page.locator('label[for="visitDay-2032-11-09"]').innerText(),/Fermé/);
