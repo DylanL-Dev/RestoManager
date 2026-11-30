@@ -189,7 +189,7 @@ function build(argv=process.argv.slice(2)){
   runtime:Object.fromEntries(runtimeFiles.map(file=>[file,hash(file)])),
   supabaseMigrationRequired:true,
   supabaseMigration:{file:'supabase/release/rm-release-04/RM-RELEASE-04.MIGRATION.sql',sha256:hash('supabase/release/rm-release-04/RM-RELEASE-04.MIGRATION.sql'),
-   rollback:'supabase/release/rm-release-04/RM-RELEASE-04.ROLLBACK.sql',preflight:'supabase/release/rm-release-04/RM-RELEASE-04.PREFLIGHT.sql',
+   disable:'supabase/release/rm-release-04/RM-RELEASE-04.DISABLE.sql',restore:'supabase/release/rm-release-04/RM-RELEASE-04.RESTORE.sql',preflight:'supabase/release/rm-release-04/RM-RELEASE-04.PREFLIGHT.sql',
    postflight:'supabase/release/rm-release-04/RM-RELEASE-04.POSTFLIGHT.sql',authorisation:'autorisation écrite distincte du propriétaire pour Supabase PROD'},
   coupDeFeuActivation:'meta restomanager-coupdefeu=on ET capacité serveur express_service=1 ; simulation exclue',
   portalActivated:previous.portalActivated,emailDeliveryEnabled:previous.emailDeliveryEnabled,publicPortalUrl:previous.publicPortalUrl,

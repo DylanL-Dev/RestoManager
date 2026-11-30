@@ -6,60 +6,74 @@ Préparation uniquement. **Aucun fichier de ce dossier n'est exécuté sans auto
 
 | Fichier | Rôle | Écrit en base |
 | --- | --- | --- |
-| `RM-RELEASE-04.PREFLIGHT.sql` | Contrôle du catalogue PROD avant migration : verdict `GO` ou `NO-GO` | Non (lecture seule) |
-| `RM-RELEASE-04.MIGRATION.sql` | Migration consolidée, une seule transaction, **générée** | Oui |
-| `RM-RELEASE-04.POSTFLIGHT.sql` | 28 empreintes, droits, RLS : verdict `CONFORME` | Non (lecture seule) |
-| `RM-RELEASE-04.ROLLBACK.sql` | Retour arrière non destructif, une seule transaction, **généré** | Oui |
+| `CONTROLES-PROPRIETAIRE.md` | Ordre et lecture des contrôles en lecture seule | — |
+| `RM-012-VERIF.sql` | Activation RM-012 (copie exacte de #298) | Non |
+| `RM-RELEASE-04.PREFLIGHT.sql` | **Généré.** `GO` ou `NO-GO` avant migration : mêmes empreintes que la migration | Non |
+| `RM-RELEASE-04.MIGRATION.sql` | **Généré.** Migration consolidée, une seule transaction | Oui |
+| `RM-RELEASE-04.POSTFLIGHT.sql` | 27 empreintes, droits, RLS : `CONFORME` (PROD après migration, ou DEV dès maintenant) | Non |
+| `RM-RELEASE-04.DISABLE.sql` | **Généré.** Désactivation du Coup de feu, non destructive | Oui |
+| `RM-RELEASE-04.RESTORE.sql` | **Généré.** Restauration complète des objets préexistants (PROD uniquement), non destructive | Oui |
 
-Régénérer après toute modification d'une proposition : `node scripts/prepare-rm-release-04.cjs --write`. `npm test` échoue si les fichiers générés ne sont plus à jour.
+Régénérer après toute modification d'une proposition : `node scripts/prepare-rm-release-04.cjs --write`. `npm test` et la CI échouent si un fichier généré n'est plus à jour.
 
 ## Contenu de la migration (ordre DEV)
 
 | # | Étape | Source | DEV hébergé |
 | --- | --- | --- | --- |
-| 0 | Prérequis bloquants : RM-012, verrous, placement v3 d'empreinte connue, rôle d'écriture | généré | — |
-| 1 | RM-005 : passages alignés sur DEV (groupes de 4 tables, horaires hebdomadaires, #93) | `supabase/migrations/20261113153000_*`, `20261113164500_*` | 13/11 |
-| 2 | B2 : moteur v4, libération renforcée, Express v1 | `scripts/prepare-rm-release-03b.cjs`, SHA-256 `c893524e…` (= activation DEV) | `20261128043616` |
-| 3 | Adaptation PROD : mise en forme de la garde chambre (espaces uniquement, preuve en transaction) et droit interne `resto_service_writer` sur `install_walkin_group_v4` | généré | — |
-| 4 | #292 : garde chambre robuste au NULL | `express-room-conflict-v1.PROPOSAL.sql` | `20261128122725` |
-| 5 | B3 : occupants, fusions, permutations | `express-service-v2.PROPOSAL.sql` | `20261128140716` |
-| 6 | RM-OPS-04 : clients installés, noms des passages | `installed-v1.PROPOSAL.sql` | `20261129202347` |
-| 7 | Postconditions bloquantes | généré | — |
+| 0 | **Préalables bloquants, avant toute modification.** RM-012, verrous, rôle d'écriture, et **empreinte connue** des 7 fonctions modifiées ou appelées (placement v3, synchronisation, `confirm_reservation`, 4 fonctions RM-005 de passage). Toute définition inconnue arrête tout | généré | — |
+| 1 | B2 : moteur v4, libération renforcée, Express v1 | `scripts/prepare-rm-release-03b.cjs`, SHA-256 `c893524e…` (= activation DEV) | `20261128043616` |
+| 2 | Adaptation PROD : mise en forme de la garde chambre (espaces uniquement, preuve en transaction) et droit interne tracé sur `install_walkin_group_v4` (seulement s'il manque) | généré | — |
+| 3 | #292 : garde chambre robuste au NULL et limitée à l'établissement | `express-room-conflict-v1.PROPOSAL.sql` | `20261128122725` |
+| 4 | B3 : occupants, fusions, permutations | `express-service-v2.PROPOSAL.sql` | `20261128140716` |
+| 5 | RM-OPS-04 : clients installés, noms des passages | `installed-v1.PROPOSAL.sql` | `20261129202347` |
+| 6 | Postconditions bloquantes | généré | — |
 
-Aucune réservation, affectation ou donnée client n'est modifiée par la migration. Les étapes 1, 2, 4, 5 et 6 sont le texte exact appliqué sur Supabase DEV.
+Aucune réservation, affectation, table, colonne, politique ni donnée client préexistante n'est modifiée. Seuls **4 objets préexistants** changent : `apply_smart_placement_v3`, `service_sync_state_v1`, `private.confirm_reservation`, et le droit interne sur `install_walkin_group_v4` (seulement s'il manque).
+
+### Passages RM-005 : réconciliation avec l'archive #121
+
+La PROD a reçu le 14/11 les phases RM-005 A, B et C (planning hebdomadaire, horaires serveur, **groupes de quatre tables**, nom extérieur) en versions PROD ciblées. Leur rejeu exact sur base jetable, à partir des scripts et des définitions PROD archivés, donne des fonctions de passage **identiques à DEV** (`install_walkin_group_v4` : à l'indentation près). La migration **ne remplace donc aucune fonction RM-005** : elle vérifie leur empreinte, PROD ou DEV, et s'arrête si elle est inconnue. Le constat « limité à 3 tables » du 29/11 venait d'une reconstruction incomplète et est retiré.
+
+## Retour arrière : deux niveaux distincts
+
+| | `DISABLE` (désactivation) | `RESTORE` (restauration complète) |
+| --- | --- | --- |
+| Capacités Coup de feu, RPC du lot | retirées, fermées | retirées, fermées |
+| `apply_smart_placement_v3`, `service_sync_state_v1` | rétablies, avec empreinte PROD vérifiée | rétablies, avec empreinte PROD vérifiée |
+| `private.confirm_reservation` | **#292 conservé** (correctif de sécurité) | **définition PROD d'origine**, empreinte vérifiée : réintroduit les défauts NULL et le contrôle de chambre non limité à l'établissement |
+| Droit interne sur `install_walkin_group_v4` | conservé | retiré s'il a été ajouté par la migration (marqueur) |
+| Objets créés par le lot | conservés, fermés | conservés, fermés |
+| Données, journaux, confirmations, réservations | conservés | conservés |
+| Refus sur dérive | — | oui : toute définition inconnue arrête la restauration |
+
+Recommandation : `DISABLE` en cas d'incident fonctionnel. `RESTORE` uniquement si l'on doit revenir exactement au catalogue PROD d'avant le lot.
 
 ## Procédure PROD (après autorisation écrite)
 
-1. **RM-012-VERIF (#298)** sur PROD : RM-012 doit être actif. Sinon, arrêt : son activation est une décision séparée.
-2. **Postflight sur DEV** (`lykoybacslvmhtzftqsf`, lecture seule) : `CONFORME` prouve que le DEV recetté correspond exactement au dépôt.
-3. **Sauvegarde PROD** restaurable confirmée par le propriétaire (PITR ou export), heure notée.
-4. **Préflight sur PROD** (`tnsrkargogckgtsxipwd`) : `GO` obligatoire. Les lignes `INFO` indiquent ce que la migration va aligner (passages RM-005, garde chambre, droit interne).
-5. **Migration** : appliquer `RM-RELEASE-04.MIGRATION.sql` **tel quel**, en un seul appel, en dehors d'un service. Toute erreur annule l'ensemble.
-6. **Postflight sur PROD** : `CONFORME` obligatoire, sinon exécuter le retour arrière.
-7. Seulement ensuite : PR ciblées V3 puis MAIN avec le paquet frontend (`node scripts/build-rm-release-04-frontend.cjs --out <dossier vide>`), CI verte, sauvegardes `backup/rm-release-04-*-before-AAAAMMJJ`, fusion sur autorisation.
+1. Contrôles en lecture seule de `CONTROLES-PROPRIETAIRE.md` : RM-012 en PROD, postflight sur DEV (`CONFORME`), préflight sur PROD (`GO`).
+2. **Sauvegarde PROD** restaurable confirmée par le propriétaire, heure notée.
+3. **Migration** : appliquer `RM-RELEASE-04.MIGRATION.sql` tel quel, en un seul appel, en dehors d'un service.
+4. **Postflight PROD** : `CONFORME` obligatoire, sinon `DISABLE`.
+5. Seulement ensuite : PR ciblées V3 puis MAIN avec le paquet frontend (`node scripts/build-rm-release-04-frontend.cjs --out <dossier vide>`), CI et `release-guard` verts, sauvegardes `backup/rm-release-04-*-before-AAAAMMJJ`, fusion sur autorisation.
 
-## Activation et désactivation
+## Activation frontend
 
-- **Frontend** : le Coup de feu ne se monte que si la page porte `<meta name="restomanager-coupdefeu" content="on">` **et** si le serveur annonce `express_service=1`. Passer la valeur à `off` le masque sans toucher à la base.
-- **Serveur** : `RM-RELEASE-04.ROLLBACK.sql` retire les capacités et ferme toutes les RPC Coup de feu. Le mode complet (`apply_smart_placement_v3`) retrouve son verrou d'origine. Tables, colonnes, journaux, confirmations et réservations sont conservés, et une réinstallation reste possible.
-- **Simulation** : absente du paquet PROD, jamais mise en cache (cache `-main`), refusée hors canal `dev`.
+Le Coup de feu ne se monte que si la page porte `<meta name="restomanager-coupdefeu" content="on">` **et** si le serveur annonce `express_service=1`. La simulation est absente du paquet, jamais mise en cache (cache `-main`) et refusée hors canal `dev`.
 
 ## Preuves (bases jetables, aucun réseau)
 
-`tests/postgres/rm-release-04.cjs`, enchaîné par `npm run test:closeout:postgres` dans la CI existante, utilise une base « catalogue PROD du 17/11 » (`tests/postgres/fixtures/prod-20261117/`, copies de MAIN). Il vérifie :
-
-- préflight `GO` ;
-- `NO-GO` et refus de la migration sur une définition inconnue ;
-- atomicité ;
-- migration appliquée deux fois par un administrateur non superutilisateur ;
-- postflight conforme ;
-- comportements B3 et RM-OPS-04 sur ce catalogue ;
-- retour arrière appliqué deux fois sans perte ;
-- réinstallation.
-
-`tests/browser/rm-release-04-package.cjs` sert le paquet sous l'origine de production (sans réseau) et vérifie :
-
-- l'absence du Coup de feu sans capacité serveur ou avec l'interrupteur à `off` ;
-- le montage avec les deux conditions réunies ;
-- l'absence de simulation, de violation CSP, de requête externe et d'erreur de page ;
-- deux largeurs d'écran, 390 et 1440 px.
+- `tests/postgres/rm-release-04.cjs` (CI `closeout`, PostgreSQL 17) utilise une base « catalogue PROD du 17/11 + fonctions de passage des phases A/B/C » (`tests/postgres/fixtures/prod-20261117/`). Il vérifie :
+  - préflight `GO` ;
+  - `NO-GO` et refus **sans aucun remplacement** sur une définition inconnue (placement v3, passage RM-005, garde de confirmation) ;
+  - atomicité ;
+  - migration appliquée deux fois ;
+  - comportements B3 (groupes de 4 tables) et RM-OPS-04 ;
+  - `DISABLE` deux fois ;
+  - `RESTORE` deux fois, avec 100 % des fonctions préexistantes identiques à PROD (corps, droits, propriétaire, commentaire) ;
+  - refus de restauration sur dérive ;
+  - réinstallation.
+- `.github/workflows/rm-release-04-package.yml` :
+  - construit le paquet ;
+  - vérifie que `release-guard` et les fichiers de routage PROD sont ceux de MAIN ;
+  - rejoue `release-guard` sur le paquet ;
+  - exécute `tests/browser/rm-release-04-package.cjs`, soit 5 parcours d'activation et un parcours PWA réel (installation, cache `-main` unique, simulation absente, coquille hors ligne).

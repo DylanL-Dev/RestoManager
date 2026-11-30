@@ -1,12 +1,12 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
-### RM-RELEASE-04 — Livraison officielle unique du mode Coup de feu — EN PRÉPARATION (29/11/2026)
+### RM-RELEASE-04 — Livraison officielle unique du mode Coup de feu — EN PRÉPARATION (30/11/2026)
 
-- Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299), base DEV `ee6629a`, agent `claude`. Préparation sans fusion, sans publication, sans migration ni accès Supabase. Aucun fichier applicatif DEV modifié.
-- Migration consolidée générée (RM-005 passages, B2, adaptation PROD, #292, B3, RM-OPS-04), retour arrière non destructif, préflight et postflight en lecture seule : `supabase/release/rm-release-04/`. Le SQL B2 a l'empreinte SHA-256 de l'activation DEV (`c893524e…`).
-- Preuves sur bases jetables : migration consolidée sur le catalogue PROD du 17/11, avec 28 fonctions identiques à la chaîne DEV, comportements B3 et RM-OPS-04, atomicité, retour arrière ×2 sans perte et réinstallation (12/12). Paquet V3/MAIN généré : suite MAIN 253/253, navigateur 5/5.
-- Écarts PROD traités : mise en forme de la garde chambre, défaut NULL (#292), passages à 3 tables, droit interne du rôle d'écriture. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
-- Décisions attendues : inclusion des passages RM-005, #298, préflight PROD, puis autorisations séparées (migration PROD, V3, MAIN).
+- Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299), [PR brouillon #301](https://github.com/DylanL-Dev/RestoManager/pull/301), base DEV `ee6629a`, agent `claude`. Préparation sans fusion, publication, migration ni accès Supabase. Aucun fichier applicatif DEV modifié.
+- Migration consolidée (B2, adaptation PROD, #292, B3, RM-OPS-04), préflight généré sur les mêmes empreintes, postflight, désactivation (`DISABLE`) et restauration complète (`RESTORE`) non destructives : `supabase/release/rm-release-04/`.
+- 30/11 : réconciliation avec l'archive #121. Les passages RM-005 PROD (phases A/B/C du 14/11) ont la logique DEV, groupes de 4 tables inclus. Ils sont vérifiés et jamais remplacés. Le constat « 3 tables » du 29/11 est retiré.
+- Preuves : PostgreSQL 13 étapes (CI PostgreSQL 17) ; paquet V3/MAIN avec `release-guard` rejoué ; navigateur et PWA 6/6 dans le workflow `rm-release-04-package.yml`. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
+- Prochaines étapes : contrôles propriétaire (RM-012, postflight DEV, préflight PROD), puis autorisations séparées (sauvegarde et migration PROD, V3, MAIN).
 
 ### RM-OPS-04.1 — Fermeture des fiches et gestes mobiles Coup de feu — EN COURS DEV (29/11/2026)
 

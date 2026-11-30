@@ -42,6 +42,9 @@ async function start({applyMigration=true,withPolicy=false,prodLike=false}={}){
   if(prodLike){
    await apply('tests/postgres/fixtures/prod-20261117/main-20261111221500_rm005_room_occupant_main_targeted.sql');
    await apply('tests/postgres/fixtures/prod-20261117/prod-closeout-snapshot-20261117.sql');
+   // Walk-in functions are absent from that catalogue: PROD received them via RM-005 phases A/B/C on 14/11
+   // (archive #121). Exact replay of the archived scripts, see the fixture header.
+   await apply('tests/postgres/fixtures/prod-20261117/rm005-phase-abc-walkins-20261114.sql');
   }
   await ok('set check_function_bodies=on;');
   const body=fs.readFileSync(path.join(root,'supabase/migrations',migration),'utf8');

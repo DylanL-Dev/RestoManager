@@ -2,7 +2,9 @@
 // RM-RELEASE-04 — browser check of the production package built by scripts/build-rm-release-04-frontend.cjs.
 // The package is served under the production origin (route interception, no network), with a fictional
 // Supabase bridge. Checks: Coup de feu only with page switch + server capability, simulation unreachable,
-// PROD CSP respected, no external request, no page error, mobile and desktop.
+// PROD CSP respected, no external request, no page error, mobile and desktop, real PWA install and offline shell.
+// Service-worker requests must go through context.route too (never to the real site): set before Playwright loads.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS='1';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const http=require('node:http');
@@ -126,6 +128,58 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
    assert.equal(await state.page.evaluate(()=>window.RestoPlacement?.capabilities?.().version),2);
    assert.equal(await state.page.evaluate(()=>window.RestoServiceCapabilities.express_service),1);
    await finish(state,true);
+  }
+  // 4. PWA réelle (service worker autorisé, requêtes du worker interceptées) : cache de production unique,
+  // ressources Coup de feu en cache, simulation jamais servie ni mise en cache, reprise hors ligne.
+  {
+   const label='pwa-hors-ligne-390';
+   const version=JSON.parse(fs.readFileSync(path.join(pkg,'app-release.json'),'utf8')).currentVersion;
+   const external=[],errors=[];
+   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow',isMobile:true,hasTouch:true,timezoneId:'Europe/Paris'});
+   await context.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==site||!url.pathname.startsWith(base+'/')||route.request().method()!=='GET'){external.push(url.href);return route.abort();}
+    try{return await route.fulfill({response:await route.fetch({url:local+url.pathname.slice(base.length)+url.search})});}
+    catch(error){if(!/closed/.test(error.message))throw error;}
+   });
+   await context.routeWebSocket('**/*',websocket=>websocket.close());
+   const page=await context.newPage();
+   page.on('pageerror',error=>errors.push(error.message));
+   await page.addInitScript(()=>{window.__rmRpc=[];window.__rmCsp=[];addEventListener('securitypolicyviolation',event=>window.__rmCsp.push(event.violatedDirective));});
+   await page.exposeFunction('__rmSnapshot',()=>snapshot({quick_release:1,express_service:1,express_service_v2:1,express_installed:1}));
+   served.length=0;
+   await page.goto(site+base+'/v3-connected.html#tables');
+   await page.waitForFunction(()=>window.RestoSharedDataLoaded===true,null,{timeout:20000});
+   const cacheName='restomanager-shell-'+version;
+   const expected=['rm-coupdefeu.js','rm-coupdefeu.css','service-v3-express.mjs','service-v3-express-data.mjs','service-v3-express.css','placement-gateway.js','placement-express-adapter.mjs','v3-connected.html'].map(file=>base+'/'+file);
+   const readCache=name=>page.evaluate(async name=>({active:!!(await navigator.serviceWorker.getRegistration())?.active,
+    keys:(await caches.keys()).filter(key=>key.startsWith('restomanager-shell-')),
+    entries:(await caches.has(name))?(await (await caches.open(name)).keys()).map(request=>new URL(request.url).pathname):[]}),name);
+   let caching;
+   for(let attempt=0;attempt<60;attempt++){caching=await readCache(cacheName);if(caching.active&&expected.every(file=>caching.entries.includes(file)))break;await page.waitForTimeout(500);}
+   assert.ok(caching.active,'service worker actif');
+   assert.deepEqual(expected.filter(file=>!caching.entries.includes(file)),[],'ressources PWA manquantes ('+caching.entries.length+' en cache)');
+   assert.deepEqual(caching.keys,[cacheName],'un seul cache de production');
+   assert.match(cacheName,/-main$/);
+   assert.equal(caching.entries.some(entry=>entry.endsWith('service-v3-express-simulation.mjs')),false,'simulation mise en cache');
+   await page.reload();
+   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:15000});
+   assert.equal(await page.evaluate(async()=>(await fetch('service-v3-express-simulation.mjs',{cache:'no-store'})).status),404);
+   await context.setOffline(true);
+   await page.reload();
+   // Hors ligne : la coquille et les ressources Coup de feu viennent du cache ; l'application annonce l'état
+   // hors ligne au lieu d'une page vide (aucune écriture possible sans serveur, comportement de production).
+   await page.waitForFunction(()=>/vérification de la connexion/i.test(document.body.innerText)&&/Tables du service/.test(document.body.innerText),null,{timeout:20000});
+   assert.equal(await page.evaluate(()=>document.querySelector('meta[name="restomanager-coupdefeu"]')?.content),'on');
+   assert.equal(await page.evaluate(()=>[...document.styleSheets].some(sheet=>sheet.href?.includes('rm-coupdefeu.css')&&sheet.cssRules.length>0)),true,'styles Coup de feu servis hors ligne');
+   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>entry.name.includes('rm-coupdefeu.js'))),true,'script Coup de feu servi hors ligne');
+   await page.screenshot({path:path.join(out,label+'.png')});
+   await context.setOffline(false);
+   assert.deepEqual(errors,[],label+' erreurs de page');
+   assert.deepEqual(await page.evaluate(()=>window.__rmCsp),[],label+' violations CSP');
+   assert.deepEqual(external,[],label+' requêtes externes');
+   await context.close();
+   results.push(label);console.log('PASS '+label+' : cache '+cacheName+', '+caching.entries.length+' ressources, simulation absente, coquille et Coup de feu servis hors ligne');
   }
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:results,origin:site,externalRequests:0,remoteWrites:0},null,2));
   console.log(results.length+' parcours navigateur réussis sur le paquet RM-RELEASE-04.');

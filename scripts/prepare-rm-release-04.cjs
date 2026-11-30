@@ -1,9 +1,13 @@
 'use strict';
 // RM-RELEASE-04 — assemble the Coup de feu SQL already active on Supabase DEV into one
-// PROD transaction, plus its non-destructive rollback. No database client, no network.
+// PROD transaction, plus two distinct reverse paths. No database client, no network.
+//   DISABLE: closes Coup de feu (capabilities, RPC) and keeps the #292 fix. Non-destructive.
+//   RESTORE: DISABLE + every pre-existing object modified by the migration back to its exact PROD
+//            definition (hash-verified). Re-introduces the PROD room-guard defects fixed by #292.
 //
 //   node scripts/prepare-rm-release-04.cjs            print the migration
-//   node scripts/prepare-rm-release-04.cjs --rollback print the rollback
+//   node scripts/prepare-rm-release-04.cjs --disable  print the deactivation
+//   node scripts/prepare-rm-release-04.cjs --restore  print the full restoration
 //   node scripts/prepare-rm-release-04.cjs --write    regenerate supabase/release/rm-release-04/
 //   node scripts/prepare-rm-release-04.cjs --check    fail if the committed files drifted
 const fs=require('node:fs');
@@ -47,25 +51,25 @@ $rm_release_04_prod_layout$;`;
 // PROD only: MAIN's RM-005 hotfix revoked install_walkin_group_v4 from PUBLIC and granted it to
 // authenticated. On DEV it kept the default ACL. Express v2 calls it from SECURITY DEFINER code owned
 // by the internal NOLOGIN role resto_service_writer, so PROD needs this one explicit grant.
+const writerMarker='RM-RELEASE-04 : execute accordé à resto_service_writer';
 const prodWriterGrant=`do $rm_release_04_prod_writer$
+declare target regprocedure:='public.install_walkin_group_v4(uuid[],integer,text,text,boolean)'::regprocedure;
 begin
- if not has_function_privilege('resto_service_writer','public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','execute') then
+ if not has_function_privilege('resto_service_writer',target,'execute') then
+  if obj_description(target,'pg_proc') is not null then
+   raise exception 'RM-RELEASE-04 : commentaire existant sur install_walkin_group_v4, droit interne non traçable. Arrêt.';
+  end if;
   grant execute on function public.install_walkin_group_v4(uuid[],integer,text,text,boolean) to resto_service_writer;
+  comment on function public.install_walkin_group_v4(uuid[],integer,text,text,boolean) is '${writerMarker}';
  end if;
- if has_function_privilege('anon','public.install_walkin_group_v4(uuid[],integer,text,text,boolean)','execute') then
+ if has_function_privilege('anon',target,'execute') then
   raise exception 'RM-RELEASE-04 : install_walkin_group_v4 ne doit pas être exécutable par anon.';
  end if;
 end
 $rm_release_04_prod_writer$;`;
 
 // Same order and same text as the four migrations applied on Supabase DEV.
-const migration=file=>fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8');
 const steps=[
- // Coup de feu was built and validated on top of these RM-005 walk-in definitions (four-table groups,
- // weekly hours, tenant-scoped hours #93). The PROD catalogue of 17/11 already holds the booking and
- // Reception functions of this file; its walk-in functions were not captured. Same text: no-op if present.
- {dev:'20261113153000 + 20261113164500',label:'RM-005 — passages alignés sur DEV (horaires hebdomadaires, groupes de 4 tables, #93)',
-  sql:()=>'begin;\n'+migration('20261113153000_rm005_walkin_weekly_server_dev.sql').trim()+'\n\n'+migration('20261113164500_rm005_weekly_helper_writer_grant_dev.sql').trim()+'\ncommit;\n'},
  {dev:'20261128043616',label:'B2 — moteur v4, libération renforcée, Express v1 (scripts/prepare-rm-release-03b.cjs)',sql:()=>buildExpressReleaseSql()},
  {label:'Adaptation PROD — garde chambre RM-005 (espaces uniquement) et appel interne des passages groupés (sans effet sur DEV)',sql:()=>'begin;\n'+prodGuardLayout+'\n'+prodWriterGrant+'\ncommit;\n'},
  {dev:'20261128122725',label:'#292 — garde chambre robuste au NULL',file:'rm-ops-engine/express-room-conflict-v1.PROPOSAL.sql'},
@@ -87,7 +91,7 @@ function withoutLine(text,line,name){
  if(text.split('\n').filter(row=>row===line).length!==1)throw Error('Ligne attendue une fois dans '+name+' : '+line);
  return text.split('\n').filter(row=>row!==line).join('\n');
 }
-const rollbackSteps=[
+const disableSteps=[
  {label:'RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées',sql:()=>ops04Rollback},
  {label:'B3 → B2 (express-service-v2.ROLLBACK.sql sans purge des confirmations)',
   sql:()=>withoutLine(read('rm-ops-engine/express-service-v2.ROLLBACK.sql'),'delete from private.express_occupant_confirmation;','express-service-v2.ROLLBACK.sql')},
@@ -105,11 +109,25 @@ const sha=text=>crypto.createHash('sha256').update(text).digest('hex');
 const source=step=>step.sql?step.sql():read(step.file);
 const sourceName=step=>step.file||step.label;
 
-// Fail closed before any change: every object the DEV chain relied on must exist in PROD.
+// Every pre-existing object the migration modifies or calls, with each definition it may legitimately
+// have (md5 of prosrc): PROD before the lot, DEV, and the intermediate/final states of this lot (re-run).
+// PROD walk-ins come from RM-005 phases A/B/C (14/11, archive #121). Anything else stops BEFORE any change.
+const known={
+ 'public.apply_smart_placement_v3(uuid,jsonb)':{prod:'4d7538c16784ba283ab62ead4c8a4054',lot:['18ecbde3e3b5868fdc143b853188cf96']},
+ 'public.service_sync_state_v1()':{prod:'4fff7cd8e1d7c14df367529fae939851',lot:['21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843']},
+ 'private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)':{prod:'9ff8d7a9a28e10423248cb0401bd0a46',dev:['6fb2fa95bb901755a1699219916b660b'],lot:['2663cde9c9c3c5f847d3b634fbd665f7']},
+ 'private.install_walkin_v3(uuid,integer,text,text)':{prod:'ba4169f612685c3084d7077771b0d39b'},
+ 'public.install_walkin_group_v3(uuid[],integer,text,text)':{prod:'039236fb2714af1f3def330220c742f9'},
+ 'public.install_walkin_group_v4(uuid[],integer,text,text,boolean)':{prod:'517bce2f40418ad8e15cf9bdd5ae5b2c',dev:['4f541533943175c79158f3293d846590']},
+ 'private.restaurant_service_open_at_v1(uuid,timestamp with time zone)':{prod:'591fbac1db0ea62d8a7bff1076c8b728'}
+};
+const allowed=entry=>[entry.prod,...(entry.dev||[]),...(entry.lot||[])];
+const knownValues=Object.entries(known).map(([signature,entry])=>` ('${signature}',array[${allowed(entry).map(hash=>`'${hash}'`).join(',')}])`).join(',\n');
+
 const prerequisites=`do $rm_release_04_prerequisites$
 declare
  missing text;
- placement_md5 text;
+ unknown text;
 begin
  if current_setting('server_version_num')::int < 150000 then
   raise exception 'RM-RELEASE-04 : PostgreSQL 15 ou plus requis.';
@@ -118,9 +136,7 @@ begin
   from unnest(array[
    'private.rm012_sync_api()','public.service_sync_state_v1()',
    'private.lock_restaurant_mutation_v1()','private.staff_restaurant()','private.current_staff_role()',
-   'public.apply_smart_placement_v3(uuid,jsonb)','public.change_reservation_status_v3(uuid,text,text)',
-   'public.install_walkin_group_v3(uuid[],integer,text,text)','public.install_walkin_group_v4(uuid[],integer,text,text,boolean)',
-   'private.restaurant_service_open_at_v1(uuid,timestamp with time zone)','private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)'
+   'public.change_reservation_status_v3(uuid,text,text)'
   ]) signature
   where to_regprocedure(signature) is null;
  if missing is not null then
@@ -129,9 +145,14 @@ begin
  if not exists(select 1 from pg_roles where rolname='resto_service_writer' and not rolcanlogin and not rolsuper and not rolbypassrls) then
   raise exception 'RM-RELEASE-04 : rôle resto_service_writer absent ou trop privilégié.';
  end if;
- select md5(prosrc) into placement_md5 from pg_proc where oid='public.apply_smart_placement_v3(uuid,jsonb)'::regprocedure;
- if placement_md5 not in ('4d7538c16784ba283ab62ead4c8a4054','18ecbde3e3b5868fdc143b853188cf96') then
-  raise exception 'RM-RELEASE-04 : définition PROD de apply_smart_placement_v3 inconnue (%). Arrêt.',placement_md5;
+ select string_agg(k.signature||'='||coalesce(md5(p.prosrc),'absente'),', ') into unknown
+  from (values
+${knownValues}
+  ) k(signature,hashes)
+  left join pg_proc p on p.oid=to_regprocedure(k.signature)
+  where p.oid is null or not md5(p.prosrc)=any(k.hashes);
+ if unknown is not null then
+  raise exception 'RM-RELEASE-04 : définition(s) inconnue(s), aucun remplacement effectué : %',unknown;
  end if;
  if to_regclass('public.placement_events') is not null
   or to_regprocedure('public.express_seat_v1(text,uuid,text,uuid,jsonb)') is not null then
@@ -157,6 +178,64 @@ begin
  end if;
 end
 $rm_release_04_postconditions$;`;
+
+// RESTORE only: reverse #292 and the layout step on private.confirm_reservation, remove the traced writer
+// grant, then prove every pre-existing object is back to its exact PROD definition.
+const roomGuardText=(()=>{
+ const text=read('rm-ops-engine/express-room-conflict-v1.PROPOSAL.sql');
+ const take=name=>{const match=text.match(new RegExp(' '+name+' text:=(\\$(old|new)\\$[\\s\\S]*?\\$\\2\\$);'));if(!match)throw Error('Texte #292 introuvable : '+name);return match[1];};
+ return {broken:take('broken'),fixed:take('fixed'),roomOld:take('room_old'),roomNew:take('room_new')};
+})();
+const layout=(()=>{
+ const take=name=>{const match=prodGuardLayout.match(new RegExp(' '+name+' text:=(\\$(dev|prod)\\$[\\s\\S]*?\\$\\2\\$);'));if(!match)throw Error('Mise en forme introuvable : '+name);return match[1];};
+ return {dev:take('dev_layout'),prod:take('prod_layout')};
+})();
+const prodHash=signature=>known[signature].prod;
+const restoreBlock=()=>`do $rm_release_04_restore$
+declare
+ target regprocedure:='private.confirm_reservation(text,text,integer,timestamptz,timestamptz,uuid[],text)'::regprocedure;
+ group4 regprocedure:='public.install_walkin_group_v4(uuid[],integer,text,text,boolean)'::regprocedure;
+ broken text:=${roomGuardText.broken};
+ fixed text:=${roomGuardText.fixed};
+ room_old text:=${roomGuardText.roomOld};
+ room_new text:=${roomGuardText.roomNew};
+ dev_layout text:=${layout.dev};
+ prod_layout text:=${layout.prod};
+ old_body text;
+ new_body text;
+ drift text;
+begin
+ select prosrc into strict old_body from pg_proc where oid=target;
+ if md5(old_body) not in (${allowed(known['private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)']).map(hash=>`'${hash}'`).join(',')}) then
+  raise exception 'RM-RELEASE-04 : confirm_reservation inconnue (%), restauration refusée.',md5(old_body);
+ end if;
+ new_body:=old_body;
+ if strpos(new_body,fixed)>0 then
+  if length(new_body)-length(replace(new_body,fixed,''))<>length(fixed) or length(new_body)-length(replace(new_body,room_new,''))<>length(room_new) then
+   raise exception 'RM-RELEASE-04 : correctif #292 présent plusieurs fois, restauration refusée.';
+  end if;
+  new_body:=replace(replace(new_body,fixed,broken),room_new,room_old);
+ end if;
+ if strpos(new_body,dev_layout)>0 then new_body:=replace(new_body,dev_layout,prod_layout); end if;
+ if md5(new_body)<>'${prodHash('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)')}' then
+  raise exception 'RM-RELEASE-04 : restauration de confirm_reservation non conforme (%).',md5(new_body);
+ end if;
+ if new_body<>old_body then execute replace(pg_get_functiondef(target),old_body,new_body); end if;
+ if obj_description(group4,'pg_proc')='${writerMarker}' then
+  revoke execute on function public.install_walkin_group_v4(uuid[],integer,text,text,boolean) from resto_service_writer;
+  comment on function public.install_walkin_group_v4(uuid[],integer,text,text,boolean) is null;
+ end if;
+ select string_agg(k.signature||'='||coalesce(md5(p.prosrc),'absente'),', ') into drift
+  from (values
+${Object.entries(known).map(([signature,entry])=>` ('${signature}','${entry.prod}')`).join(',\n')}
+  ) k(signature,hash)
+  left join pg_proc p on p.oid=to_regprocedure(k.signature)
+  where p.oid is null or md5(p.prosrc)<>k.hash;
+ if drift is not null then
+  raise exception 'RM-RELEASE-04 : objets non revenus à leur définition PROD : %',drift;
+ end if;
+end
+$rm_release_04_restore$;`;
 
 function header(kind,list){
  return [
@@ -184,27 +263,134 @@ function buildMigration(){
  ].join('\n');
 }
 
-function buildRollback(){
- return header('Retour arrière consolidé',rollbackSteps)+[
-  '-- Désactive les points d\'entrée Coup de feu et rétablit service_sync_state_v1 sans capacités Express.',
+function buildDisable(){
+ return header('Désactivation',disableSteps)+[
+  '-- Désactive le Coup de feu : capacités retirées, RPC Coup de feu fermées, verrou d\'origine du placement v3.',
   '-- Non destructif : aucune table, colonne, ligne ni réservation supprimée ; journaux et confirmations conservés.',
-  '-- Le correctif #292 (garde chambre NULL) est volontairement conservé : il ne fait que refuser plus tôt.',
+  '-- Conserve volontairement le correctif #292 (garde chambre NULL et établissement) et le droit interne éventuel.',
+  '-- Pour revenir exactement aux définitions PROD d\'avant le lot : RM-RELEASE-04.RESTORE.sql.',
   'begin;',
   "set local lock_timeout = '3s';",
   "set local statement_timeout = '120s';",
-  ...rollbackSteps.map((step,index)=>`\n-- ===== ${index+1}. ${step.label} =====\n`+body(source(step),sourceName(step))),
+  ...disableSteps.map((step,index)=>`\n-- ===== ${index+1}. ${step.label} =====\n`+body(source(step),sourceName(step))),
   '',
   'commit;',
   ''
  ].join('\n');
 }
 
-const files={'RM-RELEASE-04.MIGRATION.sql':buildMigration,'RM-RELEASE-04.ROLLBACK.sql':buildRollback};
+function buildRestore(){
+ const steps=[...disableSteps,{label:'Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD',sql:()=>'begin;\n'+restoreBlock()+'\ncommit;\n'}];
+ return header('Restauration complète',steps)+[
+  '-- PROD uniquement. Désactivation, puis retour exact de chaque objet préexistant modifié par la migration :',
+  '-- apply_smart_placement_v3, service_sync_state_v1, private.confirm_reservation, droit interne sur install_walkin_group_v4.',
+  '-- ATTENTION : réintroduit les défauts PROD corrigés par #292 (garde NULL, contrôle de chambre non limité à l\'établissement).',
+  '-- Les objets créés par le lot restent présents mais fermés (aucune suppression de données ni de structure).',
+  'begin;',
+  "set local lock_timeout = '3s';",
+  "set local statement_timeout = '120s';",
+  ...steps.map((step,index)=>`\n-- ===== ${index+1}. ${step.label} =====\n`+body(source(step),sourceName(step))),
+  '',
+  'commit;',
+  ''
+ ].join('\n');
+}
+
+// Read-only PROD preflight, generated from the same `known` table as the migration (single source).
+function buildPreflight(){
+ const list=values=>`array[${values.map(hash=>`'${hash}'`).join(',')}]::text[]`;
+ const knownRows=Object.entries(known).map(([signature,entry])=>` ('${signature}',${list([entry.prod])},${list(entry.dev||[])},${list(entry.lot||[])})`).join(',\n');
+ return `-- RM-RELEASE-04 — Préflight, LECTURE SEULE (catalogue uniquement, aucune ligne client, aucune écriture).
+-- FICHIER GÉNÉRÉ : node scripts/prepare-rm-release-04.cjs --write (mêmes empreintes que la migration).
+-- Projet PROD attendu : tnsrkargogckgtsxipwd. Exécution par le propriétaire uniquement, après RM-012-VERIF (#298).
+-- Même règle que la migration : toute définition inconnue d'un objet modifié ou appelé = ARRÊT, aucune migration.
+-- Verdicts OK, INFO ou ARRÊT ; la ligne « Z synthèse » donne GO ou NO-GO. Empreintes : md5(prosrc).
+-- PROD attendue = catalogue PROD du 17/11 + fonctions de passage des phases RM-005 A/B/C du 14/11 (archive #121).
+begin transaction read only;
+set local statement_timeout = '15s';
+
+with known(sig,prod,dev,lot) as (values
+${knownRows}
+),
+required(sig) as (values
+ ('private.rm012_sync_api()'),('public.service_sync_state_v1()'),('private.lock_restaurant_mutation_v1()'),
+ ('private.staff_restaurant()'),('private.current_staff_role()'),('public.change_reservation_status_v3(uuid,text,text)')
+),
+absent(sig) as (values
+ ('public.placement_events'),('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)'),
+ ('public.quick_release_v1(uuid,uuid,uuid[],boolean)'),('public.express_seat_v1(text,uuid,text,uuid,jsonb)'),
+ ('public.express_walkin_v1(text,uuid,integer,text,text)'),('public.express_walkin_v2(text,uuid[],integer,text,text,uuid)'),
+ ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)')
+),
+writer as (select rolcanlogin,rolsuper,rolbypassrls from pg_roles where rolname='resto_service_writer'),
+group4 as (select to_regprocedure('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)') as oid),
+checks(step,item,verdict,detail) as (
+ select 'A prérequis',r.sig,case when to_regprocedure(r.sig) is null then 'ARRÊT' else 'OK' end,
+        case when to_regprocedure(r.sig) is null then 'absent' else 'présent' end
+  from required r
+ union all
+ select 'B définitions connues',k.sig,
+  case when p.oid is not null and md5(p.prosrc)=any(k.prod||k.dev||k.lot) then 'OK' else 'ARRÊT' end,
+  case when p.oid is null then 'absente'
+       when md5(p.prosrc)=any(k.prod) then 'PROD attendue'
+       when md5(p.prosrc)=any(k.dev) then 'version DEV'
+       when md5(p.prosrc)=any(k.lot) then 'déjà modifiée par ce lot (réapplication)'
+       else 'INCONNUE '||md5(p.prosrc)||' : aucune migration' end
+  from known k left join pg_proc p on p.oid=to_regprocedure(k.sig)
+ union all
+ select 'C rôle d''écriture','resto_service_writer',
+  case when exists(select 1 from writer where not rolcanlogin and not rolsuper and not rolbypassrls) then 'OK' else 'ARRÊT' end,
+  coalesce((select 'login='||rolcanlogin||' super='||rolsuper||' bypassrls='||rolbypassrls from writer),'absent')
+ union all
+ select 'C rôle d''écriture','hérite de authenticated','INFO',
+  case when pg_has_role('resto_service_writer','authenticated','usage') then 'oui (comme indiqué par 20261109210500)'
+       else 'non : droit interne sur install_walkin_group_v4 accordé et tracé par la migration' end
+ union all
+ select 'C rôle d''écriture','execute private.restaurant_service_open_at_v1',
+  case when to_regprocedure('private.restaurant_service_open_at_v1(uuid,timestamp with time zone)') is not null
+        and has_function_privilege('resto_service_writer','private.restaurant_service_open_at_v1(uuid,timestamp with time zone)','execute')
+       then 'OK' else 'ARRÊT' end,'requis par Express'
+ union all
+ select 'C rôle d''écriture','commentaire install_walkin_group_v4',
+  case when (select oid from group4) is null then 'ARRÊT'
+       when has_function_privilege('resto_service_writer',(select oid from group4),'execute') then 'OK'
+       when obj_description((select oid from group4),'pg_proc') is null then 'OK' else 'ARRÊT' end,
+  coalesce(obj_description((select oid from group4),'pg_proc'),'aucun (droit interne traçable)')
+ union all
+ select 'C rôle d''écriture','anon sur install_walkin_group_v4',
+  case when (select oid from group4) is not null and has_function_privilege('anon',(select oid from group4),'execute') then 'ARRÊT' else 'OK' end,
+  'doit être refusé'
+ union all
+ select 'C rôle d''écriture','create public/private',
+  case when has_schema_privilege('resto_service_writer','public','create') or has_schema_privilege('resto_service_writer','private','create')
+       then 'ARRÊT' else 'OK' end,'doit être refusé'
+ union all
+ select 'D objets du lot',a.sig,
+  case when coalesce(to_regclass(a.sig)::text,to_regprocedure(a.sig)::text) is null then 'OK' else 'INFO' end,
+  case when coalesce(to_regclass(a.sig)::text,to_regprocedure(a.sig)::text) is null then 'absent (attendu)' else 'déjà présent : réapplication idempotente' end
+  from absent a
+ union all
+ select 'E migrations','supabase_migrations.schema_migrations','INFO',
+  (select count(*)||' versions, dernière '||coalesce(max(version),'-') from supabase_migrations.schema_migrations)
+)
+select step,item,verdict,detail from checks
+union all
+select 'Z synthèse','—',
+ case when count(*) filter (where verdict='ARRÊT')=0 then 'GO' else 'NO-GO' end,
+ count(*) filter (where verdict='ARRÊT')||' ligne(s) ARRÊT, '||count(*) filter (where verdict='INFO')||' ligne(s) INFO'
+from checks
+order by 1,2;
+rollback;
+`;
+}
+
+const files={'RM-RELEASE-04.PREFLIGHT.sql':buildPreflight,'RM-RELEASE-04.MIGRATION.sql':buildMigration,'RM-RELEASE-04.DISABLE.sql':buildDisable,'RM-RELEASE-04.RESTORE.sql':buildRestore};
 
 if(require.main===module){
  const [mode]=process.argv.slice(2);
  if(!mode)process.stdout.write(buildMigration());
- else if(mode==='--rollback')process.stdout.write(buildRollback());
+ else if(mode==='--disable')process.stdout.write(buildDisable());
+ else if(mode==='--restore')process.stdout.write(buildRestore());
  else if(mode==='--write'){
   fs.mkdirSync(output,{recursive:true});
   for(const [name,build] of Object.entries(files)){const text=build();fs.writeFileSync(path.join(output,name),text);console.log(sha(text)+'  '+name);}
@@ -212,6 +398,6 @@ if(require.main===module){
   const drift=Object.entries(files).filter(([name,build])=>!fs.existsSync(path.join(output,name))||fs.readFileSync(path.join(output,name),'utf8')!==build());
   if(drift.length){console.error('Fichiers générés obsolètes : '+drift.map(([n])=>n).join(', '));process.exitCode=1;}
   else console.log('RM-RELEASE-04 : fichiers générés à jour.');
- }else throw Error('Usage: node scripts/prepare-rm-release-04.cjs [--rollback|--write|--check]');
+ }else throw Error('Usage: node scripts/prepare-rm-release-04.cjs [--disable|--restore|--write|--check]');
 }
-module.exports={buildMigration,buildRollback,steps,rollbackSteps};
+module.exports={buildPreflight,buildMigration,buildDisable,buildRestore,steps,disableSteps,known};

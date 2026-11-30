@@ -28,9 +28,9 @@
 | --- | --- | --- |
 | Garde chambre RM-005 écrite sur plusieurs lignes en PROD (correctif MAIN `20261111221500`), sur une seule ligne sur DEV | Le correctif #292 refuse de s'appliquer (protection voulue) | Normalisation des espaces uniquement, avec preuve en transaction (comparaison sans espaces) ; sans effet sur DEV |
 | La PROD a le même défaut NULL que #292 a corrigé sur DEV | Contrôle de chambre contournable dans un cas limite | Corrigé par l'étape #292 de la migration |
-| Fonctions de passage absentes de l'instantané PROD : version réelle inconnue, à 3 tables selon le correctif MAIN | Échec des groupes de 4 tables du Coup de feu (« Sélection de tables invalide ») | Version DEV `20261113153000` incluse : groupes de 4 tables, horaires hebdomadaires, horaires par établissement (#93). Le préflight indique si la PROD l'a déjà |
+| ~~Fonctions de passage limitées à 3 tables~~ **Constat retiré le 30/11 (§7)** | — | Reconstruction incomplète. La PROD a reçu les phases RM-005 A/B/C le 14/11 et ses fonctions de passage ont déjà la logique DEV. La migration ne les remplace plus |
 | `install_walkin_group_v4` réservé à `authenticated` | B3 en échec si `resto_service_writer` n'hérite pas de `authenticated` | Droit interne explicite, seulement s'il manque. D'après `20261109210500`, la PROD a cette appartenance : le préflight l'indique et le droit est alors sans effet |
-| Retours arrière DEV RM-OPS-04 et B3 destructifs (`drop`, `delete`) | Contraire à AGENTS.md §2 en PROD | Retour arrière consolidé : `revoke` uniquement, aucune suppression |
+| Retours arrière DEV RM-OPS-04 et B3 destructifs (`drop`, `delete`) | Contraire à AGENTS.md §2 en PROD | Remplacés par `DISABLE` et `RESTORE`, non destructifs (§7) |
 
 ## 4. Activation frontend en production
 
@@ -59,3 +59,28 @@
 1. Valider l'inclusion des passages RM-005 alignés sur DEV (groupes de 4 tables, horaires hebdomadaires, #93). Sans eux, les fusions de 4 tables du Coup de feu échouent en PROD.
 2. Exécuter #298 (RM-012), puis le postflight sur DEV et le préflight sur PROD, tous en lecture seule.
 3. Autoriser séparément : migration PROD, PR V3, PR MAIN.
+
+## 7. Mise à jour du 30/11/2026, après contrôle ChatGPT et décision du propriétaire
+
+**Réconciliation avec l'archive #121.**
+- Les phases RM-005 A, B et C ont été appliquées en PROD le 14/11, la phase C couvrant les quatre tables, les fusions et le nom extérieur.
+- Je les ai rejouées sur une base jetable à partir des scripts et des définitions PROD archivés (`release/rm005-main-preflight-20261113` @ `1656075`). Les 6 empreintes PROD d'avant la phase B sont reproduites à l'identique.
+- Résultat : `private.install_walkin_v3` et `install_walkin_group_v3` sont identiques à DEV, `install_walkin_group_v4` l'est à l'indentation près. Les fonctions déjà présentes dans l'instantané du 17/11 sont identiques après ce rejeu.
+- **La PROD gère déjà les groupes de 4 tables.** Mon constat du 29/11 venait d'une base de test qui ne contenait que le correctif MAIN `20261111221500` : il est retiré.
+- Conséquences :
+  - L'étape qui réappliquait `20261113153000` est **supprimée**. Elle aurait copié des fonctions DEV en bloc, contrairement à la politique RM-005 PROD, et **créé** `reception_update_reservation_with_table_v1`, volontairement absente de PROD.
+  - La base de test « PROD » inclut désormais ces fonctions (`tests/postgres/fixtures/prod-20261117/rm005-phase-abc-walkins-20261114.sql`, provenance en tête de fichier).
+  - B3 (groupes de 4 tables) et RM-OPS-04 passent sur ces fonctions PROD.
+
+**Refus des définitions inconnues avant tout remplacement.** Le préflight, désormais généré, et la migration partagent une table unique d'empreintes autorisées pour les 7 fonctions modifiées ou appelées. Toute autre définition donne `NO-GO` et l'arrêt de la migration **avant la première instruction de modification**. C'est prouvé pour le placement v3, `install_walkin_group_v4` et `confirm_reservation`, avec un catalogue préexistant strictement inchangé.
+
+**Portée du retour arrière.**
+- `DISABLE` désactive le Coup de feu et conserve le correctif #292.
+- `RESTORE` remet exactement les 4 objets préexistants modifiés dans leur définition PROD (100 % du catalogue préexistant identique : corps, droits, propriétaire, commentaire). Il réintroduit donc les défauts corrigés par #292, refuse toute dérive et ne supprime rien.
+
+**CI.** Le nouveau workflow `rm-release-04-package.yml` exécute plusieurs vérifications :
+- il construit le paquet ;
+- il vérifie que `release-guard` et le routage PROD sont identiques à MAIN, puis rejoue `release-guard` sur le paquet (contre-épreuve : échec si le paquet vise DEV) ;
+- il exécute 6 parcours navigateur, dont un contrôle PWA réel : un seul cache `-main` de 102 ressources, simulation absente, coquille servie hors ligne, aucune requête externe, y compris celles du service worker.
+
+**Contrôles propriétaire.** `supabase/release/rm-release-04/CONTROLES-PROPRIETAIRE.md` donne l'ordre d'exécution et le résultat attendu des trois contrôles : RM-012 (copie exacte de #298), postflight DEV et préflight PROD.

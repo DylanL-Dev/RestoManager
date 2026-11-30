@@ -1,12 +1,13 @@
--- RM-RELEASE-04 — Retour arrière consolidé du mode Coup de feu. FICHIER GÉNÉRÉ : node scripts/prepare-rm-release-04.cjs --write
+-- RM-RELEASE-04 — Désactivation du mode Coup de feu. FICHIER GÉNÉRÉ : node scripts/prepare-rm-release-04.cjs --write
 -- Ne jamais exécuter sans autorisation écrite du propriétaire pour la cible nommée (DEV ou PROD).
 -- Une seule transaction : toute erreur annule l'ensemble. Aucune réservation n'est supprimée ni réécrite.
 --  1. RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées — source sha256 b31961f73066cd3f316fdf2899dd8186b83142a9c7dfa91b26c661e29c6f126a
 --  2. B3 → B2 (express-service-v2.ROLLBACK.sql sans purge des confirmations) — source sha256 5d4af2d63c2bafb419e54764a9ffb6b60b7607d6809e7cdbb7a90b20e28f2f29
 --  3. B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback) — source sha256 1633482ee7223ca3d17f913b8b1fd5bca03143468b096bbaf3362d7be65df287
--- Désactive les points d'entrée Coup de feu et rétablit service_sync_state_v1 sans capacités Express.
+-- Désactive le Coup de feu : capacités retirées, RPC Coup de feu fermées, verrou d'origine du placement v3.
 -- Non destructif : aucune table, colonne, ligne ni réservation supprimée ; journaux et confirmations conservés.
--- Le correctif #292 (garde chambre NULL) est volontairement conservé : il ne fait que refuser plus tôt.
+-- Conserve volontairement le correctif #292 (garde chambre NULL et établissement) et le droit interne éventuel.
+-- Pour revenir exactement aux définitions PROD d'avant le lot : RM-RELEASE-04.RESTORE.sql.
 begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '120s';
