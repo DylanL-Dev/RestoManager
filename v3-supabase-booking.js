@@ -219,7 +219,7 @@ window.RestoApplySmartPlacement=async function(reservationId,plan){
  const guarded=window.RestoServiceCapabilities?.express_operations===1;
  const {data,error}=guarded?await supabase.rpc('express_placement_v3',{
   p_revision:window.RestoServiceRevision,p_mode:'seat',p_target:reservationId,p_tables:[p_changes[0].to_table],
-  p_changes:p_changes.map(move=>({...move,expected_version:window.RestoSharedReservations.find(row=>row.id===move.id)?.editVersion})),
+  p_changes:p_changes.map((move,index)=>({...move,expected_version:plan.changes[index].editVersion})),
   p_allow_room_change:false,p_walkin:null,p_confirmation:null
  }):await supabase.rpc('apply_smart_placement_v3',{p_target_reservation_id:reservationId,p_changes});
  if(error)throw error;

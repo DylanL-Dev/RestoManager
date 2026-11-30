@@ -344,8 +344,8 @@
   if(!p.ok)return {ok:false,reason:p.reason,code:p.code,detail:p.detail,changes:[]};
   const target=normalize(input.reservations).find(r=>r.id===String(input.reservationId));
   // Historique : la réservation cible figure dans `changes` dès que sa table change.
-  const changes=[{id:target.id,client:target.client,from:target.tables.slice(),to:p.targetTables.slice(),status:target.status,guests:target.guests},
-   ...p.changes.map(c=>({id:c.id,client:c.client,from:c.from,to:c.to,status:c.status,guests:c.guests}))];
+  const changes=[{id:target.id,client:target.client,from:target.tables.slice(),to:p.targetTables.slice(),status:target.status,guests:target.guests,editVersion:target.editVersion},
+   ...p.changes.map(c=>({id:c.id,client:c.client,from:c.from,to:c.to,status:c.status,guests:c.guests,editVersion:c.editVersion}))];
   return {ok:true,changes:changes.filter(x=>x.from.join()!==x.to.join()),kind:p.kind,requiresConfirmation:true,notice:p.notice,fingerprint:p.fingerprint};
  }
 
