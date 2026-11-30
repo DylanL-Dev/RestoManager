@@ -166,11 +166,12 @@ textarea{resize:vertical;min-height:104px;line-height:1.5}
 .error{color:var(--rm-error);font-size:.82rem;line-height:1.5;margin-top:6px;font-weight:600}
 /* Boutons */
 .primary,.secondary,.danger{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:var(--rm-radius);padding:12px 18px;font-size:.95rem;font-weight:740;text-decoration:none;width:100%;letter-spacing:-.005em}
-.primary{background:linear-gradient(160deg,var(--rm-brand),var(--rm-brand-strong));color:var(--rm-on-brand);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--rm-brand) 70%,transparent)}
+/* Le fond reste opaque quand le dégradé est retiré au survol. */
+.primary{background:var(--rm-brand-strong) linear-gradient(160deg,var(--rm-brand),var(--rm-brand-strong));color:var(--rm-on-brand);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--rm-brand) 70%,transparent)}
 .primary:disabled{background:var(--rm-surface-3);color:var(--rm-disabled-ink);box-shadow:none}
 .secondary{background:var(--rm-surface-2);color:var(--rm-brand)}
 .danger{background:var(--rm-error-soft);color:var(--rm-error)}
-@media(hover:hover){.primary:not(:disabled):hover{background:var(--rm-brand-strong)}.primary:not(:disabled):hover svg:last-child{transform:translateX(3px)}.choice input:not(:disabled)+label:hover{transform:translateY(-1px)}.secondary:hover{background:var(--rm-surface-3)}.choice input:not(:disabled):not(:checked)+label:hover{box-shadow:inset 0 0 0 1.5px var(--rm-brand);color:var(--rm-ink)}}
+@media(hover:hover){.primary:not(:disabled):hover{background-image:none}.primary:not(:disabled):hover svg:last-child{transform:translateX(3px)}.choice input:not(:disabled)+label:hover{transform:translateY(-1px)}.secondary:hover{background:var(--rm-surface-3)}.choice input:not(:disabled):not(:checked)+label:hover{box-shadow:inset 0 0 0 1.5px var(--rm-brand);color:var(--rm-ink)}}
 .text-button{color:var(--rm-brand);font-size:.86rem;font-weight:650;padding:8px 0;background:transparent;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;margin-bottom:10px;padding-right:10px}
 .back svg{width:17px;height:17px}

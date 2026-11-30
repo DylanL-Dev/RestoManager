@@ -57,6 +57,57 @@ async function axe(page,name){
  const report=await page.evaluate(async()=>(await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.slice(0,4).map(n=>n.target.join(' '))})));
  assert.deepEqual(report,[],'axe '+name+': '+JSON.stringify(report));
 }
+async function confirmationContrast(page,name){
+ const button=page.locator('button[data-action="confirm"]');
+ await button.scrollIntoViewIfNeeded();
+ if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({url:origin+'/__axe.js'});
+ const motion=await button.evaluate(node=>{
+  const stage=node.closest('.rmStage');
+  const animations=[...stage.getAnimations(),...node.getAnimations()].filter(item=>item instanceof CSSAnimation);
+  for(const animation of animations){animation.pause();animation.currentTime=0;}
+  return {hover:matchMedia('(hover:hover)').matches,animations:animations.map(item=>item.animationName)};
+ });
+ assert.ok(motion.animations.includes('rmEnterForward')&&motion.animations.includes('rmRise'),name+' entry motion');
+ for(const hovered of motion.hover?[false,true]:[false]){
+  if(hovered){
+   const box=await button.boundingBox();
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  }
+  const sample=await button.evaluate(node=>{
+   const stage=node.closest('.rmStage');
+   const animations=[...stage.getAnimations(),...node.getAnimations()];
+   const ends=animations.map(animation=>animation.effect.getComputedTiming().endTime);
+   const duration=Math.max(...ends);
+   const {Color,flattenColors,getContrast}=window.axe.commons.color;
+   function color(value){
+    const parsed=new Color();
+    parsed.parseString(value);
+    return parsed;
+   }
+   const surface=color(getComputedStyle(stage.closest('.booking-card')).backgroundColor);
+   let minimum={ratio:Infinity,time:0};
+   let opaque=true;
+   for(let time=0;;time=Math.min(time+8,duration)){
+    animations.forEach((animation,index)=>{animation.pause();animation.currentTime=Math.min(time,ends[index]);});
+    const style=getComputedStyle(node);
+    opaque&&=style.opacity==='1'&&getComputedStyle(stage).opacity==='1';
+    // Les deux extrémités du dégradé évoluent dans le même sens pour chaque canal RVB.
+    const stops=style.backgroundImage.match(/rgba?\([^)]*\)/g);
+    const backgrounds=stops||[style.backgroundColor];
+    const ratio=Math.min(...backgrounds.map(value=>getContrast(flattenColors(color(value),surface),color(style.color))));
+    if(ratio<minimum.ratio)minimum={ratio,time};
+    if(time===duration)break;
+   }
+   return {minimum,opaque,duration,hovered:node.matches(':hover')};
+  });
+  assert.equal(sample.hovered,hovered,name+' pointer state');
+  assert.ok(sample.opaque&&Number.isFinite(sample.minimum.ratio)&&sample.minimum.ratio>=4.5,name+' contrast '+JSON.stringify(sample));
+  console.log(`${name} ${hovered?'hover':'rest'} contrast ≥ ${sample.minimum.ratio.toFixed(2)}:1 over ${sample.duration} ms`);
+ }
+ await button.evaluate(node=>{
+  for(const target of [node.closest('.rmStage'),node])for(const animation of target.getAnimations())animation.finish();
+ });
+}
 async function overflow(page,name){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' horizontal overflow');}
 // Capture pleine page : la barre collante est figée à sa place dans le flux pour ne pas masquer le contenu de l'image.
 async function shot(page,name,full=true){if(full)await page.evaluate(()=>{scrollTo(0,0);for(const n of document.querySelectorAll('.rmDock,.restaurant-story'))n.style.position='static';});await page.screenshot({path:path.join(out,name+'.png'),fullPage:full,animations:'disabled'});if(full)await page.evaluate(()=>{for(const n of document.querySelectorAll('.rmDock,.restaurant-story'))n.style.position='';});}
@@ -123,10 +174,11 @@ async function toConfirmation(page){
   // Parcours complet, transitions sans perte de contraste, confirmation et agenda.
   for(const width of [390,834,1440]){
    const {c,page,store,errors}=await context(width);
-   await toConfirmation(page);await page.getByRole('button',{name:/Vérifier ma demande/}).click();
+   await toConfirmation(page);await page.mouse.move(0,0);await page.getByRole('button',{name:/Vérifier ma demande/}).press('Enter');
    await page.getByRole('heading',{name:'Tout est prêt ?'}).waitFor();
    const during=await page.evaluate(()=>{const n=document.querySelector('.rmStage');return {enter:n.dataset.enter,opacity:[n,...n.children].map(x=>getComputedStyle(x).opacity)};});
    assert.equal(during.enter,'forward');assert.ok(during.opacity.every(o=>o==='1'),'no fading during transition');await axe(page,'review during transition '+width);
+   await confirmationContrast(page,'light review '+width);
    await page.getByRole('button',{name:'Confirmer ma réservation'}).click();await page.getByRole('heading',{name:'Votre réservation est confirmée'}).waitFor();
    assert.match(await page.locator('.reference').innerText(),/WEB-0A1B2C3D4E5F/);await page.waitForTimeout(700);await overflow(page,'confirmed '+width);await axe(page,'confirmed '+width);await shot(page,'confirmed-'+width);
    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Ajouter à mon agenda'}).click()]);
@@ -142,7 +194,9 @@ async function toConfirmation(page){
    const {c,page,errors}=await context(width,{colorScheme:'dark'});
    assert.equal(await page.locator('#themeToggle').getAttribute('aria-pressed'),'true');await page.waitForTimeout(400);
    await axe(page,'dark venue '+width);await shot(page,'venue-dark-'+width);
-   await toConfirmation(page);await page.getByRole('button',{name:/Vérifier ma demande/}).click();await page.getByRole('button',{name:'Confirmer ma réservation'}).click();
+   await toConfirmation(page);await page.mouse.move(0,0);await page.getByRole('button',{name:/Vérifier ma demande/}).press('Enter');
+   await confirmationContrast(page,'dark review '+width);
+   await page.getByRole('button',{name:'Confirmer ma réservation'}).click();
    await page.getByRole('heading',{name:'Votre réservation est confirmée'}).waitFor();await page.waitForTimeout(700);await axe(page,'dark confirmed '+width);await shot(page,'confirmed-dark-'+width);
    await page.locator('#themeToggle').click();await page.waitForTimeout(600);
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');assert.equal(await page.locator('#themeToggle').getAttribute('aria-pressed'),'false');
