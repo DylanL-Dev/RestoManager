@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-015 — Contraste du bouton de confirmation pendant la transition — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `2e0f360`. Au survol du bouton pendant l’entrée du récapitulatif, le dégradé disparaissait avant que le fond uni ne devienne opaque. La même couleur de fond reste opaque sous le dégradé. Le parcours navigateur contrôle le contraste tout au long de l’animation en clair et sombre, y compris au survol. La feuille commune au portail et à la démo est versionnée.
+
 ### RM-015 v2 — Démonstration et portail public alignés, correctif recette smartphone — CANDIDAT DEV (30/11/2026)
 
 - Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `acff1a0` (#303). La recette du propriétaire avait révélé des noms d'établissements coupés lettre par lettre dans une grille de 4 colonnes, et une démonstration restée sur l'ancien balisage. La page de choix passe en cartes, et la démo reprend les composants du portail connecté (jours, alternatives, barre d'action, transitions, thème). Les composants sont modernisés. Données fictives et sécurité inchangées. Tests locaux : syntaxe 303/303, `npm test` 518/518, scénario 2027 30/30, démo 17/17, captures relues. Aucune fusion, migration ni publication. [Rapport, section 7](audits/RM-015_PORTAIL_2027_20261130.md#7-correctif-après-recette-sur-smartphone-rm-015-v2-30112026).
