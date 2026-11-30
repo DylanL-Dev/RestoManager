@@ -1,6 +1,6 @@
 # RM-OPS-05 — Recette intensive Coup de feu
 
-Recette isolée du 30/11/2026 sur la branche issue de DEV `0e18018`. Le jeu d'essai représente **192 couverts, 49 dossiers et 24 tables**. Il comporte trois salles actives et une salle fermée. À 20 h, quatre groupes sont attendus simultanément. Le service comprend aussi des retards, un client arrivé, un passage installé, des départs déclarés, deux maintiens dont un expiré, des réservations futures et des fusions. L'horloge est fixée en heure de Paris. Les noms, chambres et identifiants sont fictifs.
+Recette isolée du 30/11/2026 sur la branche issue de DEV `0e18018`. Le jeu d'essai représente **192 couverts, 49 dossiers et 24 tables**. Il comporte trois salles actives et une salle fermée. Les 192 couverts appartiennent au service du soir de 18 h à 23 h 59. À 20 h, cinq groupes sont attendus simultanément. Le service comprend aussi des retards, un client arrivé, un passage installé, des départs déclarés, deux maintiens dont un expiré, des réservations futures et des fusions. L'horloge est fixée en heure de Paris. Les noms, chambres et identifiants sont fictifs.
 
 ## T2 et T6
 
@@ -16,7 +16,7 @@ Passage d'un couvert à 20 h pour 90 minutes, toutes salles. Ici, les trois calc
 | T1 | Principale | Écartée | Réservation à 20 h | Table prévue / table prévue |
 | T2 | Principale | Écartée | Réservations à 20 h et 21 h 15 qui se chevauchent de 15 min | Chaîne / aucun plan sûr |
 | T3 | Principale | Écartée | Autre réservation à 20 h | Permutation / permutation, dans « Autre table » |
-| T4 | Principale | Écartée | Installé à 17 h 50, départ non déclaré | Installé protégé / installé protégé |
+| T4 | Principale | Écartée | Installé à 18 h 10, départ non déclaré | Installé protégé / installé protégé |
 | T5 | Principale | Écartée | Passage installé à 18 h 55 | Installé protégé / installé protégé |
 | T6 | Principale | Écartée | Réservation à 21 h 15 dans la fenêtre du passage | Permutation / permutation |
 | T7 | Principale | Proposée | Réservation à 21 h 30, exactement à la fin de la fenêtre | Direct / direct |

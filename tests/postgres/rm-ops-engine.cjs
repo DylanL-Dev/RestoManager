@@ -254,9 +254,11 @@ async function startDocker(){
     await ok(ctx(1,v4(1,[[1,1,2],[2,2,7]],true,true)));assert.deepEqual((await record(2)).tables,[table(7)]);
    });
    await test('V4-04 réaffecter sans installer (préparation) : statuts inchangés',async()=>{
+    assert.equal(await ok(`select count(*) from public.reservations where id in (${lit(res(1))},${lit(res(2))}) and starts_at>now()`),'2');
     await ok(ctx(1,v4(1,[[1,1,2],[2,2,1]],false)));
     const r1=await record(1),r2=await record(2);
     assert.deepEqual([r1.status,r1.tables,r2.status,r2.tables],['reserved',[table(2)],'reserved',[table(1)]]);
+    assert.deepEqual([r1.seated_at,r2.seated_at],[null,null]);
    });
    await test('V4-05 « les clients précédents sont partis ? » : libération + installation en une transaction',async()=>{
     await ok(`insert into public.reservations(id,guest_name,party_size,starts_at,ends_at,status,seated_at,restaurant_id) values(${lit(res(6))},'Précédent',2,now()-interval '2 hours',now()-interval '30 minutes','seated',now()-interval '2 hours',${lit(A)});insert into public.reservation_tables(reservation_id,table_id,restaurant_id) values(${lit(res(6))},${lit(table(6))},${lit(A)});`);

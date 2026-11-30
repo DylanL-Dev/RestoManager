@@ -9,9 +9,11 @@ const {service,simulationState,holds,date,clock,at}=require('./fixtures/rm-ops-0
 
 async function audit(){
  const {simulationSnapshot,suggestWalkIn,previewPlacement,suggestions}=await import('../service-v3-express-simulation.mjs');
+ const {belongsToService}=await import('../service-v3-express-data.mjs');
  const {createLiveAdapter}=await import('../placement-express-adapter.mjs');
  const state=service(),snapshot=simulationSnapshot(simulationState(state));
- assert.equal(state.fixture.covers,192);
+ assert.equal(snapshot.reservations.filter(row=>belongsToService(snapshot,row)).reduce((covers,row)=>covers+row.guests,0),192);
+ assert.equal(snapshot.reservations.filter(row=>row.time==='20:00').length,5);
  const active=state.tables.filter(t=>t.active&&state.rooms.find(r=>r.id===t.roomId).active!==false);
  const input={reservations:state.reservations,now:clock,duration:90,holds,tablePlan:active,fusionLinks:state.fusionLinks,guests:1};
  const offered=engine.walkInTables(input).map(t=>t.number);
@@ -20,7 +22,7 @@ async function audit(){
  for(const candidates of [offered,simulated])assert.deepEqual([...candidates].sort((a,b)=>a-b),expected);
  const reasons={
   1:'Réservation à 20:00',2:'Réservations à 20:00 et 21:15, chevauchement de 15 min',
-  3:'Réservation à 20:00',4:'Installé à 17:50, aucun départ déclaré',
+  3:'Réservation à 20:00',4:'Installé à 18:10, aucun départ déclaré',
   5:'Passage installé à 18:55',6:'Réservation à 21:15 dans la fenêtre du passage 20:00–21:30',
   7:'Réservation à 21:30, exactement à la fin de la fenêtre',
   8:'Client précédent libéré explicitement',9:'Maintien actif à 20:00',

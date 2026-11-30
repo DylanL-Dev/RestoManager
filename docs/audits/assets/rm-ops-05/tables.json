@@ -136,14 +136,14 @@
       "placement": false,
       "simulation": false,
       "classic": false,
-      "reason": "Installé à 17:50, aucun départ déclaré",
+      "reason": "Installé à 18:10, aucun départ déclaré",
       "reservation501": {
         "engine": {
           "code": "TARGET_OCCUPIED",
           "detail": {
             "table": 4,
             "client": "Installé en retard fictif",
-            "seatedAt": "2032-11-08T16:50:00.000Z",
+            "seatedAt": "2032-11-08T17:10:00.000Z",
             "since": "same-date"
           },
           "message": "Table occupée par un client installé. Confirmez d’abord son départ."

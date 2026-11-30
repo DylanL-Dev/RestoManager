@@ -26,7 +26,7 @@ function service(){
  add('Permutation fictive','20:00',[3],{hotelRoom:'503'});
  add('Retard fictif','19:10',[13],{status:'late'});
  add('Arrivé fictif','19:55',[15],{status:'arrived'});
- add('Installé en retard fictif','17:50',[4],{status:'seated',seatedAt:utc('17:50')});
+ add('Installé en retard fictif','18:10',[4],{status:'seated',seatedAt:utc('18:10')});
  add('Passage installé fictif','19:00',[5],{status:'seated',seatedAt:utc('18:55'),walkIn:true,guests:1});
  add('Réservation future T6','21:15',[6]);
  add('Limite exacte T7','21:30',[7]);
@@ -36,11 +36,12 @@ function service(){
  add('Arrivée simultanée B','20:00',[19]);
  add('Destination après départ fictif','20:45',[20]);
  let covers=reservations.reduce((sum,row)=>sum+row.guests,0);
- for(const time of ['17:00','23:00']){
+ for(const hour of ['18','23']){
   for(const table of tables.filter(t=>t.active&&t.number<24)){
    if(covers>=192)break;
    const guests=Math.min(table.capacity,192-covers);
-   add('Vague fictive '+time+' · T'+table.number,time,[table.number],{guests,status:time==='17:00'?'released':'reserved'});
+   const time=hour+':'+String(table.number-1).padStart(2,'0');
+   add('Vague fictive '+time+' · T'+table.number,time,[table.number],{guests,status:hour==='18'?'released':'reserved'});
    covers+=guests;
   }
  }
