@@ -8,7 +8,7 @@ const {availability}=require('../service-v3-table-pressure.js');
 const {service,simulationState,holds,date,clock,at}=require('./fixtures/rm-ops-05.cjs');
 
 async function audit(){
- const {simulationSnapshot,suggestWalkIn,previewPlacement,suggestions}=await import('../service-v3-express-simulation.mjs');
+ const {simulationSnapshot,suggestWalkIn,previewWalk,previewPlacement,suggestions}=await import('../service-v3-express-simulation.mjs');
  const {belongsToService}=await import('../service-v3-express-data.mjs');
  const {createLiveAdapter}=await import('../placement-express-adapter.mjs');
  const state=service(),snapshot=simulationSnapshot(simulationState(state));
@@ -17,7 +17,7 @@ async function audit(){
  const active=state.tables.filter(t=>t.active&&state.rooms.find(r=>r.id===t.roomId).active!==false);
  const input={reservations:state.reservations,now:clock,duration:90,holds,tablePlan:active,fusionLinks:state.fusionLinks,guests:1};
  const offered=engine.walkInTables(input).map(t=>t.number);
- const simulated=suggestWalkIn(snapshot,1).map(t=>t.number);
+ const simulated=suggestWalkIn(snapshot,1).filter(group=>group.numbers.length===1).map(group=>group.number);
  const expected=[7,8,10,14,16,18,21,22];
  for(const candidates of [offered,simulated])assert.deepEqual([...candidates].sort((a,b)=>a-b),expected);
  const reasons={
@@ -38,26 +38,34 @@ async function audit(){
   const n=table.number,listed=expected.includes(n);
   const classicFree=active.includes(table)&&availability({date,time:'20:00',tables:[table],...input}).remaining===1;
   assert.equal(classicFree,listed,'Classic availability T'+n);
+  const activeTable=active.includes(table);
+  const operational=activeTable?engine.preview({...input,mode:'walk-in',targetTables:[n],allowRoomChange:true}):{ok:false,code:'INACTIVE'};
+  if(activeTable){
+   const simulatedPlan=previewWalk(snapshot,1,[n]);
+   assert.deepEqual([simulatedPlan.ok,simulatedPlan.code,simulatedPlan.changes],[operational.ok,operational.code,operational.changes],'Simulation T'+n);
+  }
   return {table:n,room:table.roomId,capacity:table.capacity,placement:offered.includes(n),
-   simulation:simulated.includes(n),classic:classicFree,reason:reasons[n]};
+   simulation:simulated.includes(n),classic:classicFree,reason:reasons[n],walkInOperations:operational.ok?
+    {status:operational.changes.length?'reassignable':'direct',moves:operational.changes.map(move=>[move.from,move.to])}:
+    {status:'blocked',code:operational.code}};
  });
  assert.equal(engine.walkInTables({...input,guests:3}).some(t=>t.number===16),false);
  const fusion=engine.walkInGroups({...input,guests:7});
  assert.ok(fusion.some(group=>group.numbers.join(',')==='21,22'));
  assert.ok(!fusion.some(group=>group.numbers.includes(11)||group.numbers.includes(12)));
- assert.equal(suggestWalkIn(snapshot,7).length,0,'The simulation lacks multi-table passage proposals');
+ assert.deepEqual(suggestWalkIn(snapshot,7).map(group=>group.numbers),fusion.map(group=>group.numbers));
  const [first,second,priority,waiting]=state.reservations;
  assert.equal(classic.overlaps(first,second),true);
  assert.equal(classic.overlaps({...first,duration:75},second),false);
  const compare=n=>engine.preview({...input,guests:undefined,reservationId:priority.id,targetTables:[n]});
  const engineInput={...input,guests:undefined};
  const express=createLiveAdapter({read:()=>snapshot,source:{},placement:{
-  capabilities:()=>({version:2}),
+  capabilities:()=>({version:2,operations:true}),
   preview:(reservationId,targetTables,options)=>engine.preview({...engineInput,reservationId,targetTables,...options}),
   suggest:(reservationId,options)=>engine.suggest({...engineInput,reservationId,...options})
  }});
- const livePlans=express.suggestions({...snapshot,tables:active},priority);
- const simulationPlans=suggestions(snapshot,priority);
+ const livePlans=express.suggestions({...snapshot,tables:active},priority,null,{allowRoomChange:true});
+ const simulationPlans=suggestions(snapshot,priority,null,{allowRoomChange:true});
  const status=(plans,n)=>{
   const entry=plans.entries.find(entry=>entry.table.number===n);
   if(!entry)return {code:'INACTIVE'};
@@ -66,6 +74,7 @@ async function audit(){
  };
  for(const row of rows){
   row.reservation501={engine:status(livePlans,row.table),simulation:status(simulationPlans,row.table)};
+  assert.equal(row.reservation501.engine.code,row.reservation501.simulation.code,'Placement T'+row.table);
  }
  express.close();
  assert.equal(compare(4).code,'TARGET_OCCUPIED');
@@ -83,7 +92,7 @@ async function audit(){
  const afterMidnight=Date.parse('2032-11-08T00:15:00+01:00');
  const table6=active.find(t=>t.number===6);
  assert.equal(engine.walkInTables({...input,now:afterMidnight,tablePlan:[table6],reservations:[previousDay]}).length,0);
- assert.equal(availability({date,time:'00:15',guests:1,now:afterMidnight,tables:[table6],reservations:[previousDay]}).remaining,1);
+ assert.equal(availability({date,time:'00:15',guests:1,now:afterMidnight,tables:[table6],reservations:[previousDay]}).remaining,0);
  return {time:snapshot.now,fixture:state.fixture,rows,expected};
 }
 

@@ -86,5 +86,8 @@ module.exports=async function verifyInstalled(db,reset){
  assert.equal((await snapshot()).capabilities.express_installed,undefined);
  assert.equal((await snapshot()).capabilities.express_service_v2,1);
  assert.equal((await row(initial.id)).guest_name,'Éloïse Fictive');
+ await migrate('PROPOSAL');
+ await require('./rm-ops-05-1.cjs')(db,reset);
+ await migrate('ROLLBACK');
  console.log('PASS RM-OPS-04 PostgreSQL : noms, capacité et fusion, confirmation, droits, concurrence, déplacement, libération anticipée et retour B3');
 };

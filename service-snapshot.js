@@ -38,6 +38,10 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   RestoSmartPlacementTableIds:new Map(tables.map(t=>[t.number,t.id])),
   RestoDraftHolds:snapshot.holds.map(h=>({id:h.id,number:number(h.table_id),start:Date.parse(h.starts_at),end:Date.parse(h.ends_at),expiry:Date.parse(h.expires_at),team:h.held_by===null?'Web':h.draft_role==='reception'?'Réception':'Restaurant'})),
   RestoInactiveRestaurantTables:snapshot.tables.filter(t=>!t.active),
+  RestoUnavailablePlacementTables:snapshot.tables.filter(t=>!t.active||!roomIds.has(t.room_id)).map(t=>({
+   id:t.id,number:number(t.id),capacity:t.seats,active:false,roomId:roomIds.get(t.room_id)??t.room_id,
+   roomName:snapshot.rooms.find(r=>r.id===t.room_id)?.name,inactiveReason:!t.active?'Table désactivée':'Salle désactivée'
+  })).filter(table=>Number.isInteger(table.number)&&table.number>0),
   RestoSharedRoomIds:new Map(activeRooms.map((r,i)=>[i===0?'main':r.id,r.id])),
   RestoFusionLinks:snapshot.fusionLinks.map(l=>[number(l.table_a),number(l.table_b)]).filter(p=>p.every(n=>Number.isInteger(n)&&tables.some(t=>t.number===n))),
   RestoServiceRevision:snapshot.revision,RestoServiceCapabilities:snapshot.capabilities

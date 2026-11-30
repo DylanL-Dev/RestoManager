@@ -105,6 +105,37 @@ module.exports=async function verify(context,waitFor){
   assert.ok(await view.getByRole('button',{name:'Libérer la table'}).isEnabled());
   assert.equal(await c.page.evaluate(()=>window.RestoSharedReservations.some(row=>row.client==='Élodie Fictive')),false);
   assert.ok(!c.realtimeEvents.some(event=>event.id===booking(2)));
+  const ops051=name=>sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-ops-05.1','placement-v3.'+name+'.sql'),'utf8'));
+  await ops051('PROPOSAL');
+  await waitFor(async()=>{
+   const {data,error}=await accounts[0].client.rpc('service_sync_state_v1');
+   return !error&&data?.capabilities?.express_operations===1;
+  },'RM-OPS-05.1 capabilities');
+  const venue=accounts[0].restaurantId;
+  const pair=[{id:booking(50),from:50,to:51},{id:booking(51),from:51,to:50}];
+  for(const item of pair)await sql(`
+   insert into public.restaurant_tables(id,room_id,label,seats,restaurant_id)
+    select '${table(item.from)}',room_id,'Table ${item.from}',4,restaurant_id from public.restaurant_tables where id='${table(1)}';
+   insert into public.reservations(id,guest_name,party_size,starts_at,ends_at,status,restaurant_id)
+    values('${item.id}','Permutation fictive ${item.from}',2,now()+interval '20 minutes',now()+interval '110 minutes','reserved','${venue}');
+   insert into public.reservation_tables(reservation_id,table_id,restaurant_id)
+    values('${item.id}','${table(item.from)}','${venue}');`);
+  const service=(await accounts[0].client.rpc('service_sync_state_v1')).data;
+  const versions=await accounts[0].client.from('reservations').select('id,edit_version').in('id',pair.map(item=>item.id));
+  assert.ifError(versions.error);
+  const args={p_revision:service.revision,p_mode:'reassign',p_target:pair[0].id,p_tables:[table(pair[0].to)],p_allow_room_change:false,
+   p_changes:pair.map(item=>({id:item.id,from_table:table(item.from),to_table:table(item.to),expected_status:'reserved',
+    expected_version:versions.data.find(row=>row.id===item.id).edit_version})),p_walkin:null,p_confirmation:null};
+  const blocked=await accounts[2].client.rpc('express_placement_v3',args);
+  assert.equal(blocked.error?.code,'42501');
+  const swapped=await accounts[0].client.rpc('express_placement_v3',args);
+  assert.ifError(swapped.error);assert.equal(swapped.data.seated,false);
+  for(const {page} of [b,reception])await page.waitForFunction(pair=>pair.every(item=>
+   window.RestoSharedReservations.some(row=>row.id===item.id&&row.status==='reserved'&&row.tables[0]===item.to)),pair);
+  await waitFor(()=>reception.realtimeEvents.some(event=>event.id===pair[0].id&&event.type==='UPDATE'),'Realtime permutation de préparation');
+  assert.equal(await c.page.evaluate(ids=>window.RestoSharedReservations.some(row=>ids.includes(row.id)),pair.map(item=>item.id)),false);
+  await ops051('ROLLBACK');
+  passed('RM-OPS-05.1 Auth/PostgREST/Realtime : permutation sans installer, Réception synchronisée et écriture interdite');
   await ops04('ROLLBACK');
   passed('RM-OPS-04 Auth/PostgREST/Realtime : fiche fusionnée, édition, recherche et synchronisation entre établissements isolés');
   for(const device of [a,b,c,reception])assert.deepEqual(device.errors,[]);

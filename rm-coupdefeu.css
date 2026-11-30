@@ -493,6 +493,8 @@ html body #rmExpress[data-cf27] .rmExpressFeedback.cf-show {
   background: var(--cf-deck); color: var(--cf-deck-ink); font: 700 14px/1.35 Inter, system-ui, sans-serif; box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .6);
 }
 html body #rmExpress[data-cf27] .rmExpressFeedback.cf-show::before { content: ""; flex: none; width: 26px; height: 26px; border-radius: 50%; background: #34d399 var(--cf-bg-checkd) center / 15px no-repeat; }
+/* The shortcut hint shares the bottom anchor. Leave the action feedback unobscured. */
+html.rmExpressActive:has(#rmExpress .rmExpressFeedback.cf-show) .rm-palette-hint { visibility: hidden; }
 
 #rmExpress[data-cf27] .cf-handle { display: none; }
 
