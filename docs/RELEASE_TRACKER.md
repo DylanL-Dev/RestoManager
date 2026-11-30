@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-OPS-04 — Contraste des confirmations Coup de feu — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `ee6629a`. Le fondu faisait tomber le contraste à 1,52:1 en clair et 1,86:1 en sombre à 20 ms. Le message reste opaque pendant son animation de déplacement. Le test axe vérifie le contraste au début, pendant et à la fin de l’animation. La feuille de style et le cache PWA sont versionnés.
+
 ### RM-OPS-04.1 — Fermeture des fiches et gestes mobiles Coup de feu — EN COURS DEV (29/11/2026)
 
 - Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `c86e3f6`. Croix Lucide, confirmation de fermeture en cas de saisie, retour aux arrivées et disposition mobile du bouton « Je l’accompagne ». [Périmètre et recette](audits/RM-OPS-04.1_FICHES_COUP_DE_FEU_20261129.md).
