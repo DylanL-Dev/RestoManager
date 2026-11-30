@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-016 — Stabilisation de la navigation des tests Formation — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#247](https://github.com/DylanL-Dev/RestoManager/issues/247), base DEV `c228831`. Le test attend l’étape exacte du guide et charge la réservation fictive dès le premier instantané. Le serveur de test fournit le même module d’authentification fictif à la page et au service worker. Un scénario vérifie le rechargement sous contrôle du worker puis l’actualisation partagée sur le même écran.
+
 ### RM-015 — Contraste du bouton de confirmation pendant la transition — CANDIDAT DEV (30/11/2026)
 
 - Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `2e0f360`. Au survol du bouton pendant l’entrée du récapitulatif, le dégradé disparaissait avant que le fond uni ne devienne opaque. La même couleur de fond reste opaque sous le dégradé. Le parcours navigateur contrôle le contraste tout au long de l’animation en clair et sombre, y compris au survol. La feuille commune au portail et à la démo est versionnée.
