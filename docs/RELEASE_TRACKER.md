@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-015 — Portail public de réservation, identité 2027 — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `28a2d1e`, agent Claude Code. Client du portail uniquement : raccourcis de jours avec fermetures publiées, alternatives en un geste, barre d'action au pouce, fichier agenda local sans jeton, thème clair/sombre, refonte `portal.css` en jetons réutilisables et motion sans fondu. Intègre sans modification le correctif de focus Codex `74619d7` (#269). Tests locaux : syntaxe 302/302, `npm test` 514/514 + 4/4, nouveau scénario navigateur 20/20 (10 largeurs, axe), démo 17/17. Suite PostgreSQL connectée non exécutée localement (Docker indisponible), à confirmer en CI. Aucune migration, fusion ni publication. [Rapport et captures](audits/RM-015_PORTAIL_2027_20261130.md).
+
 ### RM-OPS-04 — Contraste des confirmations Coup de feu — CANDIDAT DEV (30/11/2026)
 
 - Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `ee6629a`. Le fondu faisait tomber le contraste à 1,52:1 en clair et 1,86:1 en sombre à 20 ms. Le message reste opaque pendant son animation de déplacement. Le test axe vérifie le contraste au début, pendant et à la fin de l’animation. La feuille de style et le cache PWA sont versionnés.
@@ -95,6 +99,7 @@
 - Constats serveur (export DEV 10/11 rejoué en local) : migration du dépôt plus ancienne que DEV, installation anticipée acceptée par v3, aucun journal auteur. Proposition v4 **non appliquée** dans `supabase/proposals/rm-ops-engine/`. Tests : moteur 19/19, façade 11/11, PostgreSQL isolé 26/26. [Rapport](audits/RM-OPS-ENGINE_MOTEUR_SECURITE_20261126.md).
 - 26/11 — Revue croisée avec Express #271 : adaptateur `placement-express-adapter.mjs`, passage sûr, avertissement d'installation anticipée corrigé, constat de course entre deux pupitres (`seat_reservation_v1` proposé, non appliqué). Fusion locale #270+#271 : `npm test` 472/472, Express navigateur 7/7, moteur réel en page 6/6 ; PostgreSQL isolé 28/28. [Intégration](audits/RM-OPS_INTEGRATION_EXPRESS_MOTEUR_20261126.md).
 - 26/11 — Revue finale du candidat #272 : écritures Express bloquées (3 couches, PASS) ; CSP #260 compatible (fusion locale : 485/485, CSP 10/10, 0 violation pendant Express ; 4 conflits textuels à résoudre) ; proposition SQL corrigée (journal en RLS forcée sous `resto_service_writer` + ajout seul), PostgreSQL isolé 31/31, non appliquée. [Revue finale](audits/RM-OPS_REVUE_FINALE_272_20261126.md).
+
 ### RM-UX-03 — Recette DEV et continuité clavier du portail — CANDIDAT (26/11/2026)
 
 - Issue #242. Render DEV live sur `608fba9`, qui inclut #244 (`40016d9`). Revue des écrans à 390, 768 et 1440 px, tests dédiés Restaurant, Réception, Créateur, inscription, connexion, réservation et PWA.
