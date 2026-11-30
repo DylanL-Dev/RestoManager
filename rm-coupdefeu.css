@@ -650,7 +650,8 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
   html body #rmExpress[data-cf27] .rmExpressTile[data-state="departure"] { animation: cf-attn 2.4s ease-in-out infinite; }
   @keyframes cf-attn { 50% { box-shadow: 0 0 0 4px var(--cf-warm-soft); } }
   html body #rmExpress[data-cf27] .rmExpressFeedback.cf-show { animation: cf-toast 420ms var(--cf-spring) both; }
-  @keyframes cf-toast { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } to { opacity: 1; transform: translateX(-50%); } }
+  /* Garder le texte et son fond opaques pendant le déplacement. */
+  @keyframes cf-toast { from { transform: translate(-50%, 16px) scale(.96); } to { transform: translateX(-50%); } }
   #rmExpress[data-cf27] .cf-swap { transition: box-shadow 240ms; }
 }
 
