@@ -155,7 +155,7 @@ async function checkConnectedFocus() {
       await page.locator('#visitDate').fill(futureSaturday); await page.locator('#service-lunch').check(); assert.equal(await page.locator('input[name=time]').count(), 0); assert.ok(await page.getByRole('button', { name: 'Continuer' }).isDisabled());
       await page.goto(origin + '/reservation/?restaurant=%3Cscript%3E'); assert.equal(await page.getByRole('heading', { name: 'Ce lien de démonstration n’est pas disponible' }).count(), 1);
       await page.goto(origin + '/reservation/'); await page.getByRole('heading', { name: 'Choisissez votre établissement fictif' }).waitFor();
-      const examples=await page.locator('.choice-row a').allTextContents();assert.equal(examples.length,2);assert.ok(examples.some(t=>t.includes('Jardin'))&&examples.some(t=>t.includes('Rives')));
+      const examples=await page.locator('.rmVenueList a').allTextContents();assert.equal(examples.length,2);assert.ok(examples.some(t=>t.includes('Jardin'))&&examples.some(t=>t.includes('Rives')));
       assert.ok(!examples.some(t=>/Épicerie|Mercure|Rouen/i.test(t)),'No historic hotel suggested in generic demos');
       await page.getByRole('link',{name:/Rives/}).click();
       await page.getByRole('heading',{name:/Rives/}).waitFor();assert.match(await page.locator('h1').innerText(),/Rives/);assert.match(page.url(),/restaurant=hotel-des-rives-demo/);
