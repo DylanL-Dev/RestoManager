@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {lit}=require('./rm012-support.cjs');
+const {booking,lit}=require('./rm012-support.cjs');
 const table=n=>'40000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const ids=numbers=>numbers?'array['+numbers.map(n=>lit(table(n))).join(',')+']::uuid[]':'null';
 const script=name=>fs.readFileSync(path.join(__dirname,'../../supabase/proposals/rm-ops-04/installed-v1.'+name+'.sql'),'utf8');
@@ -66,7 +66,20 @@ module.exports=async function verifyInstalled(db,reset){
  assert.deepEqual([moved.status,moved.seated_at,moved.hotel_room,moved.walkin_type],['seated',initial.seated_at,null,'exterieur']);
  assert.deepEqual(await assigned(),[table(8)]);
  assert.equal(await db.ok(`select count(*) from public.placement_events where reservation_id=${lit(initial.id)} and details->>'installed_edit'='true'`),'2');
- const release=await db.ok(db.ctx(1,`select public.quick_release_v1(${lit(initial.id)},${lit(moved.edit_version)},${ids([8])},false)`));
+ // A move consumes only the remaining occupancy. A new 90-minute walk-in would overlap T5.
+ await db.ok(`update public.reservations set starts_at=now(),ends_at=now()+interval '90 minutes',
+   seated_at=now()-interval '65 minutes' where id=${lit(initial.id)};
+  update public.reservations set starts_at=now()+interval '45 minutes',ends_at=now()+interval '135 minutes'
+   where id=${lit(booking(4))};
+  update public.reservation_tables set table_id=${lit(table(5))}
+   where reservation_id=${lit(booking(4))};`);
+ await reject(1,walk(await rev(),[5]),/TABLE_CONFLICT/);
+ const remaining=await row(initial.id);
+ await as(2,edit(await rev(),remaining,{type:'exterieur',room:null,destination:[5]}));
+ const movedAgain=await row(initial.id);
+ assert.deepEqual(await assigned(),[table(5)]);
+ assert.equal(movedAgain.seated_at,remaining.seated_at);
+ const release=await db.ok(db.ctx(1,`select public.quick_release_v1(${lit(initial.id)},${lit(movedAgain.edit_version)},${ids([5])},false)`));
  assert.ok(release);
  assert.equal((await row(initial.id)).status,'released');
  await migrate('ROLLBACK');

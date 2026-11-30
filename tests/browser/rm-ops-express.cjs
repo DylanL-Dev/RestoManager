@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {chromium}=require('playwright');
+const ops05=require('../fixtures/rm-ops-05.cjs');
 const root=path.resolve(__dirname,'../..');
 const out=process.env.BROWSER_ARTIFACTS||path.join(root,'test-results/rm-ops-express');
 const iso='2032-11-08',time=new Date(iso+'T18:44:00Z');
@@ -9,7 +10,9 @@ const tenantA='fixture-ops-a',tenantB='fixture-ops-b';
 let refreshed=false,revision=0,rushFixture,rushVersion=0,rushTableMoved=false;
 let releaseStatus='seated',releaseVersion=id(4215),releaseOwner=null,releaseWrites=0,releaseAttempts=0;
 const connectedService={revision:100,bookings:new Map(),calls:[]};
+let ops05State;
 function makeSnapshot(tenant,change){
+ if(change==='ops05')return ops05.connectedSnapshot(ops05State,tenant,++revision);
  const offset=tenant===tenantB?1000:0;
  const owned=row=>({...row,restaurant_id:tenant});
  const makeRow=(room,name,when)=>owned({id:id(offset+room),guest_name:name,hotel_room:String(room),party_size:2,
@@ -176,7 +179,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
   connectedService.bookings.set(args.p_reservation_id,{status:'seated',tables:args.p_tables??[args.p_table]});
   return {data:{seated_at:iso+'T18:44:00Z'},error:null};
  });
- await page.clock.install({time});await page.goto(site+'/v3-connected.html'+hash);
+ await page.clock.install({time:change==='ops05'?new Date(ops05.clock):time});await page.goto(site+'/v3-connected.html'+hash);
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&!!window.RestoPlacement);
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
  return page;
@@ -702,6 +705,129 @@ async function testVersionedChain(){
  console.log('PASS B3 navigateur : chaîne de trois dossiers affichée intégralement avant une seule écriture');
 }
 
+async function testOps05(){
+ ops05State=ops05.service();
+ const contexts=[],pages=[];
+ const candidates=[7,8,10,14,16,18,21,22];
+ const walkTables=async page=>express(page).locator('[data-action=walk-table]').evaluateAll(nodes=>
+  nodes.map(node=>node.dataset.value).filter(value=>!value.includes(',')).map(Number).sort((a,b)=>a-b));
+ const storageKey='restomanager-express-fiction-v1:'+tenantA;
+ const stored=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
+ const capture=(page,name)=>page.screenshot({path:path.join(out,'rm-ops-05-'+name+'.png'),animations:'disabled'});
+ try{
+  for(const width of [390,834,1440]){
+   const context=await newContext(width);
+   contexts.push(context);
+   const page=await newPage(context,'fb_admin',tenantA,'ops05');
+   pages.push(page);
+   const totals=await page.evaluate(()=>{
+    const records=window.RestoSharedReservations;
+    const first=records.find(r=>r.client==='T2 premier fictif'),second=records.find(r=>r.client==='T2 second fictif');
+    const classic=ReservationEngine.validate(second,records,second.id);
+    return {covers:records.reduce((n,r)=>n+r.guests,0),tables:TableStore.get().tables.length,
+     decisiveConflict:classic.conflict?.client,valid:classic.valid};
+   });
+   assert.deepEqual(totals,{covers:192,tables:22,decisiveConflict:'T2 premier fictif',valid:false});
+   if(width===1440){
+    await page.evaluate(()=>window.RestoScreens.show('reservations'));
+    await page.locator('#reservationQuery').fill('T2');
+    await page.getByText('T2 premier fictif',{exact:true}).first().waitFor();
+    await page.getByText('T2 second fictif',{exact:true}).first().waitFor();
+    await capture(page,'t2-classique-1440');
+    await page.locator('#reservationQuery').fill('501');
+    await page.locator('#reservationList .reservationMoreTrigger').click();
+    await page.getByRole('dialog',{name:'Actions de la réservation',exact:true}).getByRole('button',{name:'Changer la table',exact:true}).click();
+    const placement=page.getByRole('dialog',{name:'Modifier les tables',exact:true});
+    await placement.waitFor();
+    assert.equal(await placement.getByRole('button',{name:/^Table 3\b.*Occupée à 20:00/}).isDisabled(),true);
+    assert.equal(await placement.getByRole('button',{name:/^Table 14\b/}).isEnabled(),true);
+    assert.equal(await placement.getByRole('button',{name:/Permuter/}).count(),0);
+    await capture(page,'permutation-classique-1440');
+    await placement.getByRole('button',{name:'Fermer',exact:true}).click();
+   }
+   await enter(page);
+   const view=express(page);
+   await view.locator('[data-arrival-category=late]').getByText('Retard fictif',{exact:true}).waitFor();
+   await view.locator('[data-arrival-category=arrived]').getByText('Arrivé fictif',{exact:true}).waitFor();
+   await view.getByRole('button',{name:'Passage',exact:true}).click();
+   await view.locator('[data-guests]').fill('1');
+   assert.deepEqual(await walkTables(page),candidates);
+   await tabs(page).getByRole('button',{name:'Terrasse',exact:false}).click();
+   assert.deepEqual(await walkTables(page),[18,21,22]);
+   await tabs(page).getByRole('button',{name:'Toutes les salles',exact:false}).click();
+   await capture(page,'passage-'+width);
+   await view.locator('[data-guests]').fill('7');
+   await view.locator('[data-action=walk-table][data-value="21,22"]').waitFor();
+   assert.equal(await view.locator('[data-action=walk-table][data-value*="11"]').count(),0);
+   await view.locator('[data-guests]').fill('1');
+  }
+  ops05State.reservations.find(row=>row.client==='Installé en retard fictif').status='released';
+  ops05State.revision++;
+  for(const page of [pages[0],pages[2]])await page.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  for(const page of [pages[0],pages[2]]){
+   await express(page).locator('[data-action=walk-table][data-value="4"]').waitFor();
+   assert.deepEqual(await walkTables(page),[4,...candidates]);
+  }
+  assert.deepEqual(await walkTables(pages[1]),candidates,'Independent tablet still has its initial snapshot');
+
+  const tablet=pages[1],view=express(tablet);
+  await tablet.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  await view.locator('[data-action=walk-table][data-value="4"]').waitFor();
+  assert.deepEqual(await walkTables(tablet),[4,...candidates]);
+  await tablet.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),
+   {key:storageKey,state:ops05.simulationState(ops05.service())});
+  await view.getByRole('button',{name:'Simuler un service'}).click();
+  await view.getByText('Simulation · données fictives').waitFor();
+  await view.getByRole('button',{name:'Passage',exact:true}).click();
+  await view.locator('[data-guests]').fill('1');
+  assert.deepEqual(await walkTables(tablet),candidates);
+  await capture(tablet,'simulation-834');
+  const search=view.getByRole('searchbox');
+  await search.fill('Passage installé');
+  await view.locator('[data-arrivals]').getByRole('button',{name:/Passage installé fictif/}).click();
+  await view.getByRole('button',{name:'Changer de table',exact:true}).click();
+  const destination=view.getByRole('combobox',{name:'Table de destination',exact:true});
+  assert.equal(await destination.locator('option[value="20"]').count(),0,'Current editor reuses the full walk-in window');
+  await destination.selectOption('8');
+  await capture(tablet,'deplacement-explicite-834');
+  const before=await stored(tablet);
+  let prompt=tablet.waitForEvent('dialog');
+  let click=view.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  let dialog=await prompt;
+  assert.match(dialog.message(),/Confirmez le déplacement du client vers T8/);
+  await dialog.dismiss();await click;
+  assert.deepEqual(await stored(tablet),before);
+  prompt=tablet.waitForEvent('dialog');
+  click=view.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  dialog=await prompt;await dialog.accept();await click;
+  await view.getByText('Installation modifiée.',{exact:true}).waitFor();
+  const after=await stored(tablet),record=rows=>rows.find(row=>row.client==='Passage installé fictif');
+  assert.deepEqual(record(after.reservations),{...record(before.reservations),type:'exterieur',tables:[8]});
+  assert.deepEqual(after.reservations.filter(row=>row!==record(after.reservations)),
+   before.reservations.filter(row=>row!==record(before.reservations)));
+
+  await select(tablet,'501');
+  if(!await view.locator('[data-other-tables]').evaluate(details=>details.open))await view.getByText('Autre table',{exact:true}).click();
+  await view.locator('[data-all-tables] [data-action=choose][data-value="3"]').click();
+  const swap=view.getByRole('button',{name:'Installer 501 en T3',exact:true});
+  await swap.waitFor();
+  assert.match(await view.locator('[data-placement-summary]').innerText(),/passera de T3 à T1/);
+  assert.equal(await view.getByRole('button',{name:'Permuter',exact:true}).count(),0);
+  await swap.scrollIntoViewIfNeeded();
+  await capture(tablet,'permuter-et-installer-834');
+  await swap.click();
+  await view.getByText(/Simulation · installation enregistrée en T3/).waitFor();
+  const swapped=await stored(tablet);
+  assert.deepEqual(swapped.reservations.filter(row=>['501','503'].includes(row.hotelRoom)).map(row=>[row.status,row.tables]),
+   [['seated',[3]],['reserved',[1]]]);
+  assert.deepEqual(swapped.reservations.filter(row=>row.status==='seated'&&row.hotelRoom!=='501'),
+   after.reservations.filter(row=>row.status==='seated'));
+  console.log('PASS RM-OPS-05 : 192 couverts, 24 tables, trois formats, T2/T6, fusion, deux sessions, déplacement confirmé et permutation-installation');
+ }finally{
+  await Promise.all(contexts.map(context=>context.close()));
+ }
+}
+
 async function measureRush(){
  const results=[];
  for(const [availability,width,arrivals] of [[45,390,15],[70,1440,30]]){
@@ -763,6 +889,7 @@ async function measureRush(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--ops05')){await testOps05();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}
   if(process.argv.includes('--sheet')){await testSheetDismissal();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
@@ -1001,6 +1128,7 @@ async function measureRush(){
   await testVersionedOccupantsAndFusions();
   await testVersionedChain();
   await measureRush();
+  await testOps05();
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});
