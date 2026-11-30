@@ -205,6 +205,30 @@ async function validateAxe(page){
  const violations=await page.evaluate(async()=> (await window.axe.run('#rmExpress',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>[v.id,v.nodes.map(n=>n.target)]));
  assert.deepEqual(violations,[]);
 }
+async function validateFeedbackContrast(page){
+ const feedback=express(page).locator('.rmExpressFeedback.cf-show');
+ await feedback.waitFor();
+ const samples=await feedback.evaluate(async element=>{
+  const animation=element.getAnimations().find(item=>item.animationName==='cf-toast');
+  if(!animation)throw new Error('Missing feedback animation');
+  const duration=animation.effect.getComputedTiming().duration;
+  animation.pause();
+  try{
+   const checks=[];
+   for(const time of [0,20,40,duration]){
+    animation.currentTime=time;
+    const {passes,incomplete,violations}=await window.axe.run(element,{runOnly:['color-contrast']});
+    checks.push({time,passed:passes.some(result=>result.nodes.length>0),
+     details:[...violations,...incomplete].flatMap(result=>result.nodes.map(node=>node.failureSummary))});
+   }
+   return checks;
+  }finally{
+   animation.finish();
+  }
+ });
+ for(const {time,passed,details} of samples)
+  assert.ok(passed&&details.length===0,`Feedback contrast at ${time} ms: ${JSON.stringify(details)}`);
+}
 
 const floor=page=>express(page).locator('details[data-floor]');
 const floorTable=(page,number)=>floor(page).locator('.rmExpressTile').filter({has:page.getByText('T'+number,{exact:true})});
@@ -283,6 +307,7 @@ async function testInstalledFiche(width){
  await edit.getByRole('button',{name:'Enregistrer',exact:true}).click();
  await view.locator('[data-booking]').getByRole('heading',{name:'Camille Fictive'}).waitFor();
  await validateAxe(page);
+ await validateFeedbackContrast(page);
  await view.getByRole('button',{name:'Changer de table',exact:true}).click();
  const destination=edit.getByRole('combobox',{name:'Table de destination',exact:true});
  const [target]=await destination.selectOption({index:1});

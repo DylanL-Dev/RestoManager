@@ -101,11 +101,17 @@ function build(argv=process.argv.slice(2)){
  write('sw.js',sw);record('sw.js','DEV adapté PROD');
 
  // 4. MAIN page: PROD CSP, routing and auth kept; Coup de feu assets, switch, versions.
+ // Coup de feu asset versions are read from the DEV page (Codex may bump them), never hard-coded.
+ const devHtml=fromDev('v3-connected.html');
+ const devVersion=file=>{const found=[...new Set(devHtml.match(new RegExp(file.replace(/\./g,'\\.')+'\\?v=[A-Za-z0-9._-]+','g'))||[])];
+  if(found.length!==1)throw Error('Version DEV unique attendue pour '+file+' : '+found.join(','));return found[0];};
+ const coupDeFeuCss=devVersion('rm-coupdefeu.css'),coupDeFeuJs=devVersion('rm-coupdefeu.js');
+ manifest.devAssets={css:coupDeFeuCss,js:coupDeFeuJs};
  let html=fromMain('v3-connected.html');
  html=once(html,'<meta name="restomanager-version" content="2026.11.28-rmrelease03a-main">',`<meta name="restomanager-version" content="${o.version}">`,'version');
  html=once(html,'<meta name="restomanager-channel" content="main">','<meta name="restomanager-channel" content="main"><meta name="restomanager-coupdefeu" content="on">','interrupteur');
- html=once(html,'<link rel="stylesheet" href="rm-boot.css?v=1">','<link rel="stylesheet" href="rm-coupdefeu.css?v=2027.4-ops04-1-sheet">\n<link rel="stylesheet" href="rm-boot.css?v=1">','styles Coup de feu');
- html=once(html,'<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>','<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>\n<script src="rm-coupdefeu.js?v=2027.4-ops04-1-sheet" defer></script>','script Coup de feu');
+ html=once(html,'<link rel="stylesheet" href="rm-boot.css?v=1">',`<link rel="stylesheet" href="${coupDeFeuCss}">\n<link rel="stylesheet" href="rm-boot.css?v=1">`,'styles Coup de feu');
+ html=once(html,'<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>',`<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>\n<script src="${coupDeFeuJs}" defer></script>`,'script Coup de feu');
  for(const [file,from] of [['smart-placement-engine.js','20261106-preview1'],['service-v3-quick-release.js','20261115-rm011b-midnight1'],
   ['service-v3-screens.js','20261126-rmrelease02'],['v3-supabase-booking.js','20261117-rm016-readonly']])
   html=once(html,`${file}?v=${from}"`,`${file}?v=${tag}"`,'version '+file);
