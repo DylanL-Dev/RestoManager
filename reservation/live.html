@@ -2,23 +2,25 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' https://lykoybacslvmhtzftqsf.supabase.co/storage/v1/object/public/rm015-covers/; connect-src 'self' https://lykoybacslvmhtzftqsf.supabase.co https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src https://challenges.cloudflare.com">
   <meta name="theme-color" content="#146c55">
+  <meta name="color-scheme" content="light dark">
   <title>Réserver une table — RestoManager · Recette connectée</title>
   <link rel="icon" href="../pwa-icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="portal.css?v=20261124-rmux033">
+  <link rel="stylesheet" href="portal.css?v=20261130-rm015-2027b">
+  <script src="theme.js?v=20261130-rm015-2027"></script>
   <script defer src="../lucide-local.js?v=20261121-rm01510-rm0203"></script>
-  <script type="module" src="live.mjs?v=20261124-rmux033"></script>
+  <script type="module" src="live.mjs?v=20261130-rm015-2027b"></script>
 </head>
 <body>
   <a class="skip" href="#booking">Aller à la réservation</a>
   <div class="demo-banner" id="liveBanner"><span class="demo-dot" aria-hidden="true"></span><strong>Recette DEV</strong><span>Données de l’établissement · Emails désactivés</span></div>
   <header class="site-header wrap">
     <a class="brand" id="homeLink" href="#booking" aria-label="Présentation du restaurant"><span class="brand-mark" aria-hidden="true"><i data-lucide="utensils"></i></span><span>RestoManager<small>UNE TABLE, UN BON MOMENT</small></span></a>
-    <a class="header-action" href="#booking"><i data-lucide="calendar-days"></i>Réserver une table</a>
+    <div class="header-tools"><a class="header-action" href="#booking"><i data-lucide="calendar-days"></i>Réserver une table</a><button type="button" class="icon-button theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Thème sombre" hidden><span class="theme-icon-dark"><i data-lucide="moon"></i></span><span class="theme-icon-light"><i data-lucide="sun"></i></span></button></div>
   </header>
   <main class="wrap" id="main">
     <section class="restaurant-intro" aria-labelledby="restaurantName" id="restaurantIntro">

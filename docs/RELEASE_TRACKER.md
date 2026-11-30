@@ -8,6 +8,14 @@
 - Preuves : PostgreSQL 13 étapes (CI PostgreSQL 17) ; paquet V3/MAIN avec `release-guard` rejoué ; navigateur et PWA 6/6 dans le workflow `rm-release-04-package.yml`. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
 - Prochaines étapes : contrôles propriétaire (RM-012, postflight DEV, préflight PROD), puis autorisations séparées (sauvegarde et migration PROD, V3, MAIN).
 
+### RM-015 v2 — Démonstration et portail public alignés, correctif recette smartphone — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `acff1a0` (#303). La recette du propriétaire avait révélé des noms d'établissements coupés lettre par lettre dans une grille de 4 colonnes, et une démonstration restée sur l'ancien balisage. La page de choix passe en cartes, et la démo reprend les composants du portail connecté (jours, alternatives, barre d'action, transitions, thème). Les composants sont modernisés. Données fictives et sécurité inchangées. Tests locaux : syntaxe 303/303, `npm test` 518/518, scénario 2027 30/30, démo 17/17, captures relues. Aucune fusion, migration ni publication. [Rapport, section 7](audits/RM-015_PORTAIL_2027_20261130.md#7-correctif-après-recette-sur-smartphone-rm-015-v2-30112026).
+
+### RM-015 — Portail public de réservation, identité 2027 — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `28a2d1e`, agent Claude Code. Client du portail uniquement : raccourcis de jours avec fermetures publiées, alternatives en un geste, barre d'action au pouce, fichier agenda local sans jeton, thème clair/sombre, refonte `portal.css` en jetons réutilisables et motion sans fondu. Intègre sans modification le correctif de focus Codex `74619d7` (#269). Tests locaux : syntaxe 302/302, `npm test` 514/514 + 4/4, nouveau scénario navigateur 20/20 (10 largeurs, axe), démo 17/17. Suite PostgreSQL connectée non exécutée localement (Docker indisponible), à confirmer en CI. Aucune migration, fusion ni publication. [Rapport et captures](audits/RM-015_PORTAIL_2027_20261130.md).
+
 ### RM-OPS-04 — Contraste des confirmations Coup de feu — CANDIDAT DEV (30/11/2026)
 
 - Suivi [#296](https://github.com/DylanL-Dev/RestoManager/issues/296), base DEV `ee6629a`. Le fondu faisait tomber le contraste à 1,52:1 en clair et 1,86:1 en sombre à 20 ms. Le message reste opaque pendant son animation de déplacement. Le test axe vérifie le contraste au début, pendant et à la fin de l’animation. La feuille de style et le cache PWA sont versionnés.
@@ -103,6 +111,11 @@
 - Constats serveur (export DEV 10/11 rejoué en local) : migration du dépôt plus ancienne que DEV, installation anticipée acceptée par v3, aucun journal auteur. Proposition v4 **non appliquée** dans `supabase/proposals/rm-ops-engine/`. Tests : moteur 19/19, façade 11/11, PostgreSQL isolé 26/26. [Rapport](audits/RM-OPS-ENGINE_MOTEUR_SECURITE_20261126.md).
 - 26/11 — Revue croisée avec Express #271 : adaptateur `placement-express-adapter.mjs`, passage sûr, avertissement d'installation anticipée corrigé, constat de course entre deux pupitres (`seat_reservation_v1` proposé, non appliqué). Fusion locale #270+#271 : `npm test` 472/472, Express navigateur 7/7, moteur réel en page 6/6 ; PostgreSQL isolé 28/28. [Intégration](audits/RM-OPS_INTEGRATION_EXPRESS_MOTEUR_20261126.md).
 - 26/11 — Revue finale du candidat #272 : écritures Express bloquées (3 couches, PASS) ; CSP #260 compatible (fusion locale : 485/485, CSP 10/10, 0 violation pendant Express ; 4 conflits textuels à résoudre) ; proposition SQL corrigée (journal en RLS forcée sous `resto_service_writer` + ajout seul), PostgreSQL isolé 31/31, non appliquée. [Revue finale](audits/RM-OPS_REVUE_FINALE_272_20261126.md).
+
+### RM-UX-03 — Recette DEV et continuité clavier du portail — CANDIDAT (26/11/2026)
+
+- Issue #242. Render DEV live sur `608fba9`, qui inclut #244 (`40016d9`). Revue des écrans à 390, 768 et 1440 px, tests dédiés Restaurant, Réception, Créateur, inscription, connexion, réservation et PWA.
+- Sur la branche Codex, la réponse de disponibilité restitue le focus au champ utilisé ou le conserve hors du formulaire. Test navigateur avec réponses différées. [Recette, résultats et prochain lot](audits/RM-UX-03_RECETTE_DEV_20261126.md).
 
 ### RM-AUDIT-02 — Audit de MAIN phase 1 (lecture/simulation) — RAPPORT (24/11/2026)
 
