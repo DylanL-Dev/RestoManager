@@ -7,7 +7,13 @@
 - 30/11 : réconciliation avec l'archive #121. Les passages RM-005 PROD (phases A/B/C du 14/11) ont la logique DEV, groupes de 4 tables inclus. Ils sont vérifiés et jamais remplacés. Le constat « 3 tables » du 29/11 est retiré.
 - 30/11 (soir) : écart `confirm_reservation` expliqué par les définitions réelles lues en lecture seule. Cause unique : RM-015 `20261118190351` réécrit `held_by<>` en `IS DISTINCT FROM`. Empreintes réelles retenues : PROD `6d2361e6`, DEV `17452a7f`. La migration transforme la définition PROD en définition DEV octet pour octet ; la restauration revient exactement à `6d2361e6`.
 - Preuves : PostgreSQL 14 étapes (CI PostgreSQL 17) ; paquet V3/MAIN avec `release-guard` rejoué ; navigateur et PWA 6/6 dans le workflow `rm-release-04-package.yml`. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
-- Prochaines étapes : contrôles propriétaire (RM-012, postflight DEV, préflight PROD), puis autorisations séparées (sauvegarde et migration PROD, V3, MAIN).
+- Contrôles propriétaire réels sur `4dd3171` (lecture seule, ChatGPT) : postflight DEV CONFORME 47/47 ; préflight PROD GO, 7/7 empreintes, 0 ARRÊT. RM-012 DEV et PROD conformes (10/10, 288/288).
+- 30/11 : resynchronisé avec DEV `0e18018` (RM-016 #306 conservé).
+- Prochaines étapes : autorisations séparées (sauvegarde et migration PROD, V3, MAIN).
+
+### RM-016 — Stabilisation de la navigation des tests Formation — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#247](https://github.com/DylanL-Dev/RestoManager/issues/247), base DEV `c228831`. Le test attend l’étape exacte du guide et charge la réservation fictive dès le premier instantané. Le serveur de test fournit le même module d’authentification fictif à la page et au service worker. Un scénario vérifie le rechargement sous contrôle du worker puis l’actualisation partagée sur le même écran.
 
 ### RM-015 — Contraste du bouton de confirmation pendant la transition — CANDIDAT DEV (30/11/2026)
 
