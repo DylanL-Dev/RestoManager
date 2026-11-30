@@ -70,7 +70,7 @@ function render(focus=true,focusId){
  for(const strip of card.querySelectorAll('.rmDayStrip')){if(strip.querySelector('input:not(:disabled)'))strip.removeAttribute('tabindex');else{strip.tabIndex=0;strip.setAttribute('role','group');strip.setAttribute('aria-label','Jours proches, en cours de vérification');}}
  const day=card.querySelector('.rmDayStrip input:checked');if(day){const strip=day.closest('.rmDayStrip'),cell=day.parentElement;strip.scrollLeft=Math.max(0,cell.offsetLeft-strip.offsetLeft-(strip.clientWidth-cell.offsetWidth)/2);}
  shownNotice=notice;freshSlots=false;
- if(popId){$(popId)?.nextElementSibling?.classList.add('rm-pop');popId='';}
+ if(popId){$(popId)?.nextElementSibling?.classList.add('rm-pop');card.querySelector('[data-action=coordinates]:not(:disabled)')?.classList.add('rmReady');popId='';}
  if(focus)goFocus(focusId);
 }
 function readContact(){for(const name of ['firstName','lastName','email','phone','notes'])if($(name))contact[name]=$(name).value.trim();if($('accepted'))contact.accepted=$('accepted').checked;if(contact.guestType==='hotel'){contact.roomPending=false;contact.hotelRoom=$('hotelRoom')?$('hotelRoom').value.trim():contact.hotelRoom;}else{contact.hotelRoom='';contact.roomPending=false;}}

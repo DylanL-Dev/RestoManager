@@ -154,6 +154,24 @@ async function toConfirmation(page){
    await page.locator('.slots input:not(:disabled)').first().check();await page.getByRole('button',{name:/^Continuer/}).click();await page.getByLabel('Prénom *',{exact:true}).waitFor();
    const durations=await page.evaluate(()=>[...document.querySelectorAll('.rmStage,.rmStage>*,.steps li')].flatMap(n=>[getComputedStyle(n).animationDuration,getComputedStyle(n,'::after').animationDuration]).map(parseFloat));
    assert.ok(durations.every(d=>d<0.001),'reduced motion: '+durations.join(','));assert.deepEqual(errors,[]);await c.close();pass('prefers-reduced-motion disables transitions');}
+  // Démonstration fictive : choix d'établissement lisible puis parcours complet, mêmes composants que le portail connecté.
+  for(const width of widths){
+   const c=await browser.newContext({viewport:{width,height:width<768?844:900},isMobile:width<768,hasTouch:width<=1024,timezoneId:'Europe/Paris',locale:'fr-FR',serviceWorkers:'block'});
+   await c.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin){external.push(u.origin);return route.abort();}return route.continue();});
+   const page=await c.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin+'/reservation/index.html');await page.locator('.rmVenueList a').first().waitFor();await page.waitForTimeout(450);
+   const cards=await page.locator('.rmVenueCard strong').evaluateAll(n=>n.map(x=>({w:x.getBoundingClientRect().width,lines:Math.round(x.getBoundingClientRect().height/parseFloat(getComputedStyle(x).lineHeight||'20'))})));
+   assert.equal(cards.length,2);for(const card of cards)assert.ok(card.w>=150,'venue name readable at '+width+': '+JSON.stringify(cards));
+   await overflow(page,'demo chooser '+width);await axe(page,'demo chooser '+width);await shot(page,'demo-chooser-'+width);
+   await page.getByRole('link',{name:/Jardin/}).click();await page.locator('#booking h2').waitFor();await page.locator('.slots input:not(:disabled)').first().waitFor({state:'attached'});
+   assert.ok(await page.locator('.rmDayStrip input').count()>=2,'demo day strip');assert.equal(await page.locator('.rmPartyRow .choice').count(),6);
+   await page.locator('.slots input:not(:disabled)').first().check();await page.waitForTimeout(450);await overflow(page,'demo venue '+width);await axe(page,'demo venue '+width);await shot(page,'demo-venue-'+width);
+   if(width<1024)assert.equal(await page.locator('.rmDock').evaluate(n=>getComputedStyle(n).position),'sticky');
+   await page.getByRole('button',{name:/^Continuer/}).click();await page.getByRole('button',{name:/Vérifier mon exemple/}).waitFor();await page.waitForTimeout(450);await shot(page,'demo-coordinates-'+width);await axe(page,'demo coordinates '+width);
+   await page.locator('#accepted').check();await page.getByRole('button',{name:/Vérifier mon exemple/}).click();await page.getByRole('button',{name:/Terminer la réservation fictive/}).click();
+   await page.getByRole('heading',{name:'Votre exemple est prêt'}).waitFor();await page.waitForTimeout(700);await overflow(page,'demo finished '+width);await axe(page,'demo finished '+width);await shot(page,'demo-finished-'+width);
+   assert.deepEqual(errors,[]);await c.close();pass('Demo chooser and journey '+width);
+  }
   // Paysage mobile et tablette paysage.
   for(const [w,h] of [[844,390],[1024,768]]){const {c,page,errors}=await context(w,{height:h});await overflow(page,'landscape '+w);await axe(page,'landscape '+w);await shot(page,'venue-landscape-'+w+'x'+h);assert.deepEqual(errors,[]);await c.close();pass('Landscape '+w+'×'+h);}
   assert.deepEqual(external,[],'no external request');

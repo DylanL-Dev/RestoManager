@@ -74,16 +74,16 @@ test('RM015 malformed stored record is refused instead of rendered', () => {
   assert.throws(() => D.createAdapter(env).read(r.token), { code: 'not_found' });
 });
 test('RM015 public entry imports no employee modules, endpoint, secret or service worker', () => {
-  const root = path.resolve(__dirname, '../reservation'), files = ['index.html','model.js','demo.js','portal.js','portal.css','dining.svg'];
+  const root = path.resolve(__dirname, '../reservation'), files = ['index.html','model.js','demo.js','portal.js','portal.css','theme.js','dining.svg'];
   const all = files.map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
   const forbidden = /(?:supabase\.co|service_role|sb_secret_|eyJhbGci|\.rpc\(|fetch\(|XMLHttpRequest|WebSocket|serviceWorker\.register|v3-connected|creator\.html|booking-draft\.js)/;
   assert.equal(all.match(forbidden)?.[0], undefined, 'Public source has no API, credential or employee import');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /connect-src 'none'/); assert.match(html, /form-action 'none'/); assert.match(html, /no-referrer/);
 });
-test('RM015 isolated publish artifact contains exactly eight public static files', () => {
+test('RM015 isolated publish artifact contains exactly nine public static files', () => {
   const root = path.resolve(__dirname, '..'), result = spawnSync(process.execPath, ['scripts/build-public-demo.cjs'], { cwd: root });
   assert.equal(result.status, 0, result.stderr.toString());
   const files = fs.readdirSync(path.join(root, 'dist/public-demo'), { recursive: true }).filter(f => fs.statSync(path.join(root, 'dist/public-demo', f)).isFile());
-  assert.deepEqual(files.sort(), ['lucide-local.js', 'pwa-icon.svg', 'reservation/demo.js', 'reservation/dining.svg', 'reservation/index.html', 'reservation/model.js', 'reservation/portal.css', 'reservation/portal.js'].sort());
+  assert.deepEqual(files.sort(), ['lucide-local.js', 'pwa-icon.svg', 'reservation/demo.js', 'reservation/dining.svg', 'reservation/index.html', 'reservation/model.js', 'reservation/portal.css', 'reservation/portal.js', 'reservation/theme.js'].sort());
 });

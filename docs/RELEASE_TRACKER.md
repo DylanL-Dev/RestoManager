@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-015 v2 — Démonstration et portail public alignés, correctif recette smartphone — CANDIDAT DEV (30/11/2026)
+
+- Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `acff1a0` (#303). La recette du propriétaire avait révélé des noms d'établissements coupés lettre par lettre dans une grille de 4 colonnes, et une démonstration restée sur l'ancien balisage. La page de choix passe en cartes, et la démo reprend les composants du portail connecté (jours, alternatives, barre d'action, transitions, thème). Les composants sont modernisés. Données fictives et sécurité inchangées. Tests locaux : syntaxe 303/303, `npm test` 518/518, scénario 2027 30/30, démo 17/17, captures relues. Aucune fusion, migration ni publication. [Rapport, section 7](audits/RM-015_PORTAIL_2027_20261130.md#7-correctif-après-recette-sur-smartphone-rm-015-v2-30112026).
+
 ### RM-015 — Portail public de réservation, identité 2027 — CANDIDAT DEV (30/11/2026)
 
 - Suivi [#173](https://github.com/DylanL-Dev/RestoManager/issues/173), base DEV `28a2d1e`, agent Claude Code. Client du portail uniquement : raccourcis de jours avec fermetures publiées, alternatives en un geste, barre d'action au pouce, fichier agenda local sans jeton, thème clair/sombre, refonte `portal.css` en jetons réutilisables et motion sans fondu. Intègre sans modification le correctif de focus Codex `74619d7` (#269). Tests locaux : syntaxe 302/302, `npm test` 514/514 + 4/4, nouveau scénario navigateur 20/20 (10 largeurs, axe), démo 17/17. Suite PostgreSQL connectée non exécutée localement (Docker indisponible), à confirmer en CI. Aucune migration, fusion ni publication. [Rapport et captures](audits/RM-015_PORTAIL_2027_20261130.md).

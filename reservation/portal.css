@@ -37,7 +37,7 @@
 
 /* 2. Socle ----------------------------------------------------------------------------------- */
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;min-height:100dvh;background:radial-gradient(1100px 460px at 88% -8%,color-mix(in srgb,var(--rm-brand) 9%,transparent),transparent 70%),var(--rm-bg);color:var(--rm-ink);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+body{margin:0;min-height:100dvh;background:linear-gradient(to bottom,transparent,var(--rm-bg) 520px),radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--rm-brand) 14%,transparent) 1px,transparent 0) 0 0/22px 22px,radial-gradient(1100px 460px at 88% -8%,color-mix(in srgb,var(--rm-brand) 11%,transparent),transparent 70%),var(--rm-bg);color:var(--rm-ink);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 button,input,textarea,select{font:inherit;color:inherit}
 button,a,input,textarea,select,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{cursor:pointer;border:0;background:none}button:disabled{cursor:default}button svg{pointer-events:none}
@@ -73,6 +73,7 @@ small{font-size:.8rem}
 .restaurant-intro{padding:30px 0 26px}
 .eyebrow{display:flex;align-items:center;gap:7px;font-size:.7rem;letter-spacing:.16em;font-weight:750;color:var(--rm-brand);text-transform:uppercase}
 .eyebrow svg{width:15px;height:15px}
+.eyebrow:has(>span:empty){display:none}
 h1{font-size:clamp(2rem,4.2vw,3.4rem);letter-spacing:-.05em;font-weight:760;line-height:1.05;margin-top:12px;color:var(--rm-ink);text-wrap:balance}
 .restaurant-subtitle{font-size:.98rem;color:var(--rm-muted);margin-top:10px;max-width:56ch}
 .portal-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,540px);align-items:start;gap:clamp(28px,4vw,56px)}
@@ -112,8 +113,6 @@ h1{font-size:clamp(2rem,4.2vw,3.4rem);letter-spacing:-.05em;font-weight:760;line
 /* Signature « ligne de service » : un filet unique, pas une deuxième bordure. */
 .booking-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,var(--rm-brand),var(--rm-signal) 60%,transparent);border-radius:var(--rm-radius-xl) var(--rm-radius-xl) 0 0;pointer-events:none}
 .compact-story .booking-card{padding:34px}
-.booking-card{container:booking/inline-size}
-@container booking (min-width:420px){.choice-row.rmPartyRow{grid-template-columns:repeat(8,minmax(0,1fr))}}
 .booking-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
 .booking-head h2{font-size:clamp(1.4rem,2.2vw,1.7rem);letter-spacing:-.04em;font-weight:760;line-height:1.18;text-wrap:balance}
 .booking-head h2:focus{outline:none}.booking-head h2:focus-visible{outline:3px solid var(--rm-focus)}
@@ -128,7 +127,7 @@ h1{font-size:clamp(2rem,4.2vw,3.4rem);letter-spacing:-.05em;font-weight:760;line
 .steps [aria-current=step]{color:var(--rm-ink);font-weight:760}
 .steps .done{color:var(--rm-ink-2)}
 fieldset{border:0;padding:0;margin:0 0 22px;min-width:0}
-legend,.field-label{font-size:.9rem;font-weight:720;display:block;margin-bottom:10px;color:var(--rm-ink)}
+legend,.field-label{font-size:.95rem;font-weight:740;letter-spacing:-.01em;display:block;margin-bottom:10px;color:var(--rm-ink)}
 .label-line{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .optional,.hint{color:var(--rm-muted);font-size:.8rem;font-weight:400;line-height:1.55}
 .hint{margin-top:6px}
@@ -139,11 +138,12 @@ legend,.field-label{font-size:.9rem;font-weight:720;display:block;margin-bottom:
 .choice label{min-height:var(--rm-tap);border-radius:var(--rm-radius-sm);display:flex;justify-content:center;align-items:center;text-align:center;padding:9px 6px;font-size:.92rem;font-weight:620;color:var(--rm-ink-2);background:var(--rm-surface-2);box-shadow:inset 0 0 0 1px var(--rm-line);cursor:pointer;gap:7px;user-select:none}
 .choice label svg{width:18px;height:18px}
 .choice label small{font-size:.68rem;display:block;font-weight:550;color:var(--rm-muted)}
-.choice input:checked+label{background:var(--rm-brand);color:var(--rm-on-brand);box-shadow:none;font-weight:750}
+.choice input:checked+label{background:linear-gradient(160deg,var(--rm-brand),var(--rm-brand-strong));color:var(--rm-on-brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--rm-signal) 28%,transparent),0 8px 18px -10px color-mix(in srgb,var(--rm-brand) 80%,transparent);font-weight:750}
 .choice input:checked+label small{color:inherit}
 .choice input:focus-visible+label{outline:3px solid var(--rm-focus);outline-offset:3px}
 .choice input:disabled+label{background:transparent;color:var(--rm-disabled-ink);cursor:default;box-shadow:inset 0 0 0 1px var(--rm-line)}
 .choice input:disabled+label small{color:var(--rm-disabled-ink)}
+.choice-row.rmPartyRow{grid-template-columns:repeat(auto-fit,minmax(46px,1fr))}
 .service-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 .service-row label{min-height:52px;gap:10px}
 .service-row label small{margin-left:4px}
@@ -166,11 +166,11 @@ textarea{resize:vertical;min-height:104px;line-height:1.5}
 .error{color:var(--rm-error);font-size:.82rem;line-height:1.5;margin-top:6px;font-weight:600}
 /* Boutons */
 .primary,.secondary,.danger{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:var(--rm-radius);padding:12px 18px;font-size:.95rem;font-weight:740;text-decoration:none;width:100%;letter-spacing:-.005em}
-.primary{background:var(--rm-brand);color:var(--rm-on-brand);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--rm-brand) 70%,transparent)}
+.primary{background:linear-gradient(160deg,var(--rm-brand),var(--rm-brand-strong));color:var(--rm-on-brand);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--rm-brand) 70%,transparent)}
 .primary:disabled{background:var(--rm-surface-3);color:var(--rm-disabled-ink);box-shadow:none}
 .secondary{background:var(--rm-surface-2);color:var(--rm-brand)}
 .danger{background:var(--rm-error-soft);color:var(--rm-error)}
-@media(hover:hover){.primary:not(:disabled):hover{background:var(--rm-brand-strong)}.secondary:hover{background:var(--rm-surface-3)}.choice input:not(:disabled):not(:checked)+label:hover{box-shadow:inset 0 0 0 1.5px var(--rm-brand);color:var(--rm-ink)}}
+@media(hover:hover){.primary:not(:disabled):hover{background:var(--rm-brand-strong)}.primary:not(:disabled):hover svg:last-child{transform:translateX(3px)}.choice input:not(:disabled)+label:hover{transform:translateY(-1px)}.secondary:hover{background:var(--rm-surface-3)}.choice input:not(:disabled):not(:checked)+label:hover{box-shadow:inset 0 0 0 1.5px var(--rm-brand);color:var(--rm-ink)}}
 .text-button{color:var(--rm-brand);font-size:.86rem;font-weight:650;padding:8px 0;background:transparent;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;margin-bottom:10px;padding-right:10px}
 .back svg{width:17px;height:17px}
@@ -181,8 +181,8 @@ textarea{resize:vertical;min-height:104px;line-height:1.5}
 .rmChipButton svg{width:17px;height:17px}
 @media(hover:hover){.rmChipButton:hover{background:var(--rm-surface-3)}}
 /* Encarts */
-.form-note{font-size:.84rem;line-height:1.6;padding:13px 15px;background:var(--rm-surface-2);border-radius:var(--rm-radius);margin:18px 0;color:var(--rm-ink-2)}
-.form-note svg{width:17px;height:17px;margin-right:6px;color:var(--rm-brand)}
+.form-note{display:flex;gap:2px;align-items:flex-start;font-size:.84rem;line-height:1.6;padding:13px 15px;background:var(--rm-surface-2);border-radius:var(--rm-radius);margin:18px 0;color:var(--rm-ink-2)}
+.form-note svg{width:17px;height:17px;margin:3px 8px 0 0;color:var(--rm-brand)}
 .empty{background:var(--rm-surface-2);padding:18px;border-radius:var(--rm-radius);font-size:.86rem;color:var(--rm-ink-2);line-height:1.6;margin:13px 0}
 .error-box{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:var(--rm-radius);background:var(--rm-error-soft);margin:16px 0 0;color:var(--rm-error);font-size:.88rem;font-weight:600;line-height:1.5}
 .error-box svg{width:19px;height:19px;margin-top:1px}
@@ -274,6 +274,18 @@ dialog .primary{margin-top:20px}
 .rmPortalSelection p{font-size:.95rem;font-weight:740;line-height:1.35;margin-top:1px;font-variant-numeric:tabular-nums}
 .rmPortalSelection small{display:block;font-size:.74rem;line-height:1.4;margin-top:2px;color:var(--rm-ink-2)}
 
+/* Choix de l'établissement (démonstration et liens incomplets) */
+.rmVenueList{display:grid;gap:12px;margin-top:18px}
+.rmVenueCard{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:12px;padding:16px;border-radius:var(--rm-radius-lg);background:var(--rm-surface-2);color:var(--rm-ink);text-decoration:none;box-shadow:inset 0 0 0 1px var(--rm-line)}
+.rmVenueIcon{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,var(--rm-brand),var(--rm-brand-strong));color:var(--rm-on-brand)}
+.rmVenueText{grid-column:1/-1;display:grid;gap:3px;min-width:0}
+.rmVenueText strong{font-size:1.04rem;font-weight:760;letter-spacing:-.02em;line-height:1.3;overflow-wrap:normal;hyphens:manual}
+.rmVenueText small{font-size:.86rem;color:var(--rm-muted);line-height:1.45}
+.rmVenueText em{justify-self:start;font-style:normal;font-size:.72rem;font-weight:700;letter-spacing:.03em;color:var(--rm-brand);background:var(--rm-brand-soft);padding:3px 9px;border-radius:999px;margin-top:4px}
+.rmVenueGo{grid-column:2;grid-row:1;align-self:center;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--rm-surface);color:var(--rm-brand)}
+@media(hover:hover){.rmVenueCard:hover{box-shadow:inset 0 0 0 1.5px var(--rm-brand)}.rmVenueCard:hover .rmVenueGo{background:var(--rm-brand);color:var(--rm-on-brand)}}
+@media(min-width:700px){.rmVenueList{grid-template-columns:repeat(2,minmax(0,1fr))}.rmVenueCard{grid-template-rows:auto 1fr;min-height:180px;padding:20px}.rmVenueText{align-self:end}}
+
 /* 6. Motion — transform uniquement : les contrastes restent constants pendant les animations. */
 @media(prefers-reduced-motion:no-preference){
  button,a,input,label,.choice label{transition:background-color var(--rm-fast),box-shadow var(--rm-fast),color var(--rm-fast),transform var(--rm-fast) var(--rm-ease)}
@@ -289,6 +301,10 @@ dialog .primary{margin-top:20px}
  .rmStage[data-enter] .success-icon{animation:rmCelebrate 620ms var(--rm-ease) both}
  .rmStage[data-enter] .success-icon svg{animation:rmPop 420ms 180ms var(--rm-ease) both}
  .error-box.rmNew{animation:rmNudge 300ms var(--rm-ease)}
+ .rmReady{animation:rmReady 520ms var(--rm-ease)}
+ .rmVenueCard{animation:rmRise var(--rm-enter) var(--rm-ease) both;transition:box-shadow var(--rm-fast),transform var(--rm-fast) var(--rm-ease)}.rmVenueCard:nth-child(2){animation-delay:60ms}
+ .rmVenueGo,.primary svg{transition:transform var(--rm-fast) var(--rm-ease),background-color var(--rm-fast),color var(--rm-fast)}
+ .rmVenueCard:active{transform:scale(.985)}
  dialog[open]{animation:rmDialog var(--rm-normal) var(--rm-ease)}
  .opening-hours>summary>svg{transition:transform var(--rm-normal) var(--rm-ease)}
  .rmDayStrip{scroll-behavior:smooth}
@@ -299,6 +315,7 @@ dialog .primary{margin-top:20px}
 @keyframes rmRail{from{transform:scaleX(0)}to{transform:none}}
 @keyframes rmPop{0%{transform:scale(.92)}60%{transform:scale(1.04)}to{transform:none}}
 @keyframes rmCelebrate{0%{transform:scale(.7);box-shadow:0 0 0 0 color-mix(in srgb,var(--rm-brand) 35%,transparent)}55%{transform:scale(1.05)}to{transform:none;box-shadow:0 0 0 18px transparent}}
+@keyframes rmReady{0%{transform:none}35%{transform:scale(1.025)}to{transform:none}}
 @keyframes rmNudge{0%,100%{transform:none}25%{transform:translateX(-4px)}60%{transform:translateX(3px)}}
 @keyframes rmDialog{from{transform:translateY(12px) scale(.98)}to{transform:none}}
 /* Changement de thème : révélation circulaire (chaque pixel est entièrement dans l'ancien ou le nouveau thème). */
