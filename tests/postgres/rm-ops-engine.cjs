@@ -194,6 +194,30 @@ async function startDocker(){
    const okId=await ok(ctx(1,`select public.install_walkin_group_v3(array[${lit(table(8))}]::uuid[],2,'Passage fictif','exterieur')`));
    assert.match(okId,/[0-9a-f-]{36}/);
   });
+  await test('OPS05 T2 : le mode classique refuse 20 h puis 21 h 15 en durée 90 et accepte 21 h 30',async()=>{
+   const firstStart="(date '2032-11-08'+time '20:00') at time zone 'Europe/Paris'";
+   await ok(`update public.reservations set starts_at=${firstStart},ends_at=(${firstStart})+interval '90 minutes' where id=${lit(res(2))};`);
+   function confirm(time){
+    const start=`(date '2032-11-08'+time '${time}') at time zone 'Europe/Paris'`;
+    const end=`(${start})+interval '90 minutes'`;
+    return `do $audit$ declare token uuid:=gen_random_uuid(); begin
+     perform public.acquire_table_hold_v2(${lit(table(2))},${start},${end},token);
+     perform public.confirm_reservation_v3('Deuxième réservation fictive',null,2,${start},${end},array[${lit(table(2))}]::uuid[],token,null);
+    end $audit$`;
+   }
+   await fails(1,confirm('21:15'),'23P01');
+   await ok(ctx(1,confirm('21:30')));
+   assert.equal(await ok("select count(*) from public.reservations where guest_name='Deuxième réservation fictive'"),'1');
+  });
+  await test('OPS05 T6 : un couvert ne neutralise pas une réservation dans la fenêtre du passage',async()=>{
+   await ok(`update public.restaurant_hours set lunch_enabled=true,dinner_enabled=false,lunch_start='00:00',lunch_end='23:59',duration=90 where restaurant_id=${lit(A)};
+    update public.reservations set starts_at=now()+interval '75 minutes',ends_at=now()+interval '165 minutes' where id=${lit(res(4))};
+    update public.reservation_tables set table_id=${lit(table(6))} where reservation_id=${lit(res(4))};`);
+   const walk=`select public.install_walkin_group_v3(array[${lit(table(6))}]::uuid[],1,'Passage fictif OPS05','exterieur')`;
+   await fails(1,walk,'23P01');
+   await ok(`update public.reservations set starts_at=starts_at+interval '20 minutes',ends_at=ends_at+interval '20 minutes' where id=${lit(res(4))};`);
+   assert.match(await ok(ctx(1,walk)),/[0-9a-f-]{36}/);
+  });
   await test('ENG-15 [CONSTAT] installation anticipée : la RPC ne compare que les créneaux prévus',async()=>{
    // Cas réel : client « 19:00 » (réservation 4) en retard, toujours attendu sur T8 jusqu'à maintenant+30 min.
    // Client « 20:30 » (réservation 1) installé dès maintenant sur T8 : les créneaux prévus ne se chevauchent pas.
@@ -230,9 +254,11 @@ async function startDocker(){
     await ok(ctx(1,v4(1,[[1,1,2],[2,2,7]],true,true)));assert.deepEqual((await record(2)).tables,[table(7)]);
    });
    await test('V4-04 réaffecter sans installer (préparation) : statuts inchangés',async()=>{
+    assert.equal(await ok(`select count(*) from public.reservations where id in (${lit(res(1))},${lit(res(2))}) and starts_at>now()`),'2');
     await ok(ctx(1,v4(1,[[1,1,2],[2,2,1]],false)));
     const r1=await record(1),r2=await record(2);
     assert.deepEqual([r1.status,r1.tables,r2.status,r2.tables],['reserved',[table(2)],'reserved',[table(1)]]);
+    assert.deepEqual([r1.seated_at,r2.seated_at],[null,null]);
    });
    await test('V4-05 « les clients précédents sont partis ? » : libération + installation en une transaction',async()=>{
     await ok(`insert into public.reservations(id,guest_name,party_size,starts_at,ends_at,status,seated_at,restaurant_id) values(${lit(res(6))},'Précédent',2,now()-interval '2 hours',now()-interval '30 minutes','seated',now()-interval '2 hours',${lit(A)});insert into public.reservation_tables(reservation_id,table_id,restaurant_id) values(${lit(res(6))},${lit(table(6))},${lit(A)});`);

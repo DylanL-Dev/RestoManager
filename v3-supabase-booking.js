@@ -3,9 +3,9 @@ import {canWrite} from './service-sync.js?v=20261108-tables-display';
 import {setupBookingDraft} from './booking-draft.js?v=20261117-rm016-readonly';
 import {encodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 import {supabase,loadSharedService} from './supabase-service-bridge.js?v=20261109-twins1';
-import './placement-gateway.js?v=2027.4-ops04';
-import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops04';
-import {allowsExpressSimulation} from './service-v3-express-data.mjs?v=2027.4-devonly1';
+import './placement-gateway.js?v=2027.4-ops051';
+import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops051';
+import {allowsExpressSimulation} from './service-v3-express-data.mjs?v=2027.4-ops051';
 
 function requireWrite(){
  if(navigator.onLine===false||!window.RestoSupabaseReady)throw window.RestoErrors?.business('Connexion interrompue. Votre saisie est conservée ; attendez la synchronisation avant d’enregistrer.')||Error('Connexion interrompue.');
@@ -216,15 +216,17 @@ window.RestoApplySmartPlacement=async function(reservationId,plan){
   if(!from_table||!to_table)throw Error('Une table est introuvable. Actualisez le plan de salle.');
   return {id:item.id,from_table,to_table,expected_status:item.status};
  });
- const {data,error}=await supabase.rpc('apply_smart_placement_v3',{
-  p_target_reservation_id:reservationId,p_changes
- });
+ const guarded=window.RestoServiceCapabilities?.express_operations===1;
+ const {data,error}=guarded?await supabase.rpc('express_placement_v3',{
+  p_revision:window.RestoServiceRevision,p_mode:'seat',p_target:reservationId,p_tables:[p_changes[0].to_table],
+  p_changes:p_changes.map((move,index)=>({...move,expected_version:plan.changes[index].editVersion})),
+  p_allow_room_change:false,p_walkin:null,p_confirmation:null
+ }):await supabase.rpc('apply_smart_placement_v3',{p_target_reservation_id:reservationId,p_changes});
  if(error)throw error;
  await window.RestoRefreshSharedService?.();
  return data;
 };
-// RM-OPS ENGINE — façade de placement (contrat v1, GitHub #265). Les anciennes
-// fonctions RestoApplySmartPlacement / RestoChangeSharedStatus restent inchangées.
+// The versioned Express contract is offered only on an authorized DEV snapshot.
 if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
  const expressService=()=>allowsExpressSimulation(window)&&window.RestoServiceCapabilities?.express_service===1;
  const placement=window.RestoPlacementGateway.createPlacementGateway({
@@ -242,7 +244,8 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
   tableId:number=>window.RestoSmartPlacementTableIds instanceof Map?window.RestoSmartPlacementTableIds.get(number):null,
   isOnline:()=>navigator.onLine!==false,
   serverFeatures:()=>({expressService:expressService(),expressServiceV2:expressService()&&window.RestoServiceCapabilities?.express_service_v2===1,
-   expressInstalled:expressService()&&window.RestoServiceCapabilities?.express_installed===1}),
+   expressInstalled:expressService()&&window.RestoServiceCapabilities?.express_installed===1,
+   expressOperations:expressService()&&window.RestoServiceCapabilities?.express_operations===1}),
   requireWrite,
   getRole:async()=>{
    if(window.RestoReception)return 'reception';
@@ -264,6 +267,17 @@ window.RestoChangeSharedStatus=async function(reservation,status){
  requireWrite();
  if(!window.RestoSupabaseReady)throw Error('Connexion en cours. Réessayez dans un instant.');
  const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119');
+ const guarded=status==='seated'&&window.RestoServiceCapabilities?.express_operations===1;
+ if(guarded){
+  const current=window.RestoSharedReservations.find(row=>row.id===reservation.id);
+  if(current?.editVersion!==reservation.editVersion||current?.status!==reservation.status||
+   !current?.tableIds?.length)throw Error('La réservation a changé. Vérifiez la table avant d’installer.');
+  const {error}=await supabase.rpc('express_placement_v3',{p_revision:window.RestoServiceRevision,p_mode:'seat',
+   p_target:current.id,p_tables:current.tableIds,p_changes:[],p_allow_room_change:false,p_walkin:null,p_confirmation:null});
+  if(error)throw error;
+  await window.RestoRefreshSharedService();
+  return;
+ }
  const {error}=await supabase.rpc('change_reservation_status_v3',{
   p_reservation_id:reservation.id,p_expected:reservation.status,p_status:status
  });

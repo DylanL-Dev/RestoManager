@@ -1,5 +1,13 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-OPS-05.1 — Finalisation du mode Coup de feu — CANDIDAT DEV (30/11/2026)
+
+- Base DEV `0e18018`, PR #307. Le moteur commun couvre la préparation des permutations, le passage avec réaffectations confirmées et les fusions. Le catalogue expose les motifs d’indisponibilité, le déplacement volontaire utilise le temps restant et la prévision tient compte des créneaux après minuit. La proposition SQL, son préflight et son retour arrière sont versionnés pour validation en environnement isolé. [Rapport et captures](audits/RM-OPS-05.1_FINALISATION_COUP_DE_FEU_20261130.md).
+
+### RM-OPS-05 — Recette intensive Coup de feu — CANDIDAT DEV (30/11/2026)
+
+- Base DEV `0e18018`. Recette isolée de 192 couverts et 24 tables. Les garde-fous bloquent le chevauchement T2 à 90 minutes et excluent T6 lorsque son créneau futur recoupe le passage. Écarts reproduits sur le calcul des destinations d’un installé et la prévision classique à minuit. Le rapport documente les permutations, les fusions, les résultats par table et les limites de validation Realtime. [Rapport et captures](audits/RM-OPS-05_RECETTE_COUP_DE_FEU_20261130.md).
+
 ### RM-016 — Stabilisation de la navigation des tests Formation — CANDIDAT DEV (30/11/2026)
 
 - Suivi [#247](https://github.com/DylanL-Dev/RestoManager/issues/247), base DEV `c228831`. Le test attend l’étape exacte du guide et charge la réservation fictive dès le premier instantané. Le serveur de test fournit le même module d’authentification fictif à la page et au service worker. Un scénario vérifie le rechargement sous contrôle du worker puis l’actualisation partagée sur le même écran.

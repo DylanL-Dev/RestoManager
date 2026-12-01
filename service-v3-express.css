@@ -183,3 +183,11 @@ html body #rmExpress[data-cf27] .rmExpressRoomTabs>button[data-express-free]::af
  .mobileAccountRefresh,.mobileAccountLogout{min-height:44px;padding:7px 4px;gap:9px;font-size:12px}
  .mobileAccountRefresh svg,.mobileAccountLogout svg{width:17px;height:17px}
 }
+/* The reason for an unavailable table is part of the readable service plan. */
+html body #rmExpress[data-cf27] button.rmExpressUnavailable:disabled {
+ opacity:1;
+ filter:none;
+}
+#rmExpress [data-passage-details] { margin: .55rem 0; }
+#rmExpress [data-passage-details] summary { cursor:pointer; padding:.75rem; }
+#rmExpress [data-placement-summary], #rmExpress [data-passage-plan] { overflow-wrap:anywhere; }
