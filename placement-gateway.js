@@ -59,6 +59,7 @@
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
   const operations=()=>installed()&&serverFeatures().expressOperations===true;
+  const firstSeat=()=>operations()&&serverFeatures().expressFirstSeat===true;
 
   function input(extra){
    const state=getState();
@@ -81,6 +82,7 @@
     duration:getState()?.duration??90,...(opts.budget?{budget:opts.budget}:{})});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,changes:[]};
    const result=engine.preview(data);
+   if(result.firstAssignment&&!firstSeat())return {ok:false,code:'CAPABILITY_REQUIRED',message:MESSAGES.CAPABILITY_REQUIRED,changes:[]};
    return result.ok?{...result,status:findRecord(reservationId)?.status,allowRoomChange:!!opts.allowRoomChange,offline:!isOnline(),
     ...(v2()?{contract:2,scope:getState().scope,revision:getState().revision}:{})}:result;
   }
@@ -111,6 +113,11 @@
   }
   async function write(fresh,current,state){
    if(expressOnly){
+    if(fresh.firstAssignment){
+     if(!firstSeat())throw new RestoEngineError('CAPABILITY_REQUIRED');
+     return rpc('express_first_seat_v1',{p_revision:state.revision,p_reservation_id:current.id,
+      p_expected_status:current.status,p_version:current.editVersion,p_table:uuid(fresh.targetTables[0])});
+    }
     if(fresh.contract===2){
      if(operations()){
       const moves=sameTables(current.tables,fresh.targetTables)?[]:[

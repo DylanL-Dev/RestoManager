@@ -3,10 +3,11 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {booking,rid,lit}=require('./rm012-support.cjs');
+const {booking,rid,lit,uid}=require('./rm012-support.cjs');
 const table=n=>'40000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const array=values=>'array['+values.map(lit).join(',')+']::uuid[]';
 const script=kind=>fs.readFileSync(path.join(__dirname,'../../supabase/proposals/rm-ops-05.1/placement-v3.'+kind+'.sql'),'utf8');
+const firstSeatScript=kind=>fs.readFileSync(path.join(__dirname,'../../supabase/proposals/rm-release-04-first-seat/first-seat-v1.'+kind+'.sql'),'utf8');
 
 module.exports=async function verifyOperationalPlacement(db,reset){
  const runAs=sql=>db.ok('set role rm_quick_hosted_admin;'+sql+'reset role;');
@@ -108,6 +109,68 @@ module.exports=async function verifyOperationalPlacement(db,reset){
   update public.reservations set starts_at=now()-interval '30 minutes',ends_at=now()+interval '30 minutes' where id=${lit(booking(2))};`);
  await reject(operation({rev:await revision(),mode:'seat',target:booking(1),tables:[1]}),/23P01/);
  assert.equal((await row(1)).status,'reserved');
+
+ await appointments();
+ const beforeFirstSeat=await db.ok("select pg_get_functiondef('public.service_sync_state_v1()'::regprocedure)");
+ assert.deepEqual((await db.ok(firstSeatScript('PREFLIGHT'))).split('\n').map(line=>line.split('|').at(-1)),['t','t','t']);
+ await runAs(firstSeatScript('PROPOSAL'));
+ await runAs(firstSeatScript('PROPOSAL'));
+ assert.equal((await snapshot()).capabilities.express_first_seat,1);
+ const firstSeat=(r,destination,rev)=>`select public.express_first_seat_v1(${lit(rev)},${lit(r.id)},
+  ${lit(r.status)},${lit(r.edit_version)},${lit(table(destination))})`;
+ const unassign=async()=>db.ok(`delete from public.reservation_tables where reservation_id in (${lit(booking(1))},${lit(booking(2))});`);
+ const audit=async n=>db.json(`select coalesce(jsonb_agg(jsonb_build_array(actor_id,action,from_tables,to_tables)), '[]')
+  from public.placement_events where reservation_id=${lit(booking(n))} and details->>'first_assignment'='true'`);
+ await reject(firstSeat(await row(1),5,await revision()),/STALE_VERSION/);
+ await unassign();
+ await reject(firstSeat(await row(1),9,await revision()),/INVALID_INPUT/);
+ await db.ok(`update public.restaurant_tables set seats=1 where id=${lit(table(5))};`);
+ await reject(firstSeat(await row(1),5,await revision()),/INVALID_INPUT/);
+ await db.ok(`update public.restaurant_tables set seats=6 where id=${lit(table(5))};`);
+ await db.ok(`alter table public.placement_events add constraint rm_first_seat_test_fail
+  check ((details->>'first_assignment') is distinct from 'true');`);
+ const beforeRejectedAudit=await revision(),untilAudit=await row(1);
+ await reject(firstSeat(untilAudit,5,beforeRejectedAudit),/23514/);
+ assert.equal(await revision(),beforeRejectedAudit);
+ assert.equal((await row(1)).edit_version,untilAudit.edit_version);
+ assert.equal((await row(1)).status,'reserved');
+ assert.deepEqual(await assigned(1),[]);
+ await db.ok('alter table public.placement_events drop constraint rm_first_seat_test_fail;');
+
+ const a=await row(1),b=await row(2),rev=await revision(),request=firstSeat(a,5,rev);
+ await reject(request,/42501/,3);
+ await reject(request,/42501/,1,'anon');
+ await reject(firstSeat(a,5,(await db.snapshot(4)).revision),/42501/,4);
+ await reject(firstSeat({...a,edit_version:null},5,rev),/STALE_VERSION/);
+ const [one,two]=await Promise.all([db.sql(db.ctx(1,request)),db.sql(db.ctx(2,firstSeat(b,5,rev)))]);
+ assert.equal([one,two].filter(result=>result.code===0).length,1,[one.stderr,two.stderr].join('\n'));
+ assert.match((one.code?one:two).stderr,/40001/);
+ const [winnerNumber,loserNumber,actor]=one.code?[2,1,2]:[1,2,1];
+ assert.deepEqual(await assigned(winnerNumber),[table(5)]);
+ assert.equal((await row(winnerNumber)).status,'seated');
+ assert.deepEqual(await assigned(loserNumber),[]);
+ assert.equal((await row(loserNumber)).status,'reserved');
+ await reject(firstSeat(await row(loserNumber),5,await revision()),/TABLE_CONFLICT/);
+ assert.deepEqual(await audit(winnerNumber),[[uid(actor),'seat',[],[table(5)]]]);
+ assert.deepEqual(await audit(loserNumber),[]);
+ await reject(firstSeat(await row(winnerNumber),6,await revision()),/STALE_VERSION/);
+
+ // The same unassigned booking can also be requested concurrently on two different tables.
+ const freshLoser=await row(loserNumber),secondRev=await revision();
+ const repeats=await Promise.all([6,7].map((n,i)=>db.sql(db.ctx(i+1,firstSeat(freshLoser,n,secondRev)))));
+ assert.equal(repeats.filter(result=>result.code===0).length,1,repeats.map(result=>result.stderr).join('\n'));
+ assert.match(repeats.find(result=>result.code!==0).stderr,/40001/);
+ assert.equal((await assigned(loserNumber)).length,1);
+ assert.equal((await audit(loserNumber)).length,1);
+ const seatedState=(await snapshot()).assignments;
+ await runAs(firstSeatScript('ROLLBACK'));
+ await runAs(firstSeatScript('ROLLBACK'));
+ assert.equal(await db.ok("select pg_get_functiondef('public.service_sync_state_v1()'::regprocedure)"),beforeFirstSeat);
+ assert.equal((await snapshot()).capabilities.express_first_seat,undefined);
+ assert.deepEqual((await snapshot()).assignments,seatedState);
+ assert.equal((await audit(winnerNumber)).length,1);
+ console.log('PASS RM-RELEASE-04 première affectation : atomicité, droits, isolation, deux courses et retour arrière');
+
  const final=await snapshot();
  await runAs(script('ROLLBACK'));
  await runAs(script('ROLLBACK'));

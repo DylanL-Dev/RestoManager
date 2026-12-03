@@ -14,6 +14,63 @@ const chain=n=>({
  tablePlan:Array.from({length:n+1},(_,i)=>table(i+1,2+i*2)),now,fusionLinks:[]
 });
 
+test('première affectation : zéro, une ou deux tables libres et compatibles',()=>{
+ const target={...row(1,2),tables:[]};
+ const input={reservationId:target.id,now,fusionLinks:[[6,8]],reservations:[target],
+  tablePlan:[table(6),table(8),table(9,4),table(10,1),{...table(11),active:false},
+   {...table(12,4),capacityMin:3}]};
+ const hold={number:8,start:now,end:now+60000,expiry:now+60000};
+ const seated={...row(2,2),tables:[6],status:'seated',date:'2032-11-07'};
+ const future={...row(3,2),tables:[9],time:'21:00'};
+ for(const [reservations,holds,expected] of [
+  [[target,seated,future],[hold],[]],
+  [[target,seated,future],[],[8]],
+  [[target,future],[],[6,8]],
+  [[target],[],[6,8]]
+ ]){
+  const {choices}=engine.suggest({...input,reservations,holds});
+  assert.deepEqual(choices.map(plan=>plan.targetTables[0]),expected);
+  assert.ok(choices.every(plan=>plan.firstAssignment&&plan.kind==='direct'&&plan.changes.length===0));
+ }
+ assert.equal(engine.preview({...input,targetTables:[6,8]}).code,'FUSION_UNSUPPORTED');
+ assert.equal(engine.preview({...input,targetTables:[6],mode:'reassign'}).ok,false);
+ assert.equal(engine.preview({...input,targetTables:[9],reservations:[target,future]}).code,'NO_SAFE_PLAN');
+ assert.equal(engine.preview({...input,targetTables:[6],reservations:[{...target,status:'seated'}]}).code,'ALREADY_SEATED');
+});
+
+test('première affectation : passerelle explicite, versionnée, sans repli ni double envoi',async()=>{
+ const target={...row(1,2),tables:[]};
+ const state={scope:'restaurant:équipe',revision:'7',reservations:[target],tablePlan:[table(6),table(8)]};
+ let enabled=false,role='fb_admin';
+ const calls=[];
+ const g=createPlacementGateway({engine,expressOnly:true,getState:()=>state,tableId:uuid,now:()=>now,
+  getRole:async()=>role,serverFeatures:()=>({expressService:true,expressServiceV2:true,expressInstalled:true,
+   expressOperations:true,expressFirstSeat:enabled}),refresh:async()=>{},
+  rpc:async(name,args)=>{
+   calls.push([name,args]);
+   Object.assign(target,{tables:[6],status:'seated'});
+   return {seated_at:new Date(now).toISOString()};
+  }});
+ assert.equal(g.preview('1',[6]).code,'CAPABILITY_REQUIRED');
+ enabled=true;
+ const plan=g.preview('1',[6]);
+ assert.equal(plan.firstAssignment,true);
+ role='reception';
+ await assert.rejects(g.seat(plan),{code:'FORBIDDEN'});
+ role='fb_admin';
+ target.editVersion='nouvelle-version';
+ await assert.rejects(g.seat(plan),{code:'STALE'});
+ const fresh=g.preview('1',[6]);
+ enabled=false;
+ await assert.rejects(g.seat(fresh),{code:'CAPABILITY_REQUIRED'});
+ assert.deepEqual(calls,[]);
+ enabled=true;
+ const results=await Promise.all([g.seat(fresh),g.seat(fresh)]);
+ assert.ok(results.every(result=>result.verified));
+ assert.deepEqual(calls,[['express_first_seat_v1',{p_revision:'7',p_reservation_id:'1',p_expected_status:'reserved',
+  p_version:'nouvelle-version',p_table:uuid(6)}]]);
+});
+
 test('B3 solveur : chaînes jusqu’à huit dossiers, avec graphe connecté et refus des clients protégés',()=>{
  for(let size=3;size<=8;size++){
   const state=chain(size);
