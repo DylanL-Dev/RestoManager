@@ -58,6 +58,7 @@
   const inflight=new Map();
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
+  const operations=()=>installed()&&serverFeatures().expressOperations===true;
 
   function input(extra){
    const state=getState();
@@ -68,15 +69,19 @@
   function findRecord(id){return (getState()?.reservations||[]).find(r=>String(r.id)===String(id))||null}
   function seatedAsRequested(id,tables){const r=findRecord(id);return !!r&&r.status==='seated'&&sameTables(r.tables,tables)}
   function applied(plan){
+   if(plan.mode==='reassign')return sameTables(findRecord(plan.reservationId)?.tables,plan.targetTables)
+    &&[...plan.changes,{id:plan.reservationId,status:plan.status,to:plan.targetTables}]
+     .every(move=>findRecord(move.id)?.status===move.status&&sameTables(findRecord(move.id)?.tables,move.to));
    return seatedAsRequested(plan.reservationId,plan.targetTables)&&
     (!expressOnly||(plan.changes||[]).every(move=>sameTables(findRecord(move.id)?.tables,move.to)));
   }
 
   function preview(reservationId,targetTables,opts={}){
-   const data=input({reservationId,targetTables,allowRoomChange:!!opts.allowRoomChange,guests:opts.guests,...(opts.budget?{budget:opts.budget}:{})});
+   const data=input({reservationId,targetTables,mode:opts.mode,allowRoomChange:!!opts.allowRoomChange,guests:opts.guests,
+    duration:getState()?.duration??90,...(opts.budget?{budget:opts.budget}:{})});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,changes:[]};
    const result=engine.preview(data);
-   return result.ok?{...result,allowRoomChange:!!opts.allowRoomChange,offline:!isOnline(),
+   return result.ok?{...result,status:findRecord(reservationId)?.status,allowRoomChange:!!opts.allowRoomChange,offline:!isOnline(),
     ...(v2()?{contract:2,scope:getState().scope,revision:getState().revision}:{})}:result;
   }
   function suggest(reservationId,opts={}){
@@ -97,9 +102,21 @@
     throw new RestoEngineError('NOT_SYNCED');
    return state;
   }
+  const encodeMoves=moves=>moves.map(move=>({id:move.id,from_table:uuid(move.from[0]),to_table:uuid(move.to[0]),
+   expected_status:move.status,expected_version:move.editVersion}));
+  function writeOperation(plan,state,moves,draft=null){
+   return rpc('express_placement_v3',{p_revision:state.revision,p_mode:plan.mode,p_target:plan.reservationId,
+    p_tables:plan.targetTables.map(uuid),p_changes:encodeMoves(moves),p_allow_room_change:plan.allowRoomChange,
+    p_walkin:draft,p_confirmation:draft?.confirmation??null});
+  }
   async function write(fresh,current,state){
    if(expressOnly){
     if(fresh.contract===2){
+     if(operations()){
+      const moves=sameTables(current.tables,fresh.targetTables)?[]:[
+       {id:current.id,from:current.tables,to:fresh.targetTables,status:current.status,editVersion:current.editVersion},...fresh.changes];
+      return writeOperation(fresh,state,moves);
+     }
      const moves=sameTables(current.tables,fresh.targetTables)?[]:[
       {id:current.id,from_table:uuid(current.tables[0]),to_table:uuid(fresh.targetTables[0]),expected_status:current.status,expected_version:current.editVersion},
       ...fresh.changes.map(c=>({id:c.id,from_table:uuid(c.from[0]),to_table:uuid(c.to[0]),expected_status:c.status,expected_version:c.editVersion}))];
@@ -130,6 +147,7 @@
   async function run(prev){
    if(!prev||prev.ok!==true||!Array.isArray(prev.targetTables))throw new RestoEngineError('INVALID_INPUT','Aperçu requis avant l’installation.');
    if(!isOnline())throw new RestoEngineError('OFFLINE');
+   if((prev.mode==='reassign'||prev.allowRoomChange)&&!operations())throw new RestoEngineError('CAPABILITY_REQUIRED');
    const scope=getState()?.scope;
    try{requireWrite()}catch(error){throw new RestoEngineError(classify(error)==='CAPABILITY_REQUIRED'?'CAPABILITY_REQUIRED':'NOT_SYNCED',null,{cause:error})}
    const role=await getRole();
@@ -141,7 +159,7 @@
    if(prev.contract===2&&(!v2()||prev.revision!==state.revision||prev.scope!==state.scope))
     throw new RestoEngineError('STALE',null,{refreshed:true});
    if(v2()&&prev.contract!==2)throw new RestoEngineError('STALE',null,{refreshed:true});
-   const fresh=preview(prev.reservationId,prev.targetTables,{allowRoomChange:prev.allowRoomChange});
+   const fresh=preview(prev.reservationId,prev.targetTables,{allowRoomChange:prev.allowRoomChange,mode:prev.mode});
    if(!fresh.ok){
     if(applied(prev))return done(prev,true);
     throw new RestoEngineError(fresh.code,fresh.message,{refreshed:true,preview:fresh});
@@ -149,9 +167,10 @@
    if(fresh.fingerprint!==prev.fingerprint||fresh.kind!==prev.kind||JSON.stringify(fresh.changes.map(c=>[c.id,c.to]))!==JSON.stringify((prev.changes||[]).map(c=>[c.id,c.to])))
     throw new RestoEngineError('STALE',null,{refreshed:true,preview:fresh});
    const current=findRecord(prev.reservationId);
+   if(fresh.mode==='reassign'&&sameTables(current.tables,fresh.targetTables))throw new RestoEngineError('INVALID_INPUT');
    try{
     const receipt=await write(fresh,current,state);
-    if(expressOnly&&typeof receipt?.seated_at!=='string')throw new RestoEngineError('RESULT_UNKNOWN');
+    if(expressOnly&&(fresh.mode==='reassign'?receipt?.seated!==false:typeof receipt?.seated_at!=='string'))throw new RestoEngineError('RESULT_UNKNOWN');
    }catch(error){
     if(error instanceof RestoEngineError&&error.code!=='RESULT_UNKNOWN')throw error;
     let refreshed=false;
@@ -188,6 +207,10 @@
    const data=input({guests,duration:getState()?.duration??90});
    return v2()&&data?engine.walkInGroups(data):[];
   }
+  function moveInstalledGroups(id,guests){
+   const data=input({guests});
+   return data?engine.moveInstalledGroups(data,id):[];
+  }
   // Passage : même discipline que seat() — vérification sur instantané rafraîchi,
   // une seule écriture en vol par table, relecture après résultat incertain.
   async function runWalkIn(draft){
@@ -210,11 +233,19 @@
     if(!v2()||draft.revision!==state.revision||draft.scope!==state.scope||!isOnline())
      throw new RestoEngineError('STALE',null,{refreshed:true});
     const data=input({guests,duration:state.duration??90});
-    if(!engine.canWalkInGroup(data,tables))throw new RestoEngineError('STALE','Le groupe de tables a changé. Choisissez de nouveau.');
+    const planned=draft.plan,operation=Boolean(planned?.changes?.length);
+    let fresh;
+    if(operation){
+     if(!operations())throw new RestoEngineError('CAPABILITY_REQUIRED');
+     fresh=preview(null,tables,{guests,mode:'walk-in',allowRoomChange:planned.allowRoomChange});
+     if(!fresh.ok||fresh.fingerprint!==planned.fingerprint||JSON.stringify(fresh.changes)!==JSON.stringify(planned.changes))
+      throw new RestoEngineError('STALE','La réaffectation a changé. Choisissez de nouveau.');
+    }else if(!engine.canWalkInGroup(data,tables))throw new RestoEngineError('STALE','Le groupe de tables a changé. Choisissez de nouveau.');
     let receipt;
     try{
      const named=installed();
-     receipt=await rpc(named?'express_named_walkin_v1':'express_walkin_v2',{p_revision:state.revision,p_tables:tables.map(uuid),p_guests:guests,
+     receipt=operation?await writeOperation(fresh,state,fresh.changes,{guests,type:draft.type,room:draft.name,name:draft.guestName,confirmation:draft.confirmation}):
+      await rpc(named?'express_named_walkin_v1':'express_walkin_v2',{p_revision:state.revision,p_tables:tables.map(uuid),p_guests:guests,
       p_type:draft.type,p_room:draft.type==='hotel'?String(draft.name||'').trim().toLowerCase()||null:null,
       p_confirmation:draft.confirmation??null,...(named?{p_name:draft.guestName||null}:{})});
     }catch(error){
@@ -310,9 +341,9 @@
   }
 
   function capabilities(){
-   return {version:v2()?2:1,seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',swapWithoutSeat:false,releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
+   return {version:v2()?2:1,seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
   }
-  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,walkIn,editInstalled,capabilities,classify};
+  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
  }
  const api={createPlacementGateway,RestoEngineError,classify,MESSAGES};
  root.RestoPlacementGateway=api;

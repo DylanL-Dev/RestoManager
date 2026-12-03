@@ -79,8 +79,8 @@ export function tableStatus(snapshot,number){
  const seated=attached.find(row=>row.status==='seated');
  if(seated)return elapsedMinutes(snapshot,seated)>=seated.duration
   ?{kind:'departure',label:'Départ à vérifier'}:{kind:'occupied',label:'Installé déclaré'};
- const waiting=attached.filter(isWaiting).filter(row=>row.date===snapshot.now.date&&elapsedMinutes(snapshot,row)<row.duration)
-  .sort((a,b)=>a.time.localeCompare(b.time))[0];
+ const waiting=attached.filter(isWaiting).filter(row=>row.date<=snapshot.now.date&&elapsedMinutes(snapshot,row)<row.duration)
+  .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))[0];
  if(waiting)return elapsedMinutes(snapshot,waiting)>=20
   ?{kind:'check',label:'Présence à vérifier'}:{kind:'planned',label:`Prévue · ${waiting.time}`};
  return {kind:'unknown',label:'Aucun client enregistré'};
@@ -129,6 +129,7 @@ export function liveSnapshot(source,readPlan,stamp=Date.now()){
  const service=loaded?currentService(source.ReservationEngine?.getShiftsForDate(now.date),now):null;
  const charge=fresh&&service&&tables.length?source.RestoRush?.evaluate({date:now.date,time:now.time,guests:0},reservations):null;
  return {now,service,reservations,tables,rooms,inactiveTables,loaded,fresh,updatedAt:loaded?source.RestoLastSyncAt??null:null,
+  catalogInactive:loaded?source.RestoUnavailablePlacementTables??[]:[],fusionLinks:loaded?source.RestoFusionLinks??[]:[],
   revision:loaded?source.RestoServiceRevision??null:null,
   scope:loaded?JSON.stringify([context.restaurantId,context.userId]):null,
   charge:charge?.limit?charge:null};

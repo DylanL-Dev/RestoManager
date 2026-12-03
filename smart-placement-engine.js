@@ -46,7 +46,7 @@
   return (list||[]).filter(r=>r&&BLOCKING.has(r.status)).map(r=>({...r,id:String(r.id),guests:Math.max(1,Number(r.guests)||1),tables:[...new Set((r.tables||[]).map(Number).filter(Number.isInteger))]}));
  }
  function planIndex(tablePlan){
-  const plan=(tablePlan||[]).filter(t=>t&&Number(t.capacity)>0).map(t=>({...t,number:Number(t.number),capacity:Number(t.capacity),capacityMin:Number(t.capacityMin||1),roomId:t.roomId==null?'main':String(t.roomId)}));
+  const plan=(tablePlan||[]).filter(t=>t&&t.active!==false&&Number(t.capacity)>0).map(t=>({...t,number:Number(t.number),capacity:Number(t.capacity),capacityMin:Number(t.capacityMin||1),roomId:t.roomId==null?'main':String(t.roomId)}));
   return {plan,byNum:new Map(plan.map(t=>[t.number,t]))};
  }
  const fits=(t,guests)=>!!t&&t.capacity>=guests&&t.capacityMin<=guests;
@@ -81,33 +81,37 @@
 
  /* Cœur : calcule la réorganisation nécessaire pour installer `reservationId` sur `targetTables`. */
  function preview(input){
-  const {reservationId,targetTables,holds=[],fusionLinks,allowRoomChange=false,guests,now=Date.now(),budget=4000,maxDepth=MAX_CHANGES,explainRoomChange=true,enforceService=true}=input||{};
+  const {mode='seat',reservationId,targetTables,holds=[],fusionLinks,allowRoomChange=false,guests,duration=90,now=Date.now(),budget=4000,maxDepth=MAX_CHANGES,explainRoomChange=true,enforceService=true}=input||{};
+  const walk=mode==='walk-in',seat=mode==='seat',preparing=mode==='reassign';
+  if(!walk&&!seat&&!preparing)return fail('INVALID_INPUT');
+  if(walk&&(!Number.isInteger(guests)||guests<1))return fail('INVALID_INPUT');
   const all=normalize(input?.reservations);
   const {plan,byNum}=planIndex(input?.tablePlan);
-  const target=all.find(r=>r.id===String(reservationId));
+  const target=walk?{id:null,guests,tables:[]}:all.find(r=>r.id===String(reservationId));
   if(!target){
    const raw=(input?.reservations||[]).find(r=>r&&String(r.id)===String(reservationId));
    return fail(raw&&raw.status==='seated'?'ALREADY_SEATED':'NOT_FOUND');
   }
   if(target.status==='seated')return fail('ALREADY_SEATED');
-  if(!SEATABLE.has(target.status))return fail('NOT_FOUND');
+  if(!walk&&!(preparing?MOVABLE:SEATABLE).has(target.status))return fail('NOT_FOUND');
   if(target.walkIn)return fail('INVALID_INPUT',{reason:'walk-in'});
   if(guests!=null&&Number(guests)!==target.guests)return fail('PARTY_SIZE_CHANGED',{booked:target.guests,requested:Number(guests)});
   const wanted=[...new Set((Array.isArray(targetTables)?targetTables:[targetTables]).map(Number))];
   if(!wanted.length||wanted.some(n=>!Number.isInteger(n)))return fail('INVALID_INPUT');
   const sameSet=wanted.length===target.tables.length&&wanted.every(n=>target.tables.includes(n));
-  if(wanted.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-tables'});
-  if(target.tables.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
+  if(!walk&&wanted.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-tables'});
+  if(!walk&&target.tables.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
   for(const n of wanted)if(!byNum.has(n))return fail('INVALID_INPUT',{table:n});
-  if(fusionLinks&&wanted.length>1&&!validFusion(wanted,byNum,fusionLinks))return fail('FUSION_UNSUPPORTED');
+  if((walk||fusionLinks)&&wanted.length>1&&!validFusion(wanted,byNum,fusionLinks||[]))return fail('FUSION_UNSUPPORTED');
   const capacity=groupCapacity(wanted,byNum);
   if(capacity<target.guests||(wanted.length===1&&byNum.get(wanted[0]).capacityMin>target.guests))return fail('CAPACITY',{table:wanted[0],capacity});
   // Installer maintenant occupe la table dès maintenant : en cas d'installation anticipée ou
   // tardive, l'intervalle réel part de l'heure actuelle (fenêtre de 12 h autour du créneau).
-  const planned=interval(target),nowMin=parisMinutes(now);
+  const nowMin=parisMinutes(now),planned=walk?[nowMin,nowMin+Math.max(1,Number(duration)||90)]:interval(target);
+  if(walk&&!Number.isFinite(nowMin))return fail('INVALID_INPUT');
   // Réservation d'un autre service ou d'une autre date (recherche élargie) : jamais installée par erreur.
   if(enforceService&&Number.isFinite(nowMin)&&Number.isFinite(planned[0])&&Math.abs(nowMin-planned[0])>SERVICE_WINDOW)return fail('OUT_OF_SERVICE',{plannedAt:target.date+' '+target.time});
-  const span=Number.isFinite(nowMin)&&Math.abs(nowMin-planned[0])<=720
+  const span=seat&&Number.isFinite(nowMin)&&Math.abs(nowMin-planned[0])<=720
    ?[Math.min(planned[0],nowMin),Math.max(planned[0],nowMin)+(planned[1]-planned[0])]:planned;
   for(const n of wanted){
    const h=holdOn(holds,n,span,now);
@@ -119,29 +123,34 @@
   const occupying=(r,num,s)=>r.tables.includes(num)&&(r.status==='seated'||overlaps(interval(r),s));
   // Toute donnée qui peut changer la décision : statut, tables, couverts, horaire, durée, version.
   const sig=r=>[r.id,r.status,r.tables,r.guests,r.date,r.time,Number(r.duration)||90,r.editVersion||null];
-  const fp=()=>fingerprint([sig(target),
+  const fp=()=>fingerprint([mode,sig(target),wanted,
    ...all.filter(r=>r.id!==target.id&&r.tables.some(n=>wanted.includes(n)||target.tables.includes(n))).map(sig).sort()]);
   const warnings=[];
-  if(Number.isFinite(planned[0])&&Number.isFinite(nowMin)&&planned[0]-nowMin>30)warnings.push({code:'EARLY_SEATING',minutesEarly:planned[0]-nowMin,message:'Installation '+(planned[0]-nowMin)+' min avant l’heure prévue.'});
+  if(seat&&Number.isFinite(planned[0])&&Number.isFinite(nowMin)&&planned[0]-nowMin>30)warnings.push({code:'EARLY_SEATING',minutesEarly:planned[0]-nowMin,message:'Installation '+(planned[0]-nowMin)+' min avant l’heure prévue.'});
   const targetRoomChange=target.tables.length===1&&wanted.length===1&&roomOf(byNum,target.tables[0])!==roomOf(byNum,wanted[0]);
-  const base={ok:true,reservationId:target.id,client:target.client,label:displayName(target),guests:target.guests,targetTables:wanted,from:target.tables.slice(),targetRoomChange,requiresConfirmation:true,
+  if(targetRoomChange)warnings.push({code:'ROOM_CHANGE',ids:[target.id],message:'Changement de salle pour '+displayName(target)+'.'});
+  const base={ok:true,mode,reservationId:target.id,client:target.client,label:displayName(target),guests:target.guests,targetTables:wanted,from:target.tables.slice(),targetRoomChange,requiresConfirmation:true,
    notice:'Simulation uniquement : les tables réelles peuvent avoir changé depuis la synchronisation.'};
   if(sameSet){
    const blocker=all.find(r=>r.id!==target.id&&wanted.some(n=>occupying(r,n,span)));
    if(blocker)return fail('NO_SAFE_PLAN',{blocking:blocker.id});
    return {...base,kind:'direct',changes:[],warnings,fingerprint:fp()};
   }
-  const dest=wanted[0];
-  const displaced=all.filter(r=>r.id!==target.id&&occupying(r,dest,span));
-  if(displaced.some(r=>r.tables.length!==1||r.walkIn))return fail('FUSION_UNSUPPORTED',{reason:'displaced-is-fusion'});
-  if(displaced.some(r=>!MOVABLE.has(r.status)))return fail('NO_SAFE_PLAN',{reason:'protected',ids:displaced.filter(r=>!MOVABLE.has(r.status)).map(r=>r.id)});
+  const displaced=all.filter(r=>r.id!==target.id&&wanted.some(n=>occupying(r,n,span)));
+  const blockerDetail=row=>({blocking:row.id,plannedAt:row.time,future:interval(row)[0]>nowMin});
+  const fused=displaced.find(r=>r.tables.length!==1||r.walkIn);
+  if(fused)return fail('FUSION_UNSUPPORTED',{reason:'displaced-is-fusion',...blockerDetail(fused)});
+  const protectedBooking=displaced.find(r=>!MOVABLE.has(r.status));
+  if(protectedBooking)return fail('NO_SAFE_PLAN',{reason:'protected',...blockerDetail(protectedBooking)});
   if(!displaced.length)return {...base,kind:'direct',changes:[],warnings,fingerprint:fp()};
 
   const byId=new Map(all.map(r=>[r.id,r]));
+  byId.set(target.id,target);
   const spans=new Map(all.map(r=>[r.id,r.id===target.id?span:interval(r)]));
+  spans.set(target.id,span);
   const solve=roomChangeAllowed=>{
    const assignment=new Map(all.map(r=>[r.id,r.tables.slice()]));
-   assignment.set(target.id,[dest]);
+   assignment.set(target.id,wanted);
    // Index table -> réservations affectées (mis à jour pendant la recherche).
    const atTable=new Map();
    for(const [id,tables] of assignment)for(const n of tables){if(!atTable.has(n))atTable.set(n,new Set());atTable.get(n).add(id)}
@@ -155,7 +164,7 @@
    const order=r=>{
     if(orders.has(r.id))return orders.get(r.id);
     const home=roomOf(byNum,r.tables[0]);
-    const list=plan.filter(t=>fits(t,r.guests)&&t.number!==r.tables[0]&&t.number!==dest&&(roomChangeAllowed||t.roomId===home))
+    const list=plan.filter(t=>fits(t,r.guests)&&t.number!==r.tables[0]&&!wanted.includes(t.number)&&(roomChangeAllowed||t.roomId===home))
      .sort((a,b)=>(b.number===target.tables[0])-(a.number===target.tables[0])||(a.roomId===home?0:1)-(b.roomId===home?0:1)||a.capacity-b.capacity||a.number-b.number);
     orders.set(r.id,list);return list;
    };
@@ -165,7 +174,11 @@
     const id=[...work].sort((a,b)=>byId.get(b).guests-byId.get(a).guests||a.localeCompare(b))[0];
     const r=byId.get(id),home=assignment.get(id)[0];
     work.delete(id);
-    for(const t of order(r)){
+    // Keep the existing room and capacity order for ties. Try free destinations
+    // before growing the chain so a walk-in rarely requires extra moves.
+    const destinations=walk?order(r).map(table=>({table,collisions:occupantsAt(r,table.number).length}))
+     .sort((a,b)=>a.collisions-b.collisions).map(entry=>entry.table):order(r);
+    for(const t of destinations){
      if(++steps>budget)break;
      if(holdOn(holds,t.number,spans.get(id),now))continue;
      const collide=occupantsAt(r,t.number);
@@ -195,12 +208,12 @@
   if(!changes){
    if(!allowRoomChange&&!explainRoomChange)return fail('NO_SAFE_PLAN');
    const withRoom=solve(true);
-   if(!withRoom)return fail('NO_SAFE_PLAN');
+   if(!withRoom)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
    if(!allowRoomChange)return fail('ROOM_CHANGE_REQUIRED',{changes:withRoom});
    changes=withRoom;
   }
   if(changes.some(c=>c.roomChange))warnings.push({code:'ROOM_CHANGE',ids:changes.filter(c=>c.roomChange).map(c=>c.id),message:'Changement de salle pour '+changes.filter(c=>c.roomChange).map(c=>c.label).join(', ')+'.'});
-  const kind=changes.length===1&&changes[0].to[0]===target.tables[0]&&changes[0].from[0]===dest?'swap':'chain';
+  const kind=!walk&&changes.length===1&&changes[0].to[0]===target.tables[0]&&changes[0].from[0]===wanted[0]?'swap':'chain';
   return {...base,kind,changes,warnings,fingerprint:fp()};
  }
 
@@ -252,7 +265,7 @@
     const end=start+Math.max(1,Number(r.duration)||90);
     return {number:t.number,roomId:t.roomId,state:nowMin>end+overdueGraceMinutes?'overdue':'seated',reservationId:r.id,client:r.client,since:r.seatedAt||null,previousDate:!!date&&r.date!==date,overdueMinutes:Math.max(0,nowMin-end)};
    }
-   const upcoming=all.filter(r=>r.status!=='seated'&&r.tables.includes(t.number)&&(!date||r.date===date)&&interval(r)[1]>nowMin).sort((a,b)=>interval(a)[0]-interval(b)[0]);
+   const upcoming=all.filter(r=>r.status!=='seated'&&r.tables.includes(t.number)&&(!date||r.date<=date)&&interval(r)[1]>nowMin).sort((a,b)=>interval(a)[0]-interval(b)[0]);
    const next=upcoming[0];
    if(next&&nowMin>interval(next)[0]+unknownAfterMinutes)return {number:t.number,roomId:t.roomId,state:'unknown',reservationId:next.id,client:next.client,plannedAt:next.time,lateMinutes:nowMin-interval(next)[0]};
    if(next)return {number:t.number,roomId:t.roomId,state:'planned',reservationId:next.id,client:next.client,plannedAt:next.time,startsInMinutes:interval(next)[0]-nowMin};
@@ -263,13 +276,13 @@
  /* Tables proposables pour un passage maintenant : même règle que la RPC install_walkin_group_v3
   * (aucun installé, aucune réservation sur [maintenant, maintenant + durée], aucun maintien actif). */
  function availableWalkInTables(input){
-  const {duration=90,holds=[],now=Date.now()}=input||{};
+  const {duration=90,holds=[],now=Date.now(),excludeId,window}=input||{};
   const all=normalize(input?.reservations);
   const {plan}=planIndex(input?.tablePlan);
   const start=parisMinutes(now);
   if(!Number.isFinite(start))return [];
-  const span=[start,start+Math.max(1,Number(duration)||90)];
-  const unavailable=new Set(all.filter(r=>r.status==='seated'||overlaps(interval(r),span)).flatMap(r=>r.tables));
+  const span=window??[start,start+Math.max(1,Number(duration)||90)];
+  const unavailable=new Set(all.filter(r=>r.id!==excludeId&&(r.status==='seated'||overlaps(interval(r),span))).flatMap(r=>r.tables));
   for(const h of holds){
    if(Number(h.expiry)>now&&overlaps(span,[parisMinutes(h.start),parisMinutes(h.end)]))unavailable.add(Number(h.number));
   }
@@ -284,10 +297,13 @@
  function walkInGroups(input){
   const guests=Number(input?.guests);
   if(!Number.isInteger(guests)||guests<1)return [];
-  const available=availableWalkInTables(input).sort((a,b)=>a.number-b.number);
+  return fusionGroups(availableWalkInTables(input),input.fusionLinks,guests);
+ }
+ function fusionGroups(tables,links,guests){
+  const available=[...tables].sort((a,b)=>a.number-b.number);
   const byNum=new Map(available.map(t=>[t.number,t]));
   const neighbours=new Map(available.map(t=>[t.number,new Set()]));
-  for(const [a,b] of input.fusionLinks||[]){
+  for(const [a,b] of links||[]){
    if(a===b||!byNum.has(a)||!byNum.has(b)||roomOf(byNum,a)!==roomOf(byNum,b))continue;
    neighbours.get(a).add(b);neighbours.get(b).add(a);
   }
@@ -305,6 +321,15 @@
    .map(g=>({numbers:g,capacity:groupCapacity(g,byNum),roomId:roomOf(byNum,g[0])}))
    .sort((a,b)=>a.numbers.length-b.numbers.length||a.capacity-b.capacity||a.numbers[0]-b.numbers[0]);
  }
+ function moveInstalledGroups(input,id){
+  const row=normalize(input.reservations).find(r=>r.id===String(id)&&r.status==='seated');
+  if(!row)return [];
+  const start=parisMinutes(input.now??Date.now());
+  const seated=Date.parse(row.seatedAt);
+  const end=(Number.isFinite(seated)?parisMinutes(seated):interval(row)[0])+Math.max(1,Number(row.duration)||90);
+  return walkInGroups({...input,guests:input.guests??row.guests,excludeId:row.id,window:[start,Math.max(start+1,end)]})
+   .filter(group=>!group.numbers.some(number=>row.tables.includes(number)));
+ }
  function canWalkInGroup(input,numbers){
   const {byNum}=planIndex(availableWalkInTables(input));
   const guests=Number(input?.guests);
@@ -319,12 +344,12 @@
   if(!p.ok)return {ok:false,reason:p.reason,code:p.code,detail:p.detail,changes:[]};
   const target=normalize(input.reservations).find(r=>r.id===String(input.reservationId));
   // Historique : la réservation cible figure dans `changes` dès que sa table change.
-  const changes=[{id:target.id,client:target.client,from:target.tables.slice(),to:p.targetTables.slice(),status:target.status,guests:target.guests},
-   ...p.changes.map(c=>({id:c.id,client:c.client,from:c.from,to:c.to,status:c.status,guests:c.guests}))];
+  const changes=[{id:target.id,client:target.client,from:target.tables.slice(),to:p.targetTables.slice(),status:target.status,guests:target.guests,editVersion:target.editVersion},
+   ...p.changes.map(c=>({id:c.id,client:c.client,from:c.from,to:c.to,status:c.status,guests:c.guests,editVersion:c.editVersion}))];
   return {ok:true,changes:changes.filter(x=>x.from.join()!==x.to.join()),kind:p.kind,requiresConfirmation:true,notice:p.notice,fingerprint:p.fingerprint};
  }
 
- const api={simulate,preview,suggest,tableStates,walkInTables,walkInGroups,canWalkInGroup,fingerprint,MAX_CHANGES,MESSAGES};
+ const api={simulate,preview,suggest,tableStates,walkInTables,walkInGroups,canWalkInGroup,moveInstalledGroups,fusionGroups,fingerprint,MAX_CHANGES,MESSAGES};
  root.RestoSmartPlacement=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

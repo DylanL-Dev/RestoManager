@@ -1,0 +1,660 @@
+{
+  "time": {
+    "date": "2032-11-08",
+    "time": "20:00"
+  },
+  "fixture": {
+    "covers": 192,
+    "groups": 49
+  },
+  "rows": [
+    {
+      "table": 1,
+      "room": "main",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation à 20:00",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": true,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": true,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 2,
+      "room": "main",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservations à 20:00 et 21:15, chevauchement de 15 min",
+      "reservation501": {
+        "engine": {
+          "code": "chain",
+          "primary": false,
+          "changes": [
+            [
+              [
+                2
+              ],
+              [
+                1
+              ]
+            ],
+            [
+              [
+                2
+              ],
+              [
+                3
+              ]
+            ],
+            [
+              [
+                3
+              ],
+              [
+                6
+              ]
+            ],
+            [
+              [
+                6
+              ],
+              [
+                7
+              ]
+            ],
+            [
+              [
+                7
+              ],
+              [
+                1
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 3,
+      "room": "main",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation à 20:00",
+      "reservation501": {
+        "engine": {
+          "code": "swap",
+          "primary": false,
+          "changes": [
+            [
+              [
+                3
+              ],
+              [
+                1
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "swap",
+          "primary": false,
+          "changes": [
+            [
+              [
+                3
+              ],
+              [
+                1
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "table": 4,
+      "room": "main",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Installé à 18:10, aucun départ déclaré",
+      "reservation501": {
+        "engine": {
+          "code": "TARGET_OCCUPIED",
+          "detail": {
+            "table": 4,
+            "client": "Installé en retard fictif",
+            "seatedAt": "2032-11-08T17:10:00.000Z",
+            "since": "same-date"
+          },
+          "message": "Table occupée par un client installé. Confirmez d’abord son départ."
+        },
+        "simulation": {
+          "code": "TARGET_OCCUPIED",
+          "message": "Installation déclarée sur cette table"
+        }
+      }
+    },
+    {
+      "table": 5,
+      "room": "main",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Passage installé à 18:55",
+      "reservation501": {
+        "engine": {
+          "code": "TARGET_OCCUPIED",
+          "detail": {
+            "table": 5,
+            "client": "Passage installé fictif",
+            "seatedAt": "2032-11-08T17:55:00.000Z",
+            "since": "same-date"
+          },
+          "message": "Table occupée par un client installé. Confirmez d’abord son départ."
+        },
+        "simulation": {
+          "code": "TARGET_OCCUPIED",
+          "message": "Installation déclarée sur cette table"
+        }
+      }
+    },
+    {
+      "table": 6,
+      "room": "main",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation à 21:15 dans la fenêtre du passage 20:00–21:30",
+      "reservation501": {
+        "engine": {
+          "code": "swap",
+          "primary": false,
+          "changes": [
+            [
+              [
+                6
+              ],
+              [
+                1
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "swap",
+          "primary": false,
+          "changes": [
+            [
+              [
+                6
+              ],
+              [
+                1
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "table": 7,
+      "room": "main",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Réservation à 21:30, exactement à la fin de la fenêtre",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": true,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": true,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 8,
+      "room": "main",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Client précédent libéré explicitement",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 9,
+      "room": "salon",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Maintien actif à 20:00",
+      "reservation501": {
+        "engine": {
+          "code": "TARGET_HELD",
+          "detail": {
+            "table": 9,
+            "team": null
+          },
+          "message": "Table momentanément gardée par un autre collaborateur."
+        },
+        "simulation": {
+          "code": "TARGET_HELD",
+          "message": "Table maintenue"
+        }
+      }
+    },
+    {
+      "table": 10,
+      "room": "salon",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Maintien expiré à 19:59",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 11,
+      "room": "salon",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Fusion prévue T11/T12 à 20:40",
+      "reservation501": {
+        "engine": {
+          "code": "FUSION_UNSUPPORTED",
+          "detail": {
+            "reason": "displaced-is-fusion"
+          },
+          "message": "Fusion de tables : réorganisation automatique non disponible, utilisez le mode complet."
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 12,
+      "room": "salon",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Fusion prévue T11/T12 à 20:40",
+      "reservation501": {
+        "engine": {
+          "code": "FUSION_UNSUPPORTED",
+          "detail": {
+            "reason": "displaced-is-fusion"
+          },
+          "message": "Fusion de tables : réorganisation automatique non disponible, utilisez le mode complet."
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 13,
+      "room": "salon",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation en retard depuis 19:10",
+      "reservation501": {
+        "engine": {
+          "code": "chain",
+          "primary": false,
+          "changes": [
+            [
+              [
+                13
+              ],
+              [
+                10
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 14,
+      "room": "salon",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Aucun blocage sur le créneau",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 15,
+      "room": "salon",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Client arrivé à 19:55, réservation en cours",
+      "reservation501": {
+        "engine": {
+          "code": "NO_SAFE_PLAN",
+          "detail": {
+            "reason": "protected",
+            "ids": [
+              "00000000-0000-4000-8000-000000003005"
+            ]
+          },
+          "message": "Aucune réorganisation sûre pour les réservations concernées."
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 16,
+      "room": "salon",
+      "capacity": 2,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Aucun blocage, capacité de 2",
+      "reservation501": {
+        "engine": {
+          "code": "CAPACITY",
+          "detail": {
+            "table": 16,
+            "capacity": 2
+          },
+          "message": "Capacité de la table incompatible avec le nombre de couverts."
+        },
+        "simulation": {
+          "code": "CAPACITY",
+          "message": "Capacité insuffisante"
+        }
+      }
+    },
+    {
+      "table": 17,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation à 20:00",
+      "reservation501": {
+        "engine": {
+          "code": "chain",
+          "primary": false,
+          "changes": [
+            [
+              [
+                17
+              ],
+              [
+                18
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 18,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Aucun blocage sur le créneau",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 19,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation à 20:00",
+      "reservation501": {
+        "engine": {
+          "code": "chain",
+          "primary": false,
+          "changes": [
+            [
+              [
+                19
+              ],
+              [
+                17
+              ]
+            ],
+            [
+              [
+                17
+              ],
+              [
+                18
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 20,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Réservation à 20:45 dans la fenêtre du passage",
+      "reservation501": {
+        "engine": {
+          "code": "chain",
+          "primary": false,
+          "changes": [
+            [
+              [
+                20
+              ],
+              [
+                17
+              ]
+            ],
+            [
+              [
+                17
+              ],
+              [
+                18
+              ]
+            ]
+          ]
+        },
+        "simulation": {
+          "code": "NO_SAFE_PLAN",
+          "message": "Réservation ou fusion protégée"
+        }
+      }
+    },
+    {
+      "table": 21,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Aucun blocage, membre de la fusion T21/T22",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 22,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": true,
+      "simulation": true,
+      "classic": true,
+      "reason": "Aucun blocage, membre de la fusion T21/T22",
+      "reservation501": {
+        "engine": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        },
+        "simulation": {
+          "code": "direct",
+          "primary": false,
+          "changes": []
+        }
+      }
+    },
+    {
+      "table": 23,
+      "room": "terrasse",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Table désactivée",
+      "reservation501": {
+        "engine": {
+          "code": "INACTIVE"
+        },
+        "simulation": {
+          "code": "INACTIVE"
+        }
+      }
+    },
+    {
+      "table": 24,
+      "room": "closed",
+      "capacity": 4,
+      "placement": false,
+      "simulation": false,
+      "classic": false,
+      "reason": "Salle fermée",
+      "reservation501": {
+        "engine": {
+          "code": "INACTIVE"
+        },
+        "simulation": {
+          "code": "INACTIVE"
+        }
+      }
+    }
+  ],
+  "expected": [
+    7,
+    8,
+    10,
+    14,
+    16,
+    18,
+    21,
+    22
+  ]
+}

@@ -86,7 +86,7 @@ test('the simulation proposes the 214/215 swap and protects seated guests, holds
  snapshot.reservations.pop();
  other.status='arrived';assert.equal(fixture.previewPlacement(snapshot,'214',4).code,'NO_SAFE_PLAN');
  other.status='reserved';
- snapshot.holds.push({number:4,start:-Infinity,end:Infinity});
+ snapshot.holds.push({number:4,start:snapshot.clock-60000,end:snapshot.clock+60*60000,expiry:snapshot.clock+60000});
  assert.equal(fixture.previewPlacement(snapshot,'214',4).code,'TARGET_HELD');
  snapshot.holds.pop();row.tables.push(5);
  assert.equal(fixture.previewPlacement(snapshot,'214',4).code,'FUSION_UNSUPPORTED');
