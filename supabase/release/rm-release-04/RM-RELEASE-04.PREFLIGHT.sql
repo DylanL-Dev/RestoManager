@@ -9,7 +9,7 @@ set local statement_timeout = '15s';
 
 with known(sig,prod,dev,lot) as (values
  ('public.apply_smart_placement_v3(uuid,jsonb)',array['4d7538c16784ba283ab62ead4c8a4054']::text[],array[]::text[],array['18ecbde3e3b5868fdc143b853188cf96']::text[]),
- ('public.service_sync_state_v1()',array['4fff7cd8e1d7c14df367529fae939851']::text[],array[]::text[],array['21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843']::text[]),
+ ('public.service_sync_state_v1()',array['4fff7cd8e1d7c14df367529fae939851']::text[],array[]::text[],array['21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843','e40689a84c4a4eaac9bbc5ce5eca8226']::text[]),
  ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)',array['6d2361e6b3f99dc8ed20abbbbab58273']::text[],array['ee21d4447239814de0076fd0432cb686']::text[],array['17452a7f9a73563afb6a379cbd01227f']::text[]),
  ('private.install_walkin_v3(uuid,integer,text,text)',array['ba4169f612685c3084d7077771b0d39b']::text[],array[]::text[],array[]::text[]),
  ('public.install_walkin_group_v3(uuid[],integer,text,text)',array['039236fb2714af1f3def330220c742f9']::text[],array[]::text[],array[]::text[]),
@@ -24,7 +24,8 @@ absent(sig) as (values
  ('public.placement_events'),('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)'),
  ('public.quick_release_v1(uuid,uuid,uuid[],boolean)'),('public.express_seat_v1(text,uuid,text,uuid,jsonb)'),
  ('public.express_walkin_v1(text,uuid,integer,text,text)'),('public.express_walkin_v2(text,uuid[],integer,text,text,uuid)'),
- ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)')
+ ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)'),
+ ('public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)'),('private.express_placement_confirmation')
 ),
 writer as (select rolcanlogin,rolsuper,rolbypassrls from pg_roles where rolname='resto_service_writer'),
 group4 as (select to_regprocedure('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)') as oid),

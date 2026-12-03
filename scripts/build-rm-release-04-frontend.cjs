@@ -18,7 +18,8 @@ const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 // Coup de feu files taken verbatim from DEV.
 const added=['service-v3-express.mjs','service-v3-express-data.mjs','service-v3-express.css','rm-coupdefeu.js','rm-coupdefeu.css',
  'placement-express-adapter.mjs','placement-gateway.js'];
-const replaced=['smart-placement-engine.js','service-v3-quick-release.js','service-snapshot.js'];
+// service-v3-table-pressure.js: classic availability across midnight (RM-OPS-05 recette, owner decision 03/12).
+const replaced=['smart-placement-engine.js','service-v3-quick-release.js','service-snapshot.js','service-v3-table-pressure.js'];
 // DEV files adapted for production below.
 const adapted=['service-v3-screens.js','v3-supabase-booking.js','sw.js'];
 // Never shipped: DEV-only, or MAIN keeps its own production version.
@@ -63,8 +64,14 @@ function build(argv=process.argv.slice(2)){
  for(const file of [...added,...replaced]){write(file,fromDev(file));record(file,'DEV '+devSha.slice(0,7));}
 
  // 1. Mount: explicit page switch AND server capability, never the host name. DEV keeps its own rule.
+ // The Express module version is read from the DEV screen (single occurrence), never hard-coded.
+ const devScreens=fromDev('service-v3-screens.js');
+ const expressVersions=[...new Set(devScreens.match(/service-v3-express\.mjs\?v=[A-Za-z0-9._-]+/g)||[])];
+ if(expressVersions.length!==1)throw Error('Version DEV unique attendue pour service-v3-express.mjs : '+expressVersions.join(','));
+ const expressVersion=expressVersions[0].split('?v=')[1];
+ manifest.devAssets={express:expressVersion};
  const devMount="if(document.currentScript?.src&&/^(localhost|127\\.0\\.0\\.1)$|\\.onrender\\.com$/i.test(location.hostname)){\n"+
-  " import(new URL('./service-v3-express.mjs?v=2027.4-ops04-1-sheet',document.currentScript.src))\n"+
+  ` import(new URL('./service-v3-express.mjs?v=${expressVersion}',document.currentScript.src))\n`+
   "  .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))\n"+
   "  .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));\n}";
  const prodMount="// RM-RELEASE-04 PROD : interrupteur de page restomanager-coupdefeu=on ET capacité serveur express_service.\n"+
@@ -73,11 +80,11 @@ function build(argv=process.argv.slice(2)){
   " const expressSource=document.currentScript.src;let attempts=0;\n"+
   " const mountWhenServerReady=()=>{\n"+
   "  if(window.RestoServiceCapabilities?.express_service!==1){if(++attempts<=600)setTimeout(mountWhenServerReady,1000);return;}\n"+
-  "  import(new URL('./service-v3-express.mjs?v=2027.4-ops04-1-sheet',expressSource))\n"+
+  `  import(new URL('./service-v3-express.mjs?v=${expressVersion}',expressSource))\n`+
   "   .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))\n"+
   "   .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));\n"+
   " };\n mountWhenServerReady();\n}";
- let screens=fromDev('service-v3-screens.js');
+ let screens=devScreens;
  screens=once(screens,'// Express is an optional DEV presentation over the existing screen tree.\n','// Express : présentation optionnelle au-dessus de l\'arbre d\'écrans existant.\n','service-v3-screens.js commentaire');
  screens=once(screens,devMount,prodMount,'service-v3-screens.js montage');
  write('service-v3-screens.js',screens);record('service-v3-screens.js','DEV adapté PROD');
@@ -106,14 +113,14 @@ function build(argv=process.argv.slice(2)){
  const devVersion=file=>{const found=[...new Set(devHtml.match(new RegExp(file.replace(/\./g,'\\.')+'\\?v=[A-Za-z0-9._-]+','g'))||[])];
   if(found.length!==1)throw Error('Version DEV unique attendue pour '+file+' : '+found.join(','));return found[0];};
  const coupDeFeuCss=devVersion('rm-coupdefeu.css'),coupDeFeuJs=devVersion('rm-coupdefeu.js');
- manifest.devAssets={css:coupDeFeuCss,js:coupDeFeuJs};
+ Object.assign(manifest.devAssets,{css:coupDeFeuCss,js:coupDeFeuJs});
  let html=fromMain('v3-connected.html');
  html=once(html,'<meta name="restomanager-version" content="2026.11.28-rmrelease03a-main">',`<meta name="restomanager-version" content="${o.version}">`,'version');
  html=once(html,'<meta name="restomanager-channel" content="main">','<meta name="restomanager-channel" content="main"><meta name="restomanager-coupdefeu" content="on">','interrupteur');
  html=once(html,'<link rel="stylesheet" href="rm-boot.css?v=1">',`<link rel="stylesheet" href="${coupDeFeuCss}">\n<link rel="stylesheet" href="rm-boot.css?v=1">`,'styles Coup de feu');
  html=once(html,'<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>',`<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>\n<script src="${coupDeFeuJs}" defer></script>`,'script Coup de feu');
  for(const [file,from] of [['smart-placement-engine.js','20261106-preview1'],['service-v3-quick-release.js','20261115-rm011b-midnight1'],
-  ['service-v3-screens.js','20261126-rmrelease02'],['v3-supabase-booking.js','20261117-rm016-readonly']])
+  ['service-v3-screens.js','20261126-rmrelease02'],['v3-supabase-booking.js','20261117-rm016-readonly'],['service-v3-table-pressure.js','20261106-pressure1']])
   html=once(html,`${file}?v=${from}"`,`${file}?v=${tag}"`,'version '+file);
  if(html.split('v3-connected-auth.js?v=20261128-rmrelease03a').length!==3)throw Error('Références v3-connected-auth.js inattendues');
  html=html.split('v3-connected-auth.js?v=20261128-rmrelease03a').join(`v3-connected-auth.js?v=${tag}`);

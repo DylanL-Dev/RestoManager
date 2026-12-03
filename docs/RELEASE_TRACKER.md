@@ -9,7 +9,16 @@
 - Preuves : PostgreSQL 14 étapes (CI PostgreSQL 17) ; paquet V3/MAIN avec `release-guard` rejoué ; navigateur et PWA 6/6 dans le workflow `rm-release-04-package.yml`. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
 - Contrôles propriétaire réels sur `4dd3171` (lecture seule, ChatGPT) : postflight DEV CONFORME 47/47 ; préflight PROD GO, 7/7 empreintes, 0 ARRÊT. RM-012 DEV et PROD conformes (10/10, 288/288).
 - 30/11 : resynchronisé avec DEV `0e18018` (RM-016 #306 conservé).
-- Prochaines étapes : autorisations séparées (sauvegarde et migration PROD, V3, MAIN).
+- 03/12 : intégration de RM-OPS-05 / 05.1 (#307, DEV `faf609d`).
+  - Migration : étape 6 RM-OPS-05.1.
+  - `DISABLE` côté serveur prouvé en transaction : capacités retirées, entrées `express_*` fermées, purge des seules confirmations temporaires.
+  - Postflight : 29 empreintes, 5 capacités, comptage des confirmations temporaires.
+  - Paquet : version Express lue depuis DEV et `service-v3-table-pressure.js` (prévision après minuit).
+  - Preuves : PostgreSQL de livraison complet, dont modules DEV B3 → RM-OPS-04 → 05.1 sur base PROD reconstituée, expiration et purge ; navigateur et PWA 9/9.
+- Prochaines étapes :
+  - activation DEV de RM-OPS-05.1 (autorisation distincte) et preuves hébergées de Codex ;
+  - postflight DEV et préflight PROD à rejouer ;
+  - autorisations séparées : sauvegarde et migration PROD, puis V3, puis MAIN.
 
 ### RM-OPS-05.1 — Finalisation du mode Coup de feu — CANDIDAT DEV (30/11/2026)
 

@@ -5,6 +5,9 @@
 -- identique à la migration consolidée appliquée sur la base « catalogue PROD 17/11 » (tests/postgres/rm-release-04.cjs).
 -- confirm_reservation : 17452a7f = définition DEV réelle lue le 30/11 (tests/postgres/fixtures/hosted-20261130),
 -- obtenue octet pour octet par la migration à partir de la définition PROD réelle 6d2361e6 (RM-015 inclus).
+-- RM-OPS-05.1 (#307) : express_placement_v3 et service_sync_state_v1 e40689a8 (capacité express_operations).
+-- Sur DEV, le postflight n'est conforme qu'une fois RM-OPS-05.1 activé (activation DEV distincte, autorisation propriétaire).
+-- Section 6 : comptage seul des confirmations temporaires (aucun contenu lu), pour la minimisation des données.
 begin transaction read only;
 set local statement_timeout = '15s';
 
@@ -16,6 +19,7 @@ with expected(sig,hashes) as (values
  ('private.express_check_tables_v2(uuid,uuid[],integer,tstzrange,timestamp with time zone,uuid)',array['202a580ca8ed50fea103b6dc0a0bcb40']),
  ('private.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)',array['02da9e87be89317a38818e066ddef96a']),
  ('private.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)',array['2f627c62847464a64fc82d29f2ffde9f']),
+ ('private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',array['412531f5d81319b12d493bd7c4354b10']),
  ('private.express_seat_v1(text,uuid,text,uuid,jsonb)',array['11a6bfeb8a0e019882704dfc3e5f8970']),
  ('private.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)',array['f75465e465e32245cb32de73fb29e1eb']),
  ('private.express_walkin_v1(text,uuid,integer,text,text)',array['54f8783d2d4024d95c45584ae2691602']),
@@ -27,6 +31,7 @@ with expected(sig,hashes) as (values
  ('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)',array['ef3fc1703b38eb3c886d7a31a11078c7']),
  ('public.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)',array['cb0f45693f7925797707c9f2b0e85f07']),
  ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)',array['1758b2933455d0d72d865a979f73698b']),
+ ('public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',array['881b75414b9568597e629f926837e636']),
  ('public.express_seat_v1(text,uuid,text,uuid,jsonb)',array['e11860db8dce48179585b1bd6af7724e']),
  ('public.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)',array['8a9de04207da79bc87bfaf0484ed134f']),
  ('public.express_walkin_v1(text,uuid,integer,text,text)',array['ab1773250dec3070981d11f1a872bd1c']),
@@ -35,13 +40,14 @@ with expected(sig,hashes) as (values
  ('public.quick_release_v1(uuid,uuid,uuid[],boolean)',array['6ccd735338af9f68d6fa827240e4cbe6']),
  ('public.seat_reservation_v1(uuid,text,uuid)',array['625daa80134bf78fbf0f50c7dc9f824a']),
  ('public.seat_with_release_v1(uuid,text,uuid,uuid[],boolean)',array['4d6e7ae459e9d273fa33cbaf78a67d6b']),
- ('public.service_sync_state_v1()',array['675252cbfe284cfa54d68ef65e0f2843'])
+ ('public.service_sync_state_v1()',array['e40689a84c4a4eaac9bbc5ce5eca8226'])
 ),
 entrypoints(sig,authenticated) as (values
  ('public.apply_smart_placement_v3(uuid,jsonb)',true),
  ('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)',false),
  ('public.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid)',true),
  ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)',true),
+ ('public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',true),
  ('public.express_seat_v1(text,uuid,text,uuid,jsonb)',true),
  ('public.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)',true),
  ('public.express_walkin_v1(text,uuid,integer,text,text)',true),
@@ -53,7 +59,7 @@ entrypoints(sig,authenticated) as (values
  ('public.service_sync_state_v1()',true)
 ),
 tables(name) as (values ('public.placement_events'),('private.quick_release_audit'),('private.quick_release_receipts'),
- ('private.express_occupant_confirmation'),('private.express_installed_confirmation')),
+ ('private.express_occupant_confirmation'),('private.express_installed_confirmation'),('private.express_placement_confirmation')),
 checks(step,item,verdict,detail) as (
  select '1 empreintes',e.sig,
   case when p.oid is null then 'ÉCART' when md5(p.prosrc)=any(e.hashes) then 'OK' else 'ÉCART' end,
@@ -82,6 +88,16 @@ checks(step,item,verdict,detail) as (
  select '4 rôle d''écriture','resto_service_writer',
   case when has_schema_privilege('resto_service_writer','public','create') or has_schema_privilege('resto_service_writer','private','create')
        then 'ÉCART' else 'OK' end,'aucun droit de création'
+ union all
+ select '5 capacités',c.name,
+  case when strpos(p.prosrc,'{capabilities,'||c.name||'}')>0 then 'OK' else 'ÉCART' end,'annoncée par service_sync_state_v1'
+ from (values ('quick_release'),('express_service'),('express_service_v2'),('express_installed'),('express_operations')) c(name)
+ left join pg_proc p on p.oid='public.service_sync_state_v1()'::regprocedure
+ union all
+ select '6 confirmations temporaires',t.name,case when to_regclass(t.name) is null then 'ÉCART' else 'INFO' end,
+  case when to_regclass(t.name) is null then 'absente'
+   else (xpath('/row/c/text()',query_to_xml(format('select count(*)||'' ligne(s), dont ''||count(*) filter (where expires_at<=clock_timestamp())||'' expirée(s) — comptage seul'' as c from %s',t.name),false,true,'')))[1]::text end
+ from (values ('private.express_placement_confirmation'),('private.express_installed_confirmation'),('private.express_occupant_confirmation')) t(name)
 )
 select step,item,verdict,detail from checks
 union all

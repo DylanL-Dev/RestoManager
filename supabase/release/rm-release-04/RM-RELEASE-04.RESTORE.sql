@@ -1,26 +1,49 @@
 -- RM-RELEASE-04 — Restauration complète du mode Coup de feu. FICHIER GÉNÉRÉ : node scripts/prepare-rm-release-04.cjs --write
 -- Ne jamais exécuter sans autorisation écrite du propriétaire pour la cible nommée (DEV ou PROD).
 -- Une seule transaction : toute erreur annule l'ensemble. Aucune réservation n'est supprimée ni réécrite.
---  1. RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées — source sha256 b31961f73066cd3f316fdf2899dd8186b83142a9c7dfa91b26c661e29c6f126a
---  2. B3 → B2 (express-service-v2.ROLLBACK.sql sans purge des confirmations) — source sha256 5d4af2d63c2bafb419e54764a9ffb6b60b7607d6809e7cdbb7a90b20e28f2f29
---  3. B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback) — source sha256 1633482ee7223ca3d17f913b8b1fd5bca03143468b096bbaf3362d7be65df287
---  4. Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD — source sha256 acacf64dafeb5dd8a1f17da00e517da200e874e79a9ed726de0a8eb3cc5946e2
+--  1. RM-OPS-05.1 → RM-OPS-04 : capacité express_operations retirée, contrat fermé, confirmations temporaires purgées — source sha256 30ab59b25f0f4548c0ad76c5b06ab1a861ee979615a9d198ff899b33ef1f0b56
+--  2. RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées — source sha256 b31961f73066cd3f316fdf2899dd8186b83142a9c7dfa91b26c661e29c6f126a
+--  3. B3 → B2 (express-service-v2.ROLLBACK.sql ; confirmations temporaires déjà purgées à l'étape 1) — source sha256 5d4af2d63c2bafb419e54764a9ffb6b60b7607d6809e7cdbb7a90b20e28f2f29
+--  4. B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback) — source sha256 1633482ee7223ca3d17f913b8b1fd5bca03143468b096bbaf3362d7be65df287
+--  5. Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD — source sha256 acacf64dafeb5dd8a1f17da00e517da200e874e79a9ed726de0a8eb3cc5946e2
 -- PROD uniquement. Désactivation, puis retour exact de chaque objet préexistant modifié par la migration :
 -- apply_smart_placement_v3, service_sync_state_v1, private.confirm_reservation, droit interne sur install_walkin_group_v4.
--- ATTENTION : réintroduit les défauts PROD corrigés par #292 (garde NULL, contrôle de chambre non limité à l'établissement).
+-- ATTENTION : réintroduit le défaut PROD corrigé par #292 (garde chambre NULL : un fb_admin peut réserver une chambre déjà
+-- occupée sur le créneau) ; le filtre explicite par établissement disparaît (la RLS forcée continue d'isoler les établissements).
+-- Même preuve de désactivation côté serveur que DISABLE, puis retour exact des définitions PROD.
 -- Les objets créés par le lot restent présents mais fermés (aucune suppression de données ni de structure).
 begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '120s';
 
--- ===== 1. RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées =====
+-- ===== 1. RM-OPS-05.1 → RM-OPS-04 : capacité express_operations retirée, contrat fermé, confirmations temporaires purgées =====
+set local lock_timeout='3s';
+set local statement_timeout='60s';
+revoke all on function public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid),
+ private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)
+ from public,anon,authenticated,service_role;
+-- Targeted purge: temporary confirmations only (RM-OPS-05.1, RM-OPS-04 and B3), never reservations or their history.
+delete from private.express_placement_confirmation;
+delete from private.express_installed_confirmation;
+delete from private.express_occupant_confirmation;
+
+create or replace function public.service_sync_state_v1()
+returns jsonb language sql security invoker set search_path='' as $$
+ select jsonb_set(jsonb_set(jsonb_set(jsonb_set(state,'{capabilities,quick_release}','1'::jsonb),
+  '{capabilities,express_service}','1'::jsonb),'{capabilities,express_service_v2}','1'::jsonb),
+  '{capabilities,express_installed}','1'::jsonb)
+ from (select private.rm012_sync_api() as state) snapshot;
+$$;
+notify pgrst,'reload schema';
+
+-- ===== 2. RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées =====
 revoke all on function public.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid),
  private.express_edit_installed_v1(text,uuid,uuid,text,text,text,integer,uuid[],uuid),
  public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text),
  private.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)
  from public,anon,authenticated,service_role;
 
--- ===== 2. B3 → B2 (express-service-v2.ROLLBACK.sql sans purge des confirmations) =====
+-- ===== 3. B3 → B2 (express-service-v2.ROLLBACK.sql ; confirmations temporaires déjà purgées à l'étape 1) =====
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 revoke all on function public.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb),
@@ -36,7 +59,7 @@ returns jsonb language sql security invoker set search_path='' as $$
 $$;
 notify pgrst,'reload schema';
 
--- ===== 3. B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback) =====
+-- ===== 4. B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback) =====
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
@@ -72,7 +95,7 @@ $legacy_placement_lock$;
 
 notify pgrst,'reload schema';
 
--- ===== 4. Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD =====
+-- ===== 5. Restauration exacte des objets préexistants (confirm_reservation, droit interne) et vérification des empreintes PROD =====
 do $rm_release_04_restore$
 declare
  target regprocedure:='private.confirm_reservation(text,text,integer,timestamptz,timestamptz,uuid[],text)'::regprocedure;
@@ -128,5 +151,25 @@ begin
  end if;
 end
 $rm_release_04_restore$;
+
+-- ===== Preuve : désactivation effective côté serveur =====
+do $rm_release_04_disabled$
+declare body text;open_rpc text;left_rows bigint;
+begin
+ select prosrc into strict body from pg_proc where oid='public.service_sync_state_v1()'::regprocedure;
+ if body ~ '(express_service|express_service_v2|express_installed|express_operations|quick_release)' then
+  raise exception 'RM-RELEASE-04 : capacité Coup de feu encore annoncée par service_sync_state_v1.';
+ end if;
+ select string_agg(p.oid::regprocedure::text||'/'||r.role,', ') into open_rpc
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  cross join (values ('anon'),('authenticated'),('service_role')) r(role)
+  where n.nspname in ('public','private') and p.proname like 'express\_%'
+    and has_function_privilege(r.role,p.oid,'execute');
+ if open_rpc is not null then raise exception 'RM-RELEASE-04 : entrée Coup de feu encore exécutable : %',open_rpc; end if;
+ select (select count(*) from private.express_placement_confirmation)+(select count(*) from private.express_installed_confirmation)
+  +(select count(*) from private.express_occupant_confirmation) into left_rows;
+ if left_rows<>0 then raise exception 'RM-RELEASE-04 : confirmations temporaires non purgées (%).',left_rows; end if;
+end
+$rm_release_04_disabled$;
 
 commit;

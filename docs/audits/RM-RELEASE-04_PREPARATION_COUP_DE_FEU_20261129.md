@@ -132,3 +132,36 @@ Aucune autre migration après le 17/11 ne modifie cette fonction : la réécritu
 
 En PROD actuelle, la logique `NULL` de la garde laisse un `fb_admin` réserver une chambre déjà occupée sur le même créneau. #292 corrige ce défaut ; la désactivation le conserve, la restauration complète le réintroduit volontairement (retour exact).
 
+## 9. Intégration de RM-OPS-05 / 05.1 (#307) — 03/12/2026
+
+**Décisions du propriétaire (03/12) :**
+- inclure le correctif de disponibilité après minuit ;
+- purger les seules confirmations temporaires à la désactivation ;
+- garantir et tester une désactivation effective côté serveur.
+
+**SQL.**
+- Étape 6 de la migration : `rm-ops-05.1/placement-v3.PROPOSAL.sql`, texte inchangé pour rester identique à DEV.
+- Nouvelle empreinte « lot » de `service_sync_state_v1` : `e40689a8`.
+- Le préflight PROD contrôle toujours 7 empreintes et signale en plus l'absence attendue de `express_placement_v3` et de sa table.
+- Postconditions : RLS forcée et fermeture anonyme de la table et du contrat.
+
+**Désactivation.**
+- Une étape 1 dérivée du retour arrière DEV remplace les `drop` par une fermeture des droits.
+- Les trois tables de confirmations temporaires sont purgées : RM-OPS-05.1, RM-OPS-04 et B3.
+- Un bloc de preuve en fin de transaction refuse de valider si une capacité Coup de feu est encore annoncée, si une entrée `express_*` reste exécutable par `anon`, `authenticated` ou `service_role`, ou si une confirmation subsiste.
+- `RESTORE` porte la même preuve.
+
+**Postflight.** 29 empreintes, droits, 6 tables avec RLS forcée, 5 capacités. Les confirmations temporaires sont comptées sans lire leur contenu.
+
+**Confirmations expirées et minimisation (vérifié).**
+- Une confirmation expirée est refusée sans aucune écriture.
+- Une confirmation abandonnée reste stockée jusqu'à la prochaine action du même membre : au plus une ligne par membre et par établissement, en schéma privé, sous RLS forcée, sans accès client. La prochaine demande l'écrase, l'utilisation la supprime.
+- **Recommandation DEV**, hors de ce lot pour ne pas faire diverger PROD et DEV : purger les lignes expirées à chaque appel. Elle relève du pilote #307.
+
+**Interrupteur de page.** Les chemins classiques d'installation et de permutation suivent la capacité serveur `express_operations`, quel que soit l'interrupteur (vérifié dans le navigateur). La désactivation officielle est donc côté serveur. Côté base, un appel direct est refusé après `DISABLE` (vérifié).
+
+**Paquet.**
+- La version du module Express est lue depuis DEV (une seule occurrence exigée) au lieu d'être écrite en dur.
+- `service-v3-table-pressure.js` est livré depuis DEV.
+- La simulation reste exclue : 404, jamais en cache.
+

@@ -5,7 +5,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {start,lit}=require('./rm012-support.cjs');
+const {start,lit,booking}=require('./rm012-support.cjs');
 const {buildPreflight,buildMigration,buildDisable,buildRestore,known}=require('../../scripts/prepare-rm-release-04.cjs');
 
 const directory=path.resolve(__dirname,'../../supabase/release/rm-release-04');
@@ -120,31 +120,82 @@ async function behaviour(db){
   for(let attempt=0;attempt<2;attempt++){const result=await asAdmin(migration);assert.equal(result.code,0,result.stderr);}
   const after=await postflight();
   assert.equal(verdict(after,'9 synthèse')[2],'CONFORME',JSON.stringify(after.filter(row=>row[2]!=='OK')));
-  assert.equal(after.filter(row=>row[0]==='1 empreintes').length,27);
+  assert.equal(after.filter(row=>row[0]==='1 empreintes').length,29);
+  assert.ok(after.filter(row=>row[0]==='5 capacités').length===5&&after.filter(row=>row[0]==='6 confirmations temporaires').every(row=>row[2]==='INFO'));
   const capabilities=(await db.snapshot(1)).capabilities;
-  assert.deepEqual([capabilities.quick_release,capabilities.express_service,capabilities.express_service_v2,capabilities.express_installed],[1,1,1,1]);
+  assert.deepEqual([capabilities.quick_release,capabilities.express_service,capabilities.express_service_v2,capabilities.express_installed,capabilities.express_operations],[1,1,1,1,1]);
   const changed=(await preexisting()).filter(line=>!pristine.includes(line)).map(line=>line.split('|')[0]).sort();
   assert.deepEqual(changed,[confirmSignature,group4,placementSignature,'public.service_sync_state_v1()'].sort(),'objets préexistants modifiés');
   assert.equal(await hash(group4),known[group4].prod,'passages RM-005 PROD non remplacés');
   assert.equal(await definition(confirmSignature),realDev,'migration sur PROD réelle = définition DEV réelle, octet pour octet');
   assert.deepEqual(await behaviour(db),LOT_BEHAVIOUR,'#292 : cloisonnement par établissement et garde NULL-safe, RM-015 conservé');
   assert.equal(verdict(await preflight(),'Z synthèse')[2],'GO');
-  console.log('PASS migration consolidée ×2 (non-superutilisateur) : 27 empreintes conformes, 4 objets préexistants modifiés seulement, passages PROD conservés');
+  console.log('PASS migration consolidée ×2 (non-superutilisateur) : 29 empreintes conformes (RM-OPS-05.1 inclus), 4 objets préexistants modifiés seulement, passages PROD conservés');
 
   // 5. Comportement sur la base PROD : B3 complet puis RM-OPS-04, puis retour B3 → B2 (modules DEV existants).
   await require('./rm-ops-express-v2.cjs')(db);
   for(let attempt=0;attempt<2;attempt++){const result=await asAdmin(migration);assert.equal(result.code,0,result.stderr);}
   assert.equal(verdict(await postflight(),'9 synthèse')[2],'CONFORME');
-  console.log('PASS comportement B3 (groupes de 4 tables) et RM-OPS-04 sur fonctions PROD, puis réinstallation conforme');
+  console.log('PASS comportement B3 (groupes de 4 tables), RM-OPS-04 et RM-OPS-05.1 (modules DEV) sur fonctions PROD, puis réinstallation conforme');
 
-  const counts=()=>db.ok("select (select count(*) from public.reservations)||'/'||(select count(*) from public.reservation_tables)||'/'||(select count(*) from public.placement_events)||'/'||(select count(*) from private.quick_release_audit)||'/'||(select count(*) from private.quick_release_receipts)||'/'||(select count(*) from private.express_occupant_confirmation)||'/'||(select count(*) from private.express_installed_confirmation)");
-  const structure=()=>db.ok("select count(*) from pg_attribute where attrelid in ('private.express_occupant_confirmation'::regclass,'private.express_installed_confirmation'::regclass,'public.placement_events'::regclass) and attnum>0 and not attisdropped");
+  // 5b. RM-OPS-05.1 : confirmation expirée refusée sans écriture ; conservation bornée à une ligne par membre et établissement.
+  const placementRows=()=>db.ok('select count(*)||\'/\'||count(*) filter (where expires_at<=clock_timestamp()) from private.express_placement_confirmation');
+  await db.reset();
+  // Service open all day (same set-up as the DEV module rm-ops-express-v2.cjs).
+  const allDay=Object.fromEntries(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(day=>[day,{lunch:{enabled:false,start:'12:00',end:'14:30'},dinner:{enabled:true,start:'00:00',end:'23:59'}}]));
+  await db.ok(`update public.restaurant_hours set lunch_enabled=false,dinner_enabled=true,dinner_start='00:00',dinner_end='23:59',weekly_schedule=${lit(JSON.stringify(allDay))}::jsonb;`);
+  await db.ok(`update public.reservations set status='reserved',seated_at=null,walkin_type=null,hotel_room=null,
+    starts_at=clock_timestamp()+interval '30 minutes',ends_at=clock_timestamp()+interval '120 minutes' where id in (${lit(booking(1))},${lit(booking(2))});
+   update public.reservation_tables set table_id=${lit(table(6))} where reservation_id=${lit(booking(2))};
+   update public.reservations set hotel_room='42' where id=${lit(booking(1))};`);
+  const walkIn=async token=>{
+   const state=await db.snapshot(1),moved=state.reservations.find(row=>row.id===booking(2));
+   return `select public.express_placement_v3(${lit(state.revision)},'walk-in',null,array[${lit(table(6))}]::uuid[],
+    ${lit(JSON.stringify([{id:moved.id,from_table:table(6),to_table:table(5),expected_status:moved.status,expected_version:moved.edit_version}]))}::jsonb,false,
+    ${lit(JSON.stringify({guests:1,type:'hotel',room:'42',name:'Occupant fictif'}))}::jsonb,${lit(token)})`;
+  };
+  const assignedTo=async id=>(await db.snapshot(1)).assignments.filter(row=>row.reservation_id===id).map(row=>row.table_id);
+  const challenge=await db.json(db.ctx(1,await walkIn(null)));
+  assert.equal(challenge.status,'room_conflict');
+  assert.equal(await placementRows(),'1/0');
+  await db.ok("update private.express_placement_confirmation set expires_at=clock_timestamp()-interval '1 second'");
+  const expired=await db.sql(db.ctx(1,await walkIn(challenge.token)));
+  assert.notEqual(expired.code,0);assert.match(expired.stderr,/40001|Confirmation expirée/);
+  assert.deepEqual(await assignedTo(booking(2)),[table(6)],'confirmation expirée : aucune écriture');
+  assert.equal(await placementRows(),'1/1','confirmation abandonnée conservée jusqu\'à la prochaine action du même membre');
+  assert.match(verdict(await postflight(),'6 confirmations temporaires','private.express_placement_confirmation')[3],/^1 ligne\(s\), dont 1 expirée\(s\)/);
+  const renewed=await db.json(db.ctx(1,await walkIn(null)));
+  assert.notEqual(renewed.token,challenge.token);
+  assert.equal(await placementRows(),'1/0','nouvelle demande : ligne écrasée, jamais accumulée');
+  assert.equal((await db.json(db.ctx(1,await walkIn(renewed.token)))).status,'seated');
+  assert.equal(await placementRows(),'0/0','confirmation utilisée : ligne supprimée');
+  console.log('PASS RM-OPS-05.1 : confirmation expirée refusée sans écriture, une ligne au plus par membre, supprimée après usage, comptée par le postflight');
+
+  // Business data and history only (the temporary confirmations are purged on purpose): row counts plus a content digest.
+  const counts=()=>db.ok("select (select count(*) from public.reservations)||'/'||(select count(*) from public.reservation_tables)||'/'||(select count(*) from public.placement_events)||'/'||(select count(*) from private.quick_release_audit)||'/'||(select count(*) from private.quick_release_receipts)||'/'||(select md5(coalesce(string_agg(r::text,'|' order by r.id),'')) from public.reservations r)||'/'||(select md5(coalesce(string_agg(t::text,'|' order by t.reservation_id,t.table_id),'')) from public.reservation_tables t)||'/'||(select md5(coalesce(string_agg(e::text,'|' order by e::text),'')) from public.placement_events e)");
+  const confirmations=()=>db.ok("select (select count(*) from private.express_placement_confirmation)||'/'||(select count(*) from private.express_installed_confirmation)||'/'||(select count(*) from private.express_occupant_confirmation)");
+  // Temporary confirmations (fictional content), one live and one expired, in the three tables.
+  const seedConfirmations=()=>db.ok(`insert into private.express_placement_confirmation(restaurant_id,actor_id,request,conflicting_reservation,expires_at)
+    values(${lit(restaurant(1))},${lit(user(1))},'["fictif"]',${lit(booking(1))},clock_timestamp()+interval '60 seconds'),
+          (${lit(restaurant(1))},${lit(user(3))},'["fictif"]',${lit(booking(1))},clock_timestamp()-interval '1 hour') on conflict do nothing;
+   insert into private.express_installed_confirmation(restaurant_id,actor_id,token,draft,expires_at)
+    values(${lit(restaurant(1))},${lit(user(1))},gen_random_uuid(),'{"nom":"fictif"}',clock_timestamp()-interval '1 hour') on conflict do nothing;
+   insert into private.express_occupant_confirmation(restaurant_id,actor_id,revision,service_date,room,guests,tables,conflicting_reservation,expires_at)
+    values(${lit(restaurant(1))},${lit(user(1))},'0',current_date,'42',1,array[${lit(table(5))}]::uuid[],${lit(booking(1))},clock_timestamp()+interval '60 seconds') on conflict do nothing;`);
+  const structure=()=>db.ok("select count(*) from pg_attribute where attrelid in ('private.express_occupant_confirmation'::regclass,'private.express_installed_confirmation'::regclass,'private.express_placement_confirmation'::regclass,'public.placement_events'::regclass) and attnum>0 and not attisdropped");
   const closed=async()=>{
    for(const signature of ['public.express_seat_v1(text,uuid,text,uuid,jsonb)','public.express_walkin_v2(text,uuid[],integer,text,text,uuid)',
-    'public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)','public.quick_release_v1(uuid,uuid,uuid[],boolean)'])
+    'public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)','public.quick_release_v1(uuid,uuid,uuid[],boolean)',
+    'public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)','private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)'])
     assert.equal(await db.ok(`select to_regprocedure(${lit(signature)}) is not null and not has_function_privilege('authenticated',${lit(signature)},'execute') and not has_function_privilege('anon',${lit(signature)},'execute')`),'t',signature);
    const removed=(await db.snapshot(1)).capabilities;
-   assert.deepEqual([removed.quick_release,removed.express_service,removed.express_service_v2,removed.express_installed],[undefined,undefined,undefined,undefined]);
+   assert.deepEqual([removed.quick_release,removed.express_service,removed.express_service_v2,removed.express_installed,removed.express_operations],[undefined,undefined,undefined,undefined,undefined]);
+   // Server-side switch: a client that ignores the page switch (old cache, direct call) is refused by the server.
+   for(const role of ['authenticated','anon']){
+    const direct=await db.sql(db.ctx(1,`select public.express_placement_v3('0','seat',${lit(booking(1))},array[${lit(table(5))}]::uuid[],'[]'::jsonb,false,null,null)`,role));
+    assert.notEqual(direct.code,0);assert.match(direct.stderr,/permission denied|42501/,role);
+   }
+   assert.equal(await confirmations(),'0/0/0','confirmations temporaires purgées');
    const fallback=await db.sql(db.ctx(1,`select public.apply_smart_placement_v3(${lit('00000000-0000-4000-8000-000000000000')},'[]'::jsonb)`));
    assert.doesNotMatch(fallback.stderr,/permission denied|42501/);
   };
@@ -152,20 +203,23 @@ async function behaviour(db){
   // 6. DÉSACTIVATION ×2 : Coup de feu fermé, mode complet v3 rétabli, correctif #292 conservé, rien supprimé.
   const kept=await counts(),columns=await structure();
   assert.ok(Number(kept.split('/')[2])>0,'journal de placement attendu non vide après les scénarios');
+  await seedConfirmations();
+  assert.equal(await confirmations(),'2/1/1');
   for(let attempt=0;attempt<2;attempt++){const result=await asAdmin(disable);assert.equal(result.code,0,result.stderr);}
   await closed();
-  assert.deepEqual([await counts(),await structure()],[kept,columns]);
+  assert.deepEqual([await counts(),await structure()],[kept,columns],'réservations, affectations et historique inchangés (contenu compris)');
   assert.equal(await hash(placementSignature),known[placementSignature].prod);
   assert.equal(await hash('public.service_sync_state_v1()'),known['public.service_sync_state_v1()'].prod);
   assert.equal(await hash(confirmSignature),known[confirmSignature].lot[0],'#292 conservé par la désactivation');
   assert.equal(await definition(confirmSignature),realDev);
   assert.deepEqual(await behaviour(db),LOT_BEHAVIOUR,'désactivation : comportement #292 conservé');
-  console.log('PASS désactivation ×2 : capacités retirées, RPC fermées, placement v3 et synchronisation PROD rétablis, #292 conservé, données et structures conservées');
+  console.log('PASS désactivation ×2 côté serveur (indépendante de l\'interrupteur de la page) : capacités retirées dont express_operations, express_* fermées, confirmations temporaires purgées, RPC fermées, placement v3 et synchronisation PROD rétablis, #292 conservé, données et structures conservées');
 
   // 7. Réinstallation après désactivation, puis RESTAURATION COMPLÈTE ×2 : catalogue préexistant identique à l'état PROD d'origine.
   {const result=await asAdmin(migration);assert.equal(result.code,0,result.stderr);}
   assert.equal(verdict(await postflight(),'9 synthèse')[2],'CONFORME');
   const keptBeforeRestore=await counts();
+  await seedConfirmations();
   for(let attempt=0;attempt<2;attempt++){const result=await asAdmin(restore);assert.equal(result.code,0,result.stderr);}
   await closed();
   assert.deepEqual(await preexisting(),pristine,'restauration complète : toutes les fonctions préexistantes identiques à PROD (corps, droits, propriétaire, commentaire)');

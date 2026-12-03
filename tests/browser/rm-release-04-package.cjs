@@ -117,7 +117,7 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
   }
   // 3. Migration appliquée et interrupteur actif : Coup de feu monté, sans simulation, écritures serveur actives.
   for(const width of [1440,390]){
-   const state=await open({capabilities:{quick_release:1,express_service:1,express_service_v2:1,express_installed:1},width,label:`coup-de-feu-${width}`});
+   const state=await open({capabilities:{quick_release:1,express_service:1,express_service_v2:1,express_installed:1,express_operations:1},width,label:`coup-de-feu-${width}`});
    const launch=await launcher(state.page);
    await launch.waitFor({timeout:15000});
    assert.ok(await launch.evaluate(button=>button.getBoundingClientRect().height>=44&&!!button.querySelector('svg.lucide-icon')),'lanceur 44 px avec icône Lucide');
@@ -128,6 +128,25 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
    assert.equal(await state.page.evaluate(()=>window.RestoPlacement?.capabilities?.().version),2);
    assert.equal(await state.page.evaluate(()=>window.RestoServiceCapabilities.express_service),1);
    await finish(state,true);
+  }
+  // 3b. RM-OPS-05.1 : l'installation classique suit la capacité SERVEUR express_operations, quel que soit l'interrupteur
+  // de la page. Sans la capacité (serveur non migré ou DISABLE), le contrat historique est utilisé.
+  // C'est pourquoi la désactivation officielle est côté serveur (RM-RELEASE-04.DISABLE.sql).
+  const ops05={quick_release:1,express_service:1,express_service_v2:1,express_installed:1,express_operations:1};
+  for(const [label,capabilities,switchValue,expected] of [
+   ['operations-interrupteur-off-1440',ops05,'off','express_placement_v3'],
+   ['operations-sans-capacite-1440',{quick_release:1,express_service:1,express_service_v2:1,express_installed:1},'on','change_reservation_status_v3'],
+   ['operations-serveur-desactive-1440',{},'on','change_reservation_status_v3']]){
+   const state=await open({capabilities,switchValue,label});
+   const call=await state.page.evaluate(async()=>{
+    const reservation=window.RestoSharedReservations.find(row=>row.id.endsWith('000000000214'));
+    window.__rmRpc.length=0;
+    try{await window.RestoChangeSharedStatus(reservation,'seated');}catch{}
+    return window.__rmRpc.slice();
+   });
+   assert.deepEqual(call,[expected],label+' : RPC d\'installation');
+   if(switchValue==='off'){await state.page.waitForTimeout(3500);assert.equal(await (await launcher(state.page)).count(),0);}
+   await finish(state,false);
   }
   // 4. PWA réelle (service worker autorisé, requêtes du worker interceptées) : cache de production unique,
   // ressources Coup de feu en cache, simulation jamais servie ni mise en cache, reprise hors ligne.

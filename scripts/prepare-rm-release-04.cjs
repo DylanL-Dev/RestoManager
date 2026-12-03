@@ -74,7 +74,8 @@ const steps=[
  {label:'Adaptation PROD — garde chambre RM-005 (espaces uniquement) et appel interne des passages groupés (sans effet sur DEV)',sql:()=>'begin;\n'+prodGuardLayout+'\n'+prodWriterGrant+'\ncommit;\n'},
  {dev:'20261128122725',label:'#292 — garde chambre robuste au NULL',file:'rm-ops-engine/express-room-conflict-v1.PROPOSAL.sql'},
  {dev:'20261128140716',label:'B3 — occupants, fusions, permutations (Express v2)',file:'rm-ops-engine/express-service-v2.PROPOSAL.sql'},
- {dev:'20261129202347',label:'RM-OPS-04 — clients installés, noms des passages',file:'rm-ops-04/installed-v1.PROPOSAL.sql'}
+ {dev:'20261129202347',label:'RM-OPS-04 — clients installés, noms des passages',file:'rm-ops-04/installed-v1.PROPOSAL.sql'},
+ {label:'RM-OPS-05.1 — contrat de placement versionné express_placement_v3, capacité express_operations (#307)',file:'rm-ops-05.1/placement-v3.PROPOSAL.sql'}
 ];
 // PROD rollback must be non-destructive (AGENTS.md §2): the DEV rollbacks drop RM-OPS-04 objects and
 // empty the B3 confirmations. Here every entry point is closed instead; tables, columns, journals and
@@ -91,9 +92,34 @@ function withoutLine(text,line,name){
  if(text.split('\n').filter(row=>row===line).length!==1)throw Error('Ligne attendue une fois dans '+name+' : '+line);
  return text.split('\n').filter(row=>row!==line).join('\n');
 }
+// RM-OPS-05.1: the DEV rollback drops the contract and its table. Here the server-side switch is the capability
+// projection plus the RPC rights: express_operations disappears and express_placement_v3 is closed, whatever
+// the page switch says. Only the temporary 60-second confirmations are purged (they carry a client name and a
+// room; RM-OPS-04 and B3 confirmations too); reservations, assignments, placement_events and audits are never touched.
+const ops051Drops=['drop function if exists public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid);',
+ 'drop function if exists private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid);',
+ 'drop table if exists private.express_placement_confirmation;'];
+const ops051Disable=()=>{
+ let text=read('rm-ops-05.1/placement-v3.ROLLBACK.sql');
+ for(const line of ops051Drops)text=withoutLine(text,line,'placement-v3.ROLLBACK.sql');
+ return once(text,"set local statement_timeout='60s';\n",`set local statement_timeout='60s';
+revoke all on function public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid),
+ private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)
+ from public,anon,authenticated,service_role;
+-- Targeted purge: temporary confirmations only (RM-OPS-05.1, RM-OPS-04 and B3), never reservations or their history.
+delete from private.express_placement_confirmation;
+delete from private.express_installed_confirmation;
+delete from private.express_occupant_confirmation;
+`,'placement-v3.ROLLBACK.sql');
+};
+function once(text,from,to,name){
+ if(text.split(from).length!==2)throw Error('Motif attendu une fois dans '+name+' : '+from.trim());
+ return text.replace(from,()=>to);
+}
 const disableSteps=[
+ {label:'RM-OPS-05.1 → RM-OPS-04 : capacité express_operations retirée, contrat fermé, confirmations temporaires purgées',sql:ops051Disable},
  {label:'RM-OPS-04 → B3 : RPC fermées, table et colonnes de confirmation conservées',sql:()=>ops04Rollback},
- {label:'B3 → B2 (express-service-v2.ROLLBACK.sql sans purge des confirmations)',
+ {label:'B3 → B2 (express-service-v2.ROLLBACK.sql ; confirmations temporaires déjà purgées à l\'étape 1)',
   sql:()=>withoutLine(read('rm-ops-engine/express-service-v2.ROLLBACK.sql'),'delete from private.express_occupant_confirmation;','express-service-v2.ROLLBACK.sql')},
  {label:'B2 → état avant Coup de feu (scripts/prepare-rm-release-03b.cjs --rollback)',sql:()=>buildExpressRollbackSql()}
 ];
@@ -118,7 +144,7 @@ const sourceName=step=>step.file||step.label;
 //  lot  17452a7f = DEV after #292 (20261128122725) = result of this lot on PROD, byte for byte.
 const known={
  'public.apply_smart_placement_v3(uuid,jsonb)':{prod:'4d7538c16784ba283ab62ead4c8a4054',lot:['18ecbde3e3b5868fdc143b853188cf96']},
- 'public.service_sync_state_v1()':{prod:'4fff7cd8e1d7c14df367529fae939851',lot:['21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843']},
+ 'public.service_sync_state_v1()':{prod:'4fff7cd8e1d7c14df367529fae939851',lot:['21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843','e40689a84c4a4eaac9bbc5ce5eca8226']},
  'private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)':{prod:'6d2361e6b3f99dc8ed20abbbbab58273',dev:['ee21d4447239814de0076fd0432cb686'],lot:['17452a7f9a73563afb6a379cbd01227f']},
  'private.install_walkin_v3(uuid,integer,text,text)':{prod:'ba4169f612685c3084d7077771b0d39b'},
  'public.install_walkin_group_v3(uuid[],integer,text,text)':{prod:'039236fb2714af1f3def330220c742f9'},
@@ -171,11 +197,17 @@ begin
  select string_agg(signature,', ') into missing
   from unnest(array[
    'public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)','public.quick_release_v1(uuid,uuid,uuid[],boolean)',
-   'public.express_seat_v1(text,uuid,text,uuid,jsonb)','public.express_walkin_v1(text,uuid,integer,text,text)'
+   'public.express_seat_v1(text,uuid,text,uuid,jsonb)','public.express_walkin_v1(text,uuid,integer,text,text)',
+   'public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',
+   'private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)'
   ]) signature
   where to_regprocedure(signature) is null;
- if missing is not null or to_regclass('public.placement_events') is null then
-  raise exception 'RM-RELEASE-04 : installation incomplète (%).',coalesce(missing,'public.placement_events');
+ if missing is not null or to_regclass('public.placement_events') is null or to_regclass('private.express_placement_confirmation') is null then
+  raise exception 'RM-RELEASE-04 : installation incomplète (%).',coalesce(missing,'public.placement_events / private.express_placement_confirmation');
+ end if;
+ if not exists(select 1 from pg_class where oid='private.express_placement_confirmation'::regclass and relrowsecurity and relforcerowsecurity)
+  or has_function_privilege('anon','public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)','execute') then
+  raise exception 'RM-RELEASE-04 : RLS forcée ou fermeture anonyme absente sur RM-OPS-05.1.';
  end if;
  if has_schema_privilege('resto_service_writer','public','CREATE') or has_schema_privilege('resto_service_writer','private','CREATE') then
   raise exception 'RM-RELEASE-04 : resto_service_writer ne doit pas pouvoir créer d''objets.';
@@ -267,16 +299,43 @@ function buildMigration(){
  ].join('\n');
 }
 
+// Server-side switch, proven inside the DISABLE transaction whatever the page switch says: no Coup de feu
+// capability in the projection, no staff or anonymous role able to call any express_* entry point,
+// and no temporary confirmation left (client names and rooms).
+const disableProof=`do $rm_release_04_disabled$
+declare body text;open_rpc text;left_rows bigint;
+begin
+ select prosrc into strict body from pg_proc where oid='public.service_sync_state_v1()'::regprocedure;
+ if body ~ '(express_service|express_service_v2|express_installed|express_operations|quick_release)' then
+  raise exception 'RM-RELEASE-04 : capacité Coup de feu encore annoncée par service_sync_state_v1.';
+ end if;
+ select string_agg(p.oid::regprocedure::text||'/'||r.role,', ') into open_rpc
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  cross join (values ('anon'),('authenticated'),('service_role')) r(role)
+  where n.nspname in ('public','private') and p.proname like 'express\\_%'
+    and has_function_privilege(r.role,p.oid,'execute');
+ if open_rpc is not null then raise exception 'RM-RELEASE-04 : entrée Coup de feu encore exécutable : %',open_rpc; end if;
+ select (select count(*) from private.express_placement_confirmation)+(select count(*) from private.express_installed_confirmation)
+  +(select count(*) from private.express_occupant_confirmation) into left_rows;
+ if left_rows<>0 then raise exception 'RM-RELEASE-04 : confirmations temporaires non purgées (%).',left_rows; end if;
+end
+$rm_release_04_disabled$;`;
+
 function buildDisable(){
  return header('Désactivation',disableSteps)+[
   '-- Désactive le Coup de feu : capacités retirées, RPC Coup de feu fermées, verrou d\'origine du placement v3.',
-  '-- Non destructif : aucune table, colonne, ligne ni réservation supprimée ; journaux et confirmations conservés.',
+  '-- Côté serveur, indépendamment de l\'interrupteur de la page : capacités retirées, toutes les entrées express_* fermées.',
+  '-- Non destructif pour l\'exploitation : aucune table, colonne, réservation, affectation ni journal supprimé.',
+  '-- Seule purge : confirmations temporaires (RM-OPS-05.1, RM-OPS-04, B3), qui peuvent contenir nom client et chambre.',
   '-- Conserve volontairement le correctif #292 (garde chambre NULL et établissement) et le droit interne éventuel.',
   '-- Pour revenir exactement aux définitions PROD d\'avant le lot : RM-RELEASE-04.RESTORE.sql.',
   'begin;',
   "set local lock_timeout = '3s';",
   "set local statement_timeout = '120s';",
   ...disableSteps.map((step,index)=>`\n-- ===== ${index+1}. ${step.label} =====\n`+body(source(step),sourceName(step))),
+  '',
+  '-- ===== Preuve : désactivation effective côté serveur =====',
+  disableProof,
   '',
   'commit;',
   ''
@@ -288,12 +347,17 @@ function buildRestore(){
  return header('Restauration complète',steps)+[
   '-- PROD uniquement. Désactivation, puis retour exact de chaque objet préexistant modifié par la migration :',
   '-- apply_smart_placement_v3, service_sync_state_v1, private.confirm_reservation, droit interne sur install_walkin_group_v4.',
-  '-- ATTENTION : réintroduit les défauts PROD corrigés par #292 (garde NULL, contrôle de chambre non limité à l\'établissement).',
+  '-- ATTENTION : réintroduit le défaut PROD corrigé par #292 (garde chambre NULL : un fb_admin peut réserver une chambre déjà',
+  '-- occupée sur le créneau) ; le filtre explicite par établissement disparaît (la RLS forcée continue d\'isoler les établissements).',
+  '-- Même preuve de désactivation côté serveur que DISABLE, puis retour exact des définitions PROD.',
   '-- Les objets créés par le lot restent présents mais fermés (aucune suppression de données ni de structure).',
   'begin;',
   "set local lock_timeout = '3s';",
   "set local statement_timeout = '120s';",
   ...steps.map((step,index)=>`\n-- ===== ${index+1}. ${step.label} =====\n`+body(source(step),sourceName(step))),
+  '',
+  '-- ===== Preuve : désactivation effective côté serveur =====',
+  disableProof,
   '',
   'commit;',
   ''
@@ -324,7 +388,8 @@ absent(sig) as (values
  ('public.placement_events'),('public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)'),
  ('public.quick_release_v1(uuid,uuid,uuid[],boolean)'),('public.express_seat_v1(text,uuid,text,uuid,jsonb)'),
  ('public.express_walkin_v1(text,uuid,integer,text,text)'),('public.express_walkin_v2(text,uuid[],integer,text,text,uuid)'),
- ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)')
+ ('public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)'),
+ ('public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)'),('private.express_placement_confirmation')
 ),
 writer as (select rolcanlogin,rolsuper,rolbypassrls from pg_roles where rolname='resto_service_writer'),
 group4 as (select to_regprocedure('public.install_walkin_group_v4(uuid[],integer,text,text,boolean)') as oid),

@@ -40,13 +40,19 @@ test('RM-RELEASE-04 : définitions inconnues refusées avant toute modification'
 test('RM-RELEASE-04 : désactivation et restauration non destructives et distinctes',()=>{
  const disable=topLevel(read('RM-RELEASE-04.DISABLE.sql')),restore=topLevel(read('RM-RELEASE-04.RESTORE.sql'));
  for(const [name,statements] of [['DISABLE',disable],['RESTORE',restore]]){
-  assert.doesNotMatch(statements,/\b(drop|truncate|delete\s+from|alter\s+table)\b/i,name);
+  // Only purge allowed (owner decision 03/12): the three temporary confirmation tables, nothing else.
+  const purges=(statements.match(/\bdelete\s+from\s+[a-z_.]+/gi)||[]).map(entry=>entry.split(/\s+/).at(-1)).sort();
+  assert.deepEqual(purges,['private.express_installed_confirmation','private.express_occupant_confirmation','private.express_placement_confirmation'],name);
+  assert.doesNotMatch(statements,/\b(drop|truncate|update|alter\s+table)\b/i,name);
+  assert.doesNotMatch(statements,/delete\s+from\s+(public\.|private\.(?!express_(placement|installed|occupant)_confirmation\b))/i,name);
   assert.match(statements,/revoke all on function[^;]*public\.express_named_walkin_v1\(/,name);
+  assert.match(statements,/revoke all on function[^;]*public\.express_placement_v3\(/,name);
+  assert.match(statements,/\$rm_release_04_disabled\$/,name);
   assert.match(statements,/create or replace function public\.service_sync_state_v1\(\)/,name);
  }
  assert.doesNotMatch(read('RM-RELEASE-04.DISABLE.sql'),/rm_release_04_restore/);
  assert.match(read('RM-RELEASE-04.RESTORE.sql'),/\$rm_release_04_restore\$/);
- assert.match(read('RM-RELEASE-04.RESTORE.sql'),/réintroduit les défauts PROD corrigés par #292/);
+ assert.match(read('RM-RELEASE-04.RESTORE.sql'),/réintroduit le défaut PROD corrigé par #292/);
 });
 
 test('RM-RELEASE-04 : RM-012-VERIF, préflight et postflight en lecture seule',()=>{
