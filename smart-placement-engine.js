@@ -99,8 +99,10 @@
   const wanted=[...new Set((Array.isArray(targetTables)?targetTables:[targetTables]).map(Number))];
   if(!wanted.length||wanted.some(n=>!Number.isInteger(n)))return fail('INVALID_INPUT');
   const sameSet=wanted.length===target.tables.length&&wanted.every(n=>target.tables.includes(n));
+  const firstAssignment=!walk&&target.tables.length===0;
+  if(firstAssignment&&!seat)return fail('INVALID_INPUT');
   if(!walk&&wanted.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-tables'});
-  if(!walk&&target.tables.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
+  if(!walk&&target.tables.length>1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
   for(const n of wanted)if(!byNum.has(n))return fail('INVALID_INPUT',{table:n});
   if((walk||fusionLinks)&&wanted.length>1&&!validFusion(wanted,byNum,fusionLinks||[]))return fail('FUSION_UNSUPPORTED');
   const capacity=groupCapacity(wanted,byNum);
@@ -138,6 +140,10 @@
   }
   const displaced=all.filter(r=>r.id!==target.id&&wanted.some(n=>occupying(r,n,span)));
   const blockerDetail=row=>({blocking:row.id,plannedAt:row.time,future:interval(row)[0]>nowMin});
+  if(firstAssignment){
+   if(displaced.length)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
+   return {...base,kind:'direct',firstAssignment:true,changes:[],warnings,fingerprint:fp()};
+  }
   const fused=displaced.find(r=>r.tables.length!==1||r.walkIn);
   if(fused)return fail('FUSION_UNSUPPORTED',{reason:'displaced-is-fusion',...blockerDetail(fused)});
   const protectedBooking=displaced.find(r=>!MOVABLE.has(r.status));

@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-04 — Installation des réservations sans table — CANDIDAT DEV (03/12/2026)
+
+- Base DEV `faf609d`, suivi [#266](https://github.com/DylanL-Dev/RestoManager/issues/266), [#296](https://github.com/DylanL-Dev/RestoManager/issues/296) et [#299](https://github.com/DylanL-Dev/RestoManager/issues/299). Coup de feu propose jusqu’à deux tables compatibles et disponibles pour une première affectation. L’attribution, l’installation et la trace d’audit partagent une transaction sous le verrou du restaurant. La PR prépare le SQL et le retour arrière pour validation distincte. [Rapport](audits/RM-RELEASE-04_INSTALLATION_SANS_TABLE_20261203.md).
+
 ### RM-OPS-05.1 — Finalisation du mode Coup de feu — CANDIDAT DEV (30/11/2026)
 
 - Base DEV `0e18018`, PR #307. Le moteur commun couvre la préparation des permutations, le passage avec réaffectations confirmées et les fusions. Le catalogue expose les motifs d’indisponibilité, le déplacement volontaire utilise le temps restant et la prévision tient compte des créneaux après minuit. La proposition SQL, son préflight et son retour arrière sont versionnés pour validation en environnement isolé. [Rapport et captures](audits/RM-OPS-05.1_FINALISATION_COUP_DE_FEU_20261130.md).
