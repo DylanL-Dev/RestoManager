@@ -7,6 +7,7 @@
 --  4. B3 — occupants, fusions, permutations (Express v2) — DEV 20261128140716 — source sha256 1411e40714327a9084215047838eb9e8d12cbabf29f8c4b0f4f93711ecce1d0e
 --  5. RM-OPS-04 — clients installés, noms des passages — DEV 20261129202347 — source sha256 05b4ca1e72e56e0722317aabc50fecd6ce566266b6cc1ade7fa1bfd753e5c1f8
 --  6. RM-OPS-05.1 — contrat de placement versionné express_placement_v3, capacité express_operations (#307) — source sha256 d760350589990b65eead6a1213ad267a08ce83c455725cf9a7919e60de8ef24b
+--  7. Première affectation d'une réservation sans table express_first_seat_v1, capacité express_first_seat (#308) — DEV 20261203184800 — source sha256 3df92a30d7328898a17823b37e5236e8df2e7e4b7846d055ab0e26c2649e53f5
 begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '120s';
@@ -35,7 +36,7 @@ begin
  select string_agg(k.signature||'='||coalesce(md5(p.prosrc),'absente'),', ') into unknown
   from (values
  ('public.apply_smart_placement_v3(uuid,jsonb)',array['4d7538c16784ba283ab62ead4c8a4054','18ecbde3e3b5868fdc143b853188cf96']),
- ('public.service_sync_state_v1()',array['4fff7cd8e1d7c14df367529fae939851','21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843','e40689a84c4a4eaac9bbc5ce5eca8226']),
+ ('public.service_sync_state_v1()',array['4fff7cd8e1d7c14df367529fae939851','21f20f78cba91677b5e146d2b0dff6c1','042e6e352daefe12b250472e5bb7829a','675252cbfe284cfa54d68ef65e0f2843','e40689a84c4a4eaac9bbc5ce5eca8226','356a908756294000aefbd10f5bc57eb0']),
  ('private.confirm_reservation(text,text,integer,timestamp with time zone,timestamp with time zone,uuid[],text)',array['6d2361e6b3f99dc8ed20abbbbab58273','ee21d4447239814de0076fd0432cb686','17452a7f9a73563afb6a379cbd01227f']),
  ('private.install_walkin_v3(uuid,integer,text,text)',array['ba4169f612685c3084d7077771b0d39b']),
  ('public.install_walkin_group_v3(uuid[],integer,text,text)',array['039236fb2714af1f3def330220c742f9']),
@@ -1549,6 +1550,85 @@ returns jsonb language sql security invoker set search_path='' as $$
 $$;
 notify pgrst,'reload schema';
 
+-- ===== 7. Première affectation d'une réservation sans table express_first_seat_v1, capacité express_first_seat (#308) =====
+set local lock_timeout='3s';
+set local statement_timeout='60s';
+
+do $prerequisites$
+begin
+ if not exists(select 1 from pg_proc where oid=to_regprocedure('public.service_sync_state_v1()')
+  and md5(prosrc) in ('e40689a84c4a4eaac9bbc5ce5eca8226','356a908756294000aefbd10f5bc57eb0'))
+ or to_regprocedure('private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)') is null
+ or to_regprocedure('private.lock_express_service_v1(text)') is null
+ or to_regprocedure('private.express_check_tables_v2(uuid,uuid[],integer,tstzrange,timestamptz,uuid)') is null
+ or to_regprocedure('private.rm_ops_seat_span(timestamptz,timestamptz,timestamptz)') is null
+ or (select rolsuper or rolbypassrls from pg_roles where rolname='resto_service_writer') is distinct from false then
+  raise exception 'Prérequis de la première affectation non conformes. Vérifiez le préflight DEV.';
+ end if;
+end
+$prerequisites$;
+
+create or replace function private.express_first_seat_v1(
+ p_revision text,p_reservation_id uuid,p_expected_status text,p_version uuid,p_table uuid
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ venue uuid:=private.lock_express_service_v1(p_revision);
+ target public.reservations%rowtype;
+ stamp timestamptz:=clock_timestamp();
+begin
+ select * into target from public.reservations
+ where restaurant_id=venue and id=p_reservation_id for update;
+ if not found then
+  raise exception 'Réservation indisponible.' using errcode='42501',detail='FORBIDDEN';
+ end if;
+ if target.edit_version is distinct from p_version or target.status is distinct from p_expected_status
+ or target.status not in ('reserved','confirmed','late','arrived') or target.walkin_type is not null
+ or exists(select 1 from public.reservation_tables a where a.restaurant_id=venue and a.reservation_id=target.id) then
+  raise exception 'Le statut ou l’attribution de cette réservation a changé.' using errcode='40001',detail='STALE_VERSION';
+ end if;
+ if abs(extract(epoch from (target.starts_at-stamp)))>21600 then
+  raise exception 'Réservation hors du service.' using errcode='22023',detail='OUTSIDE_SERVICE';
+ end if;
+ perform private.express_check_tables_v2(venue,array[p_table],target.party_size,
+  private.rm_ops_seat_span(target.starts_at,target.ends_at,stamp),stamp,target.id);
+
+ insert into public.reservation_tables(restaurant_id,reservation_id,table_id) values(venue,target.id,p_table);
+ update public.reservations set status='seated',seated_at=stamp,updated_at=stamp
+ where restaurant_id=venue and id=target.id;
+ insert into public.placement_events(restaurant_id,reservation_id,actor_id,action,to_tables,details)
+ values(venue,target.id,auth.uid(),'seat',array[p_table],jsonb_build_object('first_assignment',true));
+ return jsonb_build_object('seated_at',stamp);
+end $$;
+
+do $ownership$
+declare had_create boolean:=has_schema_privilege('resto_service_writer','private','CREATE');
+begin
+ if not had_create then grant create on schema private to resto_service_writer; end if;
+ alter function private.express_first_seat_v1(text,uuid,text,uuid,uuid) owner to resto_service_writer;
+ if not had_create then revoke create on schema private from resto_service_writer; end if;
+end
+$ownership$;
+
+create or replace function public.express_first_seat_v1(
+ p_revision text,p_reservation_id uuid,p_expected_status text,p_version uuid,p_table uuid
+) returns jsonb language sql security invoker set search_path='' as $$
+ select private.express_first_seat_v1($1,$2,$3,$4,$5);
+$$;
+revoke all on function private.express_first_seat_v1(text,uuid,text,uuid,uuid),
+ public.express_first_seat_v1(text,uuid,text,uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.express_first_seat_v1(text,uuid,text,uuid,uuid),
+ public.express_first_seat_v1(text,uuid,text,uuid,uuid) to authenticated;
+
+create or replace function public.service_sync_state_v1()
+returns jsonb language sql security invoker set search_path='' as $$
+ select jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(state,'{capabilities,quick_release}','1'::jsonb),
+  '{capabilities,express_service}','1'::jsonb),'{capabilities,express_service_v2}','1'::jsonb),
+  '{capabilities,express_installed}','1'::jsonb),'{capabilities,express_operations}','1'::jsonb),
+  '{capabilities,express_first_seat}','1'::jsonb)
+ from (select private.rm012_sync_api() as state) snapshot;
+$$;
+notify pgrst,'reload schema';
+
 do $rm_release_04_postconditions$
 declare missing text;
 begin
@@ -1557,7 +1637,8 @@ begin
    'public.apply_smart_placement_v4(uuid,jsonb,boolean,boolean)','public.quick_release_v1(uuid,uuid,uuid[],boolean)',
    'public.express_seat_v1(text,uuid,text,uuid,jsonb)','public.express_walkin_v1(text,uuid,integer,text,text)',
    'public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',
-   'private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)'
+   'private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',
+   'public.express_first_seat_v1(text,uuid,text,uuid,uuid)','private.express_first_seat_v1(text,uuid,text,uuid,uuid)'
   ]) signature
   where to_regprocedure(signature) is null;
  if missing is not null or to_regclass('public.placement_events') is null or to_regclass('private.express_placement_confirmation') is null then
@@ -1566,6 +1647,12 @@ begin
  if not exists(select 1 from pg_class where oid='private.express_placement_confirmation'::regclass and relrowsecurity and relforcerowsecurity)
   or has_function_privilege('anon','public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)','execute') then
   raise exception 'RM-RELEASE-04 : RLS forcée ou fermeture anonyme absente sur RM-OPS-05.1.';
+ end if;
+ if has_function_privilege('anon','public.express_first_seat_v1(text,uuid,text,uuid,uuid)','execute')
+  or has_function_privilege('service_role','public.express_first_seat_v1(text,uuid,text,uuid,uuid)','execute')
+  or not exists(select 1 from pg_proc p join pg_roles r on r.oid=p.proowner where p.oid='private.express_first_seat_v1(text,uuid,text,uuid,uuid)'::regprocedure
+   and p.prosecdef and r.rolname='resto_service_writer' and not r.rolsuper and not r.rolbypassrls) then
+  raise exception 'RM-RELEASE-04 : contrat de première affectation mal protégé (#308).';
  end if;
  if has_schema_privilege('resto_service_writer','public','CREATE') or has_schema_privilege('resto_service_writer','private','CREATE') then
   raise exception 'RM-RELEASE-04 : resto_service_writer ne doit pas pouvoir créer d''objets.';

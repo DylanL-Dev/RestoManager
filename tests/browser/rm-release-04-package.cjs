@@ -23,7 +23,9 @@ function snapshot(capabilities){
  const iso=new Date().toISOString().slice(0,10);
  const row=(n,name,when)=>owned({id:id(n),guest_name:name,hotel_room:String(n),party_size:2,starts_at:`${iso}T${when}:00Z`,
   ends_at:`${iso}T22:30:00Z`,status:'reserved',notes:'',edit_version:id(n+4000)});
- const reservations=[row(214,'Client fictif A','18:30'),row(215,'Client fictif B','19:00')];
+ // 215 has no table (first assignment, #308) and starts in 10 minutes so the seat window never depends on the test hour.
+ const soon=new Date(Date.now()+10*60000),later=new Date(soon.getTime()+90*60000);
+ const reservations=[row(214,'Client fictif A','18:30'),{...row(215,'Client fictif B','19:00'),starts_at:soon.toISOString(),ends_at:later.toISOString()}];
  return {revision:'100',syncSequence:1,capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1,...capabilities},
   hours:owned({lunch_enabled:true,lunch_start:'00:00:00',lunch_end:'11:59:00',dinner_enabled:true,dinner_start:'12:00:00',dinner_end:'23:59:00',duration:90,arrival_limit_percent:70}),
   rooms:[owned({id:id(1),name:'Salle principale',active:true})],
@@ -147,6 +149,23 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
    assert.deepEqual(call,[expected],label+' : RPC d\'installation');
    if(switchValue==='off'){await state.page.waitForTimeout(3500);assert.equal(await (await launcher(state.page)).count(),0);}
    await finish(state,false);
+  }
+  // 3c. #308 : première affectation d'une réservation sans table. Avec express_first_seat, le contrat atomique
+  // express_first_seat_v1 est appelé ; sans la capacité (serveur non migré ou DISABLE), aucune écriture n'est tentée.
+  const full={...ops05,express_first_seat:1};
+  for(const [label,capabilities,expected] of [['premiere-affectation-1440',full,'express_first_seat_v1'],['premiere-affectation-sans-capacite-1440',ops05,null]]){
+   const state=await open({capabilities,label});
+   const outcome=await state.page.evaluate(async()=>{
+    const reservation=window.RestoSharedReservations.find(row=>row.id.endsWith('000000000215'));
+    const plan=window.RestoPlacement.preview(reservation.id,[21],{mode:'seat'});
+    window.__rmRpc.length=0;
+    if(plan.ok){try{await window.RestoPlacement.seat(plan);}catch{}}
+    return {ok:plan.ok,code:plan.code||null,first:!!plan.firstAssignment,rpc:window.__rmRpc.slice()};
+   });
+   if(expected)assert.deepEqual([outcome.ok,outcome.first,outcome.rpc.includes(expected)],[true,true,true],label+' '+JSON.stringify(outcome));
+   else assert.deepEqual([outcome.ok,outcome.code,outcome.rpc.length],[false,'CAPABILITY_REQUIRED',0],label+' '+JSON.stringify(outcome));
+   await state.page.locator('#rmExpress').waitFor({state:'attached',timeout:15000});
+   await finish(state,true);
   }
   // 4. PWA réelle (service worker autorisé, requêtes du worker interceptées) : cache de production unique,
   // ressources Coup de feu en cache, simulation jamais servie ni mise en cache, reprise hors ligne.

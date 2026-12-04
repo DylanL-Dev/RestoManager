@@ -165,3 +165,26 @@ En PROD actuelle, la logique `NULL` de la garde laisse un `fb_admin` réserver u
 - `service-v3-table-pressure.js` est livré depuis DEV.
 - La simulation reste exclue : 404, jamais en cache.
 
+## 10. Intégration du correctif #308 et finalisation du paquet (04/12/2026)
+
+**Source.** #308 (`507d7e3`, fusionnée en `1c05f84`, migration DEV `20261203184800`). Une réservation sans table reçoit jusqu'à deux propositions, puis est affectée et installée dans une seule transaction (`express_first_seat_v1`, capacité `express_first_seat`).
+
+**SQL.**
+- Étape 7 de la migration, texte DEV inchangé.
+- Empreinte « lot » de `service_sync_state_v1` : `356a9087`. Empreintes du contrat : public `e0375cb1`, privé `570328d7`.
+- Postconditions : propriétaire `resto_service_writer` (SECURITY DEFINER, ni superutilisateur ni contournement RLS), contrat fermé à `anon` et `service_role`.
+- Préflight PROD : absence attendue du contrat signalée ; toujours 7 empreintes PROD.
+
+**Retour arrière.**
+- `DISABLE` commence par une étape dérivée du retour arrière DEV de #308 : fermeture des droits au lieu du `drop`.
+- Son contrôle préalable accepte toutes les projections connues (PROD et lot), pour que `DISABLE` reste rejouable.
+- La preuve de fin de transaction couvre `express_first_seat`. `RESTORE` en hérite.
+
+**Frontend.**
+- Moteur et passerelle identiques à DEV.
+- `v3-supabase-booking.js` adapté comme auparavant : la capacité `express_first_seat` n'agit qu'à travers `operations()`, donc avec l'interrupteur et `express_service`.
+- Cache `restomanager-shell-2026.12.04-rmrelease04-main`, manifeste du 04/12.
+- Le mode complet n'est pas concerné : seule la passerelle du Coup de feu appelle `preview` du moteur (vérifié). Dans le Coup de feu, sans la capacité, une première affectation est refusée (`CAPABILITY_REQUIRED`) sans aucune écriture (testé sur le paquet).
+
+**Candidats V3 et MAIN.** V3 (`144def6`) et MAIN (`8dcf484`) ont le même arbre (`42785682`). Les deux paquets construits sont identiques, au champ `baseMAIN` du manifeste près.
+

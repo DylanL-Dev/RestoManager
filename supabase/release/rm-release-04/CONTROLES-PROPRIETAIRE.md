@@ -19,7 +19,7 @@ Ces trois contrôles ne modifient rien : chaque script s'ouvre par `begin transa
 | --- | --- | --- | --- | --- |
 | 1 | **PROD** `tnsrkargogckgtsxipwd` | `RM-012-VERIF.sql` | Étape 2 : tous les objets à `t`, RLS `t/t`, `anon=f`. Exécuter ensuite les blocs 7 et 8 indiqués dans le fichier | Objets absents : RM-012 non installé. Arrêt de RM-RELEASE-04, décision séparée |
 | 2 | **DEV** `lykoybacslvmhtzftqsf` | `RM-012-VERIF.sql` | Même résultat. Il sert de référence pour comparer les empreintes de l'étape 6 | — |
-| 3 | **DEV** `lykoybacslvmhtzftqsf` | `RM-RELEASE-04.POSTFLIGHT.sql` | Ligne `9 synthèse` : **CONFORME**, **après** activation de RM-OPS-05.1 sur DEV (autorisation distincte). Avant cette activation, 3 écarts attendus : les deux `express_placement_v3` et `service_sync_state_v1`. C'est la preuve que le DEV recetté correspond exactement au dépôt | Me transmettre les lignes `ÉCART` : écart entre DEV hébergé et dépôt, à analyser avant toute production |
+| 3 | **DEV** `lykoybacslvmhtzftqsf` | `RM-RELEASE-04.POSTFLIGHT.sql` | Ligne `9 synthèse` : **CONFORME** (RM-OPS-05.1 et #308 sont activés sur DEV depuis le 03/12). C'est la preuve que le DEV recetté correspond exactement au dépôt | Me transmettre les lignes `ÉCART` : écart entre DEV hébergé et dépôt, à analyser avant toute production |
 | 4 | **PROD** `tnsrkargogckgtsxipwd` | `RM-RELEASE-04.PREFLIGHT.sql` | Ligne `Z synthèse` : **GO**. Les 7 lignes `B définitions connues` doivent indiquer `PROD attendue` | `NO-GO` : aucune migration. Me transmettre les lignes `ARRÊT`. Une ligne `INCONNUE` signifie une fonction modifiée hors dépôt |
 
 ## Lecture du préflight PROD (étape 4)

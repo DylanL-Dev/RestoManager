@@ -120,23 +120,23 @@ async function behaviour(db){
   for(let attempt=0;attempt<2;attempt++){const result=await asAdmin(migration);assert.equal(result.code,0,result.stderr);}
   const after=await postflight();
   assert.equal(verdict(after,'9 synthèse')[2],'CONFORME',JSON.stringify(after.filter(row=>row[2]!=='OK')));
-  assert.equal(after.filter(row=>row[0]==='1 empreintes').length,29);
-  assert.ok(after.filter(row=>row[0]==='5 capacités').length===5&&after.filter(row=>row[0]==='6 confirmations temporaires').every(row=>row[2]==='INFO'));
+  assert.equal(after.filter(row=>row[0]==='1 empreintes').length,31);
+  assert.ok(after.filter(row=>row[0]==='5 capacités').length===6&&after.filter(row=>row[0]==='6 confirmations temporaires').every(row=>row[2]==='INFO'));
   const capabilities=(await db.snapshot(1)).capabilities;
-  assert.deepEqual([capabilities.quick_release,capabilities.express_service,capabilities.express_service_v2,capabilities.express_installed,capabilities.express_operations],[1,1,1,1,1]);
+  assert.deepEqual([capabilities.quick_release,capabilities.express_service,capabilities.express_service_v2,capabilities.express_installed,capabilities.express_operations,capabilities.express_first_seat],[1,1,1,1,1,1]);
   const changed=(await preexisting()).filter(line=>!pristine.includes(line)).map(line=>line.split('|')[0]).sort();
   assert.deepEqual(changed,[confirmSignature,group4,placementSignature,'public.service_sync_state_v1()'].sort(),'objets préexistants modifiés');
   assert.equal(await hash(group4),known[group4].prod,'passages RM-005 PROD non remplacés');
   assert.equal(await definition(confirmSignature),realDev,'migration sur PROD réelle = définition DEV réelle, octet pour octet');
   assert.deepEqual(await behaviour(db),LOT_BEHAVIOUR,'#292 : cloisonnement par établissement et garde NULL-safe, RM-015 conservé');
   assert.equal(verdict(await preflight(),'Z synthèse')[2],'GO');
-  console.log('PASS migration consolidée ×2 (non-superutilisateur) : 29 empreintes conformes (RM-OPS-05.1 inclus), 4 objets préexistants modifiés seulement, passages PROD conservés');
+  console.log('PASS migration consolidée ×2 (non-superutilisateur) : 31 empreintes conformes (RM-OPS-05.1 et #308 inclus), 4 objets préexistants modifiés seulement, passages PROD conservés');
 
   // 5. Comportement sur la base PROD : B3 complet puis RM-OPS-04, puis retour B3 → B2 (modules DEV existants).
   await require('./rm-ops-express-v2.cjs')(db);
   for(let attempt=0;attempt<2;attempt++){const result=await asAdmin(migration);assert.equal(result.code,0,result.stderr);}
   assert.equal(verdict(await postflight(),'9 synthèse')[2],'CONFORME');
-  console.log('PASS comportement B3 (groupes de 4 tables), RM-OPS-04 et RM-OPS-05.1 (modules DEV) sur fonctions PROD, puis réinstallation conforme');
+  console.log('PASS comportement B3 (groupes de 4 tables), RM-OPS-04, RM-OPS-05.1 et première affectation #308 (modules DEV) sur fonctions PROD, puis réinstallation conforme');
 
   // 5b. RM-OPS-05.1 : confirmation expirée refusée sans écriture ; conservation bornée à une ligne par membre et établissement.
   const placementRows=()=>db.ok('select count(*)||\'/\'||count(*) filter (where expires_at<=clock_timestamp()) from private.express_placement_confirmation');
@@ -186,14 +186,18 @@ async function behaviour(db){
   const closed=async()=>{
    for(const signature of ['public.express_seat_v1(text,uuid,text,uuid,jsonb)','public.express_walkin_v2(text,uuid[],integer,text,text,uuid)',
     'public.express_named_walkin_v1(text,uuid[],integer,text,text,uuid,text)','public.quick_release_v1(uuid,uuid,uuid[],boolean)',
-    'public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)','private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)'])
+    'public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)','private.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',
+    'public.express_first_seat_v1(text,uuid,text,uuid,uuid)','private.express_first_seat_v1(text,uuid,text,uuid,uuid)'])
     assert.equal(await db.ok(`select to_regprocedure(${lit(signature)}) is not null and not has_function_privilege('authenticated',${lit(signature)},'execute') and not has_function_privilege('anon',${lit(signature)},'execute')`),'t',signature);
    const removed=(await db.snapshot(1)).capabilities;
-   assert.deepEqual([removed.quick_release,removed.express_service,removed.express_service_v2,removed.express_installed,removed.express_operations],[undefined,undefined,undefined,undefined,undefined]);
+   assert.deepEqual([removed.quick_release,removed.express_service,removed.express_service_v2,removed.express_installed,removed.express_operations,removed.express_first_seat],[undefined,undefined,undefined,undefined,undefined,undefined]);
    // Server-side switch: a client that ignores the page switch (old cache, direct call) is refused by the server.
    for(const role of ['authenticated','anon']){
-    const direct=await db.sql(db.ctx(1,`select public.express_placement_v3('0','seat',${lit(booking(1))},array[${lit(table(5))}]::uuid[],'[]'::jsonb,false,null,null)`,role));
-    assert.notEqual(direct.code,0);assert.match(direct.stderr,/permission denied|42501/,role);
+    for(const call of [`select public.express_placement_v3('0','seat',${lit(booking(1))},array[${lit(table(5))}]::uuid[],'[]'::jsonb,false,null,null)`,
+     `select public.express_first_seat_v1('0',${lit(booking(1))},'reserved',gen_random_uuid(),${lit(table(5))})`]){
+     const direct=await db.sql(db.ctx(1,call,role));
+     assert.notEqual(direct.code,0);assert.match(direct.stderr,/permission denied|42501/,role+' : '+call.slice(7,40));
+    }
    }
    assert.equal(await confirmations(),'0/0/0','confirmations temporaires purgées');
    const fallback=await db.sql(db.ctx(1,`select public.apply_smart_placement_v3(${lit('00000000-0000-4000-8000-000000000000')},'[]'::jsonb)`));
@@ -213,7 +217,7 @@ async function behaviour(db){
   assert.equal(await hash(confirmSignature),known[confirmSignature].lot[0],'#292 conservé par la désactivation');
   assert.equal(await definition(confirmSignature),realDev);
   assert.deepEqual(await behaviour(db),LOT_BEHAVIOUR,'désactivation : comportement #292 conservé');
-  console.log('PASS désactivation ×2 côté serveur (indépendante de l\'interrupteur de la page) : capacités retirées dont express_operations, express_* fermées, confirmations temporaires purgées, RPC fermées, placement v3 et synchronisation PROD rétablis, #292 conservé, données et structures conservées');
+  console.log('PASS désactivation ×2 côté serveur (indépendante de l\'interrupteur de la page) : capacités retirées dont express_operations et express_first_seat, express_* fermées, confirmations temporaires purgées, RPC fermées, placement v3 et synchronisation PROD rétablis, #292 conservé, données et structures conservées');
 
   // 7. Réinstallation après désactivation, puis RESTAURATION COMPLÈTE ×2 : catalogue préexistant identique à l'état PROD d'origine.
   {const result=await asAdmin(migration);assert.equal(result.code,0,result.stderr);}

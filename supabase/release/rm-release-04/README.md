@@ -10,7 +10,7 @@ Préparation uniquement. **Aucun fichier de ce dossier n'est exécuté sans auto
 | `RM-012-VERIF.sql` | Activation RM-012 (copie exacte de #298) | Non |
 | `RM-RELEASE-04.PREFLIGHT.sql` | **Généré.** `GO` ou `NO-GO` avant migration : mêmes empreintes que la migration | Non |
 | `RM-RELEASE-04.MIGRATION.sql` | **Généré.** Migration consolidée, une seule transaction | Oui |
-| `RM-RELEASE-04.POSTFLIGHT.sql` | 29 empreintes, droits, RLS, 5 capacités, comptage des confirmations temporaires : `CONFORME` (PROD après migration ; DEV une fois RM-OPS-05.1 activé) | Non |
+| `RM-RELEASE-04.POSTFLIGHT.sql` | 31 empreintes, droits, RLS, 6 capacités, comptage des confirmations temporaires : `CONFORME` (PROD après migration ; DEV depuis l'activation de RM-OPS-05.1 et #308) | Non |
 | `RM-RELEASE-04.DISABLE.sql` | **Généré.** Désactivation côté serveur du Coup de feu, avec preuve en transaction ; purge ciblée des seules confirmations temporaires | Oui |
 | `RM-RELEASE-04.RESTORE.sql` | **Généré.** Restauration complète des objets préexistants (PROD uniquement), non destructive | Oui |
 
@@ -27,7 +27,8 @@ Régénérer après toute modification d'une proposition : `node scripts/prepare
 | 4 | B3 : occupants, fusions, permutations | `express-service-v2.PROPOSAL.sql` | `20261128140716` |
 | 5 | RM-OPS-04 : clients installés, noms des passages | `installed-v1.PROPOSAL.sql` | `20261129202347` |
 | 6 | RM-OPS-05.1 (#307) : contrat versionné `express_placement_v3`, capacité `express_operations`, confirmations liées au plan (60 s) | `rm-ops-05.1/placement-v3.PROPOSAL.sql` | activation DEV distincte, non tracée au 03/12 |
-| 7 | Postconditions bloquantes (dont RLS forcée et fermeture anonyme de RM-OPS-05.1) | généré | — |
+| 7 | #308 : première affectation d'une réservation sans table, contrat atomique `express_first_seat_v1`, capacité `express_first_seat` | `rm-release-04-first-seat/first-seat-v1.PROPOSAL.sql` | `20261203184800` |
+| 8 | Postconditions bloquantes (RLS forcée et fermeture anonyme de RM-OPS-05.1 ; contrat #308 détenu par le rôle interne, fermé à `anon` et `service_role`) | généré | — |
 
 Aucune réservation, affectation, table, colonne, politique ni donnée client préexistante n'est modifiée. Seuls **4 objets préexistants** changent : `apply_smart_placement_v3`, `service_sync_state_v1`, `private.confirm_reservation`, et le droit interne sur `install_walkin_group_v4` (seulement s'il manque).
 
@@ -39,7 +40,7 @@ La PROD a reçu le 14/11 les phases RM-005 A, B et C (planning hebdomadaire, hor
 
 | | `DISABLE` (désactivation) | `RESTORE` (restauration complète) |
 | --- | --- | --- |
-| Capacités Coup de feu (dont `express_operations`), toutes les entrées `express_*` | retirées, fermées **côté serveur**, preuve en transaction | retirées, fermées **côté serveur**, preuve en transaction |
+| Capacités Coup de feu (dont `express_operations` et `express_first_seat`), toutes les entrées `express_*` | retirées, fermées **côté serveur**, preuve en transaction | retirées, fermées **côté serveur**, preuve en transaction |
 | `apply_smart_placement_v3`, `service_sync_state_v1` | rétablies, avec empreinte PROD vérifiée | rétablies, avec empreinte PROD vérifiée |
 | `private.confirm_reservation` | **#292 conservé** (correctif de sécurité) | **définition PROD d'origine**, empreinte vérifiée : réintroduit les défauts NULL et le contrôle de chambre non limité à l'établissement |
 | Droit interne sur `install_walkin_group_v4` | conservé | retiré s'il a été ajouté par la migration (marqueur) |
@@ -62,6 +63,19 @@ Recommandation : `DISABLE` en cas d'incident fonctionnel. `RESTORE` uniquement s
 4. **Postflight PROD** : `CONFORME` obligatoire, sinon `DISABLE`.
 5. Seulement ensuite : PR ciblées V3 puis MAIN avec le paquet frontend (`node scripts/build-rm-release-04-frontend.cjs --out <dossier vide>`), CI et `release-guard` verts, sauvegardes `backup/rm-release-04-*-before-AAAAMMJJ`, fusion sur autorisation.
 
+## Candidats de publication V3 puis MAIN
+
+Les branches `RestoManager-V3` (`144def6`) et `main` (`8dcf484`) ont le même arbre (`42785682`). Le paquet est donc le même pour les deux cibles ; seul le champ `baseMAIN` du manifeste change.
+
+```sh
+# Candidat V3 (première publication)
+node scripts/build-rm-release-04-frontend.cjs --out <dossier vide> --main origin/RestoManager-V3 --dev <commit DEV validé>
+# Candidat MAIN (après validation de V3)
+node scripts/build-rm-release-04-frontend.cjs --out <dossier vide> --main origin/main --dev <commit DEV validé>
+```
+
+Le contenu attendu (empreinte SHA-256 de chaque fichier) est dans `docs/releases/RMRELEASE04_RELEASE_MANIFEST_<date>.json` du paquet. Le cache PWA est `restomanager-shell-2026.12.04-rmrelease04-main`. Le workflow `rm-release-04-package.yml` construit, teste et archive le paquet à chaque commit de la PR. La publication elle-même (commit sur V3, puis sur MAIN) exige l'autorisation écrite du propriétaire et suit la migration PROD conforme.
+
 ## Activation frontend
 
 Le Coup de feu ne se monte que si la page porte `<meta name="restomanager-coupdefeu" content="on">` **et** si le serveur annonce `express_service=1`. La simulation est absente du paquet, jamais mise en cache (cache `-main`) et refusée hors canal `dev`.
@@ -83,4 +97,4 @@ Le Coup de feu ne se monte que si la page porte `<meta name="restomanager-coupde
   - construit le paquet ;
   - vérifie que `release-guard` et les fichiers de routage PROD sont ceux de MAIN ;
   - rejoue `release-guard` sur le paquet ;
-  - exécute `tests/browser/rm-release-04-package.cjs`, soit 8 parcours d'activation, dont 3 de routage selon `express_operations` (interrupteur éteint, capacité absente, serveur désactivé), et un parcours PWA réel (installation, cache `-main` unique, simulation absente, coquille hors ligne).
+  - exécute `tests/browser/rm-release-04-package.cjs`, soit 10 parcours d'activation, dont 3 de routage selon `express_operations` (interrupteur éteint, capacité absente, serveur désactivé) et 2 de première affectation (#308 : `express_first_seat_v1` avec la capacité, aucune écriture sans elle), et un parcours PWA réel (installation, cache `-main` unique, simulation absente, coquille hors ligne).

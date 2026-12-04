@@ -47,6 +47,7 @@ test('RM-RELEASE-04 : désactivation et restauration non destructives et distinc
   assert.doesNotMatch(statements,/delete\s+from\s+(public\.|private\.(?!express_(placement|installed|occupant)_confirmation\b))/i,name);
   assert.match(statements,/revoke all on function[^;]*public\.express_named_walkin_v1\(/,name);
   assert.match(statements,/revoke all on function[^;]*public\.express_placement_v3\(/,name);
+  assert.match(statements,/revoke all on function[^;]*public\.express_first_seat_v1\(/,name);
   assert.match(statements,/\$rm_release_04_disabled\$/,name);
   assert.match(statements,/create or replace function public\.service_sync_state_v1\(\)/,name);
  }

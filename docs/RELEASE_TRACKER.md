@@ -15,10 +15,17 @@
   - Postflight : 29 empreintes, 5 capacités, comptage des confirmations temporaires.
   - Paquet : version Express lue depuis DEV et `service-v3-table-pressure.js` (prévision après minuit).
   - Preuves : PostgreSQL de livraison complet, dont modules DEV B3 → RM-OPS-04 → 05.1 sur base PROD reconstituée, expiration et purge ; navigateur et PWA 9/9.
+- 04/12 : intégration du correctif #308 (DEV `1c05f84`, migration DEV `20261203184800`).
+  - Migration : étape 7 `express_first_seat_v1`, capacité `express_first_seat`.
+  - `DISABLE` rejouable : la capacité est retirée et le contrat fermé côté serveur.
+  - Postflight : 31 empreintes, 6 capacités.
+  - Paquet : moteur et passerelle de #308, cache `restomanager-shell-2026.12.04-rmrelease04-main`. Candidats V3 et MAIN identiques (même arbre).
+  - Preuves : PostgreSQL de livraison complet, dont la première affectation sur fonctions PROD ; navigateur et PWA 11/11.
 - Prochaines étapes :
-  - activation DEV de RM-OPS-05.1 (autorisation distincte) et preuves hébergées de Codex ;
-  - postflight DEV et préflight PROD à rejouer ;
-  - autorisations séparées : sauvegarde et migration PROD, puis V3, puis MAIN.
+  - recette authentifiée Restaurant/Réception sur DEV hébergé ;
+  - postflight DEV et préflight PROD à rejouer depuis la tête de #301 ;
+  - preuve de sauvegarde PROD restaurable ;
+  - autorisations séparées : migration PROD, puis V3, puis MAIN.
 ### RM-RELEASE-04 — Installation des réservations sans table — CANDIDAT DEV (03/12/2026)
 
 - Base DEV `faf609d`, suivi [#266](https://github.com/DylanL-Dev/RestoManager/issues/266), [#296](https://github.com/DylanL-Dev/RestoManager/issues/296) et [#299](https://github.com/DylanL-Dev/RestoManager/issues/299). Coup de feu propose jusqu’à deux tables compatibles et disponibles pour une première affectation. L’attribution, l’installation et la trace d’audit partagent une transaction sous le verrou du restaurant. La PR prépare le SQL et le retour arrière pour validation distincte. [Rapport](audits/RM-RELEASE-04_INSTALLATION_SANS_TABLE_20261203.md).

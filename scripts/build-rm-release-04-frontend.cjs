@@ -5,7 +5,7 @@
 // simulation excluded. Reads git objects only: no network, no push, no change to any branch.
 //
 //   node scripts/build-rm-release-04-frontend.cjs --out <empty dir> [--main origin/main]
-//        [--dev origin/feature/v3-supabase-full-clone] [--v3 origin/RestoManager-V3] [--version 2026.11.30-rmrelease04-main] [--date 2026-11-30]
+//        [--dev origin/feature/v3-supabase-full-clone] [--v3 origin/RestoManager-V3] [--version 2026.12.04-rmrelease04-main] [--date 2026-12-04]
 const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
@@ -36,7 +36,7 @@ function once(text,from,to,label){
 function options(argv){
  const value=name=>{const index=argv.indexOf(name);return index>=0?argv[index+1]:undefined;};
  const result={out:value('--out'),main:value('--main')||'origin/main',dev:value('--dev')||'origin/feature/v3-supabase-full-clone',
-  version:value('--version')||'2026.11.30-rmrelease04-main',date:value('--date')||'2026-11-30',v3:value('--v3')||'origin/RestoManager-V3'};
+  version:value('--version')||'2026.12.04-rmrelease04-main',date:value('--date')||'2026-12-04',v3:value('--v3')||'origin/RestoManager-V3'};
  if(!result.out)throw Error('Usage: --out <dossier vide> [--main ref] [--dev ref] [--version x-main] [--date AAAA-MM-JJ]');
  if(!/^\d{4}\.\d{2}\.\d{2}-rmrelease04-main$/.test(result.version))throw Error('Version attendue : AAAA.MM.JJ-rmrelease04-main');
  return result;
