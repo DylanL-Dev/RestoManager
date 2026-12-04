@@ -91,6 +91,8 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
   }
   async function finish(state,expectMounted){
    const {page,context,external,errors,label}=state;
+   // Mounting is asynchronous (capability polling): wait for it when it is expected, then assert strictly.
+   if(expectMounted)await page.locator('#rmExpress').waitFor({state:'attached',timeout:15000}).catch(()=>{});
    await page.screenshot({path:path.join(out,label+'.png'),fullPage:false});
    const csp=await page.evaluate(()=>window.__rmCsp);
    assert.deepEqual(errors,[],label+' erreurs de page');
@@ -164,7 +166,6 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
    });
    if(expected)assert.deepEqual([outcome.ok,outcome.first,outcome.rpc.includes(expected)],[true,true,true],label+' '+JSON.stringify(outcome));
    else assert.deepEqual([outcome.ok,outcome.code,outcome.rpc.length],[false,'CAPABILITY_REQUIRED',0],label+' '+JSON.stringify(outcome));
-   await state.page.locator('#rmExpress').waitFor({state:'attached',timeout:15000});
    await finish(state,true);
   }
   // 4. PWA réelle (service worker autorisé, requêtes du worker interceptées) : cache de production unique,
