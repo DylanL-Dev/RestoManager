@@ -3,7 +3,7 @@ import {canWrite} from './service-sync.js?v=20261108-tables-display';
 import {setupBookingDraft} from './booking-draft.js?v=20261117-rm016-readonly';
 import {encodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 import {supabase,loadSharedService} from './supabase-service-bridge.js?v=20261109-twins1';
-import './placement-gateway.js?v=2027.4-ops051';
+import './placement-gateway.js?v=2027.4-first-seat';
 import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops051';
 import {allowsExpressSimulation} from './service-v3-express-data.mjs?v=2027.4-ops051';
 
@@ -245,7 +245,8 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
   isOnline:()=>navigator.onLine!==false,
   serverFeatures:()=>({expressService:expressService(),expressServiceV2:expressService()&&window.RestoServiceCapabilities?.express_service_v2===1,
    expressInstalled:expressService()&&window.RestoServiceCapabilities?.express_installed===1,
-   expressOperations:expressService()&&window.RestoServiceCapabilities?.express_operations===1}),
+   expressOperations:expressService()&&window.RestoServiceCapabilities?.express_operations===1,
+   expressFirstSeat:window.RestoServiceCapabilities?.express_first_seat===1}),
   requireWrite,
   getRole:async()=>{
    if(window.RestoReception)return 'reception';

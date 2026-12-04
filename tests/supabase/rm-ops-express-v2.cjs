@@ -134,6 +134,52 @@ module.exports=async function verify(context,waitFor){
    window.RestoSharedReservations.some(row=>row.id===item.id&&row.status==='reserved'&&row.tables[0]===item.to)),pair);
   await waitFor(()=>reception.realtimeEvents.some(event=>event.id===pair[0].id&&event.type==='UPDATE'),'Realtime permutation de préparation');
   assert.equal(await c.page.evaluate(ids=>window.RestoSharedReservations.some(row=>ids.includes(row.id)),pair.map(item=>item.id)),false);
+
+  const firstSeatScript=kind=>sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-release-04-first-seat','first-seat-v1.'+kind+'.sql'),'utf8'));
+  await firstSeatScript('PROPOSAL');
+  await sql(`insert into public.restaurant_tables(id,room_id,label,seats,restaurant_id)
+    select '${table(52)}',room_id,'Table 52',4,restaurant_id from public.restaurant_tables where id='${table(1)}';
+   insert into public.reservations(id,guest_name,hotel_room,party_size,starts_at,ends_at,status,restaurant_id)
+    values('${booking(52)}','Première affectation fictive','852',2,now(),now()+interval '90 minutes','reserved','${venue}');`);
+  await waitFor(async()=>{
+   const {data,error}=await accounts[0].client.rpc('service_sync_state_v1');
+   return !error&&data?.capabilities?.express_first_seat===1;
+  },'Capacité de première affectation');
+  await a.page.evaluate(()=>window.RestoRefreshSharedService());
+  const initial=await a.page.evaluate(id=>window.RestoSharedReservations.find(row=>row.id===id),booking(52));
+  assert.deepEqual(initial.tables,[]);
+  const revision=(await accounts[0].client.rpc('service_sync_state_v1')).data.revision;
+  const firstArgs={p_revision:revision,p_reservation_id:initial.id,p_expected_status:initial.status,p_version:initial.editVersion,p_table:table(52)};
+  const rejected=await accounts[2].client.rpc('express_first_seat_v1',firstArgs);
+  assert.equal(rejected.error?.code,'42501');
+  const foreignSnapshot=await accounts[3].client.rpc('service_sync_state_v1');
+  assert.ifError(foreignSnapshot.error);
+  const foreignAttempt=await accounts[3].client.rpc('express_first_seat_v1',{...firstArgs,p_revision:foreignSnapshot.data.revision});
+  assert.equal(foreignAttempt.error?.code,'42501');
+
+  await view.getByRole('searchbox').fill('852');
+  await view.locator('[data-arrivals]').getByRole('button',{name:/Ch. 852/}).click();
+  const candidate=view.locator('[data-suggestions]').getByRole('button',{name:/^T52 /});
+  if(await candidate.isVisible())await candidate.click();
+  else{
+   const catalogue=view.locator('details[data-other-tables]');
+   if(!await catalogue.evaluate(node=>node.open))await catalogue.locator('summary').click();
+   await catalogue.getByRole('button',{name:/^T52 /}).click();
+  }
+  await view.getByRole('button',{name:'Installer 852 en T52',exact:true}).click();
+  await view.getByText('installation enregistrée en T52.',{exact:true}).waitFor();
+  for(const device of [b,reception]){
+   await device.page.waitForFunction(id=>window.RestoSharedReservations.some(row=>row.id===id&&row.status==='seated'&&
+    row.tables.length===1&&row.tables[0]===52&&typeof row.seatedAt==='string'),booking(52));
+   await waitFor(()=>device.realtimeEvents.some(event=>event.id===booking(52)&&event.type==='UPDATE'),'Realtime première installation');
+  }
+  assert.equal(await c.page.evaluate(id=>window.RestoSharedReservations.some(row=>row.id===id),booking(52)),false);
+  assert.ok(!c.realtimeEvents.some(event=>event.id===booking(52)));
+  assert.equal(await b.page.evaluate(id=>window.RestoOpenServiceReservation(id),booking(52)),true);
+  await b.page.locator('.reservationItem[data-status=seated]').filter({hasText:'Première affectation fictive'})
+   .getByText('Table 52',{exact:true}).first().waitFor();
+  await firstSeatScript('ROLLBACK');
+  passed('RM-RELEASE-04 Auth/PostgREST/Realtime : chambre sans table, installation directe, 42501 Réception et autre établissement, synchronisation et mode complet');
   await ops051('ROLLBACK');
   passed('RM-OPS-05.1 Auth/PostgREST/Realtime : permutation sans installer, Réception synchronisée et écriture interdite');
   await ops04('ROLLBACK');
