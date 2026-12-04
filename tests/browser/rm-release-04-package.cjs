@@ -67,10 +67,13 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
    await context.route('**/*',async route=>{
     const url=new URL(route.request().url());
     if(url.origin!==site||!url.pathname.startsWith(base+'/')||route.request().method()!=='GET'){external.push(url.href);return route.abort();}
-    const response=await route.fetch({url:local+url.pathname.slice(base.length)+url.search});
-    if(url.pathname!==base+'/v3-connected.html'||switchValue==='on')return route.fulfill({response});
-    const html=(await response.text()).replace('<meta name="restomanager-coupdefeu" content="on">',`<meta name="restomanager-coupdefeu" content="${switchValue}">`);
-    return route.fulfill({response,body:html});
+    // Late requests (capability polling) may still be in flight when the context closes: only that case is ignored.
+    try{
+     const response=await route.fetch({url:local+url.pathname.slice(base.length)+url.search});
+     if(url.pathname!==base+'/v3-connected.html'||switchValue==='on')return await route.fulfill({response});
+     const html=(await response.text()).replace('<meta name="restomanager-coupdefeu" content="on">',`<meta name="restomanager-coupdefeu" content="${switchValue}">`);
+     return await route.fulfill({response,body:html});
+    }catch(error){if(!/closed|disposed/i.test(error.message))throw error;}
    });
    await context.routeWebSocket('**/*',websocket=>websocket.close());
    const page=await context.newPage();
@@ -179,7 +182,7 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
     const url=new URL(route.request().url());
     if(url.origin!==site||!url.pathname.startsWith(base+'/')||route.request().method()!=='GET'){external.push(url.href);return route.abort();}
     try{return await route.fulfill({response:await route.fetch({url:local+url.pathname.slice(base.length)+url.search})});}
-    catch(error){if(!/closed/.test(error.message))throw error;}
+    catch(error){if(!/closed|disposed/i.test(error.message))throw error;}
    });
    await context.routeWebSocket('**/*',websocket=>websocket.close());
    const page=await context.newPage();
