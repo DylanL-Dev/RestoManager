@@ -62,10 +62,10 @@
 
     function startMinutes(reservation) {
         if (reservation.status === STATUS.SEATED && reservation.seatedAt) {
-            const actual = new Date(reservation.seatedAt);
-            if (Number.isFinite(actual.getTime())) {
-                const day = [actual.getFullYear(),String(actual.getMonth()+1).padStart(2,'0'),String(actual.getDate()).padStart(2,'0')].join('-');
-                if (day === reservation.date) return actual.getHours()*60+actual.getMinutes();
+            const actual = Date.parse(reservation.seatedAt);
+            if (Number.isFinite(actual)) {
+                const civil = parisCivilTime(actual);
+                if (civil.slice(0, 10) === reservation.date) return minutes(civil.slice(11));
             }
         }
         return minutes(reservation.time);
@@ -147,17 +147,21 @@
     function calendarStart(reservation, useSavedSlot) {
         const installed = Date.parse(reservation.seatedAt);
         if (reservation.status === STATUS.SEATED && Number.isFinite(installed) &&
-            parisCivilTime(installed).slice(0, 10) === reservation.date) return installed;
+            (useSavedSlot || parisCivilTime(installed).slice(0, 10) === reservation.date)) return installed;
         // An edited draft can still carry the previous snapshot's startsAt.
         return useSavedSlot ? scheduledStart(reservation) : parisInstant(reservation.date, reservation.time);
+    }
+
+    function calendarEnd(reservation, start) {
+        return start + Number(reservation.duration || getDefaultDuration()) * 60000;
     }
 
     // The form, forecast and SQL all use elapsed minutes and [start, end).
     function calendarOverlaps(first, second) {
         const firstStart = calendarStart(first, false);
         const secondStart = calendarStart(second, true);
-        return firstStart < secondStart + Number(second.duration || getDefaultDuration()) * 60000 &&
-            firstStart + Number(first.duration || getDefaultDuration()) * 60000 > secondStart;
+        return firstStart < calendarEnd(second, secondStart) &&
+            calendarEnd(first, firstStart) > secondStart;
     }
 
     function normalizeRoom(value) {
@@ -310,17 +314,17 @@
     // A seated party can still be present after its planned end. This is a
     // warning requiring staff approval, not an automatic table release.
     function seatingWarnings(candidate, reservations, ignoredId) {
-        if (!candidate || !Array.isArray(candidate.tables) || !Number.isFinite(minutes(candidate.time))) return [];
-        return normalizeReservations(reservations).filter(function (other) {
-            return other.id !== ignoredId && other.date === candidate.date &&
-                other.status === STATUS.SEATED && sharesTable(candidate, other) &&
-                !overlaps(candidate, other) && endMinutes(other) <= minutes(candidate.time);
-        }).map(function (other) {
+        if (!candidate || !Array.isArray(candidate.tables)) return [];
+        const start = calendarStart(candidate, false);
+        if (!Number.isFinite(start)) return [];
+        return normalizeReservations(reservations).flatMap(function (other) {
+            if (other.id === ignoredId || other.status !== STATUS.SEATED || !sharesTable(candidate, other)) return [];
+            const end = calendarEnd(other, calendarStart(other, true));
+            if (!(end <= start)) return [];
             return {
                 id: other.id, client: other.client, time: other.time,
-                plannedEnd: String(Math.floor(endMinutes(other) / 60)).padStart(2, '0') + ':' +
-                    String(endMinutes(other) % 60).padStart(2, '0'),
-                gapMinutes: startMinutes(candidate) - endMinutes(other),
+                plannedEnd: parisCivilTime(end).slice(11),
+                gapMinutes: Math.floor((start - end) / 60000),
                 tables: other.tables.slice()
             };
         });

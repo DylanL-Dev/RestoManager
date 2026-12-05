@@ -2,7 +2,7 @@
 
 ### RM-RELEASE-04 — Intégration du correctif après minuit au paquet — CANDIDAT ISOLÉ (05/12/2026)
 
-- Préparation depuis [#301](https://github.com/DylanL-Dev/RestoManager/pull/301) à `d4a9dd0` et [#309](https://github.com/DylanL-Dev/RestoManager/pull/309) à `cea2fcf`. Le paquet remplace le moteur du formulaire et inclut les tests de minuit et des changements d’heure. La version d’actif, le cache PWA et le manifeste prennent la date du lot. Les scripts SQL du lot et les garde-fous de publication sont conservés.
+- Préparation depuis [#301](https://github.com/DylanL-Dev/RestoManager/pull/301) à `d4a9dd0` et [#309](https://github.com/DylanL-Dev/RestoManager/pull/309) à `e7fbd0f`. Le paquet remplace le moteur du formulaire et inclut les tests de minuit, des changements d’heure et du départ estimé. Le sélecteur de passage maintient son contraste pendant le changement de thème. La version d’actif, le cache PWA et le manifeste prennent la date du lot. Les scripts SQL du lot et les garde-fous de publication sont conservés.
 
 ### RM-RELEASE-04 — Livraison officielle unique du mode Coup de feu — EN PRÉPARATION (30/11/2026)
 

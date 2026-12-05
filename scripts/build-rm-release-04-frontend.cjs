@@ -185,6 +185,10 @@ function build(argv=process.argv.slice(2)){
  for(const file of ['tests/reservation-midnight.test.cjs','tests/booking-write-gate.test.cjs']){
   write(file,fromDev(file));record(file,'DEV (#309)');
  }
+ const engineTest='tests/reservation-engine.test.js';
+ const engineFixture=once(fromMain(engineTest),'const seatedAt=new Date(2026,10,4,19,15).toISOString();',
+  "const seatedAt='2026-11-04T18:15:00Z';",'heure Paris du client installé');
+ write(engineTest,engineFixture);record(engineTest,'MAIN adapté');
 
  // 7. SQL of the lot, for traceability (inert files; applied only on separate written authorisation).
  const sqlFiles=git('ls-tree','--name-only',devSha,'supabase/release/rm-release-04/').toString().trim().split('\n').filter(Boolean);
