@@ -79,7 +79,10 @@ export const supabase={from:query,rpc:async(name)=>{window.__rmRpc.push(name);if
    const page=await context.newPage();
    page.on('pageerror',error=>errors.push(error.message));
    await page.addInitScript(()=>{window.__rmRpc=[];window.__rmCsp=[];addEventListener('securitypolicyviolation',event=>window.__rmCsp.push(event.violatedDirective));});
-   await page.exposeFunction('__rmSnapshot',()=>snapshot(capabilities));
+   // A refresh of this revision must keep the same scheduled instants. The
+   // placement fingerprint can distinguish the two occurrences of 02:15.
+   const initialSnapshot=snapshot(capabilities);
+   await page.exposeFunction('__rmSnapshot',()=>initialSnapshot);
    served.length=0;
    await page.goto(site+base+'/v3-connected.html#tables');
    await page.waitForFunction(()=>window.RestoSharedDataLoaded===true,null,{timeout:20000});
