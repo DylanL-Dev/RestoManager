@@ -67,3 +67,40 @@ test('mode complet: le conflit habituel du même jour reste détecté', () => {
     assert.equal(result.valid, false);
     assert.equal(result.conflict.id, previous.id);
 });
+
+test('heure d’été : 90 minutes depuis 01:40 à Paris bloquent jusqu’à 04:10', () => {
+    const date = '2032-03-28';
+    const booked = reservation('spring-previous', date, '01:40');
+    const candidate = reservation('spring-incoming', date, '03:15');
+    assert.equal(engine.validate(candidate, [booked]).conflict?.id, booked.id);
+    assert.equal(engine.validate({ ...candidate, time: '04:10' }, [booked]).valid, true);
+    assert.equal(engine.validate({ ...candidate, time: '02:15' }, []).valid, false);
+    const hotel = { type: 'hotel', hotelRoom: '854' };
+    const otherTable = { ...candidate, ...hotel, tables: [2] };
+    assert.equal(engine.validate(otherTable, [{ ...booked, ...hotel }]).roomConflict?.id, booked.id);
+});
+
+test('heure d’hiver : la deuxième occurrence de 02:15 est distincte de la première', () => {
+    const date = '2032-10-31';
+    const early = reservation('fall-early', date, '02:15', [1], {
+        startsAt: '2032-10-31T00:15:00Z', duration: 45, type: 'hotel', hotelRoom: '854',
+    });
+    const later = reservation('fall-later', date, '02:15', [1], { type: 'hotel', hotelRoom: '854' });
+    assert.equal(engine.validate(later, [early]).valid, true);
+    const booked = reservation('fall-before', date, '01:40');
+    assert.equal(engine.validate(later, [booked]).valid, true);
+});
+
+test('Coup de feu et prévision : même borne de fin au passage à l’heure d’été', () => {
+    const placement = require('../smart-placement-engine.js');
+    const { availability } = require('../service-v3-table-pressure.js');
+    const date = '2032-03-28';
+    const booked = reservation('spring-blocker', date, '01:40', [1], { status: 'arrived' });
+    const table = { number: 1, capacity: 4 };
+    for (const [time, stamp, available] of [['03:15', '01:15', false], ['04:10', '02:10', true]]) {
+        const now = Date.parse(date + 'T' + stamp + ':00Z');
+        const options = { reservations: [booked], guests: 2, now };
+        assert.equal(placement.preview({ ...options, tablePlan: [table], mode: 'walk-in', targetTables: [1] }).ok, available);
+        assert.equal(availability({ ...options, tables: [table], date, time }).remaining === 1, available);
+    }
+});

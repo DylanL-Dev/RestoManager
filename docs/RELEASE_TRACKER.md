@@ -3,6 +3,7 @@
 ### RM-RELEASE-04 — Disponibilités du mode complet après minuit — CANDIDAT DEV (05/12/2026)
 
 - Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299) et [rapport de recette #301](https://github.com/DylanL-Dev/RestoManager/pull/301#issuecomment-7430497814). Base DEV `1c05f84`. La validation table/chambre compare les intervalles datés de la veille et du lendemain, avec les bornes semi-ouvertes utilisées par la prévision. Aucun changement SQL, Coup de feu, statut ou libération. Ancienne reproduction et neuf vérifications isolées du moteur réussies. Tests automatisés et cache versionnés ; CI et recette navigateur à confirmer. Aucune fusion ni publication.
+- Revue de [#309](https://github.com/DylanL-Dev/RestoManager/pull/309). Rétablissement du suffixe PWA attendu par les contrôles de démarrage. Après reproduction des écarts aux changements d’heure, le formulaire, la prévision et les propositions Coup de feu utilisent les mêmes instants et des durées écoulées. L’instant enregistré distingue les deux occurrences d’une heure à l’automne. Les nouveaux tests couvrent aussi l’heure inexistante au printemps.
 
 ### RM-RELEASE-04 — Installation des réservations sans table — CANDIDAT DEV (03/12/2026)
 
