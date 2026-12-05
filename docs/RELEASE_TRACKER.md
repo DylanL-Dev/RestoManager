@@ -1,5 +1,40 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-04 — Mise en service du correctif après minuit et paquet consolidé — DEV LIVE (05/12/2026)
+
+- Autorisation propriétaire : fusion #309, déploiement Render DEV et actualisation #301. [#309](https://github.com/DylanL-Dev/RestoManager/pull/309) fusionnée sur DEV `47272d7`, 18/18 workflows réussis à `e7fbd0f`. Render DEV [LIVE](https://dashboard.render.com/static/srv-dbm8o15g1s2s73cemju0/deploys/dep-dc9s1ul9el5s73fe6a8g) sur le commit de fusion.
+- Paquet préparé par Codex `1c408ab` : fichiers applicatifs et tests du correctif identiques au DEV fusionné, scripts SQL inchangés. Réconciliation de l’historique DEV et du paquet, conservation des entrées du registre ; CI de la nouvelle tête #301 à confirmer. Recette authentifiée hébergée et sauvegarde PROD restaurable restent à établir. MAIN, V3 et Supabase PROD préservés.
+
+### RM-RELEASE-04 — Intégration du correctif après minuit au paquet — CANDIDAT ISOLÉ (05/12/2026)
+
+- Préparation depuis [#301](https://github.com/DylanL-Dev/RestoManager/pull/301) à `d4a9dd0` et [#309](https://github.com/DylanL-Dev/RestoManager/pull/309) à `e7fbd0f`. Le paquet remplace le moteur du formulaire et inclut les tests de minuit, des changements d’heure et du départ estimé. Le sélecteur de passage maintient son contraste pendant le changement de thème. La version d’actif, le cache PWA et le manifeste prennent la date du lot. Les scripts SQL du lot et les garde-fous de publication sont conservés.
+
+### RM-RELEASE-04 — Livraison officielle unique du mode Coup de feu — EN PRÉPARATION (30/11/2026)
+
+- Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299), [PR brouillon #301](https://github.com/DylanL-Dev/RestoManager/pull/301), base DEV `ee6629a`, agent `claude`. Préparation sans fusion, publication, migration ni accès Supabase. Aucun fichier applicatif DEV modifié.
+- Migration consolidée (B2, adaptation PROD, #292, B3, RM-OPS-04), préflight généré sur les mêmes empreintes, postflight, désactivation (`DISABLE`) et restauration complète (`RESTORE`) non destructives : `supabase/release/rm-release-04/`.
+- 30/11 : réconciliation avec l'archive #121. Les passages RM-005 PROD (phases A/B/C du 14/11) ont la logique DEV, groupes de 4 tables inclus. Ils sont vérifiés et jamais remplacés. Le constat « 3 tables » du 29/11 est retiré.
+- 30/11 (soir) : écart `confirm_reservation` expliqué par les définitions réelles lues en lecture seule. Cause unique : RM-015 `20261118190351` réécrit `held_by<>` en `IS DISTINCT FROM`. Empreintes réelles retenues : PROD `6d2361e6`, DEV `17452a7f`. La migration transforme la définition PROD en définition DEV octet pour octet ; la restauration revient exactement à `6d2361e6`.
+- Preuves : PostgreSQL 14 étapes (CI PostgreSQL 17) ; paquet V3/MAIN avec `release-guard` rejoué ; navigateur et PWA 6/6 dans le workflow `rm-release-04-package.yml`. [Rapport](audits/RM-RELEASE-04_PREPARATION_COUP_DE_FEU_20261129.md).
+- Contrôles propriétaire réels sur `4dd3171` (lecture seule, ChatGPT) : postflight DEV CONFORME 47/47 ; préflight PROD GO, 7/7 empreintes, 0 ARRÊT. RM-012 DEV et PROD conformes (10/10, 288/288).
+- 30/11 : resynchronisé avec DEV `0e18018` (RM-016 #306 conservé).
+- 03/12 : intégration de RM-OPS-05 / 05.1 (#307, DEV `faf609d`).
+  - Migration : étape 6 RM-OPS-05.1.
+  - `DISABLE` côté serveur prouvé en transaction : capacités retirées, entrées `express_*` fermées, purge des seules confirmations temporaires.
+  - Postflight : 29 empreintes, 5 capacités, comptage des confirmations temporaires.
+  - Paquet : version Express lue depuis DEV et `service-v3-table-pressure.js` (prévision après minuit).
+  - Preuves : PostgreSQL de livraison complet, dont modules DEV B3 → RM-OPS-04 → 05.1 sur base PROD reconstituée, expiration et purge ; navigateur et PWA 9/9.
+- 04/12 : intégration du correctif #308 (DEV `1c05f84`, migration DEV `20261203184800`).
+  - Migration : étape 7 `express_first_seat_v1`, capacité `express_first_seat`.
+  - `DISABLE` rejouable : la capacité est retirée et le contrat fermé côté serveur.
+  - Postflight : 31 empreintes, 6 capacités.
+  - Paquet : moteur et passerelle de #308, cache `restomanager-shell-2026.12.04-rmrelease04-main`. Candidats V3 et MAIN identiques (même arbre).
+  - Preuves : PostgreSQL de livraison complet, dont la première affectation sur fonctions PROD ; navigateur et PWA 11/11.
+- Prochaines étapes :
+  - recette authentifiée Restaurant/Réception sur DEV hébergé ;
+  - postflight DEV et préflight PROD à rejouer depuis la tête de #301 ;
+  - preuve de sauvegarde PROD restaurable ;
+  - autorisations séparées : migration PROD, puis V3, puis MAIN.
 ### RM-RELEASE-04 — Disponibilités du mode complet après minuit — CANDIDAT DEV (05/12/2026)
 
 - Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299) et [rapport de recette #301](https://github.com/DylanL-Dev/RestoManager/pull/301#issuecomment-7430497814). Base DEV `1c05f84`. La validation table/chambre compare les intervalles datés de la veille et du lendemain, avec les bornes semi-ouvertes utilisées par la prévision. Aucun changement SQL, Coup de feu, statut ou libération. Ancienne reproduction et neuf vérifications isolées du moteur réussies. Tests automatisés et cache versionnés ; CI et recette navigateur à confirmer. Aucune fusion ni publication.

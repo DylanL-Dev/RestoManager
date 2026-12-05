@@ -1,0 +1,70 @@
+name: RM-RELEASE-04 - paquet de production Coup de feu
+# Construit le paquet V3/MAIN ciblé dans un dossier jetable (aucune écriture sur MAIN ou V3), rejoue sur ce
+# paquet les contrôles de release-guard (MAIN, inchangé), puis vérifie navigateur et PWA sous l'origine de
+# production simulée, sans réseau externe ni Supabase.
+on:
+  pull_request:
+    branches: [feature/v3-supabase-full-clone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm-release-04-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dossiers jetables
+        run: |
+          echo "PACKAGE_DIR=$RUNNER_TEMP/rm-release-04-package" >> "$GITHUB_ENV"
+          echo "BROWSER_ARTIFACTS=$RUNNER_TEMP/rm-release-04-browser" >> "$GITHUB_ENV"
+      - name: Récupérer les références MAIN et V3 en lecture seule
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main RestoManager-V3:refs/remotes/origin/RestoManager-V3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Fichiers SQL générés à jour et tests statiques (paquet inclus)
+        run: |
+          node scripts/prepare-rm-release-04.cjs --check
+          node --test tests/rm-release-04-release.test.cjs
+      - name: Construire le paquet depuis MAIN et les fichiers Coup de feu de DEV
+        run: node scripts/build-rm-release-04-frontend.cjs --out "$PACKAGE_DIR" --dev HEAD --main origin/main --v3 origin/RestoManager-V3
+      - name: release-guard de MAIN conservé et inchangé dans le paquet
+        run: |
+          git show origin/main:.github/workflows/release-guard.yml | cmp - "$PACKAGE_DIR/.github/workflows/release-guard.yml"
+          for file in restomanager-env.js supabase-service-bridge.js supabase-login.js creator-auth.js reservation/runtime.json login.html; do
+            git show "origin/main:$file" | cmp - "$PACKAGE_DIR/$file"
+          done
+      - name: Rejouer release-guard (cible Supabase PROD, syntaxe, tests unitaires) sur le paquet
+        working-directory: ${{ env.PACKAGE_DIR }}
+        run: |
+          node - <<'NODE'
+          // Exécute exactement le script « Vérifier la cible Supabase production » du release-guard de MAIN.
+          const fs=require('node:fs'),vm=require('node:vm');
+          const yml=fs.readFileSync('.github/workflows/release-guard.yml','utf8');
+          const step=yml.split('- name: ').find(block=>block.startsWith('Vérifier la cible Supabase production'));
+          const script=step.slice(step.indexOf("node - <<'NODE'")+"node - <<'NODE'".length,step.lastIndexOf('NODE')).split('\n').map(line=>line.replace(/^ {10}/,'')).join('\n');
+          vm.runInThisContext(`(function(require){${script}})`)(require);
+          NODE
+          git init -q . && git add -A
+          npm ci --ignore-scripts
+          npm run test:syntax
+          npm test
+      - name: Navigateur et PWA sous l'origine de production simulée
+        run: node tests/browser/rm-release-04-package.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rm-release-04-package-browser
+          path: ${{ env.BROWSER_ARTIFACTS }}
+          if-no-files-found: ignore
+          retention-days: 14
