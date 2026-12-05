@@ -74,7 +74,7 @@ node scripts/build-rm-release-04-frontend.cjs --out <dossier vide> --main origin
 node scripts/build-rm-release-04-frontend.cjs --out <dossier vide> --main origin/main --dev <commit DEV validé>
 ```
 
-Le contenu attendu (empreinte SHA-256 de chaque fichier) est dans `docs/releases/RMRELEASE04_RELEASE_MANIFEST_<date>.json` du paquet. Le cache PWA est `restomanager-shell-2026.12.04-rmrelease04-main`. Le workflow `rm-release-04-package.yml` construit, teste et archive le paquet à chaque commit de la PR. La publication elle-même (commit sur V3, puis sur MAIN) exige l'autorisation écrite du propriétaire et suit la migration PROD conforme.
+Le contenu attendu (empreinte SHA-256 de chaque fichier) est dans `docs/releases/RMRELEASE04_RELEASE_MANIFEST_<date>.json` du paquet. Le cache PWA est `restomanager-shell-2026.12.05-rmrelease04-main`. Le paquet inclut le moteur commun et les tests #309 pour minuit, les doublons de chambre et les changements d’heure. Le workflow `rm-release-04-package.yml` construit, teste et archive le paquet à chaque commit de la PR. La publication sur V3 puis sur MAIN exige l’autorisation écrite du propriétaire et suit la migration PROD conforme.
 
 ## Activation frontend
 

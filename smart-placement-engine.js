@@ -12,6 +12,7 @@
  *  - au plus 8 réservations modifiées, cible comprise (limite de la RPC).
  */
 (function(root){
+ const reservationsApi=typeof module==='object'&&module.exports?require('./reservation-engine.js'):root.ReservationEngine;
  const BLOCKING=new Set(['reserved','confirmed','late','arrived','seated']);
  const MOVABLE=new Set(['reserved','confirmed','late']);
  const SEATABLE=new Set(['reserved','confirmed','late','arrived']);
@@ -33,11 +34,9 @@
  };
  const fail=(code,detail={})=>({ok:false,code,message:MESSAGES[code]||code,reason:MESSAGES[code]||code,detail,changes:[]});
 
- const dayIndex=date=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date||''));return m?Date.UTC(+m[1],+m[2]-1,+m[3])/86400000:NaN};
- const clockMinutes=time=>{const m=/^(\d{2}):(\d{2})$/.exec(String(time||''));return m?+m[1]*60+ +m[2]:NaN};
  // Intervalle absolu en minutes : gère les services qui passent minuit.
  function interval(r){
-  const start=dayIndex(r.date)*1440+clockMinutes(r.time);
+  const start=reservationsApi.scheduledStart(r)/60000;
   return [start,start+Math.max(1,Number(r.duration)||90)];
  }
  const overlaps=(a,b)=>Number.isFinite(a[0])&&Number.isFinite(b[0])&&a[0]<b[1]&&b[0]<a[1];
@@ -51,14 +50,7 @@
  }
  const fits=(t,guests)=>!!t&&t.capacity>=guests&&t.capacityMin<=guests;
  function holdOn(holds,num,span,now){
-  // Les maintiens sont en millisecondes absolues ; on les compare à l'horloge de Paris.
-  return (holds||[]).find(h=>Number(h.number)===num&&Number(h.expiry)>now&&overlaps(span,[parisMinutes(h.start),parisMinutes(h.end)]))||null;
- }
- const parisFmt=typeof Intl!=='undefined'?new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):null;
- function parisMinutes(ms){
-  if(!Number.isFinite(Number(ms))||!parisFmt)return NaN;
-  const p=Object.fromEntries(parisFmt.formatToParts(new Date(Number(ms))).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
-  return dayIndex(p.year+'-'+p.month+'-'+p.day)*1440+Number(p.hour)*60+Number(p.minute);
+  return (holds||[]).find(h=>Number(h.number)===num&&Number(h.expiry)>now&&overlaps(span,[h.start/60000,h.end/60000]))||null;
  }
  // Empreinte stable de l'état utilisé par une simulation (détection STALE).
  function fingerprint(parts){
@@ -109,7 +101,7 @@
   if(capacity<target.guests||(wanted.length===1&&byNum.get(wanted[0]).capacityMin>target.guests))return fail('CAPACITY',{table:wanted[0],capacity});
   // Installer maintenant occupe la table dès maintenant : en cas d'installation anticipée ou
   // tardive, l'intervalle réel part de l'heure actuelle (fenêtre de 12 h autour du créneau).
-  const nowMin=parisMinutes(now),planned=walk?[nowMin,nowMin+Math.max(1,Number(duration)||90)]:interval(target);
+  const nowMin=now/60000,planned=walk?[nowMin,nowMin+Math.max(1,Number(duration)||90)]:interval(target);
   if(walk&&!Number.isFinite(nowMin))return fail('INVALID_INPUT');
   // Réservation d'un autre service ou d'une autre date (recherche élargie) : jamais installée par erreur.
   if(enforceService&&Number.isFinite(nowMin)&&Number.isFinite(planned[0])&&Math.abs(nowMin-planned[0])>SERVICE_WINDOW)return fail('OUT_OF_SERVICE',{plannedAt:target.date+' '+target.time});
@@ -124,11 +116,12 @@
   if(seated)return fail('TARGET_OCCUPIED',{table:seated.tables.find(n=>wanted.includes(n)),client:seated.client,seatedAt:seated.seatedAt||null,since:seated.date!==target.date?'previous-date':'same-date'});
   const occupying=(r,num,s)=>r.tables.includes(num)&&(r.status==='seated'||overlaps(interval(r),s));
   // Toute donnée qui peut changer la décision : statut, tables, couverts, horaire, durée, version.
-  const sig=r=>[r.id,r.status,r.tables,r.guests,r.date,r.time,Number(r.duration)||90,r.editVersion||null];
+  const sig=r=>[r.id,r.status,r.tables,r.guests,r.date,r.time,r.startsAt||null,Number(r.duration)||90,r.editVersion||null];
   const fp=()=>fingerprint([mode,sig(target),wanted,
    ...all.filter(r=>r.id!==target.id&&r.tables.some(n=>wanted.includes(n)||target.tables.includes(n))).map(sig).sort()]);
   const warnings=[];
-  if(seat&&Number.isFinite(planned[0])&&Number.isFinite(nowMin)&&planned[0]-nowMin>30)warnings.push({code:'EARLY_SEATING',minutesEarly:planned[0]-nowMin,message:'Installation '+(planned[0]-nowMin)+' min avant l’heure prévue.'});
+  const minutesEarly=Math.ceil(planned[0]-nowMin);
+  if(seat&&minutesEarly>30)warnings.push({code:'EARLY_SEATING',minutesEarly,message:'Installation '+minutesEarly+' min avant l’heure prévue.'});
   const targetRoomChange=target.tables.length===1&&wanted.length===1&&roomOf(byNum,target.tables[0])!==roomOf(byNum,wanted[0]);
   if(targetRoomChange)warnings.push({code:'ROOM_CHANGE',ids:[target.id],message:'Changement de salle pour '+displayName(target)+'.'});
   const base={ok:true,mode,reservationId:target.id,client:target.client,label:displayName(target),guests:target.guests,targetTables:wanted,from:target.tables.slice(),targetRoomChange,requiresConfirmation:true,
@@ -263,11 +256,11 @@
   const {now=Date.now(),overdueGraceMinutes=15,unknownAfterMinutes=20,date}=input||{};
   const all=normalize(input?.reservations);
   const {plan}=planIndex(input?.tablePlan);
-  const nowMin=parisMinutes(now);
+  const nowMin=now/60000;
   return plan.map(t=>{
    const seated=all.filter(r=>r.status==='seated'&&r.tables.includes(t.number));
    if(seated.length){
-    const r=seated[0],start=Number.isFinite(Date.parse(r.seatedAt))?parisMinutes(Date.parse(r.seatedAt)):interval(r)[0];
+    const r=seated[0],start=Number.isFinite(Date.parse(r.seatedAt))?Date.parse(r.seatedAt)/60000:interval(r)[0];
     const end=start+Math.max(1,Number(r.duration)||90);
     return {number:t.number,roomId:t.roomId,state:nowMin>end+overdueGraceMinutes?'overdue':'seated',reservationId:r.id,client:r.client,since:r.seatedAt||null,previousDate:!!date&&r.date!==date,overdueMinutes:Math.max(0,nowMin-end)};
    }
@@ -285,12 +278,12 @@
   const {duration=90,holds=[],now=Date.now(),excludeId,window}=input||{};
   const all=normalize(input?.reservations);
   const {plan}=planIndex(input?.tablePlan);
-  const start=parisMinutes(now);
+  const start=now/60000;
   if(!Number.isFinite(start))return [];
   const span=window??[start,start+Math.max(1,Number(duration)||90)];
   const unavailable=new Set(all.filter(r=>r.id!==excludeId&&(r.status==='seated'||overlaps(interval(r),span))).flatMap(r=>r.tables));
   for(const h of holds){
-   if(Number(h.expiry)>now&&overlaps(span,[parisMinutes(h.start),parisMinutes(h.end)]))unavailable.add(Number(h.number));
+   if(Number(h.expiry)>now&&overlaps(span,[h.start/60000,h.end/60000]))unavailable.add(Number(h.number));
   }
   return plan.filter(t=>!unavailable.has(t.number));
  }
@@ -330,9 +323,9 @@
  function moveInstalledGroups(input,id){
   const row=normalize(input.reservations).find(r=>r.id===String(id)&&r.status==='seated');
   if(!row)return [];
-  const start=parisMinutes(input.now??Date.now());
+  const start=(input.now??Date.now())/60000;
   const seated=Date.parse(row.seatedAt);
-  const end=(Number.isFinite(seated)?parisMinutes(seated):interval(row)[0])+Math.max(1,Number(row.duration)||90);
+  const end=(Number.isFinite(seated)?seated/60000:interval(row)[0])+Math.max(1,Number(row.duration)||90);
   return walkInGroups({...input,guests:input.guests??row.guests,excludeId:row.id,window:[start,Math.max(start+1,end)]})
    .filter(group=>!group.numbers.some(number=>row.tables.includes(number)));
  }

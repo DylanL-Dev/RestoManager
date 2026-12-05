@@ -111,6 +111,55 @@
             endMinutes(first) > startMinutes(second);
     }
 
+    const parisClock = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    const parisCivilTime = stamp => parisClock.format(stamp).replace(' ', 'T');
+    const parisOffset = stamp => Date.parse(parisCivilTime(stamp) + 'Z') - stamp;
+    const offsetsByDate = new Map();
+
+    function parisInstant(date, time) {
+        if (!validDate(date) || !Number.isFinite(minutes(time))) return NaN;
+        const civil = date + 'T' + time;
+        const approximate = Date.parse(civil + 'Z');
+        let offsets = offsetsByDate.get(date);
+        if (!offsets) {
+            // Paris changes its clocks before noon UTC. The later occurrence
+            // of a repeated hour is the existing booking convention.
+            const noon = Date.parse(date + 'T12:00Z');
+            offsets = [parisOffset(noon), parisOffset(noon - 86400000)];
+            if (offsetsByDate.size >= 32) offsetsByDate.clear();
+            offsetsByDate.set(date, offsets);
+        }
+        const [after, before] = offsets;
+        const later = approximate - after;
+        if (after === before || parisCivilTime(later) === civil) return later;
+        const earlier = approximate - before;
+        return parisCivilTime(earlier) === civil ? earlier : NaN;
+    }
+
+    function scheduledStart(reservation) {
+        const saved = Date.parse(reservation.startsAt);
+        return Number.isFinite(saved) ? saved : parisInstant(reservation.date, reservation.time);
+    }
+
+    function calendarStart(reservation, useSavedSlot) {
+        const installed = Date.parse(reservation.seatedAt);
+        if (reservation.status === STATUS.SEATED && Number.isFinite(installed) &&
+            parisCivilTime(installed).slice(0, 10) === reservation.date) return installed;
+        // An edited draft can still carry the previous snapshot's startsAt.
+        return useSavedSlot ? scheduledStart(reservation) : parisInstant(reservation.date, reservation.time);
+    }
+
+    // The form, forecast and SQL all use elapsed minutes and [start, end).
+    function calendarOverlaps(first, second) {
+        const firstStart = calendarStart(first, false);
+        const secondStart = calendarStart(second, true);
+        return firstStart < secondStart + Number(second.duration || getDefaultDuration()) * 60000 &&
+            firstStart + Number(first.duration || getDefaultDuration()) * 60000 > secondStart;
+    }
+
     function normalizeRoom(value) {
         return String(value || '').trim().toLocaleUpperCase('fr-FR');
     }
@@ -126,9 +175,9 @@
         if (candidate.type !== 'hotel' || !roomIdentity(candidate) || (candidate.walkIn && roomIdentity(candidate) === 'CLIENT DE PASSAGE')) return null;
         return normalizeReservations(reservations).find(function (other) {
             return other.id !== ignoredId && other.type === 'hotel' &&
-                other.date === candidate.date && isBlocking(other) &&
+                isBlocking(other) &&
                 roomIdentity(other) === roomIdentity(candidate) &&
-                overlaps(candidate, other);
+                calendarOverlaps(candidate, other);
         }) || null;
     }
 
@@ -213,7 +262,7 @@
         return minutes(time)>=minutes(lunch.start)&&minutes(time)<=minutes(lunch.end);
     }
     function isServiceOpen(date,time) {
-        if (!validDate(date) || !Number.isFinite(minutes(time)) || closedWeekendLunch(date,time)) return false;
+        if (!Number.isFinite(parisInstant(date,time)) || closedWeekendLunch(date,time)) return false;
         return Object.values(getShiftsForDate(date)).some(shift=>shift.enabled && minutes(time)>=minutes(shift.start) && minutes(time)<=minutes(shift.end));
     }
 
@@ -249,8 +298,8 @@
         }
         if (errors.length) return { valid: false, errors: errors, conflict: null, roomConflict: null };
         const conflict = normalizeReservations(reservations).find(function (other) {
-            return other.id !== ignoredId && other.date === candidate.date &&
-                isBlocking(other) && sharesTable(candidate, other) && overlaps(candidate, other);
+            return other.id !== ignoredId &&
+                isBlocking(other) && sharesTable(candidate, other) && calendarOverlaps(candidate, other);
         });
         if (conflict) errors.push('Conflit avec la réservation de ' + conflict.client + ' à ' + conflict.time + '.');
         const roomConflict = findRoomConflict(candidate, reservations, ignoredId);
@@ -329,6 +378,8 @@
         overlaps: overlaps,
         normalizeRoom: normalizeRoom,
         findRoomConflict: findRoomConflict,
+        parisInstant,
+        scheduledStart,
         normalizeReservation: normalizeReservation,
         normalizeReservations: normalizeReservations,
         validate: validate,

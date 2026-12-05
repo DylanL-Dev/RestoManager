@@ -12,18 +12,9 @@ function requireWrite(){
  if(!canWrite(window.RestoServiceCapabilities))throw Object.assign(Error('Mise à jour requise.'),{code:'CAPABILITY_REQUIRED'});
 }
 function parisDateTime(date,time){
- const value=date+'T'+time+':00';
- const guess=Date.parse(value+'Z');
- if(!Number.isFinite(guess))throw Error('Date ou heure incorrecte');
- const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',timeZoneName:'shortOffset',hour:'2-digit'}).formatToParts(new Date(guess));
- const zone=parts.find(p=>p.type==='timeZoneName')?.value||'';
- const m=/GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(zone);
- if(!m)throw Error('Fuseau horaire de Paris indisponible');
- const offset=(m[1]==='+'?1:-1)*(Number(m[2])*60+Number(m[3]||0));
- const utc=new Date(guess-offset*60000);
- const actual=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(utc).replace(' ','T');
- if(actual!==date+'T'+time)throw Error('Horaire inexistant lors du changement d’heure');
- return utc.toISOString();
+ const start=ReservationEngine.parisInstant(date,time);
+ if(!Number.isFinite(start))throw Error('Date ou heure incorrecte pour le fuseau de Paris.');
+ return new Date(start).toISOString();
 }
 async function saveReceptionBooking(candidate,id,{explicitTableChoice=false}={}){
  if(explicitTableChoice)throw Error('Seule l’équipe Restaurant peut choisir ou modifier une table.');
@@ -67,8 +58,8 @@ function editError(error){
 }
 window.RestoBookingDraft=setupBookingDraft(supabase,parisDateTime);
 window.RestoBookingInterval=(date,time,duration)=>{
- const start=Date.parse(parisDateTime(date,time));
- return [start,start+duration*60000];
+ const start=ReservationEngine.parisInstant(date,time);
+ return Number.isFinite(start)?[start,start+duration*60000]:null;
 };
 window.RestoCreateSharedBooking=candidate=>{requireWrite();return window.RestoBookingDraft.confirm(candidate)};
 

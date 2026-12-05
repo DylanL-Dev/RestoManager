@@ -15,6 +15,8 @@ test('RM-RELEASE-04 : canal, version, cache PWA et origine Supabase de productio
  assert.match(release.currentVersion,/^\d{4}\.\d{2}\.\d{2}-rmrelease04-main$/);
  assert.equal(release.releases[0].version,release.currentVersion);
  assert.ok(html.includes(`<meta name="restomanager-version" content="${release.currentVersion}">`));
+ const tag=release.currentVersion.slice(0,10).replace(/\./g,'')+'-rmrelease04';
+ assert.ok(html.includes(`src="reservation-engine.js?v=${tag}"`));
  assert.ok(html.includes('<meta name="restomanager-channel" content="main"><meta name="restomanager-coupdefeu" content="on">'));
  assert.ok(sw.includes(`const CACHE='restomanager-shell-${release.currentVersion}';`));
  assert.match(html,/connect-src 'self' https:\/\/tnsrkargogckgtsxipwd\.supabase\.co wss:\/\/tnsrkargogckgtsxipwd\.supabase\.co;/);

@@ -5,7 +5,7 @@
 // simulation excluded. Reads git objects only: no network, no push, no change to any branch.
 //
 //   node scripts/build-rm-release-04-frontend.cjs --out <empty dir> [--main origin/main]
-//        [--dev origin/feature/v3-supabase-full-clone] [--v3 origin/RestoManager-V3] [--version 2026.12.04-rmrelease04-main] [--date 2026-12-04]
+//        [--dev origin/feature/v3-supabase-full-clone] [--v3 origin/RestoManager-V3] [--version 2026.12.05-rmrelease04-main] [--date 2026-12-05]
 const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
@@ -18,8 +18,8 @@ const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 // Coup de feu files taken verbatim from DEV.
 const added=['service-v3-express.mjs','service-v3-express-data.mjs','service-v3-express.css','rm-coupdefeu.js','rm-coupdefeu.css',
  'placement-express-adapter.mjs','placement-gateway.js'];
-// service-v3-table-pressure.js: classic availability across midnight (RM-OPS-05 recette, owner decision 03/12).
-const replaced=['smart-placement-engine.js','service-v3-quick-release.js','service-snapshot.js','service-v3-table-pressure.js'];
+// Both availability views and the booking form use the same Paris instants (#309).
+const replaced=['reservation-engine.js','smart-placement-engine.js','service-v3-quick-release.js','service-snapshot.js','service-v3-table-pressure.js'];
 // DEV files adapted for production below.
 const adapted=['service-v3-screens.js','v3-supabase-booking.js','sw.js'];
 // Never shipped: DEV-only, or MAIN keeps its own production version.
@@ -36,7 +36,7 @@ function once(text,from,to,label){
 function options(argv){
  const value=name=>{const index=argv.indexOf(name);return index>=0?argv[index+1]:undefined;};
  const result={out:value('--out'),main:value('--main')||'origin/main',dev:value('--dev')||'origin/feature/v3-supabase-full-clone',
-  version:value('--version')||'2026.12.04-rmrelease04-main',date:value('--date')||'2026-12-04',v3:value('--v3')||'origin/RestoManager-V3'};
+  version:value('--version')||'2026.12.05-rmrelease04-main',date:value('--date')||'2026-12-05',v3:value('--v3')||'origin/RestoManager-V3'};
  if(!result.out)throw Error('Usage: --out <dossier vide> [--main ref] [--dev ref] [--version x-main] [--date AAAA-MM-JJ]');
  if(!/^\d{4}\.\d{2}\.\d{2}-rmrelease04-main$/.test(result.version))throw Error('Version attendue : AAAA.MM.JJ-rmrelease04-main');
  return result;
@@ -119,7 +119,7 @@ function build(argv=process.argv.slice(2)){
  html=once(html,'<meta name="restomanager-channel" content="main">','<meta name="restomanager-channel" content="main"><meta name="restomanager-coupdefeu" content="on">','interrupteur');
  html=once(html,'<link rel="stylesheet" href="rm-boot.css?v=1">',`<link rel="stylesheet" href="${coupDeFeuCss}">\n<link rel="stylesheet" href="rm-boot.css?v=1">`,'styles Coup de feu');
  html=once(html,'<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>',`<script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>\n<script src="${coupDeFeuJs}" defer></script>`,'script Coup de feu');
- for(const [file,from] of [['smart-placement-engine.js','20261106-preview1'],['service-v3-quick-release.js','20261115-rm011b-midnight1'],
+ for(const [file,from] of [['reservation-engine.js','20261112-weekly1'],['smart-placement-engine.js','20261106-preview1'],['service-v3-quick-release.js','20261115-rm011b-midnight1'],
   ['service-v3-screens.js','20261126-rmrelease02'],['v3-supabase-booking.js','20261117-rm016-readonly'],['service-v3-table-pressure.js','20261106-pressure1']])
   html=once(html,`${file}?v=${from}"`,`${file}?v=${tag}"`,'version '+file);
  if(html.split('v3-connected-auth.js?v=20261128-rmrelease03a').length!==3)throw Error('Références v3-connected-auth.js inattendues');
@@ -140,7 +140,7 @@ function build(argv=process.argv.slice(2)){
    'Le Restaurant dispose d’un mode Coup de feu pour installer rapidement les arrivées, les passages et les groupes jusqu’à quatre tables, avec une confirmation explicite en cas de conflit de chambre.',
    'Les tables se libèrent en un geste, avec annulation possible, et chaque placement est tracé avec son auteur.',
    'La recherche retrouve un client par nom, chambre ou table, y compris les clients déjà installés, dont la fiche reste modifiable.',
-   'Le mode complet reste disponible à tout moment et partage les mêmes règles de conflit et de verrouillage.'
+   'Le mode complet reste disponible à tout moment et partage les mêmes règles de conflit et de verrouillage. Les disponibilités tiennent compte de minuit et des changements d’heure.'
   ],
   impact:'Livraison accompagnée d’une migration de base de données autorisée séparément. Aucune réservation existante n’est modifiée. Le Coup de feu ne s’affiche que lorsque le serveur l’a activé ; sans cela, l’application fonctionne comme aujourd’hui. La simulation reste réservée à l’environnement de test.',
   requiresReload:true});
@@ -180,6 +180,11 @@ function build(argv=process.argv.slice(2)){
  if(devQuickTest.replace("  navigator:{onLine:true},\n",'')!==fromMain('tests/rm011b-midnight-quick-release.test.cjs'))
   throw Error('tests/rm011b-midnight-quick-release.test.cjs : écart DEV inattendu');
  write('tests/rm011b-midnight-quick-release.test.cjs',devQuickTest);record('tests/rm011b-midnight-quick-release.test.cjs','DEV (navigator.onLine)');
+
+ // Regression tests for the shipped calendar and the module that converts the RPC dates.
+ for(const file of ['tests/reservation-midnight.test.cjs','tests/booking-write-gate.test.cjs']){
+  write(file,fromDev(file));record(file,'DEV (#309)');
+ }
 
  // 7. SQL of the lot, for traceability (inert files; applied only on separate written authorisation).
  const sqlFiles=git('ls-tree','--name-only',devSha,'supabase/release/rm-release-04/').toString().trim().split('\n').filter(Boolean);
