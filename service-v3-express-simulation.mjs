@@ -1,4 +1,4 @@
-import './smart-placement-engine.js?v=2027.4-minuit2';
+import './smart-placement-engine.js?v=2027.4-minuit3';
 import {forDisplay,placementOptions,walkInOptions} from './placement-express-adapter.mjs?v=2027.4-ops051';
 import {allowsExpressSimulation,belongsToService,isWaiting,minute,normalize,parisTime} from './service-v3-express-data.mjs?v=2027.4-devonly1';
 

@@ -104,3 +104,34 @@ test('Coup de feu et prévision : même borne de fin au passage à l’heure d�
         assert.equal(availability({ ...options, tables: [table], date, time }).remaining === 1, available);
     }
 });
+
+test('Coup de feu : un passage ne déborde pas sur la réservation suivante à la milliseconde près', () => {
+    const placement = require('../smart-placement-engine.js');
+    const upcoming = reservation('upcoming', '2026-12-05', '01:30');
+    const input = {
+        reservations: [upcoming], tablePlan: [{ number: 1, capacity: 4 }],
+        guests: 2, duration: 90, mode: 'walk-in', targetTables: [1],
+    };
+    const now = Date.parse('2026-12-04T23:00:00Z');
+    assert.equal(placement.preview({ ...input, now }).ok, true);
+    assert.equal(placement.preview({ ...input, now: now + 1 }).ok, false);
+});
+
+test('mode complet : le départ estimé d’un client installé reste un avertissement après minuit', () => {
+    const installed = { ...previous, status: 'seated', seatedAt: '2026-12-04T22:40:00Z' };
+    const following = { ...incoming, time: '01:15' };
+    const [warning] = engine.seatingWarnings(following, [installed]);
+    assert.equal(warning?.plannedEnd, '01:10');
+    assert.equal(warning?.gapMinutes, 5);
+    assert.deepEqual(engine.seatingWarnings(incoming, [installed]), []);
+});
+
+test('mode complet : le départ estimé utilise la durée écoulée pendant le changement d’heure', () => {
+    const date = '2032-03-28';
+    const installed = reservation('spring-installed', date, '01:40', [1], {
+        status: 'seated', seatedAt: '2032-03-28T00:40:00Z',
+    });
+    const [warning] = engine.seatingWarnings(reservation('next', date, '04:15'), [installed]);
+    assert.equal(warning?.plannedEnd, '04:10');
+    assert.equal(warning?.gapMinutes, 5);
+});
