@@ -111,6 +111,17 @@
             endMinutes(first) > startMinutes(second);
     }
 
+    // Compare civil dates as well as hours, on the same calendar axis as
+    // table pressure and smart placement. Keep the existing intra-day
+    // start/end semantics and the half-open interval [start, end).
+    function calendarOverlaps(first, second) {
+        if (!validDate(first.date) || !validDate(second.date)) return false;
+        const firstDay = Date.parse(first.date + 'T00:00:00Z') / 60000;
+        const secondDay = Date.parse(second.date + 'T00:00:00Z') / 60000;
+        return firstDay + startMinutes(first) < secondDay + endMinutes(second) &&
+            firstDay + endMinutes(first) > secondDay + startMinutes(second);
+    }
+
     function normalizeRoom(value) {
         return String(value || '').trim().toLocaleUpperCase('fr-FR');
     }
@@ -126,9 +137,9 @@
         if (candidate.type !== 'hotel' || !roomIdentity(candidate) || (candidate.walkIn && roomIdentity(candidate) === 'CLIENT DE PASSAGE')) return null;
         return normalizeReservations(reservations).find(function (other) {
             return other.id !== ignoredId && other.type === 'hotel' &&
-                other.date === candidate.date && isBlocking(other) &&
+                isBlocking(other) &&
                 roomIdentity(other) === roomIdentity(candidate) &&
-                overlaps(candidate, other);
+                calendarOverlaps(candidate, other);
         }) || null;
     }
 
@@ -249,8 +260,8 @@
         }
         if (errors.length) return { valid: false, errors: errors, conflict: null, roomConflict: null };
         const conflict = normalizeReservations(reservations).find(function (other) {
-            return other.id !== ignoredId && other.date === candidate.date &&
-                isBlocking(other) && sharesTable(candidate, other) && overlaps(candidate, other);
+            return other.id !== ignoredId &&
+                isBlocking(other) && sharesTable(candidate, other) && calendarOverlaps(candidate, other);
         });
         if (conflict) errors.push('Conflit avec la réservation de ' + conflict.client + ' à ' + conflict.time + '.');
         const roomConflict = findRoomConflict(candidate, reservations, ignoredId);
