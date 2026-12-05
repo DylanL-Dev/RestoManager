@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-04 — Mise en service du correctif après minuit et paquet consolidé — DEV LIVE (05/12/2026)
+
+- Autorisation propriétaire : fusion #309, déploiement Render DEV et actualisation #301. [#309](https://github.com/DylanL-Dev/RestoManager/pull/309) fusionnée sur DEV `47272d7`, 18/18 workflows réussis à `e7fbd0f`. Render DEV [LIVE](https://dashboard.render.com/static/srv-dbm8o15g1s2s73cemju0/deploys/dep-dc9s1ul9el5s73fe6a8g) sur le commit de fusion.
+- Paquet préparé par Codex `1c408ab` : fichiers applicatifs et tests du correctif identiques au DEV fusionné, scripts SQL inchangés. Réconciliation de l’historique DEV et du paquet, conservation des entrées du registre ; CI de la nouvelle tête #301 à confirmer. Recette authentifiée hébergée et sauvegarde PROD restaurable restent à établir. MAIN, V3 et Supabase PROD préservés.
+
 ### RM-RELEASE-04 — Intégration du correctif après minuit au paquet — CANDIDAT ISOLÉ (05/12/2026)
 
 - Préparation depuis [#301](https://github.com/DylanL-Dev/RestoManager/pull/301) à `d4a9dd0` et [#309](https://github.com/DylanL-Dev/RestoManager/pull/309) à `e7fbd0f`. Le paquet remplace le moteur du formulaire et inclut les tests de minuit, des changements d’heure et du départ estimé. Le sélecteur de passage maintient son contraste pendant le changement de thème. La version d’actif, le cache PWA et le manifeste prennent la date du lot. Les scripts SQL du lot et les garde-fous de publication sont conservés.
@@ -30,6 +35,12 @@
   - postflight DEV et préflight PROD à rejouer depuis la tête de #301 ;
   - preuve de sauvegarde PROD restaurable ;
   - autorisations séparées : migration PROD, puis V3, puis MAIN.
+### RM-RELEASE-04 — Disponibilités du mode complet après minuit — CANDIDAT DEV (05/12/2026)
+
+- Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299) et [rapport de recette #301](https://github.com/DylanL-Dev/RestoManager/pull/301#issuecomment-7430497814). Base DEV `1c05f84`. La validation table/chambre compare les intervalles datés de la veille et du lendemain, avec les bornes semi-ouvertes utilisées par la prévision. Aucun changement SQL, Coup de feu, statut ou libération. Ancienne reproduction et neuf vérifications isolées du moteur réussies. Tests automatisés et cache versionnés ; CI et recette navigateur à confirmer. Aucune fusion ni publication.
+- Revue de [#309](https://github.com/DylanL-Dev/RestoManager/pull/309). Rétablissement du suffixe PWA attendu par les contrôles de démarrage. Après reproduction des écarts aux changements d’heure, le formulaire, la prévision et les propositions Coup de feu utilisent les mêmes instants et des durées écoulées. L’instant enregistré distingue les deux occurrences d’une heure à l’automne. Les nouveaux tests couvrent aussi l’heure inexistante au printemps.
+- La confirmation de départ estimé reste visible en mode complet après minuit et affiche l’heure de Paris aux changements d’heure. Le choix du type de passage conserve ses animations d’appui et d’ombre avec un contraste stable pendant le changement de thème.
+
 ### RM-RELEASE-04 — Installation des réservations sans table — CANDIDAT DEV (03/12/2026)
 
 - Base DEV `faf609d`, suivi [#266](https://github.com/DylanL-Dev/RestoManager/issues/266), [#296](https://github.com/DylanL-Dev/RestoManager/issues/296) et [#299](https://github.com/DylanL-Dev/RestoManager/issues/299). Coup de feu propose jusqu’à deux tables compatibles et disponibles pour une première affectation. L’attribution, l’installation et la trace d’audit partagent une transaction sous le verrou du restaurant. La PR prépare le SQL et le retour arrière pour validation distincte. [Rapport](audits/RM-RELEASE-04_INSTALLATION_SANS_TABLE_20261203.md).
