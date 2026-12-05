@@ -567,7 +567,8 @@ html body #rmExpress[data-cf27] .cf-seg button {
 }
 html body #rmExpress[data-cf27] .cf-seg button[aria-checked="true"] { background: var(--cf-surface); color: var(--cf-ink); box-shadow: var(--cf-shadow); }
 @media (prefers-reduced-motion: no-preference) {
-  html body #rmExpress[data-cf27] .cf-seg button { transition: background-color 200ms, color 200ms, box-shadow 200ms, transform 160ms var(--cf-ease); }
+  /* Switch the text and its background together when the theme changes. */
+  html body #rmExpress[data-cf27] .cf-seg button { transition: box-shadow 200ms, transform 160ms var(--cf-ease); }
   html body #rmExpress[data-cf27] .cf-seg button:active { transform: scale(.96); }
 }
 

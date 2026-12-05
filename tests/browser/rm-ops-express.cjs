@@ -206,7 +206,11 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
   row.status='seated';row.seatedAt=new Date(ops05.clock).toISOString();
   return {data:{seated_at:row.seatedAt},error:null};
  });
- await page.clock.install({time:['ops05','ops051'].includes(change)?new Date(ops05.clock):time});await page.goto(site+'/v3-connected.html'+hash);
+ // These fixtures assert an exact boundary at 20:00. Keep timers running
+ // without letting page loads alter the time used by the placement engine.
+ if(['ops05','ops051'].includes(change))await page.clock.setFixedTime(new Date(ops05.clock));
+ else await page.clock.install({time});
+ await page.goto(site+'/v3-connected.html'+hash);
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&!!window.RestoPlacement);
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
  return page;
@@ -907,7 +911,16 @@ async function testOps051Connected(){
   await table(6).scrollIntoViewIfNeeded();
   await capture(phone,'toutes-les-tables-390');
   await validateAxe(phone);
-  await phone.evaluate(()=>document.documentElement.dataset.theme='dark');
+  const animatedColors=await mobile.locator('.cf-seg button').evaluateAll(buttons=>{
+   buttons.forEach(button=>getComputedStyle(button).color);
+   document.documentElement.dataset.theme='dark';
+   return buttons.flatMap(button=>{
+    getComputedStyle(button).color;
+    return button.getAnimations().map(animation=>animation.transitionProperty)
+     .filter(property=>['color','background-color'].includes(property));
+   });
+  });
+  assert.deepEqual(animatedColors,[],'Theme changes keep the text and background contrast throughout the transition');
   await validateAxe(phone);
   await capture(phone,'toutes-les-tables-sombre-390');
   await phone.evaluate(()=>document.documentElement.dataset.theme='light');

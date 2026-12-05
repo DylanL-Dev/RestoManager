@@ -95,7 +95,7 @@ assert.equal(engine.seatingWarnings({...nextParty,tables:[22,23]},[seatedBefore]
 assert.equal(engine.validate({...nextParty,time:'20:00'},[seatedBefore]).valid,false,'Overlapping seated booking blocked');
 assert.equal(engine.seatingWarnings(nextParty,[seatedBefore],seatedBefore.id).length,0,'Self ignored on edit');
 
-const seatedAt=new Date(2026,10,4,19,15).toISOString();
+const seatedAt='2026-11-04T18:15:00Z';
 const lateSeated={...seatedBefore,seatedAt};
 assert.equal(engine.startMinutes(lateSeated),19*60+15,'Début réel 19h15');
 assert.equal(engine.endMinutes(lateSeated),20*60+45,'Fin estimée 20h45');
