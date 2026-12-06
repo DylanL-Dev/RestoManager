@@ -36,6 +36,7 @@ function fixtureMatches(row,name,id,first) {
 }
 function check(condition, message) { if (!condition) throw new SafeFailure(message); }
 class SafeFailure extends Error {}
+class NoAuthResponse extends SafeFailure {}
 const say = message => console.log(message);
 function futureDate(now, offset) {
   const civil = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'}).format(now);
@@ -154,14 +155,23 @@ async function open(browser,[role,email,passwordKey],recovery=false){
     await step('authentification',async()=>{
       await page.locator('#username').fill(email);
       await page.locator('#password').fill(process.env[passwordKey]);
-      const auth=page.waitForResponse(resp=>{
-        const u=new URL(resp.url());
+      const matches=req=>{
+        const u=new URL(req.url());
         return u.origin===BACKEND&&u.pathname==='/auth/v1/token'&&
-          u.searchParams.get('grant_type')==='password'&&resp.request().method()==='POST';
-      },{timeout:35000}).then(resp=>resp.status(),()=>null);
-      await page.locator('#submit').click();
-      const status=await auth;
-      check(status!==null,'Aucune réponse du point d’authentification DEV');
+          u.searchParams.get('grant_type')==='password'&&req.method()==='POST';
+      };
+      let attempted=false;
+      const observe=req=>{if(matches(req))attempted=true;};
+      page.on('request',observe);
+      const auth=page.waitForResponse(resp=>matches(resp.request()),{timeout:35000})
+        .then(resp=>resp.status(),()=>null);
+      let status;
+      try {
+        await page.locator('#submit').click();
+        status=await auth;
+      } finally { page.off('request',observe); }
+      if(status===null) throw new NoAuthResponse(attempted?
+        'Requête DEV partie, aucune réponse reçue':'Aucune requête d’authentification DEV observée');
       check(status>=200&&status<300,'Authentification DEV refusée (HTTP '+status+')');
     });
     await step('navigation après authentification',async()=>{
@@ -189,7 +199,16 @@ async function open(browser,[role,email,passwordKey],recovery=false){
     await context.close().catch(()=>{});
     const cause=error instanceof SafeFailure?error.message:
       error?.name==='TimeoutError'?'délai dépassé':'erreur technique (détails masqués)';
-    throw new SafeFailure('INIT '+actor+' · '+phase+' : NON VALIDÉ · '+cause);
+    const VisibleError=error instanceof NoAuthResponse?NoAuthResponse:SafeFailure;
+    throw new VisibleError('INIT '+actor+' · '+phase+' : NON VALIDÉ · '+cause);
+  }
+}
+async function openWithRecovery(browser,role,recovery=false) {
+  try { return await open(browser,role,recovery); }
+  catch(error) {
+    if(!(error instanceof NoAuthResponse)) throw error; // Never retry an explicit HTTP refusal.
+    say(error.message+' ; reprise unique dans un contexte neuf.');
+    return open(browser,role,recovery);
   }
 }
 function fixtureName(id){return 'RM04QA-FIRST-'+id;}
@@ -339,7 +358,7 @@ async function main(){
   const browser=await chromium.launch();
   try{
     if(recovery){
-      const {page}=await open(browser,ROLES[0],true);
+      const {page}=await openWithRecovery(browser,ROLES[0],true);
       const results=await Promise.allSettled([
         cleanupMidnight(page,marker),
         firstId ? removeOnly(page,fixtureName(firstId),firstId,true) : Promise.resolve(),
@@ -349,16 +368,16 @@ async function main(){
       say('PASS DEV : absence des dossiers QA de cette exécution et maintien libéré ou déjà absent.');
       return;
     }
-    const sessions=[];
+    const sessions=new Map();
     // Diagnose both accounts independently; a failure must never close the other browser context early.
-    for(const role of ROLES){
-      try { sessions.push(await open(browser,role)); }
+    for(const role of [ROLES[1],ROLES[0]]){
+      try { sessions.set(role[0],await openWithRecovery(browser,role)); }
       catch(error) {
-        sessions.push(null);
+        sessions.set(role[0],null);
         say(error instanceof SafeFailure?error.message:'INIT '+(role[0]==='fb_admin'?'Restaurant':'Réception')+' : erreur technique.');
       }
     }
-    const [restaurant,reception]=sessions;
+    const restaurant=sessions.get('fb_admin'), reception=sessions.get('reception');
     check(restaurant&&reception,'Deux sessions validées sont nécessaires ; aucun scénario n’a été exécuté.');
     check(restaurant.context!==reception.context&&restaurant.user!==reception.user,
       'Deux sessions authentifiées distinctes étaient attendues.');
