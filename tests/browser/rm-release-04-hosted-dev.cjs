@@ -136,7 +136,7 @@ async function offlineBrowserTest() {
     const fixture='<div data-suggestions><button data-action="choose" data-value="1"><strong>T1</strong><small>Disponible</small></button>'+
       '<button data-action="choose" data-value="3"><strong>T3</strong><small>Disponible</small></button>'+
       '<button data-action="all-rooms">Voir les autres salles</button><button data-action="choose" data-value="8" disabled>Indisponible</button></div>'+
-      '<details open id="reservationForm"><form id="bookingForm"></form></details>'+
+      '<details open id="reservationForm"><summary>Nouvelle réservation</summary><form id="bookingForm"><label>Date <input type="date" id="bookingDate"></label></form></details>'+
       '<dialog aria-label="Choisir une table"><button aria-label="Fermer">X</button><button class="tablePickerCard"><strong>Table 1</strong></button></dialog>'+
       '<script>window.RestoSharedDataLoaded=true;window.RestoSupabaseReady=true;window.RestoRefreshBookingAvailability=()=>{};'+
       'window.RestoTableChoices={open:()=>{document.querySelector("dialog").showModal();return true}};'+
@@ -505,6 +505,8 @@ async function main(){
   }finally{await browser.close();}
 }
 main().catch(error=>{
-  console.error(error instanceof SafeFailure?error.message:'Recette interrompue (message technique masqué).');
+  if(process.argv[2]==='--browser-self-test'&&!ROLES.some(([, ,name])=>process.env[name]))
+    console.error('Échec hors ligne sans secrets :',error.message);
+  else console.error(error instanceof SafeFailure?error.message:'Recette interrompue (message technique masqué).');
   process.exitCode=1;
 });
