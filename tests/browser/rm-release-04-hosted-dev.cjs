@@ -37,6 +37,9 @@ function fixtureMatches(row,name,id,first) {
 function check(condition, message) { if (!condition) throw new SafeFailure(message); }
 class SafeFailure extends Error {}
 class NoAuthResponse extends SafeFailure {}
+class ProductMismatch extends SafeFailure {}
+const TABLE_CHOICES='[data-suggestions] button[data-action="choose"][data-value]:enabled';
+const FORM_URL=ORIGIN+'/v3-connected.html#reservationForm';
 const say = message => console.log(message);
 function futureDate(now, offset) {
   const civil = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'}).format(now);
@@ -57,6 +60,40 @@ function allowedWs(input) {
   const u = new URL(input);
   return u.protocol==='wss:' && u.hostname===new URL(BACKEND).hostname &&
     !u.port && !u.username && !u.password && u.pathname==='/realtime/v1/websocket';
+}
+function tableIds(raw) {
+  check(raw.every(key=>/^[1-9]\d*(,[1-9]\d*)*$/.test(key)),
+    'Recette : identifiants structurés des propositions illisibles');
+  const sets=raw.map(key=>key.split(',').map(Number));
+  check(sets.every(t=>t.every(Number.isSafeInteger)&&new Set(t).size===t.length),
+    'Recette : identifiant numérique des propositions illisible');
+  return sets;
+}
+function hasMidnightExclusion(number,inside,after) {
+  return !inside.includes(number)&&after.includes(number);
+}
+function allowDraftOp(payload,key) {
+  return typeof key==='string'&&UUID.test(key)&&!!payload&&payload.p_key===key&&
+    ['hold','confirm','release'].includes(payload.p_action);
+}
+async function inspectPicker(page, number) {
+  check(await page.evaluate(()=>window.RestoTableChoices?.open('bookingTable')===true),
+    'Recette : impossible d’ouvrir le sélecteur de table du formulaire');
+  const dialog=page.getByRole('dialog',{name:'Choisir une table'});
+  await dialog.waitFor({state:'visible',timeout:WAIT});
+  try {
+    return await dialog.locator('.tablePickerCard:enabled strong')
+      .filter({hasText:new RegExp('^Table '+number+'$')}).isVisible();
+  } finally { await dialog.getByRole('button',{name:'Fermer',exact:true}).click({timeout:WAIT}); }
+}
+async function midnightPage(context) {
+  const page=await context.newPage();
+  await page.goto(FORM_URL,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.waitForURL(FORM_URL,{timeout:20000});
+  await page.locator('#reservationForm #bookingForm').waitFor({state:'visible',timeout:25000});
+  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&window.RestoSupabaseReady===true&&
+    typeof window.RestoRefreshBookingAvailability==='function',null,{timeout:45000});
+  return page;
 }
 function selfTest() {
   assert.equal(futureDate(new Date('2026-03-28T23:30:00Z'),2),'2026-03-31');
@@ -80,7 +117,57 @@ function selfTest() {
   assert.equal(fixtureMatches(row,marker,id,false),true);
   assert.equal(fixtureMatches({...row,guest_name:'Unrelated'},marker,id,false),false);
   assert.equal(fixtureMatches({...row,hotel_room:'123456'},marker,id,false),false);
-  say('PASS hors ligne : dates, garde-fous réseau et identités de reprise. Aucun accès DEV.');
+  assert.deepEqual(tableIds(['1','3','12,13']),[[1],[3],[12,13]]);
+  assert.equal(allowDraftOp({p_key:id,p_action:'hold'},id),true);
+  assert.equal(allowDraftOp({p_key:runMarker('42','1').key,p_action:'hold'},id),false);
+  assert.equal(allowDraftOp({p_key:id,p_action:'unrelated'},id),false);
+  assert.throws(()=>tableIds(['Voir les autres salles']));
+  assert.throws(()=>tableIds(['2,2']));
+  assert.equal(hasMidnightExclusion(1,[2],[1,2]),true);
+  assert.equal(hasMidnightExclusion(1,[1,2],[1,2]),false);
+  assert.equal(hasMidnightExclusion(1,[2],[2]),false);
+  say('PASS hors ligne : dates, propositions structurées, frontières minuit et garde-fous.');
+}
+async function offlineBrowserTest() {
+  const {chromium}=require('playwright');
+  const browser=await chromium.launch();
+  try {
+    const context=await browser.newContext({serviceWorkers:'block'});
+    const fixture='<div data-suggestions><button data-action="choose" data-value="1"><strong>T1</strong><small>Disponible</small></button>'+
+      '<button data-action="choose" data-value="3"><strong>T3</strong><small>Disponible</small></button>'+
+      '<button data-action="all-rooms">Voir les autres salles</button><button data-action="choose" data-value="8" disabled>Indisponible</button></div>'+
+      '<details open id="reservationForm"><form id="bookingForm"></form></details>'+
+      '<dialog aria-label="Choisir une table"><button aria-label="Fermer">X</button><button class="tablePickerCard"><strong>Table 1</strong></button></dialog>'+
+      '<script>window.RestoSharedDataLoaded=true;window.RestoSupabaseReady=true;window.RestoRefreshBookingAvailability=()=>{};'+
+      'window.RestoTableChoices={open:()=>{document.querySelector("dialog").showModal();return true}};'+
+      'document.querySelector("[aria-label=Fermer]").onclick=()=>document.querySelector("dialog").close();</script>';
+    let unexpected=0;
+    await context.route('**/*',route=>{
+      if(route.request().url()===FORM_URL.split('#')[0])return route.fulfill({contentType:'text/html',body:fixture});
+      unexpected++;return route.abort();
+    });
+    const page=await midnightPage(context);
+    const buttons=page.locator(TABLE_CHOICES);
+    assert.deepEqual(tableIds(await buttons.evaluateAll(nodes=>nodes.map(n=>n.dataset.value))),[[1],[3]]);
+    assert.equal(await inspectPicker(page,1),true);
+    assert.equal(await inspectPicker(page,2),false);
+    assert.equal(unexpected,0);
+    const vm=require('node:vm');
+    const {resolve}=require('node:path');
+    const box={Date,Intl,module:{exports:{}},RestoSharedHours:{duration:90,
+      shifts:{lunch:{enabled:false},dinner:{enabled:true,start:'00:00',end:'23:59'}}}};
+    vm.runInNewContext(readFileSync(resolve(__dirname,'../../reservation-engine.js'),'utf8'),box);
+    const engine=box.module.exports;
+    const occupied={id:'fixture',client:'Fictif',type:'external',date:'2026-12-07',time:'23:45',duration:90,tables:[1],status:'reserved',guests:2};
+    const slot=(time)=>({id:'candidate',client:'Témoin',type:'external',date:'2026-12-08',time,duration:90,tables:[1],status:'reserved',guests:2});
+    const free=at=>engine.validate(slot(at),[occupied]).valid?[1]:[];
+    // Independent check of the real engine boundary; isolate table conflict from fixture opening hours.
+    assert.equal(engine.validate(slot('00:15'),[occupied]).conflict?.id,'fixture');
+    assert.equal(engine.validate(slot('01:15'),[occupied]).conflict,null);
+    assert.equal(hasMidnightExclusion(1,free('00:15'),free('01:15')),true);
+    say('PASS navigateur hors ligne : sélecteurs des deux propositions, écran minuit isolé, frontière du moteur réel.');
+  }finally{await browser.close();}
+
 }
 async function backend(page, command, argument, recovery=false) {
   // Resolved in the application's browser context. Never export Auth data to Node.
@@ -121,12 +208,18 @@ async function backend(page, command, argument, recovery=false) {
     return null;
   },{command,arg:argument,origin:ORIGIN,expectedBackend:BACKEND,lab:LAB,recovery,restaurantEmail:ROLES[0][1]});
 }
-async function open(browser,[role,email,passwordKey],recovery=false){
+async function open(browser,[role,email,passwordKey],recovery=false,draftKey){
   const context=await browser.newContext({viewport:{width:1440,height:1000},
     timezoneId:'Europe/Paris',serviceWorkers:'block',acceptDownloads:false});
   await context.route('**/*',route=>{
     const req=route.request();
-    return allowedHttp(req.url(),req.method())?route.continue():route.abort();
+    if(!allowedHttp(req.url(),req.method()))return route.abort();
+    if(req.method()==='POST'&&new URL(req.url()).pathname==='/rest/v1/rpc/booking_draft_v3'){
+      let payload;
+      try{payload=req.postDataJSON();}catch{return route.abort();}
+      if(!allowDraftOp(payload,draftKey))return route.abort();
+    }
+    return route.continue();
   });
   await context.routeWebSocket('**/*',socket=>{
     if(allowedWs(socket.url())) socket.connectToServer(); else void socket.close();
@@ -203,12 +296,12 @@ async function open(browser,[role,email,passwordKey],recovery=false){
     throw new VisibleError('INIT '+actor+' · '+phase+' : NON VALIDÉ · '+cause);
   }
 }
-async function openWithRecovery(browser,role,recovery=false) {
-  try { return await open(browser,role,recovery); }
+async function openWithRecovery(browser,role,recovery=false,draftKey) {
+  try { return await open(browser,role,recovery,draftKey); }
   catch(error) {
     if(!(error instanceof NoAuthResponse)) throw error; // Never retry an explicit HTTP refusal.
     say(error.message+' ; reprise unique dans un contexte neuf.');
-    return open(browser,role,recovery);
+    return open(browser,role,recovery,draftKey);
   }
 }
 function fixtureName(id){return 'RM04QA-FIRST-'+id;}
@@ -266,35 +359,44 @@ async function firstSeat(restaurant,reception,id) {
     check(await arrival.count()<=1,'Plusieurs dossiers correspondent à la chambre QA');
     await arrival.click({timeout:WAIT});
     await view.locator('[data-booking]').getByRole('heading',{name:new RegExp(name)}).waitFor({timeout:WAIT});
-    const options=view.locator('[data-suggestions]').getByRole('button');
-    await options.nth(1).waitFor({timeout:WAIT});
-    check(await options.count()===2,'Deux tables compatibles étaient attendues');
-    const proposed=await options.evaluateAll(nodes=>nodes.map(x=>Number(x.textContent.match(/\bT(\d+)\b/)?.[1])));
-    check(proposed.every(Number.isSafeInteger)&&new Set(proposed).size===2,'Tables proposées non distinctes');
-    const eligible=await a.evaluate(({id,proposed})=>proposed.every(n=>{
-      const t=TableStore.get().tables.find(x=>x.number===n);
-      const plan=window.RestoPlacement?.preview(id,[n],{mode:'seat'});
-      return t?.capacity>=2&&plan?.ok&&(plan.changes||[]).length===0;
-    }),{id,proposed});
-    check(eligible,'La proposition d’installation n’est pas une table compatible sans permutation');
+    const options=view.locator(TABLE_CHOICES);
+    const allRooms=view.locator('[data-suggestions] button[data-action="all-rooms"]');
+    if(await options.count()<2&&await allRooms.isVisible())await allRooms.click({timeout:WAIT});
+    const suggestions=tableIds(await options.evaluateAll(nodes=>nodes.map(x=>x.dataset.value)));
+    const compatible=await a.evaluate(id=>{
+      return TableStore.get().tables.filter(t=>t.capacity>=2&&window.RestoPlacement?.preview(id,[t.number],{mode:'seat',allowRoomChange:true})?.ok).length;
+    },id);
+    check(compatible>=2,'Précondition QA : moins de deux tables compatibles dans le plan actuel');
+    if(suggestions.length!==2)throw new ProductMismatch('Deux propositions attendues, '+suggestions.length+' constatée(s) sur la fiche ouverte');
+    if(new Set(suggestions.map(t=>t.join(','))).size!==2)
+      throw new ProductMismatch('Deux propositions identiques exposées par la fiche');
+    const eligible=await a.evaluate(({id,suggestions})=>suggestions.every(tables=>{
+      const plan=window.RestoPlacement?.preview(id,tables,{mode:'seat',allowRoomChange:true});
+      const capacity=TableStore.get().tables.filter(t=>tables.includes(t.number)).reduce((n,t)=>n+t.capacity,0);
+      return capacity>=2&&plan?.ok&&(plan.changes||[]).length===0;
+    }),{id,suggestions});
+    if(!eligible)throw new ProductMismatch('La fiche propose une table incompatible ou une réaffectation non attendue');
     say('PASS DEV : deux propositions distinctes et compatibles pour la réservation sans table.');
-    const table=proposed[0];
+    const table=suggestions[0];
+    check(table.length===1,'Précondition QA : la première proposition est une fusion, pas une table simple');
     await options.first().click();
     const beforeNav=reception.navigations();
-    await view.getByRole('button',{name:'Installer '+fixture.hotel_room+' en T'+table,exact:true}).click();
-    await shared(a,id,table);
+    await view.getByRole('button',{name:'Installer '+fixture.hotel_room+' en T'+table[0],exact:true}).click();
+    await shared(a,id,table[0]);
     say('PASS DEV : installation et première affectation de la réservation QA.');
-    await shared(r,id,table);
+    await shared(r,id,table[0]);
     check(reception.navigations()===beforeNav,'La page Réception a navigué ou a été rechargée');
     say('PASS DEV : statut et table reçus par Réception sans rechargement.');
   } finally { await removeOnly(a,name,id,true);say('PASS DEV : fixture de première affectation supprimée.'); }
 }
 async function midnight(restaurant,{name,key}) {
-  const p=restaurant.page;
-  const express=p.locator('#rmExpress');
-  if(await express.isVisible())await express.getByRole('button',{name:'Mode complet',exact:true}).click();
-  await p.locator('.sidebar a[href="#reservationForm"]').click({timeout:WAIT});
-  await p.locator('#bookingForm').waitFor({timeout:WAIT});
+  let p;
+  try { p=await midnightPage(restaurant.context); }
+  catch { throw new SafeFailure('Recette : navigation vers le formulaire minuit non vérifiée'); }
+  const profile=await backend(p,'profile',{email:ROLES[0][1]});
+  check(profile?.expectedEmail===true&&profile.role==='fb_admin'&&profile.active===true&&profile.lab===LAB,
+    'Le nouvel écran minuit n’a pas confirmé le profil Restaurant du laboratoire');
+  say('MINUIT · formulaire isolé, profil Restaurant et synchronisation : OK');
   const day=futureDate(new Date(),1), next=futureDate(new Date(),2);
   const timings=await p.evaluate(({day,next})=>{
     const E=window.ReservationEngine;
@@ -305,18 +407,21 @@ async function midnight(restaurant,{name,key}) {
     return [day+'T23:45',next+'T00:15',next+'T01:15'].every(s=>E.isServiceOpen(...s.split('T')))&&
       start<ins&&ins<end&&end<=outs?{start:new Date(start).toISOString(),end:new Date(end).toISOString()}:null;
   },{day,next});
-  check(timings,'Créneaux QA fermés ou durée incompatible : aucun réglage modifié');
+  check(timings,'Précondition QA : créneaux fermés ou durée incompatible (aucun réglage modifié)');
   const bookingDate=async (day,time)=>p.evaluate(({day,time})=>{
     // Preview the real full-mode chooser without dispatching input/change: those events create holds.
     const d=document.getElementById('bookingDate'),t=document.getElementById('bookingTime');
     const g=document.getElementById('bookingGuests'),sel=document.getElementById('bookingTable');
     d.value=day;t.value=time;g.value='2';
     window.RestoRefreshBookingAvailability();
+    if(window.RestoBookingAvailabilityError===true||!['available','fully_booked','room_conflict','temporary_hold'].includes(sel.dataset.availabilityState))return null;
     return [...sel.options].filter(o=>!o.disabled&&/^\d+$/.test(o.value)).map(o=>Number(o.value));
-  },{day,time});
+  },{day,time}).then(result=>{check(Array.isArray(result),'Recette : le formulaire ne fournit pas un état de disponibilité interprétable');return result;});
   const base1=await bookingDate(day,'23:45'), base2=await bookingDate(next,'00:15'), base3=await bookingDate(next,'01:15');
   const number=base1.find(n=>base2.includes(n)&&base3.includes(n));
-  check(Number.isSafeInteger(number),'Pas de table QA disponible sur les trois créneaux de référence');
+  check(Number.isSafeInteger(number),'Précondition QA : aucune table simple disponible sur les trois créneaux témoins');
+  check(await inspectPicker(p,number),'Recette : la table témoin n’est pas repérable dans le sélecteur visible');
+  say('MINUIT · disponibilité témoin sur les trois horaires : OK');
   const tableId=await p.evaluate(n=>TableStore.get().tables.find(t=>t.number===n)?.id,number);
   check(UUID.test(tableId),'Pas de correspondance de la table QA sur Supabase DEV');
   let askedHold=false,id;
@@ -332,9 +437,13 @@ async function midnight(restaurant,{name,key}) {
     await shared(p,id,'assigned');
     const assigned=await p.evaluate(({id,number})=>window.RestoSharedReservations.find(r=>r.id===id)?.tables?.[0]===number,{id,number});
     check(assigned,'Même table non confirmée pour le dossier nocturne');
-    const busy=await bookingDate(next,'00:15'),free=await bookingDate(next,'01:15');
-    check(!busy.includes(number)&&free.includes(number),
-      'Le formulaire ne retire pas la table pendant le chevauchement ou ne la repropose pas ensuite');
+    const busy=await bookingDate(next,'00:15');
+    const visibleBusy=await inspectPicker(p,number);
+    const free=await bookingDate(next,'01:15');
+    const visibleFree=await inspectPicker(p,number);
+    check(visibleBusy===busy.includes(number)&&visibleFree===free.includes(number),
+      'Recette : résultats du sélecteur visuel et des options incohérents');
+    if(!hasMidnightExclusion(number,busy,free))throw new ProductMismatch('Formulaire : résultat inattendu à 00:15 ou 01:15 pour la table du dossier témoin confirmé');
     say('PASS DEV : table exclue à 00:15 et à nouveau proposée à 01:15 dans le formulaire.');
   } finally {
     if(askedHold){
@@ -345,6 +454,7 @@ async function midnight(restaurant,{name,key}) {
 }
 async function main(){
   if(process.argv[2]==='--self-test') return selfTest();
+  if(process.argv[2]==='--browser-self-test') return offlineBrowserTest();
   check(process.env.GITHUB_ACTIONS==='true'&&process.env.RM_QA_LIVE==='1',
     'Recette hébergée non activée.');
   const recovery=process.argv[2]==='--cleanup';
@@ -358,7 +468,7 @@ async function main(){
   const browser=await chromium.launch();
   try{
     if(recovery){
-      const {page}=await openWithRecovery(browser,ROLES[0],true);
+      const {page}=await openWithRecovery(browser,ROLES[0],true,marker.key);
       const results=await Promise.allSettled([
         cleanupMidnight(page,marker),
         firstId ? removeOnly(page,fixtureName(firstId),firstId,true) : Promise.resolve(),
@@ -371,7 +481,7 @@ async function main(){
     const sessions=new Map();
     // Diagnose both accounts independently; a failure must never close the other browser context early.
     for(const role of [ROLES[1],ROLES[0]]){
-      try { sessions.set(role[0],await openWithRecovery(browser,role)); }
+      try { sessions.set(role[0],await openWithRecovery(browser,role,false,role[0]==='fb_admin'?marker.key:undefined)); }
       catch(error) {
         sessions.set(role[0],null);
         say(error instanceof SafeFailure?error.message:'INIT '+(role[0]==='fb_admin'?'Restaurant':'Réception')+' : erreur technique.');
@@ -387,7 +497,8 @@ async function main(){
       ['Minuit',()=>midnight(restaurant,marker)]]){
       try{await fn();}catch(error){
         failed=true;
-        say('NON VALIDÉ · '+name+' : '+(error instanceof SafeFailure?error.message:'étape navigateur ou résultat inattendu.'));
+        const kind=error instanceof ProductMismatch?'Écart applicatif observé':error instanceof SafeFailure?'Précondition ou contrôle de recette non satisfait':'Incident de recette non attribué';
+        say('NON VALIDÉ · '+name+' : '+kind+' · '+(error instanceof SafeFailure?error.message:'étape navigateur ou résultat inattendu.'));
       }
     }
     if(failed) process.exitCode=1;

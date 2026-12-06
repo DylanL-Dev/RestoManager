@@ -70,6 +70,8 @@ jobs:
             } finally { await browser.close(); }
           })().catch(() => { console.error('Échec du contrôle synthétique de séparation des sessions.'); process.exitCode = 1; });
           NODE
+      - name: Tester hors ligne les sélecteurs et le parcours minuit
+        run: node tests/browser/rm-release-04-hosted-dev.cjs --browser-self-test
   hosted:
     name: Parcours Restaurant et Réception (laboratoire DEV)
     needs: checks
