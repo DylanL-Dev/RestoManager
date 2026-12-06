@@ -131,26 +131,66 @@ async function open(browser,[role,email,passwordKey],recovery=false){
     if(allowedWs(socket.url())) socket.connectToServer(); else void socket.close();
   });
   const page=await context.newPage();
+  const actor=(role==='fb_admin'?'Restaurant':'Réception')+(recovery?' (nettoyage)':'');
+  let phase='navigation vers le formulaire';
+  const step = async (label,fn) => {
+    phase=label;
+    const value=await fn();
+    say('INIT '+actor+' · '+label+' : OK');
+    return value;
+  };
   let navigations=0;
   page.on('framenavigated',frame=>{if(frame===page.mainFrame()) navigations++;});
-  await page.goto(ORIGIN+'/login.html',{waitUntil:'domcontentloaded'});
-  check(new URL(page.url()).origin===ORIGIN,'Origine Render DEV inattendue');
-  check(await page.evaluate(async expected=>{
-    const {supabaseEnvironment:e}=await import('/restomanager-env.js?v=20261109-twins1');
-    return e.name==='DEV'&&e.url===expected;
-  },BACKEND),'Le formulaire ne cible pas le projet Supabase DEV attendu');
-  await page.locator('#username').fill(email);
-  await page.locator('#password').fill(process.env[passwordKey]);
-  await page.locator('#submit').click();
-  await page.waitForURL(ORIGIN+'/v3-connected.html',{timeout:WAIT,waitUntil:'domcontentloaded'});
-  if(!recovery) await page.waitForFunction(()=>window.RestoSupabaseReady===true&&window.RestoSharedDataLoaded===true,
-    null,{timeout:WAIT});
-  const profile=await backend(page,'profile',{email});
-  check(profile?.expectedEmail===true&&profile.role===role&&profile.active===true&&
-    profile.lab===LAB&&UUID.test(profile.id),'Compte, rôle actif ou laboratoire QA inattendu');
-  const welcome=page.locator('#restoTourWelcome');
-  if(!recovery&&await welcome.isVisible()) await page.getByRole('button',{name:'Plus tard',exact:true}).click();
-  return {context,page,user:profile.id,navigations:()=>navigations};
+  try {
+    await step('navigation vers le formulaire',async()=>{
+      await page.goto(ORIGIN+'/login.html',{waitUntil:'domcontentloaded',timeout:45000});
+      check(new URL(page.url()).origin===ORIGIN,'Origine Render DEV inattendue');
+      await page.locator('#submit').waitFor({state:'visible',timeout:20000});
+      check(await page.evaluate(async expected=>{
+        const {supabaseEnvironment:e}=await import('/restomanager-env.js?v=20261109-twins1');
+        return e.name==='DEV'&&e.url===expected;
+      },BACKEND),'Le formulaire ne cible pas le projet Supabase DEV attendu');
+    });
+    await step('authentification',async()=>{
+      await page.locator('#username').fill(email);
+      await page.locator('#password').fill(process.env[passwordKey]);
+      const auth=page.waitForResponse(resp=>{
+        const u=new URL(resp.url());
+        return u.origin===BACKEND&&u.pathname==='/auth/v1/token'&&
+          u.searchParams.get('grant_type')==='password'&&resp.request().method()==='POST';
+      },{timeout:35000}).then(resp=>resp.status(),()=>null);
+      await page.locator('#submit').click();
+      const status=await auth;
+      check(status!==null,'Aucune réponse du point d’authentification DEV');
+      check(status>=200&&status<300,'Authentification DEV refusée (HTTP '+status+')');
+    });
+    await step('navigation après authentification',async()=>{
+      await page.waitForURL(u=>u.origin===ORIGIN&&u.pathname==='/v3-connected.html',
+        {timeout:30000,waitUntil:'domcontentloaded'});
+    });
+    const profile=await step('vérification du profil',async()=>{
+      if(!recovery) await page.waitForFunction(()=>Boolean(window.RestoNotificationContext?.userId),
+        null,{timeout:35000});
+      const verified=await backend(page,'profile',{email});
+      check(verified?.expectedEmail===true&&verified.role===role&&verified.active===true&&
+        verified.lab===LAB&&UUID.test(verified.id),'Compte, rôle actif ou laboratoire QA inattendu');
+      return verified;
+    });
+    if(!recovery){
+      await step('chargement des données',()=>page.waitForFunction(()=>window.RestoSharedDataLoaded===true,
+        null,{timeout:45000}));
+      await step('synchronisation initiale',()=>page.waitForFunction(
+        ()=>window.RestoSupabaseReady===true&&window.RestoSyncState==='ok',null,{timeout:45000}));
+      const welcome=page.locator('#restoTourWelcome');
+      if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
+    }
+    return {context,page,user:profile.id,navigations:()=>navigations};
+  } catch(error) {
+    await context.close().catch(()=>{});
+    const cause=error instanceof SafeFailure?error.message:
+      error?.name==='TimeoutError'?'délai dépassé':'erreur technique (détails masqués)';
+    throw new SafeFailure('INIT '+actor+' · '+phase+' : NON VALIDÉ · '+cause);
+  }
 }
 function fixtureName(id){return 'RM04QA-FIRST-'+id;}
 async function rows(page,name,id,recovery=false){
@@ -309,15 +349,20 @@ async function main(){
       say('PASS DEV : absence des dossiers QA de cette exécution et maintien libéré ou déjà absent.');
       return;
     }
-    let restaurant,reception;
-    try{
-      [restaurant,reception]=await Promise.all(ROLES.map(role=>open(browser,role)));
-      check(restaurant.context!==reception.context&&restaurant.user!==reception.user,
-        'Deux sessions authentifiées distinctes étaient attendues.');
-      say('PASS DEV : projet, laboratoire et deux rôles distincts et actifs vérifiés avant écriture.');
-    }catch(error){
-      throw error instanceof SafeFailure?error:new SafeFailure('Connexion QA DEV ou synchronisation initiale non validée.');
+    const sessions=[];
+    // Diagnose both accounts independently; a failure must never close the other browser context early.
+    for(const role of ROLES){
+      try { sessions.push(await open(browser,role)); }
+      catch(error) {
+        sessions.push(null);
+        say(error instanceof SafeFailure?error.message:'INIT '+(role[0]==='fb_admin'?'Restaurant':'Réception')+' : erreur technique.');
+      }
     }
+    const [restaurant,reception]=sessions;
+    check(restaurant&&reception,'Deux sessions validées sont nécessaires ; aucun scénario n’a été exécuté.');
+    check(restaurant.context!==reception.context&&restaurant.user!==reception.user,
+      'Deux sessions authentifiées distinctes étaient attendues.');
+    say('PASS DEV : projet, laboratoire et deux rôles distincts et actifs vérifiés avant écriture.');
     let failed=false;
     for(const [name,fn] of [['Première affectation',()=>firstSeat(restaurant,reception,firstId)],
       ['Minuit',()=>midnight(restaurant,marker)]]){
