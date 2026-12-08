@@ -1,0 +1,136 @@
+// RM-OPS — adaptateur d'intégration Express (#271) ↔ moteur (#270).
+// Expose EXACTEMENT l'interface de la simulation Codex (`service-v3-express-simulation.mjs`)
+// au-dessus de `window.RestoPlacement`, pour que l'interface remplace la simulation
+// par le service réel sans changer ses gestes ni ses écrans.
+// Aucune écriture hors RestoPlacement.seat / walkIn (aperçu recalculé, idempotence, STALE).
+
+const EVENTS=['restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
+
+export function guardConnectedPlacement(placement,enabled=()=>false){
+ const blocked=async()=>{
+  throw Object.assign(Error('Enregistrement indisponible dans Coup de feu.'),{code:'EXPRESS_WRITE_DISABLED'});
+ };
+ return Object.freeze({...placement,
+  seat:plan=>enabled()?placement.seat(plan):blocked(),
+  walkIn:draft=>enabled()?placement.walkIn(draft):blocked(),
+  editInstalled:draft=>enabled()?placement.editInstalled(draft):blocked(),
+  capabilities:()=>enabled()?placement.capabilities():{...placement.capabilities(),seat:false,swapAndSeat:false,walkIn:false,editInstalled:false,moveSeated:false,operations:false,swapWithoutSeat:false}});
+}
+
+// Les déplacements affichés par l'interface utilisent `client` comme libellé (« Ch. 215 »).
+export function forDisplay(plan){
+ if(!plan?.ok)return plan;
+ return {...plan,changes:plan.changes.map(change=>({...change,client:change.label||change.client}))};
+}
+
+export function placementOptions(tables,row,preview,roomId=null){
+ const entries=tables.filter(table=>roomId===null||table.roomId===roomId).map(table=>({
+  table,plan:table.active===false?{ok:false,code:'INACTIVE',message:table.inactiveReason||'Table ou salle désactivée'}:preview(table)
+ }));
+ const home=tables.find(table=>row.tables.includes(table.number))?.roomId;
+ const rank=entry=>entry.table.numbers?.length>1||row.tables.includes(entry.table.number)?0:
+  entry.plan.kind==='direct'?1:entry.plan.changes.some(move=>move.roomChange)?4:entry.plan.kind==='swap'?2:3;
+ const primary=entries.filter(entry=>entry.plan.ok&&!(entry.plan.mode==='reassign'&&row.tables.includes(entry.table.number)))
+  .sort((a,b)=>rank(a)-rank(b)||Number(b.table.roomId===home)-Number(a.table.roomId===home)||
+   a.table.capacity-b.table.capacity||a.table.number-b.table.number).slice(0,2);
+ return {primary,entries};
+}
+
+export function walkInOptions(snapshot,guests,preview,groups,roomId=null){
+ const tables=[...snapshot.tables,...(snapshot.catalogInactive??[])];
+ const keys=new Map(tables.map(table=>[String(table.number),table]));
+ for(const group of groups){
+  if(group.numbers.length>1)keys.set(group.numbers.join(','),{...group,number:group.numbers[0]});
+ }
+ const {entries}=placementOptions([...keys.values()],{tables:[]},table=>preview(table.numbers??[table.number]),roomId);
+ const primary=entries.filter(entry=>entry.plan.ok)
+  .sort((a,b)=>a.plan.changes.length-b.plan.changes.length||
+   a.plan.changes.filter(move=>move.roomChange).length-b.plan.changes.filter(move=>move.roomChange).length||
+   a.plan.targetTables.length-b.plan.targetTables.length||a.table.capacity-b.table.capacity||a.table.number-b.table.number).slice(0,2);
+ return {primary,entries};
+}
+
+export function createLiveAdapter({read,placement=globalThis.RestoPlacement,source=globalThis}={}){
+ if(typeof read!=='function')throw Error('Adaptateur Express : fonction de lecture requise.');
+ if(!placement||typeof placement.preview!=='function')throw Error('Adaptateur Express : RestoPlacement indisponible.');
+ const listeners=new Set();
+ const notify=()=>{for(const listener of listeners)listener()};
+ for(const name of EVENTS)source.addEventListener?.(name,notify);
+ return {
+  live:true,
+  read,
+  subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener)},
+  close(){listeners.clear();for(const name of EVENTS)source.removeEventListener?.(name,notify)},
+  capabilities:()=>placement.capabilities(),
+  // Même signature que previewPlacement(snapshot, reservationId, number) de la simulation.
+  preview(snapshot,reservationId,number,options={}){
+   return forDisplay(placement.preview(String(reservationId),[].concat(number).map(Number),options));
+  },
+  // Même forme que suggestions(snapshot,row) : {primary:[{table,plan}], entries:[{table,plan}]}.
+  suggestions(snapshot,row,roomId=null,options={}){
+   const tables=snapshot.tables||[];
+   if(placement.capabilities().operations){
+    const members=row.tables.map(number=>tables.find(t=>t.number===number));
+    const candidates=[...tables,...(snapshot.catalogInactive??[])];
+    if(members.length>1&&members.every(Boolean))candidates.push({...members[0],numbers:row.tables,capacity:members.reduce((sum,t)=>sum+t.capacity,0)});
+    return placementOptions(candidates,row,table=>forDisplay(placement.preview(String(row.id),table.numbers??[table.number],options)),roomId);
+   }
+   const versioned=placement.capabilities().version===2;
+   if(versioned&&row.tables.length>1){
+    const members=row.tables.map(number=>tables.find(t=>t.number===number));
+    if(members.some(t=>!t)||roomId&&members[0].roomId!==roomId)return {primary:[],entries:[],message:'Vérifiez les tables de la fusion déjà affectée.'};
+    const table={...members[0],numbers:row.tables,capacity:members.reduce((sum,t)=>sum+t.capacity,0)};
+    const plan=forDisplay(placement.preview(String(row.id),row.tables));
+    const entry={table,plan};
+    return plan.ok?{primary:[entry],entries:[entry]}:{primary:[],entries:[entry],message:plan.message};
+   }
+   const entries=[...tables,...(snapshot.catalogInactive??[])].filter(table=>roomId===null||table.roomId===roomId)
+    .map(table=>({table,plan:table.active===false?{ok:false,code:'INACTIVE',message:table.inactiveReason}:forDisplay(placement.preview(String(row.id),[table.number],{budget:200}))}));
+   if(!entries.length)return {primary:[],entries};
+   const ranked=placement.suggest(String(row.id),versioned?{limit:2,roomId}:{limit:Math.max(2,tables.length)});
+   if(!ranked?.ok)return {primary:[],entries,message:ranked?.message};
+   const byNumber=new Map(entries.map(entry=>[entry.table.number,entry]));
+   const choices=ranked.choices.filter(choice=>choice.targetTables.length===1)
+    .map(choice=>byNumber.get(choice.targetTables[0])).filter(Boolean);
+   if(versioned)for(const entry of choices){
+    if(!entry.plan.ok)entry.plan=forDisplay(placement.preview(String(row.id),[entry.table.number],{budget:300}));
+   }
+   const home=tables.find(table=>row.tables?.length===1&&row.tables[0]===table.number)?.roomId;
+   if(home&&roomId===null)choices.sort((a,b)=>Number(b.table.roomId===home)-Number(a.table.roomId===home));
+   return {primary:choices.filter(entry=>entry.plan.ok).slice(0,2),entries};
+  },
+  seat(plan){return placement.seat(plan)},
+  editInstalled(draft){return placement.editInstalled(draft)},
+  moveInstalled(snapshot,row,guests){
+   return placement.moveInstalledGroups(row.id,guests).map(group=>({...group,number:group.numbers[0]}));
+  },
+  walkOptions(snapshot,guests,roomId){
+   if(!Number.isInteger(guests)||guests<1)return {primary:[],entries:[]};
+   const advanced=placement.capabilities().operations;
+   const groups=placement.capabilities().version===2?globalThis.RestoSmartPlacement.fusionGroups(snapshot.tables,snapshot.fusionLinks,guests):[];
+   return walkInOptions(snapshot,guests,numbers=>{
+    const plan=placement.preview(null,numbers,{mode:'walk-in',guests,allowRoomChange:advanced});
+    if(plan.ok&&plan.changes.length&&!advanced)return {ok:false,code:'NO_SAFE_PLAN',message:'Réservation prévue sur ce créneau'};
+    return forDisplay(plan);
+   },groups,roomId);
+  },
+  previewWalk(snapshot,guests,numbers){
+   return placement.preview(null,numbers,{mode:'walk-in',guests,allowRoomChange:placement.capabilities().operations});
+  },
+  // Même forme que suggestWalkIn(snapshot,guests) : les objets table de l'instantané affiché.
+  suggestWalkIn(snapshot,guests){
+   if(placement.capabilities().version===2)return placement.walkInGroups(Number(guests))
+    .map(group=>({...group,number:group.numbers[0]}));
+   const allowed=new Set(placement.walkInTables(Number(guests)).map(table=>table.number));
+   return (snapshot.tables||[]).filter(table=>allowed.has(table.number))
+    .sort((a,b)=>a.capacity-b.capacity||a.number-b.number);
+  },
+  // Brouillon de la simulation : {guests, table, type:'external'|'hotel', room}.
+  walkIn(draft){
+   const hotel=draft?.type==='hotel';
+   return placement.walkIn({guests:Number(draft?.guests),tables:draft.tables??[Number(draft?.table)],
+    type:hotel?'hotel':'exterieur',name:hotel?String(draft?.room||'').trim():'',
+    guestName:draft.name,contract:draft.contract,revision:draft.revision,scope:draft.scope,confirmation:draft.confirmation,plan:draft.plan});
+  }
+ };
+}
