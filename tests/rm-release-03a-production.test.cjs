@@ -7,8 +7,8 @@ test('RM-RELEASE-03 A: animated startup preserves the existing production auth g
  const html=read('v3-connected.html'),auth=read('v3-connected-auth.js');
  assert.match(html,/<style id="integrationGate">body\{visibility:hidden\}/);
  assert.match(html,/<div id="integrationLoading" role="status">[\s\S]*?Vérification de la session…[\s\S]*?<\/div>\s*<script src="rm-boot\.js\?v=1"><\/script>/);
- assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=20261128-rmrelease03a">/);
- assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=20261128-rmrelease03a"><\/script>/);
+ assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=20261205-rmrelease04">/);
+ assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=20261205-rmrelease04"><\/script>/);
  assert.ok(html.indexOf('href="rm-ux-pack.css?')<html.indexOf('href="rm-boot.css?'));
  assert.ok(html.indexOf('src="rm-boot.js?v=1"')<html.indexOf('<header class="top">'));
  assert.ok(auth.indexOf("style.textContent=style.textContent.replace('body{visibility:hidden}','')")<auth.indexOf("document.getElementById('integrationLoading')?.remove()"));
@@ -16,7 +16,7 @@ test('RM-RELEASE-03 A: animated startup preserves the existing production auth g
  assert.match(read('rm-boot.css'),/prefers-reduced-motion: reduce/);
 });
 
-test('RM-RELEASE-03 A: production UI and PWA assets agree, Express is excluded',()=>{
+test('RM-RELEASE-03 A: production UI and PWA assets agree (Express : voir RM-RELEASE-04)',()=>{
  const html=read('v3-connected.html'),sw=read('sw.js'),release=JSON.parse(read('app-release.json'));
  for(const name of ['rm-boot.js','rm-boot.css','rm-ux-pack.js','rm-ux-pack.css']){
   assert.ok(html.includes(name+'?v='));
@@ -24,8 +24,8 @@ test('RM-RELEASE-03 A: production UI and PWA assets agree, Express is excluded',
   assert.ok(read(name).length>0);
  }
  assert.ok(sw.includes("const CACHE='restomanager-shell-"+release.currentVersion+"'"));
- assert.doesNotMatch(html+sw+read('service-v3-screens.js'),/service-v3-express|rm-coupdefeu|placement-express-adapter|lykoybacslvmhtzftqsf/);
- for(const name of ['service-v3-express.mjs','service-v3-express-simulation.mjs','rm-coupdefeu.js','rm-coupdefeu.css'])
-  assert.equal(fs.existsSync(path.resolve(__dirname,'..',name)),false,name);
+ // RM-RELEASE-04 : le Coup de feu est livré ; seuls la simulation et l'origine DEV restent exclues.
+ assert.doesNotMatch(html+sw+read('service-v3-screens.js'),/lykoybacslvmhtzftqsf/);
+ assert.equal(fs.existsSync(path.resolve(__dirname,'..','service-v3-express-simulation.mjs')),false);
  assert.equal(read('index.html'),read('service-v3.html'));
 });

@@ -1,8 +1,21 @@
 {
   "schema": 1,
   "channel": "main",
-  "currentVersion": "2026.11.28-rmrelease03a-main",
+  "currentVersion": "2026.12.05-rmrelease04-main",
   "releases": [
+    {
+      "version": "2026.12.05-rmrelease04-main",
+      "date": "2026-12-05",
+      "title": "Le mode Coup de feu arrive en service",
+      "changes": [
+        "Le Restaurant dispose d’un mode Coup de feu pour installer rapidement les arrivées, les passages et les groupes jusqu’à quatre tables, avec une confirmation explicite en cas de conflit de chambre.",
+        "Les tables se libèrent en un geste, avec annulation possible, et chaque placement est tracé avec son auteur.",
+        "La recherche retrouve un client par nom, chambre ou table, y compris les clients déjà installés, dont la fiche reste modifiable.",
+        "Le mode complet reste disponible à tout moment et partage les mêmes règles de conflit et de verrouillage. Les disponibilités tiennent compte de minuit et des changements d’heure."
+      ],
+      "impact": "Livraison accompagnée d’une migration de base de données autorisée séparément. Aucune réservation existante n’est modifiée. Le Coup de feu ne s’affiche que lorsque le serveur l’a activé ; sans cela, l’application fonctionne comme aujourd’hui. La simulation reste réservée à l’environnement de test.",
+      "requiresReload": true
+    },
     {
       "version": "2026.11.28-rmrelease03a-main",
       "date": "2026-11-28",
