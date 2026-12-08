@@ -62,11 +62,13 @@ export const supabase={from:query,rpc:(name,args)=>window.__rmRpc(name,args),aut
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(process.argv.includes('--pwa-fixture')?/^\/(?:RestoManager\/)?/:/^\//,'');
  if(file.split('/').some(p=>p==='..'||p.startsWith('.'))){res.writeHead(404).end();return}
- let data;try{data=process.argv.includes('--pwa-fixture')&&file==='supabase-service-bridge.js'?bridge:process.argv.includes('--pwa-fixture')&&file==='sw.js'?fs.readFileSync(path.join(root,file),'utf8').replace(/const CACHE='restomanager-shell-[^']+';/, "const CACHE='restomanager-shell-rm-fixture"+workerRevision+"';"):baselineOnly?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):fs.readFileSync(path.join(root,file));}catch{res.writeHead(404).end();return}
- res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream');res.end(data);
+ // Worker fetches can bypass Playwright page routing, including when precaching this module.
+ let data;try{data=file==='supabase-service-bridge.js'?bridge:process.argv.includes('--pwa-fixture')&&file==='sw.js'?fs.readFileSync(path.join(root,file),'utf8').replace(/const CACHE='restomanager-shell-[^']+';/, "const CACHE='restomanager-shell-rm-fixture"+workerRevision+"';"):baselineOnly?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):fs.readFileSync(path.join(root,file));}catch{res.writeHead(404).end();return}
+ res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream');res.end(data);
 });
 async function open(browser,origin,width,role,options={}){
  reset();
+ options.configure?.(state);
  const context=await browser.newContext({viewport:{width,height:width<768?844:width===768?1024:width===1920?1080:900},serviceWorkers:options.serviceWorkers||'block',timezoneId:'Europe/Paris',isMobile:width<768,hasTouch:width<=1024});
  await context.addInitScript(({role,user,venue})=>{window.__rmRole=role;window.__rmUserId=user;window.__rmVenue=venue},{role,user:options.userId,venue:options.restaurantId});
  await context.exposeFunction('__rmSnapshot',options.snapshot?async()=>({...await options.snapshot(),syncSequence:++sequence}):snapshot);await context.exposeFunction('__rmQuery',options.query?spec=>options.query(spec,query):query);await context.exposeFunction('__rmRpc',options.rpc?async(name,args)=>name.startsWith('rm012_')?options.rpc(name,args):rpc(name,args):rpc);
