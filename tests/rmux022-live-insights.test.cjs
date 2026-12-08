@@ -3,12 +3,21 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const read=p=>fs.readFileSync(p,'utf8');
 test('RM-UX-02.2a: PWA fixture identifies every cache naming format without weakening production SW',()=>{
  const source=read('tests/browser/rm013a-management.cjs'),worker=read('sw.js');
- assert.ok(source.includes("/const CACHE='restomanager-shell-[^']+';/"));
- for(const v of ['20261124-dev-rm0203','20261124-dev-rmux02.2a','20261124-prod-release']){
-  const input=worker.replace(/const CACHE='[^']+';/,"const CACHE='restomanager-shell-"+v+"';");
-  const output=input.replace(/const CACHE='restomanager-shell-[^']+';/,"const CACHE='restomanager-shell-rm-fixture2';");
-  assert.match(output,/const CACHE='restomanager-shell-rm-fixture2';/);
-  assert.match(output,/v3-connected\.html/);
+ // Execute the fixture's own rewrite, not a second implementation in this test.
+ const expression=source.match(/fs\.readFileSync\(path\.join\(root,file\),'utf8'\)(\.replace\([^\n]+?\))\s*:\s*baselineOnly/);
+ assert.ok(expression,'The fixture rewrites the service worker cache before serving it');
+ const {runInNewContext}=require('node:vm');
+ const cache=/const CACHE='[^']+';/;
+ assert.match(worker,cache);
+ assert.match(worker,/v3-connected\.html/);
+ for(const version of ['20261124-dev-rm0203','20261124-dev-rmux02.2a','20261124-prod-release','2026.12.05-rmrelease04-main']){
+  const input=worker.replace(cache,"const CACHE='restomanager-shell-"+version+"';");
+  const suffix=version.endsWith('-main')?'-main':'';
+  for(const workerRevision of [1,2]){
+   const output=runInNewContext('input'+expression[1],{input,workerRevision},{timeout:100});
+   const expected="const CACHE='restomanager-shell-rm-fixture"+workerRevision+suffix+"';";
+   assert.equal(output,input.replace(cache,expected),version+' at fixture revision '+workerRevision);
+  }
  }
 });
 test('RM-UX-02.2a: gauge uses actual occupied tables, not estimated availability',()=>{
