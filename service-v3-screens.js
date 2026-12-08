@@ -248,4 +248,18 @@ if(restoring)depth=Math.max(0,Number(history.state.depth)||0);
 // A fresh dashboard has no anchor. Keep explicit anchors and browser restores intact.
 history.replaceState(stateFor(initial,depth),'',location.href);
 show(initial,{keepScroll:Boolean(initialHash||restoring),force:true});
+
+// Express : présentation optionnelle au-dessus de l'arbre d'écrans existant.
+// RM-RELEASE-04 PROD : interrupteur de page restomanager-coupdefeu=on ET capacité serveur express_service.
+// Sans migration (ou après retour arrière), le Coup de feu ne s'affiche pas et le mode complet reste seul actif.
+if(document.currentScript?.src&&document.querySelector('meta[name="restomanager-coupdefeu"]')?.content==='on'){
+ const expressSource=document.currentScript.src;let attempts=0;
+ const mountWhenServerReady=()=>{
+  if(window.RestoServiceCapabilities?.express_service!==1){if(++attempts<=600)setTimeout(mountWhenServerReady,1000);return;}
+  import(new URL('./service-v3-express.mjs?v=2027.4-ops051',expressSource))
+   .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))
+   .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));
+ };
+ mountWhenServerReady();
+}
 })();
