@@ -12,7 +12,7 @@ test('RM-005 MAIN: every JS/CSS runtime dependency exists and loads once',()=>{
  // Check it independently, and continue rejecting duplicate loaded runtime assets.
  const preloads=[...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)];
  assert.equal(preloads.length,1,'Only the reviewed auth module is preloaded');
- assert.equal(preloads[0][1],'v3-connected-auth.js?v=20261128-rmrelease03a');
+ assert.equal(preloads[0][1],'v3-connected-auth.js?v=20261205-rmrelease04');
  assert.equal([...html.matchAll(/<script type="module" src="([^"]+)"><\/script>/g)].filter(m=>m[1]===preloads[0][1]).length,1,'Preloaded module must be executed once with the exact same version');
  const runtimeHtml=html.replace(preloads[0][0],'');
  const files=[...runtimeHtml.matchAll(/(?:src|href)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)].map(m=>m[1].split('?')[0]);
