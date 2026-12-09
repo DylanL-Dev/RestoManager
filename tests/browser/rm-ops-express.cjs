@@ -40,6 +40,7 @@ function makeSnapshot(tenant,change){
   {...makeRow(313,'Bientôt imminent','19:00')},
   {...makeRow(314,'Installé fictif','18:30'),status:'seated',seated_at:iso+'T18:38:00Z'});
  if(tenant===tenantB)Object.assign(reservations[1],{status:'seated',seated_at:iso+'T18:33:00Z'});
+ if(change==='empty')reservations.length=0;
  const snapshot={revision:String(++revision),syncSequence:revision,capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1},
   hours:owned({lunch_enabled:true,lunch_start:'12:00:00',lunch_end:'14:00:00',dinner_enabled:true,dinner_start:'19:00:00',dinner_end:'23:00:00',duration:90,arrival_limit_percent:tenant===tenantB?40:70}),
   rooms,tables,reservations,assignments:reservations.map(row=>owned({reservation_id:row.id,table_id:id(offset+100+(row.hotel_room==='215'?4:21))})),
@@ -212,7 +213,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
  else await page.clock.install({time});
  await page.goto(site+'/v3-connected.html'+hash);
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&!!window.RestoPlacement);
- const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
+ const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible()&&await welcome.getAttribute('inert')===null)await page.getByRole('button',{name:'Plus tard',exact:true}).click();
  return page;
 }
 const express=page=>page.locator('#rmExpress');
@@ -1000,12 +1001,125 @@ async function measureRush(){
  console.log('PASS B3 rush Paris : '+JSON.stringify(results));
 }
 
+async function testLiveFloor() {
+ for (const width of [390,834,1440]) {
+  const context = await newContext(width);
+  const page = await newPage(context,'fb_admin',tenantA,'express-live','#live-floor');
+  const floor = page.locator('#rmLiveFloor');
+  const chip = floor.locator('#srcBtn');
+  await floor.waitFor();
+  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf3');
+  assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
+  assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
+  await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
+  await floor.locator('#pop').waitFor();
+  assert.equal(await floor.locator('#pop [data-walk], #pop [data-a]:not([data-a="close"])').count(),0);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('rm-livefloor-'))),false);
+  await page.screenshot({path:path.join(out,'livefloor-real-'+width+'.png'),animations:'disabled'});
+
+  await floor.locator('#themeBtn').click();
+  assert.equal(await floor.locator('#lf').getAttribute('data-theme'),'dark');
+  await chip.click();
+  await floor.getByRole('button',{name:'Simulation · données fictives'}).waitFor();
+  assert.ok(!(await floor.innerText()).includes('Dupont DEV fictif'));
+  await page.screenshot({path:path.join(out,'livefloor-demo-dark-'+width+'.png'),animations:'disabled'});
+  await floor.getByRole('button',{name:/Placer .*Durand/}).click();
+  const suggestions = floor.locator('[data-rec]');
+  assert.ok((await suggestions.count()) > 0 && (await suggestions.count()) <= 2);
+  assert.ok(await chip.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight}));
+  await suggestions.first().click();
+  await floor.locator('#pop').waitFor();
+  assert.deepEqual(await page.evaluate(()=>{
+   const key=Object.keys(localStorage).find(key=>key.startsWith('rm-livefloor-2027.5:simulation:'));
+   const state=JSON.parse(localStorage.getItem(key));
+   return [state.reservations.find(row=>row.name==='M. Durand').status, JSON.stringify(state).includes('Dupont DEV fictif')];
+  }),['seated',false]);
+  await chip.click();
+  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  if (width === 1440) {
+   await floor.getByRole('button',{name:/Consulter .*Dupont/}).click();
+   assert.ok((await suggestions.count())>0&&(await suggestions.count())<=2);
+   connectedService.revision++;
+   await page.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
+   await suggestions.first().waitFor({state:'detached'});
+   await context.setOffline(true);
+   await floor.getByRole('button',{name:'Service réel · données à actualiser'}).waitFor();
+   await context.setOffline(false);
+   await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+   await floor.locator('#navEdit').click();
+   await floor.locator('#newW').fill('Camille');
+   await floor.locator('#addW').click();
+   await floor.locator('#rankTemplateName').fill('Équipe du soir');
+   await floor.locator('#saveRankTemplate').click();
+   await floor.locator('#loadRankTemplate').click();
+   await floor.locator('#useRanks').click();
+   assert.equal(await floor.locator('#eSaveDemo').count(),0);
+   await floor.locator('[data-nav="floor"]').click();
+   await floor.locator('#meBtn').click();
+   await floor.getByRole('menuitemradio',{name:/Voir comme Camille/}).waitFor();
+   await floor.locator('#meBtn').click();
+  }
+  if (width <= 900) {
+   await floor.locator('#meBtn').click();
+   await floor.getByRole('button',{name:'Mode complet',exact:true}).click();
+  } else await floor.locator('[data-nav="quit"]').click();
+  await floor.waitFor({state:'hidden'});
+  await page.goBack();
+  await floor.waitFor();
+  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  if (width === 1440) {
+   await floor.locator('[data-nav="rush"]').click();
+   await express(page).waitFor();
+   await page.goBack();
+   await express(page).waitFor({state:'hidden'});
+   await floor.waitFor();
+  }
+  await page.evaluate(()=>{
+   window.RestoNotificationContext=null;
+   window.dispatchEvent(new Event('restomanager:notification-context'));
+  });
+  await floor.waitFor({state:'hidden'});
+  assert.equal(await floor.locator('#side').textContent(),'');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.open()),false);
+  await context.close();
+  console.log('PASS Live Floor lecture seule, simulation, thème, navigation et révocation '+width);
+ }
+ for (const role of ['reception','unknown',null]) {
+  const context=await newContext(1440);
+  const page=await newPage(context,role,tenantA,null,'#live-floor');
+  await page.waitForURL(/#tables$/);
+  assert.equal(await page.evaluate(()=>window.RestoScreens.request('live-floor')),false);
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.simulate(true)),false);
+  assert.ok(await page.locator('#rmLiveFloor').isHidden());
+  await context.close();
+ }
+ for (const {role,change,published} of [{role:'fb_admin',change:'empty',published:false},{role:'fb_admin',change:null,published:true}]) {
+  const context=await newContext(1440,{published});
+  const page=await newPage(context,role,tenantA,change,'#live-floor');
+  if (published) {
+   await page.waitForURL(/#tables$/);
+   assert.equal(await page.evaluate(()=>window.RestoLiveFloor),undefined);
+  } else {
+   const floor=page.locator('#rmLiveFloor');
+   await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+   assert.ok(!(await floor.innerText()).includes('Durand'));
+  }
+  await context.close();
+ }
+ assert.deepEqual(writes,[]);
+ assert.deepEqual(external,[]);
+ assert.deepEqual(errors,[]);
+ console.log('PASS Live Floor profils refusés, service vide, canal MAIN simulé, aucun appel d’écriture');
+}
+
 (async()=>{
  try{
   fs.mkdirSync(out,{recursive:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--live-floor')){await testLiveFloor();return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

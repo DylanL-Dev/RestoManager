@@ -1,19 +1,19 @@
-.rmExpressLaunch[hidden],.rmExpress [hidden],.rmExpress[hidden]{display:none!important}
+:is(.rmExpressLaunch,.rmLiveFloorLaunch)[hidden],.rmExpress [hidden],.rmExpress[hidden]{display:none!important}
 html.rmExpressActive .shell{grid-template-columns:minmax(0,1fr)}
 html.rmExpressActive :is(.sidebar,.mobileBottomNav),html.rmExpressActive .shell main > :not(.rmExpress){display:none!important}
-.rmExpressLaunch,.rmExpress button,.rmExpress summary{
+:is(.rmExpressLaunch,.rmLiveFloorLaunch),.rmExpress button,.rmExpress summary{
  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 12px;
  border:1px solid var(--express-border,#c9ddd2);border-radius:11px;background:var(--express-surface,#fff);
  color:var(--express-text,#173b31);font:inherit;font-weight:650;text-align:start;
 }
-.rmExpressLaunch svg,.rmExpress svg{width:17px;height:17px;flex:none;vertical-align:middle}
+:is(.rmExpressLaunch,.rmLiveFloorLaunch) svg,.rmExpress svg{width:17px;height:17px;flex:none;vertical-align:middle}
 .rmExpress{
  --express-surface:#fff;--express-text:#173b31;--express-muted:#4e675e;--express-border:#c9ddd2;
  --express-soft:#e3f5eb;--express-soft-text:#165741;--express-action:#086747;
  --express-amber:#fff3dc;--express-amber-text:#674010;--express-red:#9a2636;
  color:var(--express-text);max-width:1320px;margin-inline:auto;display:grid;gap:12px;
 }
-html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
+html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch,.rmLiveFloorLaunch){
  --express-surface:#1b352c;--express-text:#edf8f0;--express-muted:#c2d5cb;--express-border:#446859;
  --express-soft:#244c3d;--express-soft-text:#c1ead5;--express-action:#1b694f;
  --express-amber:#49391f;--express-amber-text:#ffe1ab;--express-red:#ffbac3;
@@ -23,7 +23,7 @@ html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
 .rmExpress h2{font-size:1.1rem;letter-spacing:-.01em}
 .rmExpress h3{font-size:.95rem}
 .rmExpress button:disabled{cursor:default;opacity:.68}
-.rmExpress :is(button,summary,input,select):focus-visible,.rmExpressLaunch:focus-visible{outline:3px solid #2a9670;outline-offset:3px}
+.rmExpress :is(button,summary,input,select):focus-visible,:is(.rmExpressLaunch,.rmLiveFloorLaunch):focus-visible{outline:3px solid #2a9670;outline-offset:3px}
 .rmExpress :is(button,summary)[aria-pressed="true"]{background:var(--express-soft);color:var(--express-soft-text);border-color:#3b9773}
 .rmExpress .rmExpressPrimary{background:var(--express-action);border-color:transparent;color:#fff}
 .rmExpressHead,.rmExpressActions,.rmExpressAccess,.rmExpressHeading{display:flex;align-items:center;gap:9px 14px;flex-wrap:wrap}
@@ -154,14 +154,14 @@ html body #rmExpress[data-cf27] .rmExpressRoomTabs>button[data-express-free]::af
  .rmExpressHead{padding:10px}
 }
 
-.sidebar .rmExpressLaunch,.mobileAccountMenu .rmExpressLaunch{
+.sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch),.mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch){
  justify-content:flex-start;width:100%;gap:9px;box-shadow:none;
  color:inherit;background:transparent;border:1px solid transparent;font-size:13px;
 }
-.sidebar .rmExpressLaunch:hover,.mobileAccountMenu .rmExpressLaunch:hover{background:rgba(98,159,125,.2)}
+.sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch):hover,.mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch):hover{background:rgba(98,159,125,.2)}
 @media(max-width:900px){
- .sidebar .rmExpressLaunch{display:none!important}
- .mobileAccountMenu .rmExpressLaunch{padding:7px 4px;font-size:12px}
+ .sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch){display:none!important}
+ .mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch){padding:7px 4px;font-size:12px}
 }
 /* Compact session menu on phone/tablet; all account and sync actions remain available. */
 @media(max-width:900px){

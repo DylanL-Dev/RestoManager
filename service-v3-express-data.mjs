@@ -1,4 +1,5 @@
 const parisClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const PRESENCE_MINUTES=20;
 const waitingStatuses=new Set(['reserved','confirmed','late','arrived']);
 const simulationHosts=new Set(['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1']);
 
@@ -81,7 +82,7 @@ export function tableStatus(snapshot,number){
   ?{kind:'departure',label:'Départ à vérifier'}:{kind:'occupied',label:'Installé déclaré'};
  const waiting=attached.filter(isWaiting).filter(row=>row.date<=snapshot.now.date&&elapsedMinutes(snapshot,row)<row.duration)
   .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))[0];
- if(waiting)return elapsedMinutes(snapshot,waiting)>=20
+ if(waiting)return elapsedMinutes(snapshot,waiting)>=PRESENCE_MINUTES
   ?{kind:'check',label:'Présence à vérifier'}:{kind:'planned',label:`Prévue · ${waiting.time}`};
  return {kind:'unknown',label:'Aucun client enregistré'};
 }
@@ -90,7 +91,7 @@ export function serviceIndicators(snapshot){
  const next=serviceArrivals(snapshot).imminent;
  const roomsToCheck=new Set(snapshot.reservations.filter(row=>
   (row.status==='seated'&&elapsedMinutes(snapshot,row)>=row.duration)||
-  (isWaiting(row)&&row.date===snapshot.now.date&&elapsedMinutes(snapshot,row)>=20))
+  (isWaiting(row)&&row.date===snapshot.now.date&&elapsedMinutes(snapshot,row)>=PRESENCE_MINUTES))
   .map(row=>row.id));
  return {covers:next.reduce((sum,{row})=>sum+row.guests,0),groups:next.length,toCheck:roomsToCheck.size};
 }

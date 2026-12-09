@@ -8,8 +8,16 @@ const groups=[
  {id:'passages',nodes:['.quickReleasePanel','#passages']},
  {id:'administration',nodes:['#restaurantShifts','#administration','#historyStats']}
 ];
+const liveFloorMount=main.querySelector('#liveFloorMount');
+if(liveFloorMount)groups.push({id:'live-floor',nodes:['#liveFloorMount']});
+function mayOpenScreen(id,{initial=false}={}){
+ if(!screens.has(id))return false;
+ if(id!=='live-floor')return true;
+ return window.RestoLiveFloor?.access()===true||
+  initial&&liveFloorMount.dataset.authResolved!=='true';
+}
 const screens=new Map();
-groups.forEach(group=>{const screen=document.createElement('section');screen.className='appScreen';screen.dataset.screen=group.id;screen.setAttribute('aria-label',({tables:'Service et tables',reservations:'Réservations',reservationForm:'Nouvelle réservation',passages:'Service en cours',administration:'Gestion des tables',history:'Historique et statistiques'})[group.id]);group.nodes.forEach(selector=>{const el=main.querySelector(selector);if(el){if(el.tagName==='DETAILS')el.open=true;screen.append(el)}});main.append(screen);screens.set(group.id,screen)});
+groups.forEach(group=>{const screen=document.createElement('section');screen.className='appScreen';screen.dataset.screen=group.id;screen.setAttribute('aria-label',({tables:'Service et tables',reservations:'Réservations',reservationForm:'Nouvelle réservation',passages:'Service en cours',administration:'Gestion des tables',history:'Historique et statistiques','live-floor':'Live Floor'})[group.id]);group.nodes.forEach(selector=>{const el=main.querySelector(selector);if(el){if(el.tagName==='DETAILS')el.open=true;screen.append(el)}});main.append(screen);screens.set(group.id,screen)});
 // The Reception service tab is a safe, read-only screen, not the restaurant's passage actions.
 const receptionService=document.createElement('section');receptionService.id='receptionServiceOverview';receptionService.className='receptionServiceOverview';screens.get('passages').append(receptionService);
 // Gestion: one accordion hierarchy. Panels retain their DOM and unsaved input.
@@ -96,7 +104,7 @@ if(management){
  if(location.hash==='#manageFusions')activateCategory('manageFusions');
 }
 const links=[...document.querySelectorAll('.mobileNavItem')],sidebar=[...document.querySelectorAll('.sidebar a[href^="#"]')];
-const titles={tables:'Votre service',reservations:'Réservations',reservationForm:'Ajouter un client',passages:'Suivi du service',administration:'Gestion'};
+const titles={tables:'Votre service',reservations:'Réservations',reservationForm:'Ajouter un client',passages:'Suivi du service',administration:'Gestion','live-floor':'Live Floor'};
 const navKey='restomanager-navigation-v1';
 let current=null,depth=0,navigationBusy=false,allowPop=false;
 const toolbar=document.createElement('div');toolbar.className='navBackToolbar';toolbar.hidden=true;
@@ -126,7 +134,7 @@ function updateBack(){
  back.disabled=!visible;
 }
 function show(id,options={}){
- if(!screens.has(id))return;
+ if(!mayOpenScreen(id,{initial:options.force===true}))return;
  if(current===id&&!options.force){updateBack();return}
  current=id;
  screens.forEach((screen,key)=>{const active=key===id;screen.hidden=!active;screen.classList.toggle('appScreenActive',active)});
@@ -140,7 +148,7 @@ function show(id,options={}){
 }
 function stateFor(id,n){return {[navKey]:true,screen:id,depth:n}}
 function commit(id,mode='push'){
- if(!screens.has(id))return;
+ if(!mayOpenScreen(id))return;
  if(current===id){updateBack();return}
  if(mode==='push')depth+=1;
  if(mode==='replace')history.replaceState(stateFor(id,depth),'','#'+id);
@@ -168,7 +176,7 @@ async function mayLeave(options={}){
  return true;
 }
 async function request(id,{scrollTables=false}={}){
- if(navigationBusy||!screens.has(id))return false;
+ if(navigationBusy||!mayOpenScreen(id))return false;
  if(id===current&&!editForm()){
   if(scrollTables)document.getElementById('tables')?.scrollIntoView({behavior:'smooth',block:'start'});
   return true;
@@ -212,6 +220,7 @@ document.addEventListener('click',e=>{
 window.addEventListener('popstate',async event=>{
  const state=event.state;
  if(!state?.[navKey]||!screens.has(state.screen))return;
+ if(!mayOpenScreen(state.screen)){allowPop=false;depth=state.depth;rejectLiveFloor();return;}
  if(allowPop){allowPop=false;depth=state.depth;show(state.screen);return}
  if(state.screen===current){depth=state.depth;updateBack();return}
  if(!editDirty()&&!bookingDirty()&&!walkinDirty()){
@@ -239,7 +248,12 @@ window.addEventListener('hashchange',()=>{
 });
 window.addEventListener('restomanager:editor-open',updateBack);
 window.addEventListener('restomanager:editor-close',updateBack);
-window.RestoScreens={show:id=>commit(id),current:()=>current,back:goBack,request,
+function rejectLiveFloor(){
+ if(current!=='live-floor'&&location.hash!=='#live-floor')return;
+ history.replaceState(stateFor('tables',depth),'','#tables');
+ show('tables');
+}
+window.RestoScreens={rejectLiveFloor,show:id=>commit(id),current:()=>current,back:goBack,request,
  markBookingSaved:resetBookingBaseline,hasUnsavedChanges,confirmLeaveForRefresh:mayLeave};
 const initialHash=location.hash;
 const initial=screens.has(initialHash.slice(1))?initialHash.slice(1):'tables';
@@ -251,7 +265,7 @@ show(initial,{keepScroll:Boolean(initialHash||restoring),force:true});
 
 // Express is an optional DEV presentation over the existing screen tree.
 if(document.currentScript?.src&&/^(localhost|127\.0\.0\.1)$|\.onrender\.com$/i.test(location.hostname)){
- import(new URL('./service-v3-express.mjs?v=2027.4-ops051',document.currentScript.src))
+ import(new URL('./service-v3-express.mjs?v=2027.4-ops051-lf3',document.currentScript.src))
   .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))
   .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));
 }

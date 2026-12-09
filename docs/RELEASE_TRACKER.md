@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-01 — Intégration initiale de Live Floor — CANDIDAT DEV (09/12/2026)
+
+- [#314](https://github.com/DylanL-Dev/RestoManager/issues/314), base DEV `47272d7`. Live Floor `2027.5-lf3` est un mode facultatif, réservé à `fb_admin`, raccordé en lecture seule à l’instantané partagé et au moteur de placement existants. La simulation possède un plan et des réservations fictifs isolés. [Contrôles des 18 points et recette](audits/RM-LIVEFLOOR-01_INTEGRATION_DEV_20261209.md).
+
+
 ### RM-RELEASE-04 — Disponibilités du mode complet après minuit — CANDIDAT DEV (05/12/2026)
 
 - Suivi [#299](https://github.com/DylanL-Dev/RestoManager/issues/299) et [rapport de recette #301](https://github.com/DylanL-Dev/RestoManager/pull/301#issuecomment-7430497814). Base DEV `1c05f84`. La validation table/chambre compare les intervalles datés de la veille et du lendemain, avec les bornes semi-ouvertes utilisées par la prévision. Aucun changement SQL, Coup de feu, statut ou libération. Ancienne reproduction et neuf vérifications isolées du moteur réussies. Tests automatisés et cache versionnés ; CI et recette navigateur à confirmer. Aucune fusion ni publication.

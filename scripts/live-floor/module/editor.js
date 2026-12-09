@@ -1,0 +1,159 @@
+/* ================= Gestion · disposition du plan (positions, formes, décor, rangs) =================
+   Les tables elles-mêmes (numéro, capacité, salle, fusions autorisées) restent gérées par l'écran
+   « Gestion des tables » de l'app : ici on ne règle que leur place sur le plan. */
+function palIcon(k) { const it = {...SH[k], r:0}, z = Math.max(it.w, it.h) + 60;
+  return `<svg viewBox="${-z / 2} ${-z / 2} ${z} ${z}">${it.shape === 'bench' ? `<rect x="${-it.w / 2 - 6}" y="${-it.h / 2 - 22}" width="${it.w + 12}" height="16" rx="8" fill="var(--chair)"/>` : ''}${chairs(it).map(([x, y, a]) => `<rect x="-11" y="-7" width="22" height="14" rx="6" fill="var(--chair)" transform="translate(${x} ${y}) rotate(${a})"/>`).join('')}${it.shape === 'round' ? `<circle r="${it.w / 2}" fill="var(--table)" stroke="var(--ink-2)" stroke-width="3"/>` : `<rect x="${-it.w / 2}" y="${-it.h / 2}" width="${it.w}" height="${it.h}" rx="10" fill="var(--table)" stroke="var(--ink-2)" stroke-width="3"/>`}</svg>`; }
+const DOORS = {entry:['Entrée', 'in', 'var(--free)'], exit:['Sortie', 'out', 'var(--over)'], kitchen:['Cuisine', '', 'var(--brass)'], passage:['Passage', '', 'var(--ink-2)']};
+const DECO = {entry:['Entrée', 120, 16], exit:['Sortie', 120, 16], kitchen:['Cuisine', 90, 16], passage:['Passage', 100, 16], bar:['Bar', 300, 64], plant:['Plante', 40, 40], sofa:['Banquette', 200, 34], wall:['Cloison', 200, 12], pillar:['Pilier', 40, 40]};
+const U = 100;                                   // 100 unités du plan ≈ 1 mètre
+let paintW = null;                               // rang en cours d'attribution (mode pinceau)
+function snapDoor(it) {
+  const rm = (E || S).rooms.find(r => r.id === it.room); if (!rm) return;
+  const d = [[Math.abs(it.y - rm.y), 't'], [Math.abs(rm.y + rm.h - it.y), 'b'], [Math.abs(it.x - rm.x), 'l'], [Math.abs(rm.x + rm.w - it.x), 'r']].sort((a, b) => a[0] - b[0])[0][1], hw = it.w / 2 + 10;
+  if (d === 't' || d === 'b') { it.y = d === 't' ? rm.y : rm.y + rm.h; it.x = Math.max(rm.x + hw, Math.min(rm.x + rm.w - hw, it.x)); it.r = d === 't' ? 180 : 0; }
+  else { it.x = d === 'l' ? rm.x : rm.x + rm.w; it.y = Math.max(rm.y + hw, Math.min(rm.y + rm.h - hw, it.y)); it.r = d === 'l' ? 90 : 270; }
+}
+function resizeRoom(rm, w, h) {
+  const inside = E.items.filter(i => i.room === rm.id && i.kind === 'table'), big = E.items.filter(i => i.room === rm.id && i.kind === 'decor' && !DOORS[i.type] && i.type !== 'plant');
+  const hb = i => { const q = Math.abs(Math.sin((i.r || 0) * Math.PI / 180)) > .7; return [(q ? i.h : i.w) / 2, (q ? i.w : i.h) / 2]; };
+  const minW = Math.max(300, ...inside.map(i => i.x + hb(i)[0] + 40 - rm.x), ...big.map(i => i.x + hb(i)[0] + 6 - rm.x)), minH = Math.max(250, ...inside.map(i => i.y + hb(i)[1] + 40 - rm.y), ...big.map(i => i.y + hb(i)[1] + 6 - rm.y));
+  w = Math.max(minW, Math.round(w / 10) * 10); h = Math.max(minH, Math.round(h / 10) * 10);
+  const dw = w - rm.w, right = rm.x + rm.w;
+  if (dw) for (const r of E.rooms) if (r !== rm && r.x >= right - 1) { r.x += dw; for (const i of E.items) if (i.room === r.id) i.x += dw; }
+  const oldH = rm.h, dh = h - rm.h;
+  for (const i of E.items) if (i.room === rm.id && i.kind === 'decor' && !DOORS[i.type]) { if (dw && i.x > right - 70) i.x += dw; if (dh && i.y > rm.y + oldH - 70) i.y += dh; }
+  rm.w = w; rm.h = h;
+  for (const i of E.items) if (i.room === rm.id && DOORS[i.type]) { if (Math.abs(i.x - (right)) < 2) i.x = rm.x + w; if (Math.abs(i.y - (rm.y + oldH)) < 2) i.y = rm.y + h; snapDoor(i); }
+}
+function autoSplit() {
+  const secs = E.sections || []; if (!secs.length) return;
+  const ts = TABLES(E).slice().sort((a, b) => a.x - b.x || a.y - b.y), tot = ts.reduce((a, t) => a + t.seats, 0); let acc = 0;
+  for (const t of ts) { const k = Math.min(secs.length - 1, Math.floor(acc / tot * secs.length)); t.wt = secs[k].id; acc += t.seats; }
+}
+function paintAt(e) {
+  const el = root.elementFromPoint(e.clientX, e.clientY), g = el && el.closest && el.closest('#plan .tb'), it = g && E.items.find(i => i.id === g.dataset.id);
+  if (!it || act.seen.has(it.id)) return; act.seen.add(it.id);
+  if (!act.op) act.op = it.wt === paintW ? 'off' : 'on';
+  const v = act.op === 'on' ? paintW : (it.wt === paintW ? null : it.wt); if (v !== it.wt) { it.wt = v; act.changed = true; render(); }
+}
+const COLORS = ['#a78bfa', '#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#fb923c', '#2dd4bf', '#e879f9'];
+function editorHTML() {
+  const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.num, 1]))});
+  let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><button class="btn" id="eUndo" ${hist.length ? '' : 'disabled'}>Annuler</button><button class="btn" id="eRedo" ${fut.length ? '' : 'disabled'}>Rétablir</button></div>
+    <div class="acts">${REAL ? '' : `<button class="btn main" id="eSaveDemo">${I(IC.check)}Enregistrer le plan fictif</button>`}<button class="btn" id="eDrop" style="grid-column:1/-1">Abandonner le brouillon</button></div>
+    <p class="hint">Le brouillon est propre à cette vue. Les tables, leurs places et les fusions autorisées se règlent dans « Gestion des tables » ; ici, vous les placez.</p></section>`;
+  if (todo.length) h += `<section class="card"><h2>Tables à placer<small>glissez sur le plan</small></h2><div class="unplaced">${todo.map(t => `<button data-place="${t.number}">T${t.number} · ${t.capacity} pl.</button>`).join('')}</div></section>`;
+  if (it && it.kind === 'table') {
+    const fz = (S.chains || []).filter(g => g.includes(it.name)).map(g => g.join(' + '));
+    h += `<section class="card props"><h2>Table ${esc(it.name)}</h2>
+      <label>Places<span class="ro">${it.capMin > 1 ? it.capMin + ' à ' : ''}${it.seats} · réglé dans Gestion des tables</span></label>
+      <label>Forme<select id="pType">${Object.entries(SH).map(([k, v]) => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${v.label.replace(/ \d+$/, '')}${/\d/.test(v.label) ? ' (taille ' + v.seats + ')' : ''}</option>`).join('')}</select></label>
+      <label>Rotation<div class="step"><button data-rot="-15" aria-label="Tourner à gauche">↺</button><output>${it.r}°</output><button data-rot="15" aria-label="Tourner à droite">↻</button></div></label>
+      <label>Rang<select id="pWt"><option value="">Aucun</option>${(E.sections || []).map(w => `<option value="${esc(w.id)}" ${w.id === it.wt ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+      <div style="font-size:13px;color:var(--ink-2);margin:4px 0 6px">Fusions autorisées (lecture seule)</div><div class="fz">${fz.length ? fz.map(f => `<button disabled aria-pressed="true">${esc(f)}</button>`).join('') : '<span class="ro">Aucune</span>'}</div>
+      <div class="acts"><button class="btn" data-ea="unplace">Retirer du plan</button></div></section>`;
+  } else if (it && DOORS[it.type]) {
+    h += `<section class="card props"><h2>${esc(DECO[it.type][0])}</h2><label>Nom affiché<input type="text" id="pLabel" value="${esc(it.label || DOORS[it.type][0])}" maxlength="24"></label><p class="hint" style="margin-top:0">Glissez-la le long des murs : elle s’accroche au mur le plus proche.</p><div class="acts"><button class="btn" data-ea="dup">Dupliquer</button><button class="btn" data-ea="del" style="color:var(--danger)">Supprimer</button></div></section>`;
+  } else if (it) {
+    h += `<section class="card props"><h2>${esc(DECO[it.type]?.[0] || it.type)}</h2><label>Rotation<div class="step"><button data-rot="-15">↺</button><output>${it.r}°</output><button data-rot="15">↻</button></div></label><div class="acts"><button class="btn" data-ea="dup">Dupliquer</button><button class="btn" data-ea="del" style="color:var(--danger)">Supprimer</button></div></section>`;
+  }
+  const secs = E.sections || [], free = ts.filter(t => !t.wt || !secs.some(w => w.id === t.wt)).length, pw = secs.find(w => w.id === paintW);
+  h += `<section class="card"><h2>${I(IC.team)}Rangs<small>${secs.length ? secs.length + ' serveur' + (secs.length > 1 ? 's' : '') : 'serveurs'}</small></h2>${secs.map(w => { const mine = ts.filter(t => t.wt === w.id); return `<div class="wrow${paintW === w.id ? ' on' : ''}" style="cursor:default"><i style="background:${w.color};color:#0b1a16">${esc(w.name[0])}</i><div><b>${esc(w.name)}</b><span style="display:block;margin:0">${mine.length} tables · ${mine.reduce((a, t) => a + t.seats, 0)} places</span></div><div class="wacts"><button class="btn${paintW === w.id ? ' main' : ''}" data-paint="${esc(w.id)}">${paintW === w.id ? 'Terminer' : 'Attribuer'}</button><button class="btn" data-delw="${esc(w.id)}" aria-label="Retirer ${esc(w.name)}">${I(IC.x)}</button></div></div>`; }).join('') || '<p class="hint" style="margin-top:0">Aucun rang. Ajoutez vos serveurs, puis attribuez-leur des tables.</p>'}
+    ${pw ? `<p class="paint" style="--c:${pw.color}">Touchez ou balayez les tables de <b>${esc(pw.name)}</b> sur le plan. Retouchez une table pour la retirer.</p>` : ''}
+    <div class="props" style="display:flex;gap:6px;margin-top:8px"><input type="text" id="newW" placeholder="Prénom du serveur" maxlength="20" style="flex:1"><button class="btn" id="addW">Ajouter</button></div>
+    ${secs.length > 1 ? `<button class="btn" id="autoW" style="width:100%;margin-top:8px">${I(IC.team)}Répartir la salle entre les ${secs.length} rangs</button>` : ''}
+    ${secs.length ? `<p class="hint">${free ? `<b>${free} table${free > 1 ? 's' : ''} sans rang.</b> ` : 'Toutes les tables ont un rang. '}Les rangs sont propres à ce service. « Voir comme » filtre le plan par prénom.</p>` : ''}</section>`;
+  if (SV.key) {
+    const models = templates();
+    h += `<section class="card props"><h2>Modèles de rangs</h2>
+      <label>Nom du modèle<input id="rankTemplateName" maxlength="40"></label>
+      <button class="btn" id="saveRankTemplate">Enregistrer le modèle</button>
+      ${models.length ? `<label>Modèle<select id="rankTemplate">${models.map((entry,i) => `<option value="${i}">${esc(entry.name)}</option>`).join('')}</select></label><button class="btn" id="loadRankTemplate">Appliquer au brouillon</button>` : ''}
+      <button class="btn main" id="useRanks">Utiliser pour ce service</button>
+      <p class="hint">${REAL ? 'Modèles disponibles pendant cette session.' : 'Modèles de simulation conservés sur cet appareil.'}</p></section>`;
+  }
+  h += `<section class="card props"><h2>Salles<small>tirez les poignées sur le plan</small></h2>${lay.rooms.map(rm => { const t = ts.filter(x => x.room === rm.id); return `<div class="roomdim"><b>${esc(rm.name)}</b><span>${t.length} tables · ${t.reduce((a, x) => a + x.seats, 0)} places</span><div class="dims"><label>Largeur<input type="number" inputmode="decimal" step="0.5" min="3" data-rmw="${esc(rm.id)}" value="${(rm.w / U).toFixed(1)}"><em>m</em></label><label>Profondeur<input type="number" inputmode="decimal" step="0.5" min="2.5" data-rmh="${esc(rm.id)}" value="${(rm.h / U).toFixed(1)}"><em>m</em></label></div></div>`; }).join('')}<p class="hint">Mesures approximatives (une table de 2 ≈ 60 cm). La salle ne peut pas devenir plus petite que ce qu’elle contient.</p></section>`;
+  h += `<section class="card"><h2>Éléments de salle</h2><div class="pal">${Object.entries(DECO).map(([k, v]) => `<button data-deco="${k}"><svg viewBox="-60 -40 120 80">${decorSVG({type:k, x:0, y:0, w:Math.min(100, v[1]), h:Math.min(50, v[2]), r:0, id:''}).replace(/data-id="[^"]*"/, '')}</svg>${v[0]}</button>`).join('')}</div></section>`;
+  h += `<section class="card"><h2>${I(IC.img)}Calque du plan</h2><p class="hint" style="margin-top:0">Importez la photo ou le plan de l’architecte, puis placez les tables par-dessus.</p>
+    <label class="btn" style="margin-top:8px;cursor:pointer">${I(IC.img)}${lay.bg ? 'Remplacer l’image' : 'Importer une image'}<input type="file" id="eBg" accept="image/*" hidden></label>
+    ${lay.bg ? `<div class="props" style="margin-top:10px"><label>Opacité<input type="range" id="eOp" min="0.1" max="1" step="0.05" value="${lay.bg.op}"></label></div><button class="btn" id="eBgX" style="width:100%">Retirer le calque</button>` : ''}
+    <p class="hint">Glisser pour déplacer · poignée ronde pour tourner · poignées des murs pour la taille des salles · <kbd>R</kbd> tourner · flèches pour ajuster. Repères roses : alignement. Contour rouge : chevauchement.</p></section>`;
+  return h;
+}
+function roomAt(x, y) { return E.rooms.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); }
+function clampIn(rm, x, y) { return [Math.round(Math.max(rm.x + 60, Math.min(rm.x + rm.w - 60, x)) / 10) * 10, Math.round(Math.max(rm.y + 60, Math.min(rm.y + rm.h - 60, y)) / 10) * 10]; }
+function placeTable(num, x, y) {
+  const t = appPlan().tables.find(z => z.number === num); if (!t) return;
+  const rm = E.rooms.find(r => r.id === roomKey(t)) || E.rooms[0]; snap(); [x, y] = clampIn(rm, roomAt(x, y) === rm ? x : rm.x + rm.w / 2, roomAt(x, y) === rm ? y : rm.y + rm.h / 2);
+  const k = shapeFor(t.capacity); E.items.push({id:'t-' + t.id, tableId:t.id, kind:'table', num, name:'T' + num, room:rm.id, x, y, r:0, type:k, ...SH[k], seats:t.capacity, capMin:t.capacityMin || 1, wt:null}); selE = 't-' + t.id; after();
+}
+function edAdd(kind, deco, x, y) {
+  if (!deco) return; const rm = roomAt(x, y) || E.rooms[0]; snap(); [x, y] = clampIn(rm, x, y);
+  const it = {id:nid('d'), kind:'decor', type:deco, room:rm.id, x, y, w:DECO[deco][1], h:DECO[deco][2], r:0, label:deco === 'bar' ? 'Bar' : ''};
+  if (DOORS[deco]) snapDoor(it);
+  E.items.push(it); selE = it.id; after();
+}
+function edClick(e) {
+  const it = E.items.find(i => i.id === selE), t = e.target;
+  if (t.id === 'eUndo') return undo(); if (t.id === 'eRedo') return redo();
+  if (!canEdit() || !E) return;
+  if (t.closest('#eSaveDemo')) return saveDemoLayout();
+  if (t.id === 'saveRankTemplate' && SV.key) {
+    const name = $('#rankTemplateName').value.trim();
+    if (name) { saveTemplate(name, draftRanks()); after(); }
+    return;
+  }
+  if (t.id === 'loadRankTemplate' && SV.key) {
+    const template = templates()[Number($('#rankTemplate').value)];
+    if (!template) return;
+    snap(); E.sections = clone(template.sections);
+    for (const item of TABLES(E)) item.wt = E.sections.find(section => section.tables.includes(item.tableId))?.id ?? null;
+    after();
+    return;
+  }
+  if (t.id === 'useRanks' && SV.key) {
+    const sections = draftRanks();
+    serviceRanks.set(rankKey(), sections);
+    if (!REAL) simWrite({sections});
+    assemble(); after();
+    return toast('Rangs appliqués à ce service', null);
+  }
+  if (t.id === 'eDrop') { E = null; setMode('serve'); toast('Brouillon abandonné · le plan publié est inchangé', null); return; }
+  if (t.id === 'eBgX') { snap(); E.bg = null; after(); return; }
+  if (t.id === 'addW') { const v = $('#newW').value.trim(); if (!v) return; snap(); E.sections.push({id:nid('w'), name:v, color:COLORS[E.sections.length % COLORS.length], tables:[]}); after(); return; }
+  const pb = t.closest('[data-paint]'); if (pb) { paintW = paintW === pb.dataset.paint ? null : pb.dataset.paint; selE = null; after(); return; }
+  if (t.closest('#autoW')) { snap(); autoSplit(); after(); toast('Salle répartie par zones, de gauche à droite · ajustez avec « Attribuer »', null); return; }
+  const dw = t.closest('[data-delw]'); if (dw) { snap(); E.sections = E.sections.filter(w => w.id !== dw.dataset.delw); if (paintW === dw.dataset.delw) paintW = null; E.items.forEach(i => { if (i.wt === dw.dataset.delw) i.wt = null; }); after(); return; }
+  const rw = t.closest('[data-rw],[data-rh]'); if (rw) { const [id, d] = (rw.dataset.rw || rw.dataset.rh).split('|'), rm = E.rooms.find(r => r.id === id); snap(); if (rw.dataset.rw) rm.w = Math.max(320, rm.w + +d); else rm.h = Math.max(260, rm.h + +d); after(); return; }
+  const pl = t.closest('[data-place]'); if (pl && !dropped) return placeTable(+pl.dataset.place, vb.x + vb.w / 2, vb.y + vb.h / 2);
+  const dc = t.closest('[data-deco]'); if (dc && !dropped) return edAdd(null, dc.dataset.deco, vb.x + vb.w / 2, vb.y + vb.h / 2);
+  if (!it) return;
+  const rb = t.closest('[data-rot]'), ea = t.closest('[data-ea]');
+  if (rb) { snap(); it.r = ((it.r + +rb.dataset.rot) % 360 + 360) % 360; return after(); }
+  if (ea && ea.dataset.ea === 'unplace') { snap(); E.items = E.items.filter(x => x !== it); selE = null; return after(); }
+  if (ea && ea.dataset.ea === 'del') { snap(); E.items = E.items.filter(x => x !== it); selE = null; return after(); }
+  if (ea && ea.dataset.ea === 'dup') { snap(); const c = clone(it); c.id = nid('d'); c.x += 30; c.y += 30; E.items.push(c); selE = c.id; return after(); }
+}
+$('#side').addEventListener('change', e => {
+  if (mode !== 'edit') return; const it = E.items.find(i => i.id === selE), v = e.target.value;
+  if (e.target.id === 'eBg' && e.target.files[0]) { const fr = new FileReader(); const draft = E, file = e.target.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5_000_000) return toast('Image PNG, JPEG, WebP ou GIF de 5 Mo maximum', null, true); fr.onload = () => { if (!canEdit() || E !== draft) return; snap(); E.bg = {src:fr.result, op:.45}; after(); }; fr.readAsDataURL(file); return; }
+  if (e.target.id === 'eOp' && E.bg) { E.bg.op = +v; render(); return; }
+  const rd = e.target.dataset; if (rd.rmw || rd.rmh) { const rm = E.rooms.find(r => r.id === (rd.rmw || rd.rmh)), n = parseFloat(String(v).replace(',', '.')); if (rm && n > 0) { snap(); resizeRoom(rm, rd.rmw ? n * U : rm.w, rd.rmh ? n * U : rm.h); after(); fit(true); } return; }
+  if (!it) return; snap();
+  if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats}); }
+  if (e.target.id === 'pWt') it.wt = v || null;
+  if (e.target.id === 'pLabel') it.label = v.trim();
+  after();
+});
+function draftRanks() {
+  return E.sections.map(section => ({...section, tables:TABLES(E).filter(t => t.wt === section.id).map(t => t.tableId)}));
+}
+function saveDemoLayout() {
+  if (REAL || !canEdit() || !E) return;
+  const tables = TABLES(E);
+  const layout = {version:2, rooms:clone(E.rooms),
+    pos:Object.fromEntries(tables.map(t => [t.tableId, {x:t.x,y:t.y,r:t.r,type:t.type}])),
+    decor:E.items.filter(item => item.kind === 'decor'), bg:null};
+  simWrite({layout}); E = null; LAYOUTP = loadLayout(); assemble(); setMode('serve');
+  toast('Plan fictif enregistré sur cet appareil', null);
+}

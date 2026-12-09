@@ -1,0 +1,117 @@
+const VERSION = '2027.5-lf3';
+const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','online','offline'];
+let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
+const inert = new Map();
+const clock = () => {
+  SV = bridge.frame(REAL, SIM_DATE, SIM_NOW);
+  NOW = SV.now; T_MIN = SV.min; T_MAX = Math.max(SV.max, NOW + 30);
+  const scrub = $('#scrub');
+  scrub.min = T_MIN; scrub.max = T_MAX;
+};
+function sourceStatus() {
+  if (!REAL) return 'Simulation · données fictives';
+  if (!snapshot) return 'Service réel · chargement';
+  if (!snapshot.fresh) return 'Service réel · données à actualiser';
+  return 'Service réel · lecture seule';
+}
+function srcUI() {
+  const b = $('#srcBtn');
+  b.dataset.real = REAL;
+  b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(sourceStatus()) + '</span>';
+  b.title = REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel';
+  host.setAttribute('aria-busy', String(REAL && !snapshot));
+  $('#demo').hidden = REAL;
+  $('#navEdit').hidden = !canEdit();
+}
+function after() {
+  if (!S) return;
+  if (!S.rooms.some(r => r.id === roomF)) roomF = 'all';
+  roomsRender(); kpis(); render(); sideRender(); banner(); srcUI();
+}
+function resetInteractions() {
+  stopPlay();
+  clearInterval(demoT); demoT = null; $('#demo').setAttribute('aria-pressed', 'false'); $('#feed').hidden = true;
+  place = moveRes = sel = selE = hoverId = dragG = tld = gd = act = null;
+  pts.clear();
+  hist.length = fut.length = 0;
+  q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
+  toggleMenu(false);
+}
+function setSource(real) {
+  if (host.hidden || !bridge.scope()) return false;
+  REAL = real;
+  resetInteractions();
+  E = S = null;
+  clearSurfaces();
+  snapshot = real ? bridge.read() : null;
+  clock(); T0 = NOW;
+  LAYOUTP = loadLayout(); assemble(); roleUI(); setMode('serve'); setT(NOW);
+  return true;
+}
+$('#srcBtn').onclick = () => setSource(!REAL);
+
+function refresh() {
+  if (host.hidden || !REAL || !bridge.scope()) return;
+  const previous = snapshot;
+  snapshot = bridge.read();
+  const catalogChanged = JSON.stringify([previous?.rooms, previous?.tables, previous?.links]) !==
+    JSON.stringify([snapshot?.rooms, snapshot?.tables, snapshot?.links]);
+  const revisionChanged = snapshot?.revision !== previous?.revision || snapshot?.fresh !== previous?.fresh ||
+    snapshot?.scope !== previous?.scope;
+  const oldFrame = SV;
+  const direct = live();
+  clock();
+  if (direct || SV.origin !== oldFrame.origin) T0 = NOW;
+  else T0 = Math.min(T_MAX, Math.max(T_MIN, T0));
+  if (revisionChanged) {
+    place = sel = hoverId = null;
+    q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
+  }
+  if (catalogChanged) { E = null; hist.length = fut.length = 0; LAYOUTP = loadLayout(); }
+  assemble();
+  if (mode === 'edit' && (!snapshot || SV.day !== oldFrame.day || SV.key !== oldFrame.key || catalogChanged)) {
+    E = null; setMode('serve'); return;
+  }
+  $('#svcName').textContent = mode === 'edit' ? 'Gestion · plan de salle' :
+    SV.key ? `${SV.name} · ${hm(SV.s)} – ${hm(SV.e)}` : SV.name;
+  if (NOW !== oldFrame.now || catalogChanged || revisionChanged) { after(); popRender(); }
+}
+function open() {
+  if (!host.hidden || !bridge.scope()) return;
+  previousFocus = document.activeElement;
+  previousOverflow = document.documentElement.style.overflow;
+  document.documentElement.style.overflow = 'hidden';
+  for (let node = host; node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node && sibling instanceof HTMLElement) {
+        inert.set(sibling, sibling.inert);
+        sibling.inert = true;
+      }
+    }
+  }
+  host.hidden = false;
+  setSource(true); theme();
+  for (const event of refreshEvents) window.addEventListener(event, refresh);
+  pollT = setInterval(refresh, 60_000);
+  observer = new MutationObserver(() => { theme(); render(); });
+  observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+  $('#srcBtn').focus({preventScroll:true});
+  requestAnimationFrame(() => { if (!host.hidden) fit(false); });
+}
+function close({purge = false} = {}) {
+  if (!host.hidden) {
+    host.hidden = true;
+    document.documentElement.style.overflow = previousOverflow;
+    for (const [node, wasInert] of inert) node.inert = wasInert;
+    inert.clear();
+    observer?.disconnect(); clearInterval(pollT);
+    for (const event of refreshEvents) window.removeEventListener(event, refresh);
+    resetInteractions();
+    snapshot = S = LAYOUTP = E = null;
+    clearSurfaces();
+    if (previousFocus?.getClientRects().length) previousFocus.focus({preventScroll:true});
+    previousFocus = null;
+  }
+  if (purge) clearPrivateState();
+}
+return {version:VERSION, open, close, setSource, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
