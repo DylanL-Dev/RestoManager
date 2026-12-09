@@ -67,7 +67,11 @@ function refresh() {
     place = sel = hoverId = null;
     q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
   }
-  if (catalogChanged) { E = null; hist.length = fut.length = 0; LAYOUTP = loadLayout(); }
+  if (catalogChanged) {
+    E = null; hist.length = fut.length = 0;
+    if (geometryKey(previous) !== geometryKey(snapshot)) LAYOUTP = loadLayout();
+    else for (const room of LAYOUTP.rooms) room.name = snapshot.rooms.find(item => item.id === room.id)?.name ?? room.name;
+  }
   assemble();
   if (mode === 'edit' && (!snapshot || SV.day !== oldFrame.day || SV.key !== oldFrame.key || catalogChanged)) {
     E = null; setMode('serve'); return;

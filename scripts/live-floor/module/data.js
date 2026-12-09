@@ -115,6 +115,14 @@ function autoLayout(plan, x0 = 0) {
   }
   return {version:2, rooms, pos, decor, bg:null};
 }
+function geometryKey(floor) {
+  if (!floor) return null;
+  const ids = new Map(floor.tables.map(table => [table.number, table.id]));
+  const rooms = floor.rooms.map(room => room.id).sort();
+  const tables = floor.tables.map(table => [table.id, table.roomId, table.capacity]).sort();
+  const links = floor.links.map(pair => pair.map(number => ids.get(number)).sort()).sort();
+  return JSON.stringify([rooms, tables, links]);
+}
 function loadLayout() {
   const base = autoLayout(appPlan());
   const saved = REAL ? null : simRead().layout;

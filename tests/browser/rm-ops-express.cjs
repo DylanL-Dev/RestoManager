@@ -33,6 +33,7 @@ function makeSnapshot(tenant,change){
  if(change==='mixed')tables.push({...table(102,1),restaurant_id:tenantA});
  const reservations=tenant===tenantB?[makeRow(214,'Leroy DEV fictif','18:51'),makeRow(215,'Bernard DEV fictif','18:33')]
   :[makeRow(214,refreshed?'Dupont après synchronisation':'Dupont DEV fictif','18:48'),makeRow(215,'Martin DEV fictif','18:49')];
+ if(change==='renumbered')tables.find(row=>row.id===id(offset+104)).label='Table 44';
  if(change==='arrival-categories')reservations.push(
   {...makeRow(310,'Retard fictif','18:12')},
   {...makeRow(311,'Arrivé fictif','18:42'),status:'arrived'},
@@ -49,7 +50,7 @@ function makeSnapshot(tenant,change){
   if(change==='quick-release')snapshot.capabilities.quick_release=1;
   Object.assign(reservations[1],{status:releaseStatus,edit_version:releaseVersion,seated_at:iso+'T17:05:00Z',ends_at:iso+'T20:19:00Z'});
  }
- if(['express-live','express-v2','express-v2-chain'].includes(change)){
+ if(['express-live','express-v2','express-v2-chain','renumbered'].includes(change)){
   snapshot.capabilities.express_service=1;snapshot.revision=String(connectedService.revision);
   if(change==='express-v2'){
    snapshot.capabilities.express_service_v2=1;
@@ -1043,6 +1044,12 @@ async function testLiveFloor() {
    connectedService.revision++;
    await page.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
    await suggestions.first().waitFor({state:'detached'});
+   const tableKey=id(104);
+   const position=await page.evaluate(key=>window.RestoLiveFloor.layout().pos[key],tableKey);
+   connectedService.revision++;
+   await page.evaluate(()=>{window.__opsChange='renumbered';window.dispatchEvent(new Event('fixture:push'))});
+   await floor.getByRole('button',{name:/T44 · 2 places/}).waitFor();
+   assert.deepEqual(await page.evaluate(key=>window.RestoLiveFloor.layout().pos[key],tableKey),position);
    await context.setOffline(true);
    await floor.getByRole('button',{name:'Service réel · données à actualiser'}).waitFor();
    await context.setOffline(false);

@@ -17,7 +17,7 @@ Le service réel utilise l’instantané validé et les aperçus du moteur Coup 
 | 3 | Classement et fusion | Aperçus du moteur commun, deux propositions au plus. Les fusions restent soumises aux capacités et aux liens du moteur. La vue passage indique la disponibilité immédiate ou « À vérifier ». |
 | 4 | Arrivé avec ou sans table | Le repère « Arrivé » est indépendant de l’affectation. Seul `seated` indique l’installation. Test unitaire. |
 | 5 | Numéros et UUID | Affectations résolues par `tableIds`, puis libellés par numéro courant. Test de renumérotation. |
-| 6 | Positions et rangs | L’UUID indexe la disposition et les affectations de rang. Le numéro reste un libellé et l’entrée du moteur existant. |
+| 6 | Positions et rangs | L’UUID indexe la disposition et les affectations de rang. Le numéro reste un libellé et l’entrée du moteur existant. Le scénario navigateur conserve la position à la renumérotation pendant le service. |
 | 7 | Salles | L’alias `main` est résolu via `RestoSharedRoomIds`. Test du mapping dans l’instantané. |
 | 8 | Calque | PNG, JPEG, WebP ou GIF jusqu’à 5 Mo, en mémoire dans le brouillon. Le plan fictif enregistré ne contient pas l’image. |
 | 9 | Minuit et heure légale | Horaires et instants de Paris. Test des deux occurrences automnales, d’une heure printanière inexistante, d’une plage après minuit et d’un installé de la veille. |
