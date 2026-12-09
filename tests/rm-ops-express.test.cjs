@@ -191,7 +191,7 @@ test('Express shortcuts live in the account and sidebar across screens',()=>{
  assert.match(js,/querySelector\('\.sidebarSession'\)\?\.before\(launch\)/);
  assert.doesNotMatch(js,/main\.prepend/);
  assert.match(js,/icon\('zap'\).*Mode Coup de feu/);
- assert.match(css,/\.sidebar \.rmExpressLaunch\{display:none!important\}/);
+ assert.match(css,/\.sidebar :is\(\.rmExpressLaunch,\.rmLiveFloorLaunch\)\{display:none!important\}/);
  assert.match(css,/\.mobileAccountMenu:not\(\[hidden\]\)/);
  for(const id of ['mobileAccountSync','mobileAccountRefresh','mobileAccountLogout'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(js,/launch\.hidden=!canOpen\(\)\|\|!styled;/,'role-gated entry remains hidden until ready');
