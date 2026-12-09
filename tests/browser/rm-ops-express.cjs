@@ -1087,7 +1087,7 @@ async function testLiveFloor() {
    window.dispatchEvent(new Event('restomanager:notification-context'));
   });
   await floor.waitFor({state:'hidden'});
-  assert.equal(await floor.locator('#side').textContent(),'');
+  assert.equal(await floor.count(),0);
   assert.equal(await page.evaluate(()=>window.RestoLiveFloor.open()),false);
   await context.close();
   console.log('PASS Live Floor lecture seule, simulation, thème, navigation et révocation '+width);

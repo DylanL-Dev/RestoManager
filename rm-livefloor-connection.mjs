@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf3';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf3';
 
 const mount = document.getElementById('liveFloorMount');
 if (mount && allowsExpressSimulation(window)) {
@@ -85,7 +85,7 @@ if (mount && allowsExpressSimulation(window)) {
    picker.dispatchEvent(new Event('change', {bubbles:true}));
   }
  };
- const ui = mountLiveFloor(bridge);
+ let ui = null;
  function launcher(label) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -116,24 +116,27 @@ if (mount && allowsExpressSimulation(window)) {
  function synchronize() {
   const current = scope();
   if (current !== identity) {
-   ui.close({purge:true});
+   ui?.close({purge:true});
    identity = current;
   }
   desktop.hidden = mobile.hidden = !current;
-  if (window.RestoScreens.current() !== 'live-floor') return ui.close();
+  if (window.RestoScreens.current() !== 'live-floor') return ui?.close();
   if (!current) {
    if (window.RestoNotificationContext || mount.dataset.authResolved === 'true') window.RestoScreens.rejectLiveFloor();
    return;
   }
-  if (mount.dataset.shellReady === 'true') ui.open();
+  if (mount.dataset.shellReady === 'true') {
+   ui ??= mountLiveFloor(bridge);
+   ui.open();
+  }
  }
  for (const event of ['restomanager:screen','restomanager:notification-context','restomanager:livefloor-shell-ready']) window.addEventListener(event, synchronize);
- window.addEventListener('pagehide', () => ui.close({purge:true}));
+ window.addEventListener('pagehide', () => ui?.close({purge:true}));
  window.addEventListener('pageshow', event => { if (event.persisted) synchronize(); });
  window.RestoLiveFloor = Object.freeze({
-  version:ui.version, open, close:() => bridge.exit(false), access,
-  layout:() => access() && window.RestoScreens.current() === 'live-floor' ? ui.layout() : null,
-  simulate:on => access() && window.RestoScreens.current() === 'live-floor' && ui.setSource(!on)
+  version:LIVE_FLOOR_VERSION, open, close:() => bridge.exit(false), access,
+  layout:() => access() && window.RestoScreens.current() === 'live-floor' ? ui?.layout() ?? null : null,
+  simulate:on => access() && window.RestoScreens.current() === 'live-floor' && (ui?.setSource(!on) ?? false)
  });
  synchronize();
 } else if (mount) {

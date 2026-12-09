@@ -1,4 +1,3 @@
-const VERSION = '2027.5-lf3';
 const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','online','offline'];
 let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
@@ -82,6 +81,7 @@ function refresh() {
 }
 function open() {
   if (!host.hidden || !bridge.scope()) return;
+  if (!host.isConnected) document.body.append(host);
   previousFocus = document.activeElement;
   previousOverflow = document.documentElement.style.overflow;
   document.documentElement.style.overflow = 'hidden';
@@ -113,9 +113,10 @@ function close({purge = false} = {}) {
     resetInteractions();
     snapshot = S = LAYOUTP = E = null;
     clearSurfaces();
+    host.remove();
     if (previousFocus?.getClientRects().length) previousFocus.focus({preventScroll:true});
     previousFocus = null;
   }
   if (purge) clearPrivateState();
 }
-return {version:VERSION, open, close, setSource, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
+return {open, close, setSource, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
