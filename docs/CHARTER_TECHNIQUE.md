@@ -1,0 +1,25 @@
+# RestoManager : charte technique opérationnelle v1.0
+
+Proposition documentaire, rattachée à [RM-TEAM-02](https://github.com/DylanL-Dev/RestoManager/issues/247). Elle complète les règles en vigueur dans `AGENTS.md` et ne les remplace pas à elle seule.
+
+## Responsabilités
+
+- Le propriétaire fixe le produit, tranche les risques et autorise les opérations sensibles.
+- Alfred coordonne, prend en charge les interventions DEV adaptées et vérifie les résultats. Codex intervient principalement sur le développement, l’architecture et l’intégration ; Claude principalement sur la conception UX/UI et le développement complémentaire. ChatGPT aide à la stratégie et à la revue indépendante.
+- Un responsable par mission ; plusieurs missions peuvent avancer en parallèle si leurs fichiers et données de test sont disjoints. Une modification sensible nécessite un contrôle indépendant de son auteur.
+
+## Coordination et livraison
+
+- Vérifier les tickets, PR, fichiers réservés et le registre avant toute modification. Réutiliser le ticket existant. Documenter objectif, responsable, branche, périmètre, critères, preuve, limites et prochaine action. Une branche de travail par mission ; PR ciblée vers DEV, sans push direct.
+- DEV est l’environnement de validation sur Render ; V3 est une étape Git + CI ; MAIN est le seul site publié. Supabase DEV et PROD sont distincts.
+- Ne fusionner ni déployer sur DEV sans autorisation couvrant la mission et l’opération. Vérifier la cible, le SHA et les contrôles requis. Après fusion, vérifier d’abord si Render déploie automatiquement avant tout déclenchement manuel. Toute opération sur V3, MAIN ou Supabase PROD demande une autorisation explicite. Ne jamais contourner une protection ou une approbation.
+- N’utiliser que des données fictives dans les tests, sur un environnement isolé. Aucun secret, identifiant privé, session, sauvegarde ni donnée client dans ce dépôt public, les logs ou les artefacts.
+- Adapter la preuve au risque : CI sur le bon SHA, non-régression ciblée, séparation des établissements, droits côté serveur, états hors ligne, responsive/PWA et retour arrière selon le changement. Distinguer une erreur du test d’un défaut produit. Ne pas rejouer une recette inchangée sans raison.
+- Garder Complet, Coup de feu et Live Floor distincts. Préserver la séparation Restaurant/Réception et la simplicité en service.
+
+## Ressources et suivi
+
+- Favoriser le travail direct, le cloud et l’infrastructure existante quand ils suffisent. Aucun achat ni service facturé sans accord. Si une méthode échoue deux fois de la même façon, diagnostiquer avant de relancer.
+- Un brief unique par mission : périmètre, fichiers, livrables, tests, interdits et preuve attendue. Ne pas présumer qu’un agent peut recevoir une mission, que son quota est disponible ou qu’une PR verte est en ligne.
+- Le registre GitHub est la source technique commune ; distinguer un changement fusionné, déployé, testé en hébergement et publié. Regrouper les nouvelles utiles et remonter uniquement les alertes urgentes entre les points de suivi.
+- Toute sauvegarde doit être privée, chiffrée et restaurable ; aucun transfert PROD vers une destination non approuvée.
