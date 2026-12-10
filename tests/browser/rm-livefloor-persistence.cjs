@@ -140,6 +140,25 @@ async function run() {
     await mobile.page.goto(site);
     await checkPublishedRoom(mobile.page);
     console.log('PASS salle sans table, décor et cadrage après publication, après actualisation et sur un second appareil.');
+    // A wall-hugging decoration in a previously saved draft must not make
+    // the numeric width field grow on successive reductions.
+    const beforeResize=structuredClone(head.draft);
+    const mainDraftRoom=beforeResize.rooms.find(r=>r.id===room);
+    beforeResize.decor.push({id:'d'+id(7),room,type:'wall',label:'',
+      x:mainDraftRoom.x+mainDraftRoom.w-15,y:mainDraftRoom.y+200,w:80,h:20,r:0});
+    head.draft=beforeResize;
+    const resizeDevice=await device(browser,{width:1440,height:900});
+    await openEditor(resizeDevice.page);
+    for(const [meters,version] of [[15,4],[13.9,5]]) {
+      await resize(resizeDevice.page,meters);
+      await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+version));
+      assert.equal(head.draft.rooms.find(r=>r.id===room).w,meters*100);
+      assert.equal(head.draft.rooms.find(r=>r.id===room).h,mainDraftRoom.h);
+      assert.equal(head.published_version,1);
+    }
+    await openEditor(resizeDevice.page);
+    assert.equal(await resizeDevice.page.locator('[data-rmw="'+room+'"]').inputValue(),'13.9');
+    console.log('PASS largeur avec cloison au bord : réductions successives, autosave et rechargement, publication inchangée.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
   } finally {await browser.close();}
 }

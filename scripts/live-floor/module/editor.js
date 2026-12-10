@@ -14,15 +14,42 @@ function snapDoor(it) {
   else { it.x = d === 'l' ? rm.x : rm.x + rm.w; it.y = Math.max(rm.y + hw, Math.min(rm.y + rm.h - hw, it.y)); it.r = d === 'l' ? 90 : 270; }
 }
 function resizeRoom(rm, w, h) {
-  const inside = E.items.filter(i => i.room === rm.id && i.kind === 'table'), big = E.items.filter(i => i.room === rm.id && i.kind === 'decor' && !DOORS[i.type] && i.type !== 'plant');
-  const hb = i => { const q = Math.abs(Math.sin((i.r || 0) * Math.PI / 180)) > .7; return [(q ? i.h : i.w) / 2, (q ? i.w : i.h) / 2]; };
-  const minW = Math.max(300, ...inside.map(i => i.x + hb(i)[0] + 40 - rm.x), ...big.map(i => i.x + hb(i)[0] + 6 - rm.x)), minH = Math.max(250, ...inside.map(i => i.y + hb(i)[1] + 40 - rm.y), ...big.map(i => i.y + hb(i)[1] + 6 - rm.y));
-  if (w>30000 || h>30000) { toast('Dimension maximale : 300 m',null,true); after(); return; }
-  w = Math.max(minW, Math.round(w / 10) * 10); h = Math.max(minH, Math.round(h / 10) * 10);
-  const dw = w - rm.w, right = rm.x + rm.w;
+  const tables = E.items.filter(i => i.room === rm.id && i.kind === 'table');
+  const decor = E.items.filter(i => i.room === rm.id && i.kind === 'decor' && !DOORS[i.type]);
+  const half = (i, axis) => {
+    const rotated = Math.abs(Math.sin((i.r || 0) * Math.PI / 180)) > .7;
+    return (axis === 'x' ? (rotated ? i.h : i.w) : (rotated ? i.w : i.h)) / 2;
+  };
+  if (![w,h].every(Number.isFinite) || w>30000 || h>30000) { toast('Dimension maximale : 300 m',null,true); return; }
+  const right = rm.x + rm.w, oldH = rm.h, bottom = rm.y + oldH;
+  const anchored = (i, axis, edge) => i[axis] > edge - 70;
+  const dimension = (requested, current, axis, edge, minimum) => {
+    if (requested === current) return current;
+    const origin = rm[axis];
+    const fixedTableEnd = tables.map(i => i[axis] - origin + half(i, axis) + 40);
+    // End-anchored décor moves with the wall, so its old absolute position
+    // must not push the wall farther out on every resize.
+    const decorEnd = decor.filter(i => i.type !== 'plant').map(i => {
+      const margin = half(i, axis) + 6;
+      return anchored(i, axis, edge) ? 2 * margin : i[axis] - origin + margin;
+    });
+    const limit = Math.max(minimum, ...fixedTableEnd, ...decorEnd);
+    // Legacy plans can already exceed a safety margin. A shrink must never
+    // enlarge such a room or move a table; leave its current size instead.
+    return Math.max(minimum, Math.min(current, limit), Math.round(requested / 10) * 10);
+  };
+  w = dimension(w, rm.w, 'x', right, 300);
+  h = dimension(h, rm.h, 'y', bottom, 250);
+  if (w>30000 || h>30000) return;
+  const dw = w - rm.w, dh = h - oldH;
+  if (!dw && !dh) return;
   if (dw) for (const r of E.rooms) if (r !== rm && r.x >= right - 1) { r.x += dw; for (const i of E.items) if (i.room === r.id) i.x += dw; }
-  const oldH = rm.h, dh = h - rm.h;
-  for (const i of E.items) if (i.room === rm.id && i.kind === 'decor' && !DOORS[i.type]) { if (dw && i.x > right - 70) i.x += dw; if (dh && i.y > rm.y + oldH - 70) i.y += dh; }
+  const moveDecor = (i, axis, edge, delta, size) => {
+    if (!delta || !anchored(i, axis, edge)) return;
+    const margin = i.type === 'plant' ? 0 : Math.min(size / 2, half(i, axis) + 6);
+    i[axis] = Math.max(rm[axis] + margin, Math.min(rm[axis] + size - margin, i[axis] + delta));
+  };
+  for (const i of decor) { moveDecor(i, 'x', right, dw, w); moveDecor(i, 'y', bottom, dh, h); }
   rm.w = w; rm.h = h;
   for (const win of rm.wins) {
     win.b = Math.min(win.b, ['l','r'].includes(win.side) ? h : w);
