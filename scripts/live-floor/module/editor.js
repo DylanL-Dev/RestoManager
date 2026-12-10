@@ -17,12 +17,17 @@ function resizeRoom(rm, w, h) {
   const inside = E.items.filter(i => i.room === rm.id && i.kind === 'table'), big = E.items.filter(i => i.room === rm.id && i.kind === 'decor' && !DOORS[i.type] && i.type !== 'plant');
   const hb = i => { const q = Math.abs(Math.sin((i.r || 0) * Math.PI / 180)) > .7; return [(q ? i.h : i.w) / 2, (q ? i.w : i.h) / 2]; };
   const minW = Math.max(300, ...inside.map(i => i.x + hb(i)[0] + 40 - rm.x), ...big.map(i => i.x + hb(i)[0] + 6 - rm.x)), minH = Math.max(250, ...inside.map(i => i.y + hb(i)[1] + 40 - rm.y), ...big.map(i => i.y + hb(i)[1] + 6 - rm.y));
+  if (w>30000 || h>30000) { toast('Dimension maximale : 300 m',null,true); after(); return; }
   w = Math.max(minW, Math.round(w / 10) * 10); h = Math.max(minH, Math.round(h / 10) * 10);
   const dw = w - rm.w, right = rm.x + rm.w;
   if (dw) for (const r of E.rooms) if (r !== rm && r.x >= right - 1) { r.x += dw; for (const i of E.items) if (i.room === r.id) i.x += dw; }
   const oldH = rm.h, dh = h - rm.h;
   for (const i of E.items) if (i.room === rm.id && i.kind === 'decor' && !DOORS[i.type]) { if (dw && i.x > right - 70) i.x += dw; if (dh && i.y > rm.y + oldH - 70) i.y += dh; }
   rm.w = w; rm.h = h;
+  for (const win of rm.wins) {
+    win.b = Math.min(win.b, ['l','r'].includes(win.side) ? h : w);
+    win.a = Math.min(win.a, win.b - 1);
+  }
   for (const i of E.items) if (i.room === rm.id && DOORS[i.type]) { if (Math.abs(i.x - (right)) < 2) i.x = rm.x + w; if (Math.abs(i.y - (rm.y + oldH)) < 2) i.y = rm.y + h; snapDoor(i); }
 }
 function autoSplit() {
@@ -38,10 +43,11 @@ function paintAt(e) {
 }
 const COLORS = ['#a78bfa', '#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#fb923c', '#2dd4bf', '#e879f9'];
 function editorHTML() {
-  const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.num, 1]))});
+  const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.tableId, 1]))});
   let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><button class="btn" id="eUndo" ${hist.length ? '' : 'disabled'}>Annuler</button><button class="btn" id="eRedo" ${fut.length ? '' : 'disabled'}>Rétablir</button></div>
-    <div class="acts">${REAL ? '' : `<button class="btn main" id="eSaveDemo">${I(IC.check)}Enregistrer le plan fictif</button>`}<button class="btn" id="eDrop" style="grid-column:1/-1">Abandonner le brouillon</button></div>
-    <p class="hint">Le brouillon est propre à cette vue. Les tables, leurs places et les fusions autorisées se règlent dans « Gestion des tables » ; ici, vous les placez.</p></section>`;
+    <div class="acts">${REAL ? persistenceControls() : `<button class="btn main" id="eSaveDemo">${I(IC.check)}Enregistrer le plan fictif</button>`}<button class="btn" id="eDrop" ${REAL ? 'hidden' : ''} style="grid-column:1/-1">Abandonner le brouillon</button></div>
+    <p class="hint">Les tables, leurs places et les fusions autorisées se règlent dans « Gestion des tables » ; ici, vous les placez.</p></section>`;
+  if (REAL && staleCatalog) return h;
   if (todo.length) h += `<section class="card"><h2>Tables à placer<small>glissez sur le plan</small></h2><div class="unplaced">${todo.map(t => `<button data-place="${t.number}">T${t.number} · ${t.capacity} pl.</button>`).join('')}</div></section>`;
   if (it && it.kind === 'table') {
     const fz = (S.chains || []).filter(g => g.includes(it.name)).map(g => g.join(' + '));
@@ -74,7 +80,8 @@ function editorHTML() {
   }
   h += `<section class="card props"><h2>Salles<small>tirez les poignées sur le plan</small></h2>${lay.rooms.map(rm => { const t = ts.filter(x => x.room === rm.id); return `<div class="roomdim"><b>${esc(rm.name)}</b><span>${t.length} tables · ${t.reduce((a, x) => a + x.seats, 0)} places</span><div class="dims"><label>Largeur<input type="number" inputmode="decimal" step="0.5" min="3" data-rmw="${esc(rm.id)}" value="${(rm.w / U).toFixed(1)}"><em>m</em></label><label>Profondeur<input type="number" inputmode="decimal" step="0.5" min="2.5" data-rmh="${esc(rm.id)}" value="${(rm.h / U).toFixed(1)}"><em>m</em></label></div></div>`; }).join('')}<p class="hint">Mesures approximatives (une table de 2 ≈ 60 cm). La salle ne peut pas devenir plus petite que ce qu’elle contient.</p></section>`;
   h += `<section class="card"><h2>Éléments de salle</h2><div class="pal">${Object.entries(DECO).map(([k, v]) => `<button data-deco="${k}"><svg viewBox="-60 -40 120 80">${decorSVG({type:k, x:0, y:0, w:Math.min(100, v[1]), h:Math.min(50, v[2]), r:0, id:''}).replace(/data-id="[^"]*"/, '')}</svg>${v[0]}</button>`).join('')}</div></section>`;
-  h += `<section class="card"><h2>${I(IC.img)}Calque du plan</h2><p class="hint" style="margin-top:0">Importez la photo ou le plan de l’architecte, puis placez les tables par-dessus.</p>
+  if (REAL) h += '<section class="card"><h2>Calque image</h2><p>Import reporté en mode réel. La synchronisation du calque nécessite un stockage privé.</p></section>';
+  else h += `<section class="card"><h2>${I(IC.img)}Calque du plan</h2><p class="hint" style="margin-top:0">Importez la photo ou le plan de l’architecte, puis placez les tables par-dessus.</p>
     <label class="btn" style="margin-top:8px;cursor:pointer">${I(IC.img)}${lay.bg ? 'Remplacer l’image' : 'Importer une image'}<input type="file" id="eBg" accept="image/*" hidden></label>
     ${lay.bg ? `<div class="props" style="margin-top:10px"><label>Opacité<input type="range" id="eOp" min="0.1" max="1" step="0.05" value="${lay.bg.op}"></label></div><button class="btn" id="eBgX" style="width:100%">Retirer le calque</button>` : ''}
     <p class="hint">Glisser pour déplacer · poignée ronde pour tourner · poignées des murs pour la taille des salles · <kbd>R</kbd> tourner · flèches pour ajuster. Repères roses : alignement. Contour rouge : chevauchement.</p></section>`;
@@ -82,6 +89,12 @@ function editorHTML() {
 }
 function roomAt(x, y) { return E.rooms.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); }
 function clampIn(rm, x, y) { return [Math.round(Math.max(rm.x + 60, Math.min(rm.x + rm.w - 60, x)) / 10) * 10, Math.round(Math.max(rm.y + 60, Math.min(rm.y + rm.h - 60, y)) / 10) * 10]; }
+function moveDraftItem(it,dx,dy) {
+  const rm=E.rooms.find(r => r.id===it.room);
+  it.x=Math.max(rm.x,Math.min(rm.x+rm.w,it.x+dx));
+  it.y=Math.max(rm.y,Math.min(rm.y+rm.h,it.y+dy));
+  if (DOORS[it.type]) snapDoor(it);
+}
 function placeTable(num, x, y) {
   const t = appPlan().tables.find(z => z.number === num); if (!t) return;
   const rm = E.rooms.find(r => r.id === roomKey(t)) || E.rooms[0]; snap(); [x, y] = clampIn(rm, roomAt(x, y) === rm ? x : rm.x + rm.w / 2, roomAt(x, y) === rm ? y : rm.y + rm.h / 2);
@@ -97,6 +110,7 @@ function edClick(e) {
   const it = E.items.find(i => i.id === selE), t = e.target;
   if (t.id === 'eUndo') return undo(); if (t.id === 'eRedo') return redo();
   if (!canEdit() || !E) return;
+  if (REAL && t.closest('[data-floor-action]')) return void floorAction(t.closest('[data-floor-action]').dataset.floorAction);
   if (t.closest('#eSaveDemo')) return saveDemoLayout();
   if (t.id === 'saveRankTemplate' && SV.key) {
     const name = $('#rankTemplateName').value.trim();
@@ -132,11 +146,12 @@ function edClick(e) {
   if (rb) { snap(); it.r = ((it.r + +rb.dataset.rot) % 360 + 360) % 360; return after(); }
   if (ea && ea.dataset.ea === 'unplace') { snap(); E.items = E.items.filter(x => x !== it); selE = null; return after(); }
   if (ea && ea.dataset.ea === 'del') { snap(); E.items = E.items.filter(x => x !== it); selE = null; return after(); }
-  if (ea && ea.dataset.ea === 'dup') { snap(); const c = clone(it); c.id = nid('d'); c.x += 30; c.y += 30; E.items.push(c); selE = c.id; return after(); }
+  if (ea && ea.dataset.ea === 'dup') { snap(); const c = clone(it); c.id = nid('d'); moveDraftItem(c,30,30); E.items.push(c); selE = c.id; return after(); }
 }
 $('#side').addEventListener('change', e => {
   if (mode !== 'edit') return; const it = E.items.find(i => i.id === selE), v = e.target.value;
-  if (e.target.id === 'eBg' && e.target.files[0]) { const fr = new FileReader(); const draft = E, file = e.target.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5_000_000) return toast('Image PNG, JPEG, WebP ou GIF de 5 Mo maximum', null, true); fr.onload = () => { if (!canEdit() || E !== draft) return; snap(); E.bg = {src:fr.result, op:.45}; after(); }; fr.readAsDataURL(file); return; }
+  if (REAL && e.target.id === 'floorImport') { const file=e.target.files[0]; e.target.value=''; void importFloor(file); return; }
+  if (!REAL && e.target.id === 'eBg' && e.target.files[0]) { const fr = new FileReader(); const draft = E, file = e.target.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5_000_000) return toast('Image PNG, JPEG, WebP ou GIF de 5 Mo maximum', null, true); fr.onload = () => { if (!canEdit() || E !== draft) return; snap(); E.bg = {src:fr.result, op:.45}; after(); }; fr.readAsDataURL(file); return; }
   if (e.target.id === 'eOp' && E.bg) { E.bg.op = +v; render(); return; }
   const rd = e.target.dataset; if (rd.rmw || rd.rmh) { const rm = E.rooms.find(r => r.id === (rd.rmw || rd.rmh)), n = parseFloat(String(v).replace(',', '.')); if (rm && n > 0) { snap(); resizeRoom(rm, rd.rmw ? n * U : rm.w, rd.rmh ? n * U : rm.h); after(); fit(true); } return; }
   if (!it) return; snap();
@@ -145,6 +160,9 @@ $('#side').addEventListener('change', e => {
   if (e.target.id === 'pLabel') it.label = v.trim();
   after();
 });
+// Some editor interactions render the side panel directly instead of calling after().
+svg.addEventListener('pointerup', () => { captureDraft(); updateFloorControls(); });
+svg.addEventListener('pointercancel', () => { captureDraft(); updateFloorControls(); });
 function draftRanks() {
   return E.sections.map(section => ({...section, tables:TABLES(E).filter(t => t.wt === section.id).map(t => t.tableId)}));
 }
@@ -153,7 +171,8 @@ function saveDemoLayout() {
   const tables = TABLES(E);
   const layout = {version:2, rooms:clone(E.rooms),
     pos:Object.fromEntries(tables.map(t => [t.tableId, {x:t.x,y:t.y,r:t.r,type:t.type}])),
-    decor:E.items.filter(item => item.kind === 'decor'), bg:null};
-  simWrite({layout}); E = null; LAYOUTP = loadLayout(); assemble(); setMode('serve');
+    decor:E.items.filter(item => item.kind === 'decor'), bg:E.bg};
+  if (!simWrite({layout})) return toast('Stockage local indisponible ou plein · le brouillon reste ouvert.',null,true);
+  E = null; LAYOUTP = loadLayout(); assemble(); setMode('serve');
   toast('Plan fictif enregistré sur cet appareil', null);
 }

@@ -22,11 +22,11 @@ const simRead = () => {
 };
 function simWrite(update) {
   if (REAL || !bridge.scope()) return;
-  try { localStorage.setItem(storageKey(), JSON.stringify({...simRead(), ...update})); } catch {}
+  try { localStorage.setItem(storageKey(), JSON.stringify({...simRead(), ...update})); return true; } catch { return false; }
 }
 const serviceRanks = new Map(), rankTemplates = new Map();
 const rankKey = () => JSON.stringify([REAL, SV.day, SV.key]);
-const ranks = () => serviceRanks.get(rankKey()) ?? (REAL ? [] : simRead().sections ?? simSections(LAYOUTP));
+const ranks = () => serviceRanks.get(rankKey()) ?? (REAL ? LAYOUTP?.sections ?? [] : simRead().sections ?? simSections(LAYOUTP));
 const templates = () => REAL ? [...rankTemplates.values()] : simRead().templates ?? [];
 function saveTemplate(name, sections) {
   const entry = {name, sections:clone(sections)};
@@ -125,8 +125,13 @@ function geometryKey(floor) {
 }
 function loadLayout() {
   const base = autoLayout(appPlan());
-  const saved = REAL ? null : simRead().layout;
-  return saved?.version === 2 ? {...saved, bg:null} : base;
+  if (REAL) return publishedLayout() ?? base;
+  const saved = simRead().layout;
+  if (saved?.version !== 2) return base;
+  const bg=saved.bg;
+  const safeImage=typeof bg?.src === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,[a-zA-Z0-9+/]+=*$/.test(bg.src) &&
+    Number.isFinite(bg.op) && bg.op >= 0.1 && bg.op <= 1;
+  return {...saved,bg:safeImage ? bg : null};
 }
 function buildItems(l, sections) {
   const plan = appPlan(), items = [];

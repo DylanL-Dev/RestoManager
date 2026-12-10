@@ -2,7 +2,10 @@
 (function(){
  const button=document.getElementById('refreshAppBtn');
  let busy=false;
- const state=()=>({dirty:window.RestoScreens?.hasUnsavedChanges?.()??true,busy:Boolean(window.RestoBookingDraft?.checking?.()||window.RestoEditNavigation?.isBusy?.()||window.RestoCloseout?.isBusy?.()||window.RestoPublicBookings?.isBusy?.()||document.querySelector('form[aria-busy="true"]'))});
+ const state=()=>{
+  const floor=window.RestoLiveFloor?.updateState?.();
+  return {dirty:(window.RestoScreens?.hasUnsavedChanges?.()??true)||Boolean(floor?.dirty),busy:Boolean(floor?.busy||window.RestoBookingDraft?.checking?.()||window.RestoEditNavigation?.isBusy?.()||window.RestoCloseout?.isBusy?.()||window.RestoPublicBookings?.isBusy?.()||document.querySelector('form[aria-busy="true"]'))};
+ };
  // A worker asks every open client immediately before activating an application update.
  navigator.serviceWorker?.addEventListener('message',event=>{
   if(event.data?.type==='RESTO_UPDATE_CHECK')event.ports?.[0]?.postMessage({type:'RESTO_UPDATE_STATE',...state()});
@@ -22,6 +25,8 @@
   if(busy)return false;
   busy=true;if(button)button.disabled=true;
   try{
+   const floor=window.RestoLiveFloor?.updateState?.();
+   if(floor?.dirty||floor?.busy){await tell('Enregistrez ou exportez le brouillon Live Floor avant de mettre à jour.');return false}
    if(state().busy){await tell('Une vérification ou un enregistrement de réservation est en cours. Attendez sa confirmation avant d’actualiser.','Réservation en cours');return false}
    if(typeof window.RestoScreens?.confirmLeaveForRefresh!=='function'){await tell('La protection des formulaires n’est pas disponible. Actualisation interrompue.','Actualisation indisponible');return false}
    // Both entry points use RM-011-A. Application updates never offer to discard a draft.
