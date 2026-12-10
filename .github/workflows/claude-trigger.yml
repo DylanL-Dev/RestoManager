@@ -1,0 +1,210 @@
+# Web Labs — Déclencheur de missions Claude Code (RestoManager)
+#
+# Emplacement : .github/workflows/claude-trigger.yml
+#   - copie sur main : exigée par GitHub pour que workflow_dispatch existe ;
+#     lancée depuis main, elle ne fait rien (contrôle de branche).
+#   - copie de référence sur automation/claude-trigger : seule branche autorisée
+#     à lire le secret de l'environnement rm-claude-automation.
+#
+# Lancement (Alfred) :
+#   POST /repos/DylanL-Dev/RestoManager/actions/workflows/claude-trigger.yml/dispatches
+#   {"ref":"automation/claude-trigger","inputs":{"mission_id":"RM-...","mission":"..."}}
+#
+# Garde-fous, tous évalués AVANT l'accès au secret (job "guard", sans secret) :
+#   1. Origine : dépôt, événement, branche, compte, première tentative uniquement
+#      (aucune relance GitHub « Re-run »).
+#   2. Intégrité : le fichier exécuté est celui de la tête de la branche protégée
+#      et son SHA-256 correspond à la variable RM_CLAUDE_WORKFLOW_SHA256.
+#   3. Mission : format, longueur, aucun secret, aucune demande de déclencher Claude.
+#   4. Historique : mission identique (contenu ou identifiant) refusée, aucun
+#      nouvel appel 24 h après une erreur 429, au plus 4 appels par 24 h,
+#      une seule session Claude à la fois (verrou décrit ci-dessous).
+#
+# Verrou « une session à la fois » : l'API Claude ne permet pas de lire l'état
+# d'une session. Le verrou est libéré quand une PR dont la branche commence par
+# claude/ et dont le titre contient l'identifiant de la mission précédente existe,
+# ou au bout de LOCK_HOURS heures.
+
+name: Claude — mission autorisée
+run-name: "Claude · ${{ inputs.mission_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mission_id:
+        description: "Identifiant de mission (ex. RM-DESIGN-02)"
+        required: true
+        type: string
+      mission:
+        description: "Mission : ticket, périmètre, résultat attendu. Aucun secret."
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: rm-claude-trigger
+  cancel-in-progress: false
+
+env:
+  TRIGGER_BRANCH: automation/claude-trigger
+  WORKFLOW_FILE: claude-trigger.yml
+  WORKFLOW_PATH: .github/workflows/claude-trigger.yml
+  FIRE_JOB_PREFIX: "Déclenchement Claude"
+  QUOTA_STEP: "Quota Claude atteint (429)"
+  MAX_CALLS_24H: "4"
+  LOCK_HOURS: "4"
+
+jobs:
+  guard:
+    name: Contrôles avant secret
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/automation/claude-trigger' &&
+      github.actor == 'DylanL-Dev' &&
+      github.triggering_actor == 'DylanL-Dev' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      hash12: ${{ steps.mission.outputs.hash12 }}
+    steps:
+      - name: Intégrité du workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA256: ${{ vars.RM_CLAUDE_WORKFLOW_SHA256 }}
+          WF_REF: ${{ github.workflow_ref }}
+          WF_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$WF_REF" == "$GITHUB_REPOSITORY/$WORKFLOW_PATH@refs/heads/$TRIGGER_BRANCH" ]] \
+            || fail "workflow lancé depuis un emplacement non autorisé"
+          [[ "$WF_SHA" == "$GITHUB_SHA" ]] || fail "révision du workflow incohérente"
+          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$TRIGGER_BRANCH" --jq .commit.sha)
+          [[ "$head" == "$GITHUB_SHA" ]] || fail "le run ne correspond pas à la tête de $TRIGGER_BRANCH"
+          [[ -n "$EXPECTED_SHA256" ]] || fail "variable RM_CLAUDE_WORKFLOW_SHA256 absente"
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/contents/$WORKFLOW_PATH?ref=$GITHUB_SHA" --jq .content \
+            | base64 -d | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "$EXPECTED_SHA256" ]] || fail "empreinte du workflow modifiée, secret non utilisé"
+          echo "Intégrité vérifiée."
+
+      - name: Contrôle de la mission
+        id: mission
+        env:
+          MISSION_ID: ${{ inputs.mission_id }}
+          MISSION: ${{ inputs.mission }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$MISSION_ID" =~ ^RM-[A-Z0-9][A-Z0-9.-]{0,40}$ ]] || fail "mission_id invalide (format RM-XXX)"
+          len=${#MISSION}
+          (( len >= 20 && len <= 4000 )) || fail "mission vide ou trop longue ($len caractères)"
+          secret_re='sk-ant-|sk-proj-|sk-[A-Za-z0-9]{32,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|eyJ[A-Za-z0-9_-]{8,}\.eyJ|-----BEGIN|service_role|sb_secret_|AKIA[0-9A-Z]{16}|xox[abprs]-|RM_CLAUDE_TRIGGER_TOKEN|Bearer [A-Za-z0-9._-]{20,}'
+          if grep -Eiq -- "$secret_re" <<<"$MISSION$MISSION_ID"; then
+            fail "la mission semble contenir un secret ; refusée sans l'afficher"
+          fi
+          if grep -Eiq -- 'claude-trigger|routines/[a-z0-9_]+/fire|claude_code/routines|workflow_dispatch|actions/workflows/.*/dispatches' <<<"$MISSION"; then
+            fail "une mission ne peut pas demander de déclencher Claude"
+          fi
+          norm=$(printf '%s' "$MISSION" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+          hash=$(printf '%s' "$norm" | sha256sum | cut -c1-12)
+          echo "hash12=$hash" >> "$GITHUB_OUTPUT"
+          echo "Mission $MISSION_ID valide (empreinte $hash)."
+
+      - name: Historique (doublons, 429, plafond, session active)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MISSION_ID: ${{ inputs.mission_id }}
+          HASH12: ${{ steps.mission.outputs.hash12 }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          now=$(date -u +%s)
+          calls24=0; last_ok_ts=0; last_ok_id=""
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?event=workflow_dispatch&per_page=50" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | {id, title: .display_title, created: .created_at}]")
+          while read -r run; do
+            [[ -z "$run" ]] && continue
+            id=$(jq -r .id <<<"$run"); title=$(jq -r .title <<<"$run")
+            ts=$(date -u -d "$(jq -r .created <<<"$run")" +%s)
+            fire=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq "[.jobs[] | select(.name | startswith(\"$FIRE_JOB_PREFIX\"))][0] // empty")
+            [[ -z "$fire" ]] && continue
+            fconc=$(jq -r '.conclusion // "in_progress"' <<<"$fire")
+            [[ "$fconc" == "skipped" || "$fconc" == "cancelled" ]] && continue
+            fname=$(jq -r .name <<<"$fire")
+            quota=$(jq -r --arg s "$QUOTA_STEP" '[.steps[]? | select(.name == $s and .conclusion == "failure")] | length' <<<"$fire")
+            age=$(( now - ts ))
+            (( age < 86400 )) && calls24=$(( calls24 + 1 ))
+            if [[ "$fname" == *"$HASH12"* ]]; then fail "mission identique déjà transmise (run $id)"; fi
+            if [[ "$title" == "Claude · $MISSION_ID" ]]; then fail "identifiant $MISSION_ID déjà utilisé (run $id)"; fi
+            if (( quota > 0 && age < 86400 )); then fail "erreur 429 il y a moins de 24 h (run $id) : aucun nouvel appel automatique"; fi
+            if [[ "$fconc" == "success" ]] && (( ts > last_ok_ts )); then
+              last_ok_ts=$ts; last_ok_id=${title#"Claude · "}
+            fi
+          done < <(jq -c '.[]' <<<"$runs")
+          (( calls24 < MAX_CALLS_24H )) || fail "plafond de $MAX_CALLS_24H appels par 24 h atteint"
+          if [[ -n "$last_ok_id" ]] && (( now - last_ok_ts < LOCK_HOURS * 3600 )); then
+            since=$(date -u -d "@$last_ok_ts" +%Y-%m-%dT%H:%M:%SZ)
+            done_pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&sort=created&direction=desc&per_page=50" \
+              --jq "[.[] | select((.head.ref | startswith(\"claude/\")) and (.title | contains(\"$last_ok_id\")) and .created_at >= \"$since\")] | length")
+            (( done_pr > 0 )) || fail "session Claude $last_ok_id probablement encore active (aucune PR claude/ depuis $since)"
+          fi
+          echo "Historique conforme : $calls24 appel(s) sur 24 h."
+
+  fire:
+    name: "Déclenchement Claude ${{ needs.guard.outputs.hash12 }}"
+    needs: guard
+    runs-on: ubuntu-latest
+    environment: rm-claude-automation
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Appel unique de la tâche Claude
+        id: call
+        env:
+          TOKEN: ${{ secrets.RM_CLAUDE_TRIGGER_TOKEN }}
+          MISSION_ID: ${{ inputs.mission_id }}
+          MISSION: ${{ inputs.mission }}
+          ROUTINE_URL: https://api.anthropic.com/v1/claude_code/routines/trig_01EUTAfNXRSt9yrkhuoBSswy/fire
+        run: |
+          set -euo pipefail
+          [[ -n "${TOKEN:-}" ]] || { echo "::error::secret RM_CLAUDE_TRIGGER_TOKEN absent"; exit 1; }
+          payload=$(jq -n \
+            --arg id "$MISSION_ID" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg m "$MISSION" \
+            '{text: ("Mission autorisée " + $id + "\nRun GitHub : " + $run + "\nTitre de PR obligatoire : commencer par " + $id + "\n\n" + $m)}')
+          code=$(curl -sS --max-time 30 -o resp.json -w '%{http_code}' -X POST "$ROUTINE_URL" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "Content-Type: application/json" \
+            --data "$payload" || echo "000")
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          url=$(jq -r '.claude_code_session_url // empty' resp.json 2>/dev/null || true)
+          rm -f resp.json
+          if [[ "$code" == "200" ]]; then
+            echo "### Mission $MISSION_ID transmise à Claude" >> "$GITHUB_STEP_SUMMARY"
+            if [[ -n "$url" ]]; then echo "Session : $url" >> "$GITHUB_STEP_SUMMARY"; fi
+          fi
+
+      - name: Quota Claude atteint (429)
+        if: steps.call.outputs.code == '429'
+        run: |
+          echo "::error::quota Claude atteint : mission non lancée, aucun nouvel appel automatique pendant 24 h"
+          exit 1
+
+      - name: Échec du déclenchement
+        if: steps.call.outputs.code != '200' && steps.call.outputs.code != '429'
+        env:
+          CODE: ${{ steps.call.outputs.code }}
+        run: |
+          echo "::error::échec du déclenchement (HTTP $CODE), aucune nouvelle tentative automatique"
+          exit 1
