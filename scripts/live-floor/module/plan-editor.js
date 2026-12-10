@@ -85,17 +85,32 @@ function syncPlanView(s) {
   if (refit) fit(false);
   updateFloorControls();
 }
+const FA_IC = {
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  reload:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  fileup:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m9 15 3-3 3 3"/>',
+  history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  reset:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'
+};
 function persistenceControls() {
   if (!persistence) return '<p role="status">Synchronisation indisponible. Rouvrez la version à jour de Live Floor.</p>';
-  return '<div class="floor-actions"><p role="status" aria-live="polite" id="floorStatus"></p>'+
-    '<button class="btn" data-floor-action="save">Enregistrer le brouillon</button> '+
-    '<button class="btn main" data-floor-action="publish">Publier</button> '+
-    '<button class="btn" data-floor-action="reload">Recharger le brouillon serveur</button> '+
-    '<button class="btn" data-floor-action="export">Exporter la copie</button> '+
-    '<label class="btn">Importer un brouillon<input type="file" id="floorImport" accept="application/json,.json" hidden></label> '+
-    '<button class="btn" data-floor-action="history">Historique des publications</button>'+
-    (staleCatalog ? '<button class="btn" data-floor-action="reset">Repartir du catalogue actuel</button>' : '')+
-    '<p id="floorHistory"></p></div>';
+  return '<div class="floor-actions"><p role="status" aria-live="polite" id="floorStatus" class="fa-status"></p>'+
+    '<div class="fa-primary">'+
+    '<button class="btn main fa-publish" type="button" data-floor-action="publish">'+I(FA_IC.upload)+'<span>Publier</span></button>'+
+    '<button class="btn fa-save" type="button" data-floor-action="save">'+I(FA_IC.save)+'<span>Enregistrer le brouillon</span></button>'+
+    '</div>'+
+    '<div class="fa-group" role="group" aria-label="Brouillon serveur, copies et historique">'+
+    '<button class="btn fa-row" type="button" data-floor-action="reload">'+I(FA_IC.reload)+'<span>Recharger le brouillon serveur</span></button>'+
+    '<button class="btn fa-row" type="button" data-floor-action="export">'+I(FA_IC.download)+'<span>Exporter la copie</span></button>'+
+    '<label class="btn fa-row">'+I(FA_IC.fileup)+'<span>Importer un brouillon</span><input type="file" id="floorImport" class="fa-file" accept="application/json,.json"></label>'+
+    '<button class="btn fa-row" type="button" data-floor-action="history">'+I(FA_IC.history)+'<span>Historique des publications</span></button>'+
+    (staleCatalog ? '<button class="btn fa-row" type="button" data-floor-action="reset">'+I(FA_IC.reset)+'<span>Repartir du catalogue actuel</span></button>' : '')+
+    '</div>'+
+    '<p id="floorHistory" class="fa-history"></p></div>';
 }
 function updateFloorControls() {
   const status=$('#floorStatus'), s=persistence?.state;
