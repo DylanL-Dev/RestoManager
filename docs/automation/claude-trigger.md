@@ -10,6 +10,7 @@ Les entrées du run (`mission_id`, `mission`, `previous_mission_done`), les jour
 - Tout élément confidentiel est transmis à Claude par un autre canal que GitHub. La mission ne fait qu'y renvoyer par son identifiant.
 - Le workflow **ne publie jamais le lien de session** renvoyé par l'API : il ne lit pas la réponse. Pour retrouver la session, Alfred ouvre la liste des sessions Claude Code et cherche celle dont le premier message commence par `Mission autorisée RM-XXX`.
 - L'URL du point d'appel est un secret d'environnement : elle n'apparaît ni dans le fichier ni dans les journaux.
+- Le texte de la mission n'est jamais placé dans un bloc `env:` (GitHub affiche ces valeurs en tête de chaque étape) : le workflow le lit dans le fichier d'événement et ne l'écrit dans aucun journal. Il reste néanmoins visible dans les entrées du run : la règle « aucun contenu confidentiel » s'applique toujours.
 
 ## 1. Avant chaque mission
 1. **Confirmer la fin de la mission précédente.** Une PR ouverte ne suffit pas. Dans la liste des sessions Claude Code, retrouver la session `Mission autorisée RM-XXX` et vérifier qu'elle ne travaille plus.
@@ -89,7 +90,7 @@ Limites à connaître :
 | `RM_CLAUDE_WORKFLOW_SHA256` | variable de dépôt | empreinte du workflow, ci-dessous |
 | ruleset de `automation/claude-trigger` | réglages du dépôt | branche protégée |
 
-**Empreinte SHA-256 du workflow** (valeur à saisir dans `RM_CLAUDE_WORKFLOW_SHA256`) : `fe850576740ab7b20b38287b5184ccfe67c51e572e60b8ad05c8862d0855ec3a`
+**Empreinte SHA-256 du workflow** (valeur à saisir dans `RM_CLAUDE_WORKFLOW_SHA256`) : `3fc4085b4e6eeb3fc123aebea051e90272e76e8e48bf41c362be19664db1f3e7`
 
 Toute modification du workflow change l'empreinte : mettre à jour la variable et ce document. Vérification : `sha256sum .github/workflows/claude-trigger.yml`. Le test `tests/claude-trigger-workflow.test.cjs` échoue si la valeur ci-dessus ne correspond plus au fichier.
 

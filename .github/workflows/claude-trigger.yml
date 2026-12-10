@@ -15,7 +15,10 @@
 #   - la mission est refusée si elle contient un secret, un lien de session Claude,
 #     une adresse e-mail ou un lien hors de ce dépôt ;
 #   - le lien de session renvoyé par l'API n'est ni lu, ni écrit ;
-#   - l'URL du point d'appel est un secret d'environnement (masqué dans les journaux).
+#   - l'URL du point d'appel est un secret d'environnement (masqué dans les journaux) ;
+#   - le texte de la mission n'est JAMAIS placé dans un bloc env: (GitHub affiche
+#     ces valeurs en tête de chaque étape dans les journaux) : il est lu dans le
+#     fichier d'événement ($GITHUB_EVENT_PATH).
 #
 # Garde-fous, tous évalués AVANT l'accès au secret (job "guard", sans secret) :
 #   1. Origine : dépôt, événement, branche, compte, première tentative uniquement
@@ -125,10 +128,11 @@ jobs:
         id: mission
         env:
           MISSION_ID: ${{ inputs.mission_id }}
-          MISSION: ${{ inputs.mission }}
         run: |
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
+          # Texte de la mission lu dans le fichier d'événement, jamais via env: (journaux publics).
+          MISSION=$(jq -r '.inputs.mission // ""' "$GITHUB_EVENT_PATH")
           [[ "$MISSION_ID" =~ ^RM-[A-Z0-9][A-Z0-9.-]{0,40}$ ]] || fail "mission_id invalide (format RM-XXX)"
           len=${#MISSION}
           (( len >= 20 && len <= 4000 )) || fail "mission vide ou trop longue ($len caractères)"
@@ -254,6 +258,8 @@ jobs:
           [[ -n "${ROUTINE_URL:-}" ]] || { echo "::error::secret RM_CLAUDE_TRIGGER_URL absent, aucun appel effectué"; exit 1; }
           [[ "$ROUTINE_URL" =~ ^https://api\.anthropic\.com/v1/claude_code/routines/[A-Za-z0-9_]+/fire$ ]] \
             || { echo "::error::RM_CLAUDE_TRIGGER_URL invalide, aucun appel effectué"; exit 1; }
+          mlen=$(jq -r '.inputs.mission // "" | length' "$GITHUB_EVENT_PATH" 2>/dev/null || echo 0)
+          (( mlen >= 20 )) || { echo "::error::mission illisible dans l'événement, aucun appel effectué"; exit 1; }
           echo "Configuration valide."
 
       - name: Appel unique de la tâche Claude
@@ -262,9 +268,10 @@ jobs:
           TOKEN: ${{ secrets.RM_CLAUDE_TRIGGER_TOKEN }}
           ROUTINE_URL: ${{ secrets.RM_CLAUDE_TRIGGER_URL }}
           MISSION_ID: ${{ inputs.mission_id }}
-          MISSION: ${{ inputs.mission }}
         run: |
           set -uo pipefail
+          # Texte de la mission lu dans le fichier d'événement, jamais via env: (journaux publics).
+          MISSION=$(jq -r '.inputs.mission // ""' "$GITHUB_EVENT_PATH" 2>/dev/null) || MISSION=""
           payload=$(jq -n \
             --arg id "$MISSION_ID" \
             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \

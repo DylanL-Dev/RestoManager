@@ -157,9 +157,14 @@ test('pagination : total_count illisible → refus',()=>{
 });
 
 // ---- journaux publics --------------------------------------------------------------------
+// La mission est lue dans le fichier d'événement (jamais via env:, affiché dans les journaux).
+function eventFile(dir,mission,missionId='RM-T-1'){
+ const f=path.join(dir,'event.json');
+ fs.writeFileSync(f,JSON.stringify({inputs:{mission_id:missionId,mission,previous_mission_done:'AUCUNE'}}));return f;
+}
 function execMission(mission,missionId='RM-TEST-01'){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rmtrig3-'));const out=path.join(dir,'out');fs.writeFileSync(out,'');
- const r=spawnSync('bash',['-c',MISSION_CHECK],{env:{PATH:process.env.PATH,GITHUB_OUTPUT:out,MISSION_ID:missionId,MISSION:mission},encoding:'utf8'});
+ const r=spawnSync('bash',['-c',MISSION_CHECK],{env:{PATH:process.env.PATH,GITHUB_OUTPUT:out,MISSION_ID:missionId,GITHUB_EVENT_PATH:eventFile(dir,mission,missionId)},encoding:'utf8'});
  fs.rmSync(dir,{recursive:true,force:true});return {status:r.status,out:(r.stdout||'')+(r.stderr||'')};
 }
 test('mission publique : contenu confidentiel, lien de session, e-mail et liens externes refusés sans écho',()=>{
@@ -201,7 +206,7 @@ function execCall(curlBody){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rmtrig4-'));const bin=path.join(dir,'bin');fs.mkdirSync(bin);const out=path.join(dir,'out');fs.writeFileSync(out,'');
  fs.writeFileSync(path.join(bin,'curl'),'#!/usr/bin/env bash\n'+curlBody+'\n',{mode:0o755});
  const r=spawnSync('bash',['-c',CALL],{env:{PATH:`${bin}:${process.env.PATH}`,GITHUB_OUTPUT:out,GITHUB_SERVER_URL:'https://github.com',GITHUB_REPOSITORY:'DylanL-Dev/RestoManager',GITHUB_RUN_ID:'7',
-  TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,MISSION_ID:'RM-T-1',MISSION:'Mission de test publique sans secret.'},encoding:'utf8'});
+  TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,MISSION_ID:'RM-T-1',GITHUB_EVENT_PATH:eventFile(dir,'Mission de test publique sans secret.')},encoding:'utf8'});
  const code=(fs.readFileSync(out,'utf8').match(/^code=(.*)$/m)||[])[1];fs.rmSync(dir,{recursive:true,force:true});
  return {status:r.status,code,log:(r.stdout||'')+(r.stderr||'')};
 }
@@ -220,12 +225,16 @@ test('appel : un seul curl, corps de réponse jamais écrit',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rmtrig5-'));const bin=path.join(dir,'bin');fs.mkdirSync(bin);const log=path.join(dir,'argv');
  fs.writeFileSync(path.join(bin,'curl'),`#!/usr/bin/env bash\necho CALL >> "${log}"; printf '%s ' "$@" > "${log}.args"\necho -n 200\n`,{mode:0o755});
  const out=path.join(dir,'out');fs.writeFileSync(out,'');
- spawnSync('bash',['-c',CALL],{env:{PATH:`${bin}:${process.env.PATH}`,GITHUB_OUTPUT:out,GITHUB_SERVER_URL:'https://github.com',GITHUB_REPOSITORY:'a/b',GITHUB_RUN_ID:'7',TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,MISSION_ID:'RM-T-1',MISSION:'x'.repeat(30)},encoding:'utf8'});
+ spawnSync('bash',['-c',CALL],{env:{PATH:`${bin}:${process.env.PATH}`,GITHUB_OUTPUT:out,GITHUB_SERVER_URL:'https://github.com',GITHUB_REPOSITORY:'a/b',GITHUB_RUN_ID:'7',TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,MISSION_ID:'RM-T-1',GITHUB_EVENT_PATH:eventFile(dir,'x'.repeat(30))},encoding:'utf8'});
  const calls=fs.readFileSync(log,'utf8').trim().split('\n'),args=fs.readFileSync(log+'.args','utf8');fs.rmSync(dir,{recursive:true,force:true});
  assert.equal(calls.length,1);assert.match(args,/-o \/dev\/null/);assert.match(args,/--max-time 30/);
 });
-test('configuration : secrets absents ou URL invalide → échec AVANT tout appel',()=>{
- const run=env=>spawnSync('bash',['-c',CONF],{env:{PATH:process.env.PATH,...env},encoding:'utf8'});
+test('configuration : secrets absents, URL invalide ou mission illisible → échec AVANT tout appel',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rmtrig6-'));const ev=eventFile(dir,'Mission de test publique sans secret.');
+ const run=env=>spawnSync('bash',['-c',CONF],{env:{PATH:process.env.PATH,GITHUB_EVENT_PATH:ev,...env},encoding:'utf8'});
+ assert.notEqual(run({TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,GITHUB_EVENT_PATH:path.join(dir,'absent.json')}).status,0);
+ assert.notEqual(run({TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,GITHUB_EVENT_PATH:eventFile(dir,'court')}).status,0);
+ fs.writeFileSync(ev,JSON.stringify({inputs:{mission_id:'RM-T-1',mission:'Mission de test publique sans secret.'}}));
  assert.notEqual(run({TOKEN:'',ROUTINE_URL:SECRET_URL}).status,0);
  assert.notEqual(run({TOKEN:SECRET_TOKEN,ROUTINE_URL:''}).status,0);
  assert.notEqual(run({TOKEN:SECRET_TOKEN,ROUTINE_URL:'https://exemple.org/v1/claude_code/routines/trig_x/fire'}).status,0);
@@ -249,4 +258,25 @@ test('empreinte SHA-256 documentée = empreinte du workflow (variable RM_CLAUDE_
  const m=doc.match(/Empreinte SHA-256 du workflow[^\n]*: `([0-9a-f]{64})`/);
  assert.ok(m,'empreinte absente de la documentation');
  assert.equal(m[1],sha,'documentation et workflow désynchronisés : mettre à jour l\'empreinte (sha256sum .github/workflows/claude-trigger.yml)');
+});
+
+// ---- transmission effective et confidentialité de l'entrée « mission » ------------------------
+test('appel : le texte complet de la mission est transmis à Claude (lu dans l\'événement)',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rmtrig7-'));const bin=path.join(dir,'bin');fs.mkdirSync(bin);const out=path.join(dir,'out');fs.writeFileSync(out,'');
+ const cap=path.join(dir,'payload.json');
+ fs.writeFileSync(path.join(bin,'curl'),`#!/usr/bin/env bash\nwhile [[ $# -gt 0 ]]; do [[ "$1" == --data ]] && printf '%s' "$2" > "${cap}"; shift; done\necho -n 200\n`,{mode:0o755});
+ const mission='Corriger l\'alignement des boutons du plan de salle (ticket #318) — « accents », $(pas exécuté) et `backticks`.';
+ const r=spawnSync('bash',['-c',CALL],{env:{PATH:`${bin}:${process.env.PATH}`,GITHUB_OUTPUT:out,GITHUB_SERVER_URL:'https://github.com',GITHUB_REPOSITORY:'DylanL-Dev/RestoManager',GITHUB_RUN_ID:'42',
+  TOKEN:SECRET_TOKEN,ROUTINE_URL:SECRET_URL,MISSION_ID:'RM-DESIGN-02',GITHUB_EVENT_PATH:eventFile(dir,mission,'RM-DESIGN-02')},encoding:'utf8'});
+ assert.equal(r.status,0,r.stderr);
+ const body=JSON.parse(fs.readFileSync(cap,'utf8'));fs.rmSync(dir,{recursive:true,force:true});
+ assert.ok(body.text.startsWith('Mission autorisée RM-DESIGN-02\n'),body.text);
+ assert.ok(body.text.endsWith('\n\n'+mission),'mission tronquée ou altérée : '+body.text);
+ assert.match(body.text,/actions\/runs\/42/);
+ assert.ok(!(r.stdout+r.stderr).includes('plan de salle'),'mission écrite dans les journaux');
+});
+test('journaux publics : le texte de la mission n\'est jamais placé dans un bloc env: (affiché par GitHub)',()=>{
+ assert.doesNotMatch(yml,/inputs\.mission\s*\}\}/,'inputs.mission ne doit pas être interpolé dans le workflow');
+ assert.doesNotMatch(yml,/github\.event\.inputs\.mission\b(?!_)/);
+ assert.equal((yml.match(/jq -r '\.inputs\.mission \/\/ ""' "\$GITHUB_EVENT_PATH"/g)||[]).length,2,'lecture de la mission depuis l\'événement (contrôle + appel)');
 });
