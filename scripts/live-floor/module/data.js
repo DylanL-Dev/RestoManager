@@ -181,7 +181,9 @@ function assemble() {
   const l = LAYOUTP;
   const sections = ranks();
   const items = buildItems(l, sections);
-  S = {rooms:clone(l.rooms).filter(rm => items.some(t => t.kind === 'table' && t.room === rm.id)),
+  // Published room geometry is independent of whether tables have been placed.
+  const rooms = REAL ? l.rooms : l.rooms.filter(rm => items.some(t => t.kind === 'table' && t.room === rm.id));
+  S = {rooms:clone(rooms),
     items, merges:appChains().map(pair => pair.map(n => 'T' + n)), waiters:sections.map(({id,name,color}) => ({id,name,color})),
     res:REAL ? realRes() : S?.res ?? simRead().reservations ?? simRes(), bg:l.bg || null, role:S?.role || 'resp'};
 }

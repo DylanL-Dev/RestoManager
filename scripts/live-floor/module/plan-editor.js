@@ -70,15 +70,19 @@ function startPersistence() {
 function syncNetwork() { if (REAL) void persistence?.refresh(); }
 function syncPlanView(s) {
   if (!REAL || host.hidden || !S || !snapshot) return;
-  let redraw=false;
+  let redraw=false, refit=false;
   if (s.published!==shownPublication) {
     shownPublication=s.published;
+    const previousRooms=S.rooms;
     LAYOUTP=loadLayout(); assemble(); redraw=true;
+    refit=mode==='serve' && (S.rooms.length!==previousRooms.length ||
+      S.rooms.some((r,i) => ['id','x','y','w','h'].some(key => r[key]!==previousRooms[i]?.[key])));
   }
   if (E && s.draft!==shownDraft && !act) {
     openDraft(); hist.length=fut.length=0; redraw=true;
   }
   if (redraw) after();
+  if (refit) fit(false);
   updateFloorControls();
 }
 function persistenceControls() {
