@@ -19,8 +19,19 @@ const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','
 let head=null,publishedCount=0;
 const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];
 const catalogueWrites=[];
+const roomCatalogue=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
+const roomWrites=[];
 
 function fixture(op,args) {
+  if (op==='room-list') return roomCatalogue;
+  if (op==='room-rename') {
+    assert.equal(args.id,prestige);
+    assert.equal(args.name,'Prestige renommée');
+    roomWrites.push(args);
+    const entry=roomCatalogue.find(r=>r.id===args.id);
+    entry.name=args.name;
+    return entry;
+  }
   if (op==='catalogue-list') return catalogueTables;
   if (op==='catalogue-create') {
     assert.equal(args.roomId,prestige);
@@ -61,10 +72,13 @@ async function device(browser, viewport) {
     window.RestoExpressSnapshotRestaurantId=restaurant;window.RestoSharedDataLoaded=true;
     window.RestoSharedReservations=[];window.RestoSyncState='ok';window.RestoFusionLinks=[];
     let tables=[{id:table,number:1,roomId:room,capacity:2}];
-    window.TableStore={get:()=>({rooms:[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}],tables})};
+    let rooms=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
+    window.TableStore={get:()=>({rooms,tables})};
     window.RestoSupabaseReady=true;
     window.RestoCreateRestaurantTable=args=>window.fixture('catalogue-create',args);
+    window.RestoRenameRestaurantRoom=(id,name)=>window.fixture('room-rename',{id,name});
     window.RestoRefreshSharedService=async()=>{
+      rooms=await window.fixture('room-list');
       tables=await window.fixture('catalogue-list');
       window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
     };
@@ -203,6 +217,19 @@ async function run() {
     await resizeDevice.page.locator('#floorCatalogConfirm').click();
     await resizeDevice.page.locator('#toastT').filter({hasText:'Ce numéro de table existe déjà.'}).waitFor();
     assert.equal(catalogueWrites.length,1);
+
+    await resizeDevice.page.locator('#floorCatalogCancel').click();
+    const beforeRename=structuredClone(head);
+    await resizeDevice.page.locator('[data-floor-rename="'+prestige+'"]').click({timeout:3000});
+    await resizeDevice.page.locator('#floorRenameName').fill('Prestige renommée');
+    assert.equal(roomWrites.length,0);
+    await resizeDevice.page.locator('#floorRenameConfirm').click();
+    await resizeDevice.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
+    assert.deepEqual(roomWrites,[{id:prestige,name:'Prestige renommée'}]);
+    assert.deepEqual(head,beforeRename,'Renommer préserve tous les plans, les rangs et leurs révisions');
+    await b.page.evaluate(()=>RestoRefreshSharedService());
+    await b.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
+    console.log('PASS renommage explicite dans Gestion, propagation sur le deuxième appareil sans réécriture du plan.');
 
     console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');

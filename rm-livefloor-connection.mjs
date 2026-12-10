@@ -51,6 +51,19 @@ if (mount && allowsExpressSimulation(window)) {
   typeof window.RestoCreateRestaurantTable==='function' && typeof window.RestoRefreshSharedService==='function');
  const bridge = {
   catalogReady,
+  canRenameCatalogRoom:() => catalogReady() && typeof window.RestoRenameRestaurantRoom==='function',
+  async renameCatalogRoom(id,name) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   if (!bridge.canRenameCatalogRoom() || !current?.fresh || !current.rooms.some(r=>r.id===id) ||
+       typeof name!=='string' || name.trim().length<1 || name.trim().length>60)
+    throw Error('Salle ou nom indisponible.');
+   const label=name.trim();
+   await window.RestoRenameRestaurantRoom(id,label);
+   if (scope()!==expected) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.rooms.some(r=>r.id===id && r.name===label);
+  },
   async createCatalogTable({number,capacity,room}) {
    const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
    if (!catalogReady() || !current?.fresh || !current.rooms.some(r=>r.id===room) ||

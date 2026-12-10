@@ -30,7 +30,7 @@ function after() {
   roomsRender(); kpis(); render(); sideRender(); banner(); srcUI();
 }
 function resetInteractions() {
-  catalogFields=null;
+  catalogFields=renameRoomFields=null;
   stopPlay();
   clearInterval(demoT); demoT = null; $('#demo').setAttribute('aria-pressed', 'false'); $('#feed').hidden = true;
   place = moveRes = sel = selE = hoverId = dragG = tld = gd = act = null;

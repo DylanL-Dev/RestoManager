@@ -69,7 +69,38 @@ function paintAt(e) {
   const v = act.op === 'on' ? paintW : (it.wt === paintW ? null : it.wt); if (v !== it.wt) { it.wt = v; act.changed = true; render(); }
 }
 const COLORS = ['#a78bfa', '#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#fb923c', '#2dd4bf', '#e879f9'];
-let catalogFields=null, catalogBusy=false;
+let catalogFields=null, catalogBusy=false, renameRoomFields=null;
+function roomRenameForm() {
+  if (!renameRoomFields || !REAL || !bridge.canRenameCatalogRoom?.()) return '';
+  return `<form id="floorRenameForm"><label>Nom de la salle<input id="floorRenameName" name="name" required maxlength="60" value="${esc(renameRoomFields.name)}"></label>
+  <div class="acts"><button class="btn" type="button" id="floorRenameCancel" ${catalogBusy?'disabled':''}>Annuler</button>
+  <button class="btn main" type="submit" id="floorRenameConfirm" ${catalogBusy?'disabled':''}>Confirmer dans Gestion</button></div></form>`;
+}
+$('#side').addEventListener('input',e=>{
+  if (renameRoomFields && e.target.id==='floorRenameName') renameRoomFields.name=e.target.value;
+});
+$('#side').addEventListener('submit',async e=>{
+  if (e.target.id!=='floorRenameForm') return;
+  e.preventDefault();
+  const session=persistence, fields=renameRoomFields, expected=bridge.scope();
+  if (!REAL || mode!=='edit' || catalogBusy || staleCatalog || !fields || !bridge.canRenameCatalogRoom?.() ||
+      !session?.state.ready || session.state.conflict || session.state.busy) return toast('Enregistrez d’abord le brouillon ou résolvez le conflit.',null,true);
+  const name=String(new FormData(e.target).get('name') ?? '').trim();
+  if (!name || name.length>60) return toast('Indiquez un nom de 1 à 60 caractères.',null,true);
+  catalogBusy=true; after();
+  try {
+    if (session.state.dirty && (!await session.save() || session.state.dirty)) {
+      toast('Brouillon non synchronisé : aucune salle renommée.',null,true); return;
+    }
+    if (!REAL || mode!=='edit' || persistence!==session || bridge.scope()!==expected || renameRoomFields!==fields) return;
+    const refreshed=await bridge.renameCatalogRoom(fields.id,name);
+    if (bridge.scope()!==expected) return;
+    renameRoomFields=null;
+    toast(refreshed ? 'Salle renommée dans Gestion.' : 'Salle renommée dans Gestion · actualisez le catalogue.');
+  } catch {
+    if (bridge.scope()===expected) toast('Renommage non confirmé · vérifiez le nom dans Gestion.',null,true);
+  } finally { catalogBusy=false; if (REAL && mode==='edit' && E) after(); }
+});
 function catalogTableForm() {
   if (!REAL || !bridge.catalogReady?.()) return '';
   const c=catalogFields;
@@ -151,7 +182,7 @@ function editorHTML() {
       <button class="btn main" id="useRanks">Utiliser pour ce service</button>
       <p class="hint">${REAL ? 'Modèles disponibles pendant cette session.' : 'Modèles de simulation conservés sur cet appareil.'}</p></section>`;
   }
-  h += `<section class="card props"><h2>Salles<small>tirez les poignées sur le plan</small></h2>${lay.rooms.map(rm => { const t = ts.filter(x => x.room === rm.id); return `<div class="roomdim"><b>${esc(rm.name)}</b><span>${t.length} tables · ${t.reduce((a, x) => a + x.seats, 0)} places</span><div class="dims"><label>Largeur<input type="number" inputmode="decimal" step="0.5" min="3" data-rmw="${esc(rm.id)}" value="${(rm.w / U).toFixed(1)}"><em>m</em></label><label>Profondeur<input type="number" inputmode="decimal" step="0.5" min="2.5" data-rmh="${esc(rm.id)}" value="${(rm.h / U).toFixed(1)}"><em>m</em></label></div></div>`; }).join('')}<p class="hint">Mesures approximatives (une table de 2 ≈ 60 cm). La salle ne peut pas devenir plus petite que ce qu’elle contient.</p></section>`;
+  h += `<section class="card props"><h2>Salles<small>tirez les poignées sur le plan</small></h2>${lay.rooms.map(rm => { const t = ts.filter(x => x.room === rm.id); return `<div class="roomdim"><b>${esc(rm.name)}</b><span>${t.length} tables · ${t.reduce((a, x) => a + x.seats, 0)} places</span>${REAL && bridge.canRenameCatalogRoom?.() ? renameRoomFields?.id===rm.id ? roomRenameForm() : `<button class="btn" type="button" data-floor-rename="${esc(rm.id)}" ${catalogBusy?'disabled':''}>Renommer la salle</button>` : ''}<div class="dims"><label>Largeur<input type="number" inputmode="decimal" step="0.5" min="3" data-rmw="${esc(rm.id)}" value="${(rm.w / U).toFixed(1)}"><em>m</em></label><label>Profondeur<input type="number" inputmode="decimal" step="0.5" min="2.5" data-rmh="${esc(rm.id)}" value="${(rm.h / U).toFixed(1)}"><em>m</em></label></div></div>`; }).join('')}<p class="hint">Mesures approximatives (une table de 2 ≈ 60 cm). La salle ne peut pas devenir plus petite que ce qu’elle contient.</p></section>`;
   h += `<section class="card"><h2>Éléments de salle</h2><div class="pal">${Object.entries(DECO).map(([k, v]) => `<button data-deco="${k}"><svg viewBox="-60 -40 120 80">${decorSVG({type:k, x:0, y:0, w:Math.min(100, v[1]), h:Math.min(50, v[2]), r:0, id:''}).replace(/data-id="[^"]*"/, '')}</svg>${v[0]}</button>`).join('')}</div></section>`;
   if (REAL) h += '<section class="card"><h2>Calque image</h2><p>Import reporté en mode réel. La synchronisation du calque nécessite un stockage privé.</p></section>';
   else h += `<section class="card"><h2>${I(IC.img)}Calque du plan</h2><p class="hint" style="margin-top:0">Importez la photo ou le plan de l’architecte, puis placez les tables par-dessus.</p>
@@ -183,6 +214,16 @@ function edClick(e) {
   const it = E.items.find(i => i.id === selE), t = e.target;
   if (t.closest('#eUndo')) return undo(); if (t.closest('#eRedo')) return redo();
   if (!canEdit() || !E) return;
+  const rename=t.closest('[data-floor-rename]');
+  if (rename && REAL && !catalogBusy && bridge.canRenameCatalogRoom?.()) {
+    const room=E.rooms.find(r=>r.id===rename.dataset.floorRename);
+    if (room) { renameRoomFields={id:room.id,name:room.name}; after(); $('#floorRenameName')?.focus(); }
+    return;
+  }
+  if (t.closest('#floorRenameCancel') && !catalogBusy) {
+    const id=renameRoomFields?.id; renameRoomFields=null; after();
+    [...root.querySelectorAll('[data-floor-rename]')].find(btn=>btn.dataset.floorRename===id)?.focus(); return;
+  }
   if (t.closest('#floorCatalogOpen') && REAL && bridge.catalogReady?.()) {
     catalogFields={room:E.rooms.some(r=>r.id===roomF)?roomF:E.rooms[0]?.id,number:'',capacity:'2'};
     after(); $('#floorCatalogNumber')?.focus(); return;
@@ -234,7 +275,8 @@ $('#side').addEventListener('change', e => {
   if (!REAL && e.target.id === 'eBg' && e.target.files[0]) { const fr = new FileReader(); const draft = E, file = e.target.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5_000_000) return toast('Image PNG, JPEG, WebP ou GIF de 5 Mo maximum', null, true); fr.onload = () => { if (!canEdit() || E !== draft) return; snap(); E.bg = {src:fr.result, op:.45}; after(); }; fr.readAsDataURL(file); return; }
   if (e.target.id === 'eOp' && E.bg) { E.bg.op = +v; render(); return; }
   const rd = e.target.dataset; if (rd.rmw || rd.rmh) { const rm = E.rooms.find(r => r.id === (rd.rmw || rd.rmh)), n = parseFloat(String(v).replace(',', '.')); if (rm && n > 0) { snap(); resizeRoom(rm, rd.rmw ? n * U : rm.w, rd.rmh ? n * U : rm.h); after(); fit(true); } return; }
-  if (!it) return; snap();
+  if (!it || !['pType','pWt','pLabel'].includes(e.target.id)) return;
+  snap();
   if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats}); }
   if (e.target.id === 'pWt') it.wt = v || null;
   if (e.target.id === 'pLabel') it.label = v.trim();
