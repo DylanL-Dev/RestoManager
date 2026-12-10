@@ -133,6 +133,7 @@
   "supabase-service-bridge.js",
   "sw.js",
   "ui/booking-slot-cards.css",
+  "ui/tokens.css",
   "v3-connected-auth.js",
   "v3-connected.html",
   "v3-mobile-verification-20261109.html",

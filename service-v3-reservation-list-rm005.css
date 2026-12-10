@@ -96,7 +96,7 @@
 #reservationList .rmBookingStatus[data-status="completed"],
 #reservationList .rmBookingStatus[data-status="released"]{background:#eef1f3;color:#506870!important}
 #reservationList .rmBookingFlags{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;min-width:0}
-#reservationList .rmBookingNoFlag{font-size:12px;color:#a5b5a9}
+#reservationList .rmBookingNoFlag{font-size:12px;color:#5b7064}
 #reservationList .rmBookingFlag{
  display:inline-flex!important;justify-content:flex-start;align-items:center;
  gap:4px;max-width:100%;min-width:0;
@@ -682,3 +682,6 @@ html[data-theme="dark"] #reservationList .rmBookingCard>.reservationExpanded{bac
 
 #reservationList .rmBookingDate{font-weight:650;color:#526b5d;white-space:normal}
 html[data-theme="dark"] #reservationList .rmBookingDate{color:#c1d5c9}
+
+/* RM-DESIGN-01 (A11Y-1) — « — » (aucun drapeau) à ≥4,5:1 sur fond clair ; la valeur d'origine reste pour le thème sombre. */
+html[data-theme="dark"] #reservationList .rmBookingNoFlag{color:#a5b5a9}
