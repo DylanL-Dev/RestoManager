@@ -150,3 +150,5 @@
  .rmWeeklyActions{grid-column:3!important}
 }
 @media(max-width:700px){.rmWeeklyRowBody{grid-template-columns:minmax(0,1fr)!important}}
+/* RM-DESIGN-01 (A11Y-1) — respecte la préférence « réduire les animations ». */
+@media (prefers-reduced-motion:reduce){.rmWeeklyChevron svg,.rmWeeklyToggle input,.rmWeeklyToggle input:before{transition:none!important}}

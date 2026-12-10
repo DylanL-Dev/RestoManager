@@ -1,5 +1,5 @@
 /* RM-018 — DEV legal draft pages. No external fonts, scripts, pixels or tracking. */
-:root{color-scheme:light;font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f4f7f5;color:#16362d;font-synthesis:none}
+:root{color-scheme:light dark;font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f4f7f5;color:#16362d;font-synthesis:none}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(circle at 8% 0%,#e0eee6 0,transparent 32%),#f4f7f5}
 a{color:#09694d}a:hover{text-decoration-thickness:2px}a:focus-visible{outline:3px solid #1d966b;outline-offset:4px;border-radius:4px}
 .skip{position:absolute;top:-100px;left:12px;padding:12px;background:#fff;z-index:100}.skip:focus{top:10px}
@@ -21,3 +21,24 @@ a{color:#09694d}a:hover{text-decoration-thickness:2px}a:focus-visible{outline:3p
 @media(max-width:410px){.brand{font-size:21px}.back{font-size:11px;padding:9px}.hero h1{font-size:32px}.intro{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 @media print{.top,.sidebar,.draft,.back,.foot{display:none!important}.grid{display:block}.paper{box-shadow:none;border:0;padding:0}.wrap{max-width:100%;padding:0}}
+
+/* RM-DESIGN-01 (DS-0/DS-1) — thème sombre suivant le système. Valeurs alignées sur ui/tokens.css. */
+@media (prefers-color-scheme:dark){
+:root{color-scheme:dark;background:#0c1d18;color:#e6f2ec}
+body{background:radial-gradient(circle at 8% 0%,#16372c 0,transparent 32%),#0c1d18}
+a{color:#7fd8ae}.skip{background:#12261f;color:#e6f2ec}
+.top{background:#0b2922}
+.eyebrow{color:#7fd8ae}.intro,.meta{color:#a9c2b5}
+.draft{background:#35280f;border-color:#5c4519;color:#f0c985}.draft b{color:#f6d9a0}
+.sidebar,.paper,.card{background:#12261f;border-color:#284539;box-shadow:0 14px 44px #00000050}
+.sidebar-title{color:#a9c2b5}.sidebar a{color:#c3d6cb}.sidebar a:hover{background:#1a3329}
+.paper h2,.paper h3,.card h2{color:#e6f2ec}.paper p,.paper li,.paper td,.card p{color:#c3d6cb}.paper strong{color:#e6f2ec}
+.paper hr{border-top-color:#284539}
+.pending{background:#35280f;color:#f0c985;border-color:#5c4519}
+.callout{background:#17332a;border-color:#2c5646;border-left-color:#2fa37a}.warning{background:#35280f;border-color:#5c4519;border-left-color:#d69b33}
+.card:hover{border-color:#3a5c4d}.card .num{color:#7fd8ae}.card .arrow{color:#7fd8ae}
+th{background:#1a3329;color:#a4e3bf}td{color:#c3d6cb}th,td{border-bottom-color:#284539}
+.foot{border-top-color:#284539;color:#a9c2b5}.foot a{color:#7fd8ae}
+.table-scroll:focus-visible,a:focus-visible{outline-color:#5fd0a2}
+}
+@media print{:root{background:#fff;color:#16362d}}

@@ -99,7 +99,17 @@ function openQuickEdit(id){
  const error=el('p','quickEditError');error.setAttribute('role','alert');
  const controls=el('div','quickEditControls'),cancel=el('button','','Annuler'),save=el('button','','Enregistrer');
  cancel.type='button';save.type='button';save.className='quickEditSave';
- function close(){overlay.remove()}
+ const opener=typeof document!=='undefined'?document.activeElement:null;
+ function close(){overlay.remove();if(opener&&typeof opener.focus==='function'&&opener.isConnected!==false)opener.focus()}
+ // RM-DESIGN-01 (A11Y-1): Escape ferme, Tab reste dans la boîte de dialogue, le focus revient au déclencheur.
+ overlay.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();close();return}
+  if(e.key!=='Tab'||typeof panel.querySelectorAll!=='function')return;
+  const items=[...panel.querySelectorAll('select,button')].filter(n=>!n.disabled);if(!items.length)return;
+  const first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ });
  cancel.addEventListener('click',close);
  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
  save.addEventListener('click',()=>{

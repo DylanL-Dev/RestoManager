@@ -171,3 +171,5 @@ html[data-theme="dark"] .rmManagementSettings .durationSelectTrigger{background:
 
 /* RM-UX-03.4: room actions retain a stable physical touch target during navigation. */
 .roomManager .roomManagerActions button{box-sizing:border-box;min-height:46px;min-width:44px;flex-shrink:0;transform:none}
+/* RM-DESIGN-01 (A11Y-1) — respecte la préférence « réduire les animations ». */
+@media (prefers-reduced-motion:reduce){.rmFusionTechnical>summary svg{transition:none!important}}

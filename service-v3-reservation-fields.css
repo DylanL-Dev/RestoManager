@@ -377,3 +377,5 @@ html.reception #editForm.editFormModern .editFormActions button{
 html:not([data-theme="dark"]) #editForm.editFormModern :is(.reservationFieldCaption small,#editNotesLimit,#editAllergiesLimit){color:#52675c!important}
 /* Theme colors must switch together: inherited dark text cannot precede the background. */
 #editForm.editFormModern .reservationField .tableChoiceTrigger{transition:transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) ease}
+/* RM-DESIGN-01 (A11Y-1) — respecte la préférence « réduire les animations ». */
+@media (prefers-reduced-motion:reduce){#editForm.editFormModern .reservationField .tableChoiceTrigger{transition:none!important}}

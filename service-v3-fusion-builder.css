@@ -125,3 +125,6 @@
  .rmFusionCheckRow{grid-template-columns:20px minmax(0,1fr);gap:7px}
  .rmFusionCheckRow strong{grid-column:2;text-align:left}
 }
+
+/* RM-DESIGN-01 (A11Y-1) — cible tactile 44 px sur écrans tactiles. */
+@media (pointer:coarse){.rmFusionLinkRow .fusionRowActions>button{min-height:44px}}

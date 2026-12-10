@@ -43,6 +43,7 @@
  </main>
 </section>
 <div id="ownerPanel" class="ownerShell" hidden>
+ <a class="ownerSkip" href="#ownerContentMain">Aller au contenu principal</a>
  <button id="ownerNavBackdrop" class="ownerNavBackdrop" type="button" aria-label="Fermer le menu de navigation" hidden></button>
  <aside class="ownerSidebar" id="ownerSidebar" aria-label="Menu de navigation administration">
   <div class="ownerSidebarHeader"><div class="ownerBrand"><img src="pwa-icon.svg" alt=""><div><strong>RestoManager</strong><small>Console Créateur</small></div></div><button id="ownerNavClose" class="ownerNavClose" type="button" aria-label="Fermer le menu"><span data-lucide="x"></span></button></div>
@@ -72,7 +73,7 @@
     <span class="ownerAccount"><span class="ownerAccountStatus" aria-hidden="true"></span><span>Créateur</span></span>
    </div>
   </header>
-  <main class="ownerContent">
+  <main class="ownerContent" id="ownerContentMain" tabindex="-1">
    <section data-owner-section="dashboard">
     <div class="ownerWelcomeBanner"><div class="ownerWelcomeText"><span class="ownerWelcomeKicker"><span data-lucide="sparkles"></span> VOTRE ESPACE DE PILOTAGE</span><h2>Tout RestoManager, au même endroit.</h2><p>Une vue claire de vos établissements, du support et des opérations de la plateforme.</p><div class="ownerWelcomeActions"><button type="button" data-owner-nav="reports" class="ownerWelcomePrimary"><span data-lucide="life-buoy"></span>Voir l’assistance<span data-lucide="arrow-up-right"></span></button><button type="button" data-owner-nav="restaurants" class="ownerWelcomeSecondary">Mes établissements <span data-lucide="chevron-right"></span></button></div></div><div class="ownerWelcomeIllustration" aria-hidden="true"><span data-lucide="chef-hat" data-icon-size="68"></span></div></div>
     <div class="ownerHeadline"><div><span class="ownerEyebrow">SYNTHÈSE DE LA PLATEFORME</span><h1>Vue générale</h1><p>Suivez l’activité de la plateforme et les demandes d’assistance, sans intervenir dans les réservations.</p></div><button id="ownerRefreshOverview" class="secondary" type="button"><span data-lucide="refresh-cw"></span>Actualiser</button></div>
