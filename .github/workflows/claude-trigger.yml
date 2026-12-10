@@ -21,9 +21,10 @@
 #      une seule session Claude à la fois (verrou décrit ci-dessous).
 #
 # Verrou « une session à la fois » : l'API Claude ne permet pas de lire l'état
-# d'une session. Le verrou est libéré quand une PR dont la branche commence par
-# claude/ et dont le titre contient l'identifiant de la mission précédente existe,
-# ou au bout de LOCK_HOURS heures.
+# d'une session, et une PR ouverte ne prouve pas que la session est terminée.
+# Le verrou n'est JAMAIS libéré automatiquement : Alfred doit confirmer la fin
+# de la mission précédente en renseignant previous_mission_done avec son
+# identifiant exact (ou AUCUNE s'il n'y a jamais eu de mission transmise).
 
 name: Claude — mission autorisée
 run-name: "Claude · ${{ inputs.mission_id }}"
@@ -37,6 +38,10 @@ on:
         type: string
       mission:
         description: "Mission : ticket, périmètre, résultat attendu. Aucun secret."
+        required: true
+        type: string
+      previous_mission_done:
+        description: "Identifiant de la mission précédente, confirmée terminée par Alfred (ou AUCUNE)"
         required: true
         type: string
 
@@ -53,7 +58,6 @@ env:
   FIRE_JOB_PREFIX: "Déclenchement Claude"
   QUOTA_STEP: "Quota Claude atteint (429)"
   MAX_CALLS_24H: "4"
-  LOCK_HOURS: "4"
 
 jobs:
   guard:
@@ -70,7 +74,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     outputs:
       hash12: ${{ steps.mission.outputs.hash12 }}
     steps:
@@ -121,13 +124,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MISSION_ID: ${{ inputs.mission_id }}
+          PREVIOUS_DONE: ${{ inputs.previous_mission_done }}
           HASH12: ${{ steps.mission.outputs.hash12 }}
         run: |
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
+          [[ "$PREVIOUS_DONE" == "AUCUNE" || "$PREVIOUS_DONE" =~ ^RM-[A-Z0-9][A-Z0-9.-]{0,40}$ ]] \
+            || fail "previous_mission_done invalide (RM-XXX ou AUCUNE)"
           now=$(date -u +%s)
           calls24=0; last_ok_ts=0; last_ok_id=""
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?event=workflow_dispatch&per_page=50" \
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?event=workflow_dispatch&per_page=100" \
             --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | {id, title: .display_title, created: .created_at}]")
           while read -r run; do
             [[ -z "$run" ]] && continue
@@ -150,12 +156,9 @@ jobs:
             fi
           done < <(jq -c '.[]' <<<"$runs")
           (( calls24 < MAX_CALLS_24H )) || fail "plafond de $MAX_CALLS_24H appels par 24 h atteint"
-          if [[ -n "$last_ok_id" ]] && (( now - last_ok_ts < LOCK_HOURS * 3600 )); then
-            since=$(date -u -d "@$last_ok_ts" +%Y-%m-%dT%H:%M:%SZ)
-            done_pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&sort=created&direction=desc&per_page=50" \
-              --jq "[.[] | select((.head.ref | startswith(\"claude/\")) and (.title | contains(\"$last_ok_id\")) and .created_at >= \"$since\")] | length")
-            (( done_pr > 0 )) || fail "session Claude $last_ok_id probablement encore active (aucune PR claude/ depuis $since)"
-          fi
+          expected_prev=${last_ok_id:-AUCUNE}
+          [[ "$PREVIOUS_DONE" == "$expected_prev" ]] \
+            || fail "verrou actif : Alfred doit confirmer la fin de la mission $expected_prev (previous_mission_done=$expected_prev)"
           echo "Historique conforme : $calls24 appel(s) sur 24 h."
 
   fire:
