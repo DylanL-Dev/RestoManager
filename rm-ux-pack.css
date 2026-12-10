@@ -1,3 +1,6 @@
+/* RM-DESIGN-02 — jetons du design system (#318) : doit rester la première règle de la feuille. */
+@import url("ui/tokens.css?v=rmdesign02");
+
 /* =========================================================
    RestoManager — Pack UX v1
    À charger APRÈS toutes les feuilles de style existantes.
@@ -984,3 +987,177 @@ html[data-theme="dark"] .rm-clamp::after { background: #183b31; color: #b8e4ca; 
 
 /* Une pastille mobile ne doit jamais traverser le texte avec un fond de contraste opposé. */
 .rm-nav-pill,.rm-tab-slider,.rm-guest-slider,.rm-slider { background: transparent !important; box-shadow: inset 0 0 0 1px rgba(111,211,164,.45); }
+
+/* =========================================================
+   RM-DESIGN-02 — Lot 1 : boutons, cartes, navigation, fenêtres
+   Restaurant et Réception, sur les jetons --rmds-* (ui/tokens.css).
+   Présentation seulement : aucun identifiant, sélecteur fonctionnel,
+   ordre ni nombre d'étapes modifié. Hors périmètre volontaire :
+   Live Floor, Coup de feu (rm-coupdefeu.*, .rmExpress*), Gestion des tables.
+   ========================================================= */
+
+/* --- Focus clavier commun : anneau net + halo, visible sur fond clair et sombre --- */
+.shell :is(a, button, summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:is(.rmNoticeCard, .restoConfirmSheet) :is(a, button, [role="button"]):focus-visible {
+  outline: 3px solid var(--rmds-focus);
+  outline-offset: 2px;
+  box-shadow: var(--rmds-ring);
+}
+.mobileNavItem:focus-visible { outline-offset: -3px; }
+
+/* --- Boutons --- */
+/* Principal */
+.quickAction.primary,
+html .restoConfirmSheet .restoConfirmActions button[data-decision="accept"],
+html .rmNoticeCard .rmNoticeActions button.rmNoticePrimary {
+  background: var(--rmds-action);
+  border: 1px solid var(--rmds-action);
+  color: var(--rmds-on-action);
+  box-shadow: inset 0 1px 0 #ffffff1f, var(--rmds-shadow-sm);
+}
+@media (hover: hover) {
+  .quickAction.primary:hover,
+  html .restoConfirmSheet .restoConfirmActions button[data-decision="accept"]:hover,
+  html .rmNoticeCard .rmNoticeActions button.rmNoticePrimary:hover { background: var(--rmds-action-hover); border-color: var(--rmds-action-hover); }
+}
+/* Secondaire */
+.quickAction:not(.primary),
+html .restoConfirmSheet .restoConfirmActions button[data-decision="cancel"],
+html .rmNoticeCard .rmNoticeActions button:not(.rmNoticePrimary):not(.rmNoticeDanger) {
+  background: var(--rmds-surface);
+  border: 1px solid var(--rmds-border-strong);
+  color: var(--rmds-text);
+  box-shadow: var(--rmds-shadow-sm);
+}
+@media (hover: hover) {
+  .quickAction:not(.primary):hover,
+  html .restoConfirmSheet .restoConfirmActions button[data-decision="cancel"]:hover,
+  html .rmNoticeCard .rmNoticeActions button:not(.rmNoticePrimary):not(.rmNoticeDanger):hover { background: var(--rmds-surface-soft); border-color: var(--rmds-action); }
+}
+/* Destructif */
+html .rmNoticeCard .rmNoticeActions button.rmNoticeDanger {
+  background: var(--rmds-danger-solid);
+  border: 1px solid var(--rmds-danger-solid);
+  color: var(--rmds-on-danger);
+}
+@media (hover: hover) {
+  html .rmNoticeCard .rmNoticeActions button.rmNoticeDanger:hover { background: var(--rmds-danger-solid-hover); border-color: var(--rmds-danger-solid-hover); }
+}
+.reservationMenuDanger { color: var(--rmds-danger-text); }
+/* Forme et cible tactile communes */
+.quickAction,
+.restoConfirmActions button,
+.rmNoticeActions button {
+  min-height: max(var(--rmds-tap), 48px);
+  border-radius: var(--rmds-radius-md);
+  font-weight: var(--rmds-weight-bold);
+}
+/* Désactivé : lisible, sans relief ni mouvement, curseur explicite */
+.shell main button:disabled,
+.shell main button[aria-disabled="true"],
+:is(.rmNoticeActions, .restoConfirmActions) button:disabled {
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* --- Cartes : une seule famille (bord, rayon, ombre) --- */
+.kpi,
+.rmNoticeCard,
+.restoConfirmSheet {
+  border: 1px solid var(--rmds-border);
+  box-shadow: var(--rmds-shadow-sm);
+}
+.kpi { border-radius: var(--rmds-radius-lg); }
+/* Couleurs de fond animées plus vite : pas de flash lent au changement de thème */
+.kpi, .quickAction, .tableCard { transition-duration: var(--rmds-duration-base); }
+
+/* --- Navigation --- */
+.mobileNavItem { font-size: 11px; }
+.mobileNavItem.active { box-shadow: inset 0 0 0 1px var(--rmds-green-200); }
+nav.sidebar a { min-height: var(--rmds-tap); }
+
+/* --- Fenêtres (dialogues d'information et de confirmation) --- */
+html .rmNoticeOverlay, .restoConfirmBackdrop { background: #0a231dcc; }
+html .rmNoticeCard,
+html .restoConfirmSheet,
+html[data-theme="dark"] .restoConfirmSheet {
+  background: var(--rmds-surface);
+  color: var(--rmds-text);
+  border-radius: var(--rmds-radius-2xl);
+  box-shadow: var(--rmds-shadow-lg), inset 0 1px 0 #ffffff0f;
+}
+html .rmNoticeCard h2 { color: var(--rmds-text); }
+html .rmNoticeCard p.rmNoticeMessage, .restoConfirmNote { color: var(--rmds-text-muted); }
+html .rmNoticeCard .rmNoticeIcon { background: var(--rmds-surface-soft); color: var(--rmds-focus); }
+html .rmNoticeCard .rmNoticeEyebrow, .restoConfirmEyebrow { color: var(--rmds-action); }
+html .rmNoticeCard:has(.rmNoticeDanger) .rmNoticeIcon { background: var(--rmds-danger-bg); color: var(--rmds-danger-text); }
+
+/* --- Textes secondaires : contraste ≥ 4,5:1 (constats axe) --- */
+#teamGreeting,
+.occupancyHelp,
+.actionPanel > summary > span,
+.quickReleaseHeader > div > p { color: var(--rmds-text-muted); }
+
+/* --- Thème sombre : surfaces restées claires ou textes trop pâles --- */
+html[data-theme="dark"] .rmNoticeCard .rmNoticeEyebrow,
+html[data-theme="dark"] .restoConfirmEyebrow { color: var(--rmds-link); }
+html[data-theme="dark"] .rmNoticeOverlay,
+html[data-theme="dark"] .restoConfirmBackdrop { background: #03100ccc; }
+html[data-theme="dark"] .quickAction:not(.primary) { background: var(--rmds-surface-soft); border-color: var(--rmds-border-strong); color: var(--rmds-text); }
+html[data-theme="dark"] .quickAction.primary { background: var(--rmds-action); border-color: var(--rmds-action); }
+html[data-theme="dark"] .kpi { border-color: var(--rmds-border); box-shadow: var(--rmds-shadow-sm), inset 0 1px 0 #ffffff0a; }
+html[data-theme="dark"] .mobileNavItem.active { box-shadow: inset 0 0 0 1px var(--rmds-border-strong); }
+html[data-theme="dark"] .currentOccupancy .rmOccupancyMetric:is(:first-child, :nth-child(2)) {
+  background: var(--rmds-surface-soft);
+  border-color: var(--rmds-border-strong);
+}
+html[data-theme="dark"] :is(.occupancySectionEyebrow, .rushSectionEyebrow) { color: var(--rmds-link); }
+html[data-theme="dark"] :is(.rushArrivalsHint, .rmImmediateQuestion > span) { color: var(--rmds-text-muted); }
+html[data-theme="dark"] .actionPanel > summary > span { color: var(--rmds-text-muted); }
+/* Boutons des fenêtres : la règle sombre générique des boutons ne doit pas neutraliser principal/destructif */
+html[data-theme="dark"] .rmNoticeCard .rmNoticeActions button.rmNoticePrimary,
+html[data-theme="dark"] .restoConfirmSheet .restoConfirmActions button[data-decision="accept"] { background: var(--rmds-action); border-color: var(--rmds-action); color: var(--rmds-on-action); }
+html[data-theme="dark"] .rmNoticeCard .rmNoticeActions button.rmNoticeDanger { background: var(--rmds-danger-solid); border-color: var(--rmds-danger-solid); color: var(--rmds-on-danger); }
+html[data-theme="dark"] .rmNoticeCard .rmNoticeActions button:not(.rmNoticePrimary):not(.rmNoticeDanger),
+html[data-theme="dark"] .restoConfirmSheet .restoConfirmActions button[data-decision="cancel"] { background: var(--rmds-surface-soft); border-color: var(--rmds-border-strong); color: var(--rmds-text); }
+/* Étapes de la réservation : bandeau sombre, pastilles lisibles */
+html[data-theme="dark"] .rm-steps { background: var(--rmds-surface-soft); border-color: var(--rmds-border); }
+html[data-theme="dark"] .bookingTools .rm-steps .rm-step { background: transparent; color: var(--rmds-text-muted); }
+html[data-theme="dark"] .bookingTools .rm-steps .rm-step.is-done { color: var(--rmds-text); }
+html[data-theme="dark"] .bookingTools .rm-steps .rm-step.is-current { background: var(--rmds-surface); color: var(--rmds-text); box-shadow: inset 0 0 0 1px var(--rmds-border-strong); }
+html[data-theme="dark"] .rm-step-value,
+html[data-theme="dark"] .rm-step.is-optional .rm-step-label::after { color: var(--rmds-text-muted); }
+html[data-theme="dark"] .rm-step.is-done .rm-step-value { color: var(--rmds-text); }
+html[data-theme="dark"] .rm-step-dot { border-color: var(--rmds-border-strong); color: var(--rmds-text-muted); }
+html[data-theme="dark"] .rm-step.is-default .rm-step-dot { background: var(--rmds-surface); border-color: var(--rmds-green-500); }
+html[data-theme="dark"] .rm-step.is-default .rm-step-dot::before { background: var(--rmds-green-500); }
+html[data-theme="dark"] .rm-step.is-current .rm-step-dot { border-color: var(--rmds-focus); color: var(--rmds-focus); }
+html[data-theme="dark"] .rm-step-dot { background: var(--rmds-surface); }
+html[data-theme="dark"] .rm-step.is-done .rm-step-dot { background: var(--rmds-action); border-color: var(--rmds-action); color: var(--rmds-on-action); }
+html[data-theme="dark"] .rm-steps-progress { background: var(--rmds-border); }
+html[data-theme="dark"] :is(.bookingTypeField, .walkinTypeField) > legend { color: var(--rmds-text-muted); }
+/* Affluence des arrivées : niveaux conservés (fluide / chargé / saturé / inconnu) sur jetons de statut */
+html[data-theme="dark"] .rmArrivalPreview { background: var(--rmds-info-bg); border-color: var(--rmds-info-border); color: var(--rmds-info-text); }
+html[data-theme="dark"] .rmArrivalPreview[data-level="busy"] { background: var(--rmds-warning-bg); border-color: var(--rmds-warning-border); color: var(--rmds-warning-text); }
+html[data-theme="dark"] .rmArrivalPreview[data-level="saturated"] { background: var(--rmds-danger-bg); border-color: var(--rmds-danger-border); color: var(--rmds-danger-text); }
+html[data-theme="dark"] .rmArrivalPreview[data-level="unknown"] { background: var(--rmds-surface-soft); border-color: var(--rmds-border-strong); color: var(--rmds-text); }
+html[data-theme="dark"] .rmArrivalPreview :is(.rmArrivalPreviewText, small) { color: inherit; }
+html[data-theme="dark"] .rmArrivalPreview small { opacity: .9; }
+/* Champ date : déclencheur du calendrier aligné sur les autres champs sombres */
+html[data-theme="dark"] .rmCalendarTrigger {
+  background: #223c32 !important;
+  color: var(--rmds-text) !important;
+  border-color: #547461 !important;
+}
+html[data-theme="dark"] .rmCalendarTrigger svg { color: var(--rmds-link); }
+
+/* --- Mouvement réduit : aucun déplacement, retour d'état instantané --- */
+@media (prefers-reduced-motion: reduce) {
+  .shell :is(.quickAction, .kpi, .tableCard, .mobileNavItem, nav.sidebar a, button),
+  :is(.rmNoticeActions, .restoConfirmActions) button {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+

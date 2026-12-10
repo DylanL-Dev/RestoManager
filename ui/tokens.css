@@ -41,6 +41,8 @@
   --rmds-success-text: #1b6b4a; --rmds-success-bg: #e6f6e9; --rmds-success-border: #b9e0c4;
   --rmds-warning-text: #70460c; --rmds-warning-bg: #fff4df; --rmds-warning-border: #e2c99c;
   --rmds-danger-text:  #842c24; --rmds-danger-bg:  #fff1ed; --rmds-danger-border:  #e6b8af;
+  /* RM-DESIGN-02 — bouton destructif plein (texte blanc ≥ 4,5:1) */
+  --rmds-danger-solid: #a8322b; --rmds-danger-solid-hover: #8c2a24; --rmds-on-danger: #ffffff;
   --rmds-info-text:    #24533c; --rmds-info-bg:    #edf5ef; --rmds-info-border:    #c4dfcf;
 
   /* — Typographie : échelle minimale 12 px (pas de texte courant sous 12 px) — */
@@ -107,6 +109,7 @@
     --rmds-success-text: #8fe0b4; --rmds-success-bg: #12321f; --rmds-success-border: #24573a;
     --rmds-warning-text: #f0c985; --rmds-warning-bg: #35280f; --rmds-warning-border: #5c4519;
     --rmds-danger-text:  #ffb4a8; --rmds-danger-bg:  #3a1a16; --rmds-danger-border:  #6b2f28;
+    --rmds-danger-solid: #c0453c; --rmds-danger-solid-hover: #a8322b; --rmds-on-danger: #ffffff;
     --rmds-info-text:    #a4e3bf; --rmds-info-bg:    #17332a; --rmds-info-border:    #2c5646;
     --rmds-shadow-sm: 0 1px 2px #00000040, 0 2px 8px #00000030;
     --rmds-shadow-md: 0 8px 24px #00000050;
@@ -133,6 +136,7 @@
   --rmds-success-text: #8fe0b4; --rmds-success-bg: #12321f; --rmds-success-border: #24573a;
   --rmds-warning-text: #f0c985; --rmds-warning-bg: #35280f; --rmds-warning-border: #5c4519;
   --rmds-danger-text:  #ffb4a8; --rmds-danger-bg:  #3a1a16; --rmds-danger-border:  #6b2f28;
+  --rmds-danger-solid: #c0453c; --rmds-danger-solid-hover: #a8322b; --rmds-on-danger: #ffffff;
   --rmds-info-text:    #a4e3bf; --rmds-info-bg:    #17332a; --rmds-info-border:    #2c5646;
   --rmds-shadow-sm: 0 1px 2px #00000040, 0 2px 8px #00000030;
   --rmds-shadow-md: 0 8px 24px #00000050;
