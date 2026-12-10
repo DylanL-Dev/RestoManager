@@ -1,4 +1,4 @@
-# RestoManager : charte technique opérationnelle v1.0
+# RestoManager : charte technique opérationnelle v1.1
 
 Proposition de cadre opérationnel, rattachée à [RM-TEAM-02](https://github.com/DylanL-Dev/RestoManager/issues/247). Les [règles communes des agents](../AGENTS.md) restent la référence pour les interdits, protections et autorisations ; [CLAUDE.md](../CLAUDE.md) en est le point d’entrée pour Claude et ne contient que ses particularités.
 
@@ -23,3 +23,14 @@ Proposition de cadre opérationnel, rattachée à [RM-TEAM-02](https://github.co
 - Un brief unique par mission : périmètre, fichiers, livrables, tests, interdits et preuve attendue. Ne pas présumer qu’un agent peut recevoir une mission, que son quota est disponible ou qu’une PR verte est en ligne.
 - Suivre les missions dans leurs tickets et PR existants ; le [tableau des livraisons #258](https://github.com/DylanL-Dev/RestoManager/issues/258) sert aux décisions et le [registre](RELEASE_TRACKER.md) aux preuves. Ne pas dupliquer ces suivis dans ce document. Distinguer un changement fusionné, déployé, testé en hébergement et publié. Regrouper les nouvelles utiles et remonter uniquement les alertes urgentes entre les points de suivi.
 - Toute sauvegarde doit être privée, chiffrée et restaurable ; aucun transfert PROD vers une destination non approuvée.
+
+## Utilisation de Codex et maîtrise des quotas
+
+Ces règles s’appliquent à toute mission Codex, manuelle ou automatisée.
+
+- Ne jamais utiliser Astra sans autorisation explicite du propriétaire. Ne pas utiliser un modèle par défaut non vérifié ni laisser un changement automatique de modèle contourner cette règle.
+- Sélectionner GPT-6.2 Sol, avec raisonnement Moyen par défaut. Choisir Faible pour les interventions simples. N’utiliser Élevé que si la complexité de la mission le justifie.
+- Une seule mission Codex active à la fois. Avant tout lancement, vérifier qu’aucune autre mission Codex n’est active et vérifier les deux fenêtres de quota.
+- Si le quota sur cinq heures est inférieur à 30 %, privilégier Claude ou l’intervention directe d’Alfred. Si le quota hebdomadaire est inférieur à 20 %, réserver Codex aux urgences. Appliquer les deux règles si les deux seuils sont franchis.
+- Si le modèle ne peut pas être sélectionné ou si l’un des quotas ne peut pas être consulté, signaler la limitation au propriétaire avant tout lancement. Ne pas lancer par défaut.
+- Aucun achat de crédits. Réutiliser les livrables existants plutôt que relancer une mission identique.
