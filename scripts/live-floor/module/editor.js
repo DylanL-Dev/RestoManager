@@ -44,7 +44,7 @@ function paintAt(e) {
 const COLORS = ['#a78bfa', '#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#fb923c', '#2dd4bf', '#e879f9'];
 function editorHTML() {
   const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.tableId, 1]))});
-  let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><button class="btn" id="eUndo" ${hist.length ? '' : 'disabled'}>Annuler</button><button class="btn" id="eRedo" ${fut.length ? '' : 'disabled'}>Rétablir</button></div>
+  let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><div class="edhist" role="group" aria-label="Historique des modifications"><button class="btn fa-icon" id="eUndo" type="button" aria-label="Annuler" title="Annuler" ${hist.length ? '' : 'disabled'}>${I(FA_IC.undo)}<span class="fa-sr">Annuler</span></button><button class="btn fa-icon" id="eRedo" type="button" aria-label="Rétablir" title="Rétablir" ${fut.length ? '' : 'disabled'}>${I(FA_IC.redo)}<span class="fa-sr">Rétablir</span></button></div></div>
     <div class="acts">${REAL ? persistenceControls() : `<button class="btn main" id="eSaveDemo">${I(IC.check)}Enregistrer le plan fictif</button>`}<button class="btn" id="eDrop" ${REAL ? 'hidden' : ''} style="grid-column:1/-1">Abandonner le brouillon</button></div>
     <p class="hint">Les tables, leurs places et les fusions autorisées se règlent dans « Gestion des tables » ; ici, vous les placez.</p></section>`;
   if (REAL && staleCatalog) return h;
@@ -108,7 +108,7 @@ function edAdd(kind, deco, x, y) {
 }
 function edClick(e) {
   const it = E.items.find(i => i.id === selE), t = e.target;
-  if (t.id === 'eUndo') return undo(); if (t.id === 'eRedo') return redo();
+  if (t.closest('#eUndo')) return undo(); if (t.closest('#eRedo')) return redo();
   if (!canEdit() || !E) return;
   if (REAL && t.closest('[data-floor-action]')) return void floorAction(t.closest('[data-floor-action]').dataset.floorAction);
   if (t.closest('#eSaveDemo')) return saveDemoLayout();
