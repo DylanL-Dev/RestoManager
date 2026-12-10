@@ -4,7 +4,7 @@ function setMode(m) {
   paintW = null;
   stopPlay(); mode = m;
   if (m === 'edit') {
-    if (!E) { const sec = clone(ranks()); E = {rooms:clone(LAYOUTP.rooms), items:buildItems(LAYOUTP, sec), merges:S.merges, bg:LAYOUTP.bg || null, sections:sec}; for (const d of LAYOUTP.decor || []) if (!E.items.some(i => i.id === d.id)) E.items.push({...d, kind:'decor'}); }
+    if (!E) openDraft();
     if (!live()) T0 = NOW; place = null; moveRes = null; sel = null; view = 'plan'; $('#vPlan').setAttribute('aria-pressed', true); $('#vTl').setAttribute('aria-pressed', false);
   }
   selE = null; focusW = W_(S.role) && m === 'serve' ? S.role : null; banner(); $('#pop').hidden = true;

@@ -2,6 +2,42 @@ import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
 import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf3';
 
+function floorApi(scope) {
+ const [restaurant,user] = JSON.parse(scope);
+ const identity = {p_restaurant:restaurant,p_user:user};
+ const result = async run => {
+  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012');
+  if (liveFloorScope(window)!==scope) throw Object.assign(Error(),{code:'42501'});
+  const {data,error} = await run(supabase);
+  if (error) throw error;
+  return data;
+ };
+ const readPlan = columns => result(supabase => supabase.from('live_floor_plans')
+  .select(columns).eq('restaurant_id',restaurant).maybeSingle());
+ let lastPlan;
+ return {
+  async read() {
+   if (lastPlan !== undefined) {
+    const latest = await readPlan('draft_version,published_version');
+    if (latest === null) { lastPlan=null; return null; }
+    if (lastPlan && latest.draft_version===lastPlan.draft_version && latest.published_version===lastPlan.published_version)
+     return lastPlan;
+   }
+   const row = await readPlan('restaurant_id,draft_version,draft,published_version,published');
+   if (row !== null && (row.restaurant_id !== restaurant || !Number.isSafeInteger(row.draft_version)))
+    throw Error('Réponse de synchronisation invalide.');
+   lastPlan=row;
+   return row;
+  },
+  save:(base,payload) => result(supabase => supabase.rpc('save_live_floor_draft_v1',
+   {...identity,p_expected_version:base,p_payload:payload})),
+  publish:(base,published) => result(supabase => supabase.rpc('publish_live_floor_v1',
+   {...identity,p_expected_version:base,p_expected_published:published})),
+  history:() => result(supabase => supabase.from('live_floor_history').select('version,draft_version,published_at')
+   .eq('restaurant_id',restaurant).order('version',{ascending:false}).limit(30))
+ };
+}
+
 const mount = document.getElementById('liveFloorMount');
 if (mount && allowsExpressSimulation(window)) {
  const scope = () => liveFloorScope(window);
@@ -11,7 +47,7 @@ if (mount && allowsExpressSimulation(window)) {
   now:frame.origin + frame.now * MINUTE, reservations:rows, tablePlan:plan.tables, fusionLinks:links
  });
  const bridge = {
-  scope, minute:MINUTE, presence:PRESENCE_MINUTES, time:stamp => parisTime(stamp).time,
+  scope, floorApi, minute:MINUTE, presence:PRESENCE_MINUTES, time:stamp => parisTime(stamp).time,
   read:() => readFloorSnapshot(window, TableStore.get()),
   frame(real, date, now) {
    return real ? serviceFrame(engine, Date.now()) : serviceFrame(engine, engine.parisInstant(date, '00:00') + now * MINUTE, simShifts);

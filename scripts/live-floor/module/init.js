@@ -10,6 +10,7 @@ const clock = () => {
 function sourceStatus() {
   if (!REAL) return 'Simulation · données fictives';
   if (!snapshot) return 'Service réel · chargement';
+  if (stalePublication) return 'Service réel · plan publié à adapter au catalogue';
   if (!snapshot.fresh) return 'Service réel · données à actualiser';
   return 'Service réel · lecture seule';
 }
@@ -24,6 +25,7 @@ function srcUI() {
 }
 function after() {
   if (!S) return;
+  captureDraft();
   if (!S.rooms.some(r => r.id === roomF)) roomF = 'all';
   roomsRender(); kpis(); render(); sideRender(); banner(); srcUI();
 }
@@ -38,6 +40,8 @@ function resetInteractions() {
 }
 function setSource(real) {
   if (host.hidden || !bridge.scope()) return false;
+  if (persistenceScope!==bridge.scope()) stopPersistence();
+  else suspendPersistence();
   REAL = real;
   resetInteractions();
   E = S = null;
@@ -45,6 +49,7 @@ function setSource(real) {
   snapshot = real ? bridge.read() : null;
   clock(); T0 = NOW;
   LAYOUTP = loadLayout(); assemble(); roleUI(); setMode('serve'); setT(NOW);
+  if (real) startPersistence();
   return true;
 }
 $('#srcBtn').onclick = () => setSource(!REAL);
@@ -67,6 +72,7 @@ function refresh() {
     q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
   }
   if (catalogChanged) {
+    captureDraft();
     E = null; hist.length = fut.length = 0;
     if (geometryKey(previous) !== geometryKey(snapshot)) LAYOUTP = loadLayout();
     else for (const room of LAYOUTP.rooms) room.name = snapshot.rooms.find(item => item.id === room.id)?.name ?? room.name;
@@ -96,7 +102,9 @@ function open() {
   host.hidden = false;
   setSource(true); theme();
   for (const event of refreshEvents) window.addEventListener(event, refresh);
-  pollT = setInterval(refresh, 60_000);
+  pollT = setInterval(() => { refresh(); syncNetwork(); }, 60_000);
+  window.addEventListener('online', syncNetwork);
+  window.addEventListener('offline', syncNetwork);
   observer = new MutationObserver(() => { theme(); render(); });
   observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
   $('#srcBtn').focus({preventScroll:true});
@@ -104,6 +112,9 @@ function open() {
 }
 function close({purge = false} = {}) {
   if (!host.hidden) {
+    if (purge) captureDraft(); else suspendPersistence();
+    window.removeEventListener('online', syncNetwork);
+    window.removeEventListener('offline', syncNetwork);
     host.hidden = true;
     document.documentElement.style.overflow = previousOverflow;
     for (const [node, wasInert] of inert) node.inert = wasInert;
@@ -117,6 +128,6 @@ function close({purge = false} = {}) {
     if (previousFocus?.getClientRects().length) previousFocus.focus({preventScroll:true});
     previousFocus = null;
   }
-  if (purge) clearPrivateState();
+  if (purge) { stopPersistence(); clearPrivateState(); }
 }
 return {open, close, setSource, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
