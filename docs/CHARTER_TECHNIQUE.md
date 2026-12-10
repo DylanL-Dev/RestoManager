@@ -1,6 +1,6 @@
 # RestoManager : charte technique opérationnelle v1.0
 
-Proposition documentaire, rattachée à [RM-TEAM-02](https://github.com/DylanL-Dev/RestoManager/issues/247). Elle complète les règles en vigueur dans `AGENTS.md` et ne les remplace pas à elle seule.
+Proposition de cadre opérationnel, rattachée à [RM-TEAM-02](https://github.com/DylanL-Dev/RestoManager/issues/247). Les [règles communes des agents](../AGENTS.md) restent la référence pour les interdits, protections et autorisations ; [CLAUDE.md](../CLAUDE.md) en est le point d’entrée pour Claude et ne contient que ses particularités.
 
 ## Responsabilités
 
@@ -21,5 +21,5 @@ Proposition documentaire, rattachée à [RM-TEAM-02](https://github.com/DylanL-D
 
 - Favoriser le travail direct, le cloud et l’infrastructure existante quand ils suffisent. Aucun achat ni service facturé sans accord. Si une méthode échoue deux fois de la même façon, diagnostiquer avant de relancer.
 - Un brief unique par mission : périmètre, fichiers, livrables, tests, interdits et preuve attendue. Ne pas présumer qu’un agent peut recevoir une mission, que son quota est disponible ou qu’une PR verte est en ligne.
-- Le registre GitHub est la source technique commune ; distinguer un changement fusionné, déployé, testé en hébergement et publié. Regrouper les nouvelles utiles et remonter uniquement les alertes urgentes entre les points de suivi.
+- Suivre les missions dans leurs tickets et PR existants ; le [tableau des livraisons #258](https://github.com/DylanL-Dev/RestoManager/issues/258) sert aux décisions et le [registre](RELEASE_TRACKER.md) aux preuves. Ne pas dupliquer ces suivis dans ce document. Distinguer un changement fusionné, déployé, testé en hébergement et publié. Regrouper les nouvelles utiles et remonter uniquement les alertes urgentes entre les points de suivi.
 - Toute sauvegarde doit être privée, chiffrée et restaurable ; aucun transfert PROD vers une destination non approuvée.
