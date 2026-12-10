@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf3';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf4';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
@@ -171,6 +171,7 @@ if (mount && allowsExpressSimulation(window)) {
  window.addEventListener('pageshow', event => { if (event.persisted) synchronize(); });
  window.RestoLiveFloor = Object.freeze({
   version:LIVE_FLOOR_VERSION, open, close:() => bridge.exit(false), access,
+  updateState:() => access() ? ui?.updateState() : undefined,
   layout:() => access() && window.RestoScreens.current() === 'live-floor' ? ui?.layout() ?? null : null,
   simulate:on => access() && window.RestoScreens.current() === 'live-floor' && (ui?.setSource(!on) ?? false)
  });

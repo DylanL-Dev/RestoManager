@@ -130,4 +130,8 @@ function close({purge = false} = {}) {
   }
   if (purge) { stopPersistence(); clearPrivateState(); }
 }
-return {open, close, setSource, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
+function updateState() {
+  const state=persistence?.state;
+  return {dirty:Boolean(state?.dirty || (REAL && mode==='edit' && act)), busy:Boolean(state?.busy)};
+}
+return {open, close, setSource, updateState, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
