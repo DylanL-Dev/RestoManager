@@ -1010,7 +1010,7 @@ async function testLiveFloor() {
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
   await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf3');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf6');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');

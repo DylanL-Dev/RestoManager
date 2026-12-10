@@ -1,0 +1,165 @@
+'use strict';
+// The production connection module and generated editor run against a local, in-memory Data API.
+const path=require('node:path'),fs=require('node:fs/promises');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'../..');
+const site='http://localhost:38383';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const [restaurant,user,room,table,prestige]=[1,2,3,4,5].map(id);
+const html='<meta name="restomanager-channel" content="dev"><div id="liveFloorMount" data-shell-ready="true"></div>'+
+  '<script src="/reservation-engine.js"></script><script type="module" src="/rm-livefloor-connection.mjs"></script>';
+const apiModule=`export const supabase={
+ from(table){const q={select(){return q},eq(k,r){if(r!==window.RestoNotificationContext.restaurantId)throw Error('scope');return q},
+ order(){return q},limit(){return window.fixture('history')},maybeSingle(){return window.fixture('read')}};return q},
+ rpc:(name,args)=>window.fixture(name,args)
+};`;
+const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
+  '/service-v3-express-data.mjs','/rm-livefloor.js']);
+let head=null,publishedCount=0;
+function fixture(op,args) {
+  if (op==='read') return {data:head,error:null};
+  if (op==='history') return {data:publishedCount?[{version:1,draft_version:1,published_at:'2032-01-01T00:00:00Z'}]:[],error:null};
+  assert.equal(args.p_restaurant,restaurant);assert.equal(args.p_user,user);
+  if (args.p_expected_version!==(head?.draft_version ?? 0)) return {error:{code:'40001'}};
+  if (op==='save_live_floor_draft_v1') {
+    head??={restaurant_id:restaurant,draft_version:0,published_version:0,published:null};
+    head.draft=args.p_payload;return {data:++head.draft_version};
+  }
+  assert.equal(op,'publish_live_floor_v1');assert.equal(args.p_expected_published,head.published_version);
+  head.published=head.draft;publishedCount++;return {data:++head.published_version};
+}
+async function device(browser, viewport) {
+  const ctx=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',viewport});
+  await ctx.route('**/*',async route=>{
+    const u=new URL(route.request().url());
+    if (u.origin!==site) throw Error('External request');
+    if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:html});
+    if (u.pathname==='/supabase-service-bridge.js') return route.fulfill({contentType:'text/javascript',body:apiModule});
+    assert.ok(allowed.has(u.pathname),u.pathname);
+    return route.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join(root,u.pathname))});
+  });
+  await ctx.exposeFunction('fixture',fixture);
+  await ctx.addInitScript(({restaurant,user,room,table,prestige})=>{
+    window.RestoScreens={current:()=>'live-floor',request:async()=>true};
+    window.RestoNotificationContext={role:'fb_admin',userId:user,restaurantId:restaurant};
+    window.RestoLiveFloorSnapshotScope=JSON.stringify([restaurant,user]);
+    window.RestoExpressSnapshotRestaurantId=restaurant;window.RestoSharedDataLoaded=true;
+    window.RestoSharedReservations=[];window.RestoSyncState='ok';window.RestoFusionLinks=[];
+    window.TableStore={get:()=>({rooms:[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}],tables:[{id:table,number:1,roomId:room,capacity:2}]})};
+  },{restaurant,user,room,table,prestige});
+  return {ctx,page:await ctx.newPage()};
+}
+async function openEditor(page) {
+  await page.goto(site);await page.locator('#navEdit').click();
+  await page.locator('#floorStatus').filter({hasText:/Brouillon à jour/}).waitFor();
+}
+const status=(p,re)=>p.locator('#floorStatus').filter({hasText:re}).waitFor();
+async function resize(p,meters) {
+  const w=p.locator('[data-rmw="'+room+'"]');await w.fill(String(meters));await w.press('Tab');
+}
+const action=(p,name)=>p.locator('[data-floor-action="'+name+'"]').click();
+async function run() {
+  const browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+    ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE} : undefined);
+  try {
+    const a=await device(browser,{width:1440,height:900}),b=await device(browser,{width:1280,height:800});
+    await openEditor(a.page);
+    await resize(a.page,15);
+    await status(a.page,/Brouillon enregistré.*v1/);
+    assert.equal(head.draft.rooms[0].w,1500);
+    assert.deepEqual(Object.keys(head.draft.pos),['t-'+table]);
+    assert.equal(head.published,null);assert.ok(!JSON.stringify(head.draft).includes('Salle fictive'));
+    // Seed décor in the otherwise empty room of the server-backed fixture.
+    const emptyDraftRoom=head.draft.rooms.find(r=>r.id===prestige);
+    assert.ok(emptyDraftRoom);
+    head.draft.decor.push({id:'d'+id(6),room:prestige,type:'plant',label:'',
+      x:emptyDraftRoom.x+65,y:emptyDraftRoom.y+65,w:40,h:40,r:0});
+    await openEditor(b.page);
+    assert.equal(await b.page.locator('[data-rmw="'+room+'"]').inputValue(),'15.0');
+    await openEditor(a.page);
+    assert.equal(await a.page.locator('[data-rmw="'+room+'"]').inputValue(),'15.0');
+    a.page.once('dialog',dialog=>dialog.accept());await action(a.page,'publish');
+    await status(a.page,/Publié v1/);
+    await action(a.page,'history');await a.page.locator('#floorHistory').filter({hasText:'brouillon v1'}).waitFor();
+
+    await b.ctx.setOffline(true);
+    await resize(b.page,17);await status(b.page,/Hors ligne/);
+    assert.equal(head.draft_version,1);
+    await resize(a.page,16);await status(a.page,/enregistré.*v2/);
+    await b.ctx.setOffline(false);await status(b.page,/Conflit/);
+    assert.equal(await b.page.locator('[data-rmw="'+room+'"]').inputValue(),'17.0');
+    await b.page.reload();await b.page.locator('#navEdit').click();await status(b.page,/Conflit/);
+    assert.equal(await b.page.locator('[data-rmw="'+room+'"]').inputValue(),'17.0');
+
+    const download=b.page.waitForEvent('download');await action(b.page,'export');
+    const backup=JSON.parse(await fs.readFile(await (await download).path(),'utf8'));
+    assert.equal(backup.payload.rooms[0].w,1700);
+    b.page.once('dialog',d=>d.dismiss());await action(b.page,'reload');
+    assert.equal(await b.page.locator('[data-rmw="'+room+'"]').inputValue(),'17.0');
+    b.page.once('dialog',d=>d.accept());await action(b.page,'reload');
+    await status(b.page,/à jour/);assert.equal(await b.page.locator('[data-rmw="'+room+'"]').inputValue(),'16.0');
+    const importFile=payload=>b.page.locator('#floorImport').setInputFiles({
+      name:'fictif.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+    const invalid=structuredClone(backup);invalid.payload.rooms[0].id=id(999);
+    await importFile(invalid);await b.page.locator('#toastT').filter({hasText:'Import refusé'}).waitFor();
+    assert.equal(head.draft_version,2);
+    const cancelled=b.page.waitForEvent('dialog').then(dialog=>dialog.dismiss());
+    await Promise.all([cancelled,importFile(backup)]);
+    assert.equal(head.draft_version,2);
+    const accepted=b.page.waitForEvent('dialog').then(dialog=>dialog.accept());
+    await Promise.all([accepted,importFile(backup)]);
+    await status(b.page,/enregistré.*v3/);
+    assert.equal(head.draft.rooms[0].w,1700);assert.equal(head.published.rooms[0].w,1500);
+    await b.page.locator('[data-nav=floor]').click();
+    assert.equal(await b.page.evaluate(()=>RestoLiveFloor.layout().rooms[0].w),1500);
+    assert.equal(publishedCount,1);
+    const emptyRoom=head.published.rooms.find(r=>r.id===prestige);
+    const roomDecor=head.published.decor.filter(d=>d.room===prestige);
+    assert.ok(emptyRoom && roomDecor.length,'Fixture : salle publiée avec décor mais sans table');
+    assert.ok(Object.values(head.published.pos).every(pos=>pos.room!==prestige));
+    async function checkPublishedRoom(p) {
+      const roomFilter=p.locator('[data-room="'+prestige+'"]');
+      await roomFilter.waitFor({timeout:3000});
+      await p.locator('#plan .rlab').filter({hasText:'Prestige fictive'}).waitFor();
+      await p.locator('#plan [data-id="'+roomDecor[0].id+'"]').waitFor({state:'attached'});
+      await p.waitForFunction(({x,y,w,h})=>{
+        const plan=document.querySelector('#rmLiveFloor').shadowRoot.querySelector('#plan');
+        const b=plan.viewBox.baseVal;
+        return b.x<=x && b.x+b.width>=x+w && b.y<=y && b.y+b.height>=y+h;
+      },emptyRoom,{timeout:3000});
+      await roomFilter.click();
+      assert.equal(await roomFilter.getAttribute('aria-pressed'),'true');
+      await p.locator('[data-room="all"]').click();
+    }
+    await a.page.locator('[data-nav=floor]').click();
+    await checkPublishedRoom(a.page);
+    await b.page.reload();
+    await checkPublishedRoom(b.page);
+    const mobile=await device(browser,{width:390,height:844});
+    await mobile.page.goto(site);
+    await checkPublishedRoom(mobile.page);
+    console.log('PASS salle sans table, décor et cadrage après publication, après actualisation et sur un second appareil.');
+    // A wall-hugging decoration in a previously saved draft must not make
+    // the numeric width field grow on successive reductions.
+    const beforeResize=structuredClone(head.draft);
+    const mainDraftRoom=beforeResize.rooms.find(r=>r.id===room);
+    beforeResize.decor.push({id:'d'+id(7),room,type:'wall',label:'',
+      x:mainDraftRoom.x+mainDraftRoom.w-15,y:mainDraftRoom.y+200,w:80,h:20,r:0});
+    head.draft=beforeResize;
+    const resizeDevice=await device(browser,{width:1440,height:900});
+    await openEditor(resizeDevice.page);
+    for(const [meters,version] of [[15,4],[13.9,5]]) {
+      await resize(resizeDevice.page,meters);
+      await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+version));
+      assert.equal(head.draft.rooms.find(r=>r.id===room).w,meters*100);
+      assert.equal(head.draft.rooms.find(r=>r.id===room).h,mainDraftRoom.h);
+      assert.equal(head.published_version,1);
+    }
+    await openEditor(resizeDevice.page);
+    assert.equal(await resizeDevice.page.locator('[data-rmw="'+room+'"]').inputValue(),'13.9');
+    console.log('PASS largeur avec cloison au bord : réductions successives, autosave et rechargement, publication inchangée.');
+    console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
+  } finally {await browser.close();}
+}
+run().catch(err=>{console.error(err);process.exitCode=1});
