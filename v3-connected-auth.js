@@ -4,6 +4,13 @@ import {installTutorial} from './service-v3-tutorial.js?v=20261117-rm016';
 import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3';
 import {canWrite} from './service-sync.js?v=20261108-tables-display';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
+function setNotificationContext(context){
+ const mount=document.getElementById('liveFloorMount');
+ if(mount)mount.dataset.authResolved='true';
+ window.RestoNotificationContext=context;
+ if(!context)window.RestoLiveFloorSnapshotScope=null;
+ window.dispatchEvent(new Event('restomanager:notification-context'));
+}
 const style=document.getElementById('integrationGate');
 const banner=document.createElement('section');banner.id='integrationBanner';
 const label=document.createElement('span');label.textContent='Connexion en cours…';
@@ -14,6 +21,7 @@ logout.addEventListener('click',async()=>{
   await window.RestoBookingDraft?.close();
   const {error}=await supabase.auth.signOut({scope:'local'});
   if(error)throw error;
+  setNotificationContext(null);
   location.replace('login.html');
  }catch(error){
   logout.disabled=false;
@@ -24,8 +32,10 @@ banner.append(label,logout);
 try{
  const {user:authUser,profile}=await requireStaff();
  window.RestoReception=profile.role==='reception';
- window.RestoNotificationContext=Object.freeze({userId:authUser.id,restaurantId:profile.restaurant_id,role:profile.role});
- window.dispatchEvent(new Event('restomanager:notification-context'));
+ setNotificationContext(Object.freeze({userId:authUser.id,restaurantId:profile.restaurant_id,role:profile.role}));
+ supabase.auth.onAuthStateChange?.((event,session)=>{
+  if(event==='SIGNED_OUT'||session?.user&&session.user.id!==authUser.id)setNotificationContext(null);
+ });
  // Keep the desktop rail aligned with the real responsive header height.
  // No polling or scroll handlers: ResizeObserver reacts only to actual header resizes.
  const appHeader=document.querySelector('body > header.top');
@@ -319,6 +329,11 @@ try{
  });
  if(window.lucide?.createIcons)window.lucide.createIcons();
  style.textContent=style.textContent.replace('body{visibility:hidden}','');
+ const liveFloorMount=document.getElementById('liveFloorMount');
+ if(liveFloorMount){
+  liveFloorMount.dataset.shellReady='true';
+  window.dispatchEvent(new Event('restomanager:livefloor-shell-ready'));
+ }
  document.getElementById('integrationLoading')?.remove();
  label.textContent='Compte connecté · '+(profile.display_name||profile.role)+' · Lecture seule des données partagées';
  // Preserve all original navigation and view rendering. Prevent mutations on the
@@ -460,6 +475,7 @@ try{
    PGRST301:'La session a expiré ou a été refusée. Reconnectez-vous.',
    PLAN_TABLES:'Le plan de salle reçu ne peut pas être affiché.'
   };
+  if(code==='42501'||code==='PGRST301')setNotificationContext(null);
   const detail=messages[code]||'La lecture des données partagées a échoué.';
   window.RestoErrors?.diagnostic('service-sync',error);
   showState('error','Synchronisation interrompue',detail+' Vérifiez la connexion puis actualisez si nécessaire.');
@@ -475,6 +491,7 @@ try{
   // All decoding and validation precede publication. No listener sees a half snapshot.
   TableStore.setShared(prepared.plan);
   Object.assign(window,prepared.values);
+  window.RestoLiveFloorSnapshotScope=JSON.stringify([profile.restaurant_id,authUser.id]);
   window.RestoSharedDataLoaded=true;
   lastAppliedSequence=Number(snapshot.syncSequence||0);
   if(navigator.onLine===false)showError({code:'HORS_LIGNE'});

@@ -1,0 +1,246 @@
+import re, os
+BASE = os.path.dirname(os.path.abspath(__file__))
+src = open(os.path.join(BASE, 'prototype', 'live-floor-prototype-v3.html')).read()
+css = src[src.index('<style>')+7:src.index('</style>')]
+html = src[src.index('<body>')+6:src.index('<script>')]
+js = src[src.index('<script>')+8:src.rindex('</script>')]
+lines = js.split('\n')
+
+def R(s, a, b, n=1):
+    c = s.count(a)
+    assert c == n, (c, a[:100])
+    return s.replace(a, b)
+
+# ---------------- CSS ----------------
+css = R(css, ':root{color-scheme:light dark;', '.lf{color-scheme:light dark;')
+css = R(css, ':root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}', '.lf[data-theme=light]{color-scheme:light}.lf[data-theme=dark]{color-scheme:dark}')
+css = R(css, 'html,body{height:100%}', ':host{all:initial;position:fixed;inset:0;z-index:2147482000;display:block}:host([hidden]){display:none}')
+css = R(css, 'body{margin:0;background:var(--ground);color:var(--ink);font:14.5px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}',
+             '.lf{height:100%;margin:0;background:var(--ground);color:var(--ink);font:14.5px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;text-align:left}')
+css = R(css, 'body{overflow:auto}', '.lf{overflow:auto}')
+css += '''
+.rsz{fill:var(--panel);stroke:var(--ink);stroke-width:2}.rsz[data-rsz$="|w"]{cursor:ew-resize}.rsz[data-rsz$="|h"]{cursor:ns-resize}.rsz[data-rsz$="|wh"]{cursor:nwse-resize}
+.dimlab{fill:var(--ink-2);font-weight:650}
+.wacts{display:flex;gap:6px}.wacts .btn{min-height:36px;padding:0 10px}.wacts .btn.main{grid-column:auto}
+.paint{margin:8px 2px 0;padding:8px 10px;border-radius:10px;border:1.5px dashed var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);font-size:13px}
+.roomdim{padding:6px 2px 10px;border-bottom:1px solid var(--line);margin-bottom:8px}.roomdim>span{display:block;font-size:12px;color:var(--ink-2)}
+.dims{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.props .dims label{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0;position:relative}
+.props input[type=number]{font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 30px 7px 10px;min-height:42px;width:100%;color:var(--ink)}
+.dims em{position:absolute;right:10px;bottom:11px;font-style:normal;color:var(--ink-2)}
+.marks span{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;vertical-align:-4px}
+.legend kbd{font:600 11px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+.lf [hidden]{display:none!important}
+.search{min-width:190px}@media(max-width:1440px){.demo span{display:none}}
+.srcchip{display:flex;align-items:center;gap:6px;border:1px dashed var(--brass);color:light-dark(#7a4f0a,#f3cf94);background:color-mix(in srgb,var(--brass) 12%,transparent);border-radius:12px;padding:0 12px;min-height:42px;font-weight:700;white-space:nowrap}
+.srcchip[data-real=true]{border-style:solid;border-color:var(--free);color:var(--free);background:color-mix(in srgb,var(--free) 10%,transparent)}
+.unplaced{display:flex;flex-wrap:wrap;gap:6px}
+.unplaced button{border:1px dashed var(--ink-2);background:var(--panel-2);border-radius:10px;min-height:40px;padding:0 12px;font-weight:750;font-family:"Inter Tight",Inter,sans-serif;touch-action:none}
+.ro{font-size:13px;color:var(--ink);font-weight:650}
+.emptyroom{font:600 15px Inter,sans-serif;fill:var(--ink-2)}
+'''
+
+# ---------------- HTML ----------------
+html = R(html, '''    <button class="nav" data-nav="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></button>
+    <button class="nav" data-nav="resa"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg><span>Réservations</span></button>
+''', '''    <button class="nav" data-nav="quit"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Retour à l’app</span></button>
+''')
+html = R(html, '''    <button class="nav" data-nav="full"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Mode complet</span></button>
+''', '')
+html = R(html, '''      <div class="grow"></div>''', '''      <button class="srcchip" id="srcBtn" data-real="false" title="Basculer entre le service réel et une simulation"></button>
+      <div class="grow"></div>''')
+html = R(html, '<button class="ghostbtn demo" id="demo"', '<button class="ghostbtn demo" id="demo" hidden')
+html = '<div class="lf" id="lf"><div class="app">' + html[html.index('<div class="app">')+len('<div class="app">'):] + '</div>'
+
+# ---------------- JS ----------------
+# section B: data + state init
+s = js
+a = s.index("/* ================= Données d'exemple (fictives) ================= */")
+b = s.index("let E = null;")
+s = s[:a] + "/*@@DATA@@*/\n" + s[b:]
+# editor + publish
+a = s.index("const DECO = {"); b = s.index("/* ================= Recherche ================= */")
+s = s[:a] + "/*@@EDITOR@@*/\n" + s[b:]
+# setMode .. demo synchro
+a = s.index("function setMode(m) {"); b = s.index("/* ================= Démo synchro (simulation) ================= */")
+s = s[:a] + "/*@@MODES@@*/\n" + s[b:]
+# init tail
+a = s.index("function after() { roomsRender(); kpis(); render(); sideRender(); banner(); }")
+s = s[:a] + "/*@@INIT@@*/\n"
+# header consts
+s = R(s, "const NOW = 20 * 60 + 4, T_MIN = 1110, T_MAX = 1470; const ACT = [];", "let NOW = 20 * 60 + 4, T_MIN = 1110, T_MAX = 1470; const ACT = [];")
+s = R(s, "const $ = s => document.querySelector(s);", "const host = document.createElement('div'); host.id = 'rmLiveFloor'; host.hidden = true; document.body.append(host);\nconst root = host.attachShadow({mode:'open'});\nroot.innerHTML = '<style>' + LF_CSS + '</style>' + LF_HTML;\nconst $ = s => root.querySelector(s);")
+s = R(s, "const tm = s => { const [h, m] = s.split(':').map(Number); const v = h * 60 + m; return v < 12 * 60 ? v + 1440 : v; };", "const tm = s => { const [h, m] = String(s).split(':').map(Number); const v = h * 60 + m; return v < 5 * 60 ? v + 1440 : v; };")
+s = R(s, "document.querySelector('.stage')", "$('.stage')")
+s = R(s, "document.body.append(gh);", "$('#lf').append(gh);")
+s = R(s, "document.elementFromPoint", "root.elementFromPoint", 2)
+# time windows
+s = R(s, "const steps = []; for (let t = 1140; t <= 1440; t += 30) steps.push([t, covers(t)]);", "const steps = []; for (let t = Math.ceil(T_MIN / 30) * 30; t <= T_MAX - 30; t += 30) steps.push([t, covers(t)]);")
+s = R(s, "${[19, 20, 21, 22, 23, 24].map(x => `<span style=\"left:${X(x * 60)}px\">${hm(x * 60)}</span>`).join('')}", "${hours().map(x => `<span style=\"left:${X(x)}px\">${hm(x)}</span>`).join('')}")
+s = R(s, "for (let t = 1140; t <= 1440; t += 30) h += `<div class=\"tlv\"", "for (let t = Math.ceil(T_MIN / 30) * 30; t <= T_MAX; t += 30) h += `<div class=\"tlv\"")
+s = R(s, "$('#ticks').innerHTML = ['18:30', '20:00', '21:30', '23:00', '00:30'].map(t => `<span>${t}</span>`).join('');", "$('#ticks').innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${hm(Math.round((T_MIN + (T_MAX - T_MIN) * f) / 5) * 5)}</span>`).join('');")
+# kpis for empty
+s = R(s, "[IC.chart, `${Math.round(c / cap * 100)} %`", "[IC.chart, `${cap ? Math.round(c / cap * 100) : 0} %`")
+# Initial integration keeps real service commands out of the bundle.
+s = R(s, "function seat(g, tables, how) {\n", "function seat(g, tables, how, changes = []) {\n  if (REAL || !bridge.scope() || !live() || !tables.length) return;\n")
+s = R(s, "  snap(); g.table", "  snap(); for (const move of changes) if (move.row) move.row.table = move.to; g.table")
+s = R(s, "function doMove(tb) {", "function doMove(tb) {\n  if (REAL || !bridge.scope() || !live()) return;")
+s = R(s, "function walkIn(tb, n) { snap();", "function walkIn(tb, n) { const option = !REAL && bridge.scope() && live() ? waitFor(n, tb) : null; if (!option?.tables.includes(tb)) return; snap();")
+s = R(s, "  act2[a.dataset.a] && act2[a.dataset.a](st.r);", "  if (!REAL && bridge.scope() && live() && st.r) act2[a.dataset.a]?.(st.r);")
+s = R(s, "  if (e.type === 'pointercancel') return renderTL();", "  if (REAL || !bridge.scope() || !live() || e.type === 'pointercancel') return renderTL();")
+s = R(s, "const ok = live(); tld.dx", "const ok = !REAL && live(); tld.dx")
+s = R(s, "ro = !live()", "ro = REAL || !live()")
+a = s.index("function combos() {"); b = s.index("/* ================= Plan SVG", a)
+s = s[:a] + s[b:]
+a = s.index("function tryPlace(g, tb)"); b = s.index("function doMove(tb)", a)
+s = s[:a] + """function choose(g, option) {
+  if (!option || !bridge.scope()) return;
+  if (REAL) {
+    const table = option.tables[0];
+    cancel(); sel = table.id; render(); popRender();
+    return;
+  }
+  seat(g, option.tables, option.changes.length ? 'permutation simulée' : null, option.changes);
+}
+function tryPlace(g, tb) {
+  if (!tb || !live()) return;
+  const option = rank(g).recs.find(item => item.tables.includes(tb));
+  if (option) choose(g, option);
+  else toast('Cette table ne figure pas dans les propositions', null, true);
+}
+""" + s[b:]
+# keydown / click listeners: keep on document but guard open state
+s = R(s, "document.addEventListener('keydown', e => {\n  if (e.target.matches('input,select,textarea')) return;", "document.addEventListener('keydown', e => {\n  if (host.hidden) return; const tg = e.composedPath()[0]; if (tg && tg.matches && tg.matches('input,select,textarea')) return;")
+# remote(): only sim
+s = R(s, "function remote() {\n  if (!live() || mode !== 'serve' || act || gd) return;", "function remote() {\n  if (REAL || host.hidden || !live() || mode !== 'serve' || act || gd) return;")
+
+
+s = R(s, "const W_ = id => S.waiters.find(w => w.id === id);", "const W_ = id => ((mode === 'edit' && E && E.sections) ? E.sections : (S ? S.waiters : [])).find(w => w.id === id);")
+s = R(s, "const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };", "const save = () => saveState();")
+s = R(s, "if (c.kind === 'table') c.name = nextName(c.room); E.items.push(c); selE = c.id; after(); }", "if (c.kind === 'table') return; E.items.push(c); selE = c.id; after(); }")
+s = R(s, "if (e.key === 'Delete' || e.key === 'Backspace') { snap(); E.items = E.items.filter(x => x !== it); E.merges = E.merges.filter(m => !m.includes(it.name)); selE = null; after(); return; }", "if (e.key === 'Delete' || e.key === 'Backspace') { snap(); E.items = E.items.filter(x => x !== it); selE = null; after(); return; }")
+s = R(s, "const card = e.target.closest('[data-g]'), pal = e.target.closest('[data-add],[data-deco]');", "const card = e.target.closest('[data-g]'), pal = e.target.closest('[data-add],[data-deco],[data-place]');")
+s = R(s, "if (el && el.closest && el.closest('#plan')) { const p = toW(e); edAdd(d.pal.dataset.add || null, d.pal.dataset.deco || null, p.x, p.y); }", "if (el && el.closest && el.closest('#plan')) { const p = toW(e); d.pal.dataset.place ? placeTable(+d.pal.dataset.place, p.x, p.y) : edAdd(null, d.pal.dataset.deco || null, p.x, p.y); }")
+s = R(s, "function bounds() { if (roomF === 'all') return {x:0, y:-36, w:1880, h:796}; const r = roomOf(roomF); return {x:r.x, y:r.y - 36, w:r.w, h:r.h + 36}; }", "function bounds() { if (roomF === 'all') { const x = extents(L().rooms); return {x:x.x - 70, y:x.y - 40, w:x.w + 140, h:x.h + 90}; } const r = roomOf(roomF); return {x:r.x - 70, y:r.y - 40, w:r.w + 140, h:r.h + 90}; }")
+s = R(s, "  h += `<rect x=\"1240\" y=\"0\" width=\"40\" height=\"760\" fill=\"var(--corr)\" data-bg=\"1\"/>`;\n", "")
+s = R(s, "if (lay.bg) h += `<image href=\"${lay.bg.src}\" x=\"0\" y=\"0\" width=\"1880\" height=\"760\"", "const ex = extents(lay.rooms); if (lay.bg) h += `<image href=\"${lay.bg.src}\" x=\"${ex.x}\" y=\"${ex.y}\" width=\"${ex.w}\" height=\"${ex.h}\"")
+s = R(s, "  for (const rm of lay.rooms) h += roomSVG(rm);", "  for (const rm of lay.rooms) { h += roomSVG(rm); if (!TABLES(lay).some(t => t.room === rm.id)) h += `<text x=\"${rm.x + rm.w / 2}\" y=\"${rm.y + rm.h / 2}\" text-anchor=\"middle\" class=\"emptyroom\">Aucune table dans cette salle</text>`; }")
+s = R(s, "esc(innerWidth < 600 ? r.name.split(' ')[0] : r.name)", "esc(innerWidth < 600 ? (r.name.replace(/^Salle\\s+/i, '') || r.name) : r.name)")
+
+s = R(s, "function render() {\n", "function render() {\n  if (!S || host.hidden) return;\n")
+s = R(s, "const fit = anim => fitTo(bounds(), anim);", "const fit = anim => { if (S && !host.hidden) fitTo(bounds(), anim); };")
+s = R(s, "function spark() {\n", "function spark() {\n  if (!S || host.hidden) return;\n")
+
+
+# ---- v2: portes, pinceau des rangs, poignées de salle, repères ----
+s = R(s, "function decorSVG(d) {\n", """function decorSVG(d) {
+  if (DOORS[d.type]) { const [lab, dir, col] = DOORS[d.type], w = d.w;
+    const ar = dir === 'in' ? 'M0 26V-22M-9 -11 0 -22 9 -11' : dir === 'out' ? 'M0 -22V26M-9 15 0 26 9 15' : '';
+    return `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})" data-id="${d.id}" class="dc door"><rect x="${-w / 2}" y="-9" width="${w}" height="18" fill="var(--corr)"/><rect x="${-w / 2}" y="-9" width="${w}" height="18" fill="none" stroke="${col}" stroke-width="2.5" stroke-dasharray="7 5" rx="3"/>${ar ? `<path d="${ar}" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}<g transform="translate(0 38)"><text transform="rotate(${-d.r})" y="5" text-anchor="middle" class="rlab" style="fill:${col};font-size:calc(var(--lab,16)*.8px)">${esc(d.label || lab)}</text></g></g>`; }
+""")
+s = R(s, "  if (mode === 'edit' && e.target.dataset.rot) {", "  if (mode === 'edit' && e.target.dataset.rsz) { const [id, k] = e.target.dataset.rsz.split('|'); snap(); act = {type:'rsz', rm:E.rooms.find(r => r.id === id), k}; return; }\n  if (mode === 'edit' && paintW) { snap(); act = {type:'paint', seen:new Set(), op:null, changed:false}; paintAt(e); return; }\n  if (mode === 'edit' && e.target.dataset.rot) {")
+s = R(s, "  if (act.type === 'pan') { const dx", "  if (act.type === 'paint') { paintAt(e); return; }\n  if (act.type === 'pan') { const dx")
+s = R(s, "  if (act.type === 'rot') {", "  if (act.type === 'rsz') { resizeRoom(act.rm, act.k.includes('w') ? p.x - act.rm.x : act.rm.w, act.k.includes('h') ? p.y - act.rm.y : act.rm.h); render(); return; }\n  if (act.type === 'rot') {")
+s = R(s, "act.it.y = Math.max(rm.y + m, Math.min(rm.y + rm.h - m, y)); render();", "act.it.y = Math.max(rm.y + m, Math.min(rm.y + rm.h - m, y)); if (DOORS[act.it.type]) snapDoor(act.it); render();")
+s = R(s, "  if (act.type === 'move') { guides = [];", "  if (act.type === 'paint') { if (!act.changed) hist.pop(); act = null; after(); return; }\n  if (act.type === 'rsz') { act = null; after(); return; }\n  if (act.type === 'move') { guides = [];")
+s = R(s, "if (edit && selE) { const it = lay.items.find(i => i.id === selE); if (it) {", "if (edit) { const k = vb.w / (svg.clientWidth || 900), hs = 12 * k, hl = 46 * k;\n    for (const rm of lay.rooms) { h += `<text x=\"${rm.x + rm.w}\" y=\"${rm.y - 14}\" text-anchor=\"end\" class=\"rlab dimlab\">≈ ${(rm.w / U).toFixed(1).replace('.', ',')} × ${(rm.h / U).toFixed(1).replace('.', ',')} m</text>`;\n      h += `<rect class=\"rsz\" data-rsz=\"${esc(rm.id)}|w\" x=\"${rm.x + rm.w - hs / 2}\" y=\"${rm.y + rm.h / 2 - hl / 2}\" width=\"${hs}\" height=\"${hl}\" rx=\"${hs / 2}\"/><rect class=\"rsz\" data-rsz=\"${esc(rm.id)}|h\" x=\"${rm.x + rm.w / 2 - hl / 2}\" y=\"${rm.y + rm.h - hs / 2}\" width=\"${hl}\" height=\"${hs}\" rx=\"${hs / 2}\"/><circle class=\"rsz\" data-rsz=\"${esc(rm.id)}|wh\" cx=\"${rm.x + rm.w}\" cy=\"${rm.y + rm.h}\" r=\"${hs * .9}\"/>`; } }\n  if (edit && selE) { const it = lay.items.find(i => i.id === selE); if (it && !DOORS[it.type]) {")
+s = R(s, "  if (mode === 'edit') { $('#legend').innerHTML = `<span>Les traits cyan relient les tables qui peuvent être fusionnées</span>`; return; }", "  if (mode === 'edit') { const pw = paintW && W_(paintW); $('#legend').innerHTML = pw ? `<span style=\"color:var(--ink)\"><i style=\"border-color:${pw.color};background:${pw.color}\"></i>Attribution à <b>${esc(pw.name)}</b> : touchez ou balayez ses tables · <kbd>Échap</kbd> pour terminer</span>` : `<span>Les traits cyan relient les tables qui peuvent être fusionnées</span>`; return; }")
+s = R(s, "  if (e.key === 'Escape') { if (place || moveRes) return cancel();", "  if (e.key === 'Escape') { if (paintW) { paintW = null; after(); return; } if (place || moveRes) return cancel();")
+s = R(s, "'<div class=\"empty\">Aucune alerte en cours.</div>'}</section>`;", "'<div class=\"empty\">Aucune alerte en cours.</div>'}<p class=\"hint marks\">Repères sur le plan : <span style=\"background:var(--danger)\">!</span> allergie · <span style=\"background:#c8952f\">♛</span> client VIP · <span style=\"background:#db2777\">◆</span> occasion (anniversaire, gâteau)</p></section>`;")
+
+
+# Read-only floor and the common placement previews replace the prototype's rules.
+a = s.index("  const showPerm"); b = s.index("\n", a)
+s = s[:a] + s[b+1:]
+a = s.index("    if (showPerm)"); b = s.index("\n", a)
+s = s[:a] + s[b+1:]
+a = s.index("  if (showPerm)"); b = s.index("  if (edit) {", a)
+s = s[:a] + s[b:]
+s = R(s, "rk && !showPerm", "rk", 2)
+s = R(s, " || (showPerm && it === rk.perm.X ? '★' : 0)", " || 0")
+s = R(s, "let permPrev = false, sel", "let sel")
+s = R(s, "permPrev = false; ", "", 2)
+a = s.index("  const pm = rk.perm"); b = s.index("  el.innerHTML = ", a)
+s = s[:a] + s[b:]
+s = R(s, "${pm}${!rec && !pm ? '<small style=\"margin-top:6px\">Aucune table adaptée maintenant. Consultez l’attente estimée.</small>' : '<small style=\"margin-top:6px\">Ou touchez une autre table compatible sur le plan.</small>'}", "${!rec ? `<small>${esc(rk.message || 'Aucune proposition disponible pour cet instantané.')}</small>` : ''}")
+s = R(s, "Installer en ${esc(x.tables", "${REAL ? 'Voir' : 'Installer en'} ${esc(x.tables")
+a = s.index("  const r = e.target.closest('[data-rec]')"); b = s.index("});", a)
+s = s[:a] + "  const r = e.target.closest('[data-rec]'); if (r && place) choose(place, rank(place).recs[+r.dataset.rec]);\n" + s[b:]
+s = R(s, "const rk = rank(g), ts = rk.perm ? [rk.perm.X, rk.perm.Y] : rk.recs.flatMap(x => x.tables);", "const ts = rank(g).recs.flatMap(option => option.tables);")
+s = R(s, "const g = S.res.find(x => x.id === id); if (", "const g = S?.res.find(x => x.id === id); if (!g || !bridge.scope()) return; if (")
+a = s.index("function waitFor(n)"); b = s.index("function covers(", a)
+s = s[:a] + s[b:]
+s = R(s, "<b>${!w ? 'Complet' : w.at <= NOW ? 'Maintenant' : '~' + (w.at - NOW) + ' min'}</b><small>${w ? esc(w.tb.name) + ' · ' + esc(roomOf(w.tb.room).name) : 'ce soir'}</small>", "<b>${w ? 'Maintenant' : 'À vérifier'}</b><small>${w ? esc(w.label) + ' · ' + esc(roomOf(w.tb.room).name) : 'aucune proposition immédiate'}</small>")
+s = R(s, ": 'Complet', 'attente passage · 2 pers.']", ": 'À vérifier', 'disponibilité passage · 2 pers.']")
+s = R(s, "attente à annoncer", "disponibilité immédiate")
+s = R(s, "À taille égale, la recommandation va au rang le moins chargé. Aucune répartition n’est imposée.", "Les rangs sont propres au service affiché.")
+s = R(s, "if (!place) { el.hidden = true; return; }", "if (!place) { el.hidden = true; el.replaceChildren(); return; }")
+s = R(s, "const L = () => E || S;", "const L = () => mode === 'edit' && E ? E : S;")
+s = R(s, "const hm = m => {", "const hm = m => { if (REAL && SV && Number.isFinite(m)) return bridge.time(SV.origin + Math.round(m) * bridge.minute);")
+s = R(s, "  const rs = S.res.filter(r => r.table && r.table.includes(tb.name) && active(r));", "  const rs = S.res.filter(r => r.table && r.table.includes(tb.name) && active(r)).sort((a,b) => Number(b.status === 'seated') - Number(a.status === 'seated') || a.time - b.time);")
+s = R(s, "      if (t <= NOW && t >= s && t < s + 45) return {k:'late', r, s, e, late:t - s};", """      if (t <= NOW && (r.present || t >= s && t < e)) {
+        if (!r.present && t - s >= bridge.presence) return {k:'late', r, s, e, late:Math.floor(t - s)};
+        return {k:'booked', r, s};
+      }""")
+s = R(s, "next.time - t <= 45", "next.time - t <= 15")
+s = R(s, "  return S.res.filter(r => (r.status === 'waiting') || (r.status === 'booked' && !r.table && r.time <= NOW + 75) || (r.status === 'booked' && r.table && r.time <= NOW + 20 && r.time >= NOW - 45)).sort((a, b) => a.time - b.time);", "  return S.res.filter(r => r.inService && ['waiting','booked'].includes(r.status)).sort((a,b) => Number(b.present) - Number(a.present) || a.time - b.time);")
+s = R(s, "r.status === 'waiting' ? 'présent'", "r.present || r.status === 'waiting' ? 'Arrivé'")
+s = R(s, "aria-label=\"Placer ${esc(r.name)}\"", "aria-label=\"${REAL ? 'Consulter' : 'Placer'} ${esc(r.name)}\"")
+s = R(s, "glissez sur le plan ou touchez", "${REAL ? 'touchez pour consulter' : 'glissez sur le plan ou touchez'}")
+s = R(s, "Math.round(pk[1] / cap * 100)", "(cap ? Math.round(pk[1] / cap * 100) : 0)")
+s = R(s, "Math.min(1, covers(t) / cap)", "cap ? Math.min(1, covers(t) / cap) : 0")
+s = R(s, "data-id=\"${it.id}\" transform=\"translate", "data-id=\"${esc(it.id)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(it.name)} · ${it.seats} places · ${({free:'Libre',booked:'Prévue',late:'Présence à vérifier',seated:'Installée',over:'Départ à vérifier'})[st.k] || 'Plan'}\" transform=\"translate")
+s = R(s, "document.addEventListener('keydown', e => {\n  if (host.hidden) return;", "root.addEventListener('keydown', e => {\n  if (host.hidden || !bridge.scope()) return;\n  const table = e.target.closest('.tb[data-id]');\n  if (table && mode === 'serve' && ['Enter',' '].includes(e.key)) { e.preventDefault(); tapTable(TABLES(S).find(t => t.id === table.dataset.id)); $('#pop button')?.focus(); return; }")
+s = R(s, "function remote() {\n  if (REAL || host.hidden || !live() || mode !== 'serve' || act || gd) return;", "function remote() {\n  if (!demoT || REAL || host.hidden || !bridge.scope() || !live() || mode !== 'serve' || act || gd) return;")
+a = s.index("const busy = "); b = s.index("function wload", a)
+s = s[:a] + s[b:]
+a = s.index("  const r = S.res.find(x => x.id === moveRes), s = startOf(r);")
+b = s.index("  snap(); const from", a)
+s = s[:a] + """  const r = S.res.find(x => x.id === moveRes);
+  if (!r) return;
+  const check = bridge.simulatedMove(SV, simRows(), SIM_PLAN, SIM_LINKS, r.id, [tb.num]);
+  if (!check.ok) return toast(check.message || 'Table incompatible avec ce déplacement', null, true);
+""" + s[b:]
+a = s.index("  arrive: r => {"); b = s.index("  noshow:", a)
+s = s[:a] + """  arrive: r => startPlace(r.id),
+""" + s[b:]
+a = s.index("  if (r.table.length === 1 && target.seats"); b = s.index("  snap(); r.table = names", a)
+s = s[:a] + """  const numbers = names.map(name => tByName(name)?.num);
+  const check = bridge.simulatedMove(SV, simRows(), SIM_PLAN, SIM_LINKS, r.id, numbers, r.status === 'booked' ? s : null);
+  if (!check.ok) {
+    toast(check.message || 'Table incompatible avec ce déplacement', null, true);
+    return renderTL();
+  }
+""" + s[b:]
+s = R(s, "n > tb.seats ? 'disabled' : ''", "!waitFor(n, tb) ? 'disabled' : ''")
+s = R(s, "time:NOW, dur:75, table:[tb.name]", "time:NOW, dur:90, table:option.tables.map(t => t.name)")
+s = R(s, "const e = startOf(r) + r.dur; return r.status === 'seated' && NOW > e ? NOW + 10 : e;", "const e = startOf(r) + r.dur; return r.status === 'seated' && NOW > e ? NOW : e;")
+css += """
+.tb:focus-visible { outline: 4px solid var(--rec); }
+@media (max-width:900px) {
+  .top { position:sticky; top:0; z-index:12; }
+  .stabs { position:static; }
+  .stage { scroll-margin-block-start:155px; }
+}
+"""
+html = R(html, 'id="srcBtn" data-real="false"', 'id="srcBtn" data-real="true"')
+html = R(html, 'Retour à l’app</span>', 'Mode complet</span>')
+
+DATA = open(os.path.join(BASE, 'module', 'data.js')).read()
+EDITOR = open(os.path.join(BASE, 'module', 'editor.js')).read()
+MODES = open(os.path.join(BASE, 'module', 'modes.js')).read()
+INIT = open(os.path.join(BASE, 'module', 'init.js')).read()
+s = s.replace("/*@@DATA@@*/", DATA).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", INIT)
+
+import json
+from pathlib import Path
+import sys
+version = '2027.5-lf3'
+out = f"/* RestoManager · Live Floor — v{version}. Generated by scripts/live-floor/build.py. */\n"
+out += f"export const LIVE_FLOOR_VERSION = {json.dumps(version)};\n"
+out += "export function mountLiveFloor(bridge) {\nconst LF_CSS = " + json.dumps(css) + ";\nconst LF_HTML = " + json.dumps(html) + ";\n" + s.strip().lstrip('{') + "\n}\n"
+target = Path(BASE).parent.parent / 'rm-livefloor.js'
+if '--check' in sys.argv:
+    if target.read_text(encoding='utf-8') != out:
+        raise SystemExit('rm-livefloor.js does not match the sources')
+else:
+    target.write_text(out, encoding='utf-8')

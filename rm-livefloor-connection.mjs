@@ -1,0 +1,144 @@
+import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
+import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf3';
+
+const mount = document.getElementById('liveFloorMount');
+if (mount && allowsExpressSimulation(window)) {
+ const scope = () => liveFloorScope(window);
+ const engine = ReservationEngine;
+ const simShifts = () => ({dinner:{enabled:true, start:'19:00', end:'21:30'}});
+ const simInput = (frame, rows, plan, links) => ({
+  now:frame.origin + frame.now * MINUTE, reservations:rows, tablePlan:plan.tables, fusionLinks:links
+ });
+ const bridge = {
+  scope, minute:MINUTE, presence:PRESENCE_MINUTES, time:stamp => parisTime(stamp).time,
+  read:() => readFloorSnapshot(window, TableStore.get()),
+  frame(real, date, now) {
+   return real ? serviceFrame(engine, Date.now()) : serviceFrame(engine, engine.parisInstant(date, '00:00') + now * MINUTE, simShifts);
+  },
+  reservations(snapshot, frame) {
+   return snapshot ? floorReservations(snapshot.reservations, frame, engine, engine.getDefaultDuration()) : [];
+  },
+  placement(real, snapshot, frame, id, rows, plan, links) {
+   if (real && !snapshot?.fresh) return {options:[], message:'Disponibilité à vérifier après synchronisation.'};
+   if (!frame.key || !id) return {options:[]};
+   const gateway = window.RestoPlacement;
+   if (real && !gateway) return {options:[]};
+   const simulator = window.RestoSmartPlacement;
+   const input = real ? null : simInput(frame, rows, plan, links);
+   const preview = tables => real ? gateway.preview(id, tables) :
+    simulator.preview({...input, reservationId:id, targetTables:tables});
+   const result = real ? gateway.suggest(id, {limit:2}) : simulator.suggest({...input, reservationId:id, limit:2});
+   let message = result?.message;
+   const options = (result?.choices ?? []).slice(0, 2).flatMap(choice => {
+    const checked = real ? preview(choice.targetTables) : choice;
+    if (safeFloorPlan(checked, rows)) return [{...checked, label:choice.label}];
+    message ??= checked?.message || 'Ce changement touche une réservation déjà arrivée ou installée.';
+    return [];
+   });
+   const assigned = rows.find(row => String(row.id) === id)?.tables ?? [];
+   if (!options.length && !message && assigned.length > 1) message = preview(assigned)?.message;
+   return {options, message};
+  },
+  walk(real, snapshot, frame, guests, rows, plan, links) {
+   if (!frame.key || real && !snapshot?.fresh || frame.now < frame.s || frame.now > frame.e) return [];
+   if (real) {
+    const gateway = window.RestoPlacement;
+    if (!gateway) return [];
+    const groups = gateway.capabilities().version === 2 ? gateway.walkInGroups(guests) :
+     gateway.walkInTables(guests).map(table => ({numbers:[table.number]}));
+    return groups.filter(group => {
+     const preview = gateway.preview(null, group.numbers, {mode:'walk-in', guests});
+     return safeFloorPlan(preview, rows);
+    });
+   }
+   return window.RestoSmartPlacement.walkInGroups({...simInput(frame, rows, plan, links), guests});
+  },
+  simulatedMove(frame, rows, plan, links, id, numbers, minute) {
+   const simulator = window.RestoSmartPlacement;
+   const target = rows.find(row => row.id === id);
+   if (!target) return {ok:false};
+   if (minute != null) {
+    const startsAt = new Date(frame.origin + minute * MINUTE).toISOString();
+    const civil = parisTime(Date.parse(startsAt));
+    rows = rows.map(row => row === target ? {...row, ...civil, startsAt} : row);
+   }
+   const input = simInput(frame, rows, plan, links);
+   if (target.status === 'seated') {
+    const groups = simulator.moveInstalledGroups(input, id);
+    return {ok:groups.some(group => group.numbers.length === numbers.length && numbers.every(n => group.numbers.includes(n)))};
+   }
+   const preview = simulator.preview({...input, reservationId:id, targetTables:numbers, mode:'reassign'});
+   return {ok:preview.ok && preview.changes.length === 0, message:preview.message};
+  },
+  async exit(express) {
+   if (!await window.RestoScreens.request('tables')) return;
+   if (express) {
+    const button = [...document.querySelectorAll('.rmExpressLaunch')].find(el => !el.hidden && el.getClientRects().length);
+    button?.click();
+   }
+  },
+  theme(value) {
+   const picker = document.getElementById('themeMode');
+   if (!picker) return;
+   picker.value = value;
+   picker.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+ };
+ let ui = null;
+ function launcher(label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'rmLiveFloorLaunch';
+  button.hidden = true;
+  button.setAttribute('aria-controls', 'liveFloorMount');
+  button.innerHTML = '<i data-lucide="layout-grid" aria-hidden="true"></i><span>Live Floor</span>';
+  button.setAttribute('aria-label', label);
+  button.addEventListener('click', () => void open());
+  return button;
+ }
+ const desktop = launcher('Live Floor');
+ const mobile = launcher('Live Floor');
+ const sidebar = document.querySelector('.sidebarSession');
+ const account = document.getElementById('mobileAccountSync');
+ sidebar?.before(desktop);
+ account?.after(mobile);
+ window.lucide?.createIcons?.({nodes:[desktop,mobile]});
+
+ let identity = null;
+ const access = () => Boolean(scope());
+ async function open() {
+  if (!access()) return false;
+  const menu = document.getElementById('mobileAccountMenu');
+  if (menu && !menu.hidden) document.getElementById('mobileAccountToggle')?.click();
+  return window.RestoScreens.request('live-floor');
+ }
+ function synchronize() {
+  const current = scope();
+  if (current !== identity) {
+   ui?.close({purge:true});
+   identity = current;
+  }
+  desktop.hidden = mobile.hidden = !current;
+  if (window.RestoScreens.current() !== 'live-floor') return ui?.close();
+  if (!current) {
+   if (window.RestoNotificationContext || mount.dataset.authResolved === 'true') window.RestoScreens.rejectLiveFloor();
+   return;
+  }
+  if (mount.dataset.shellReady === 'true') {
+   ui ??= mountLiveFloor(bridge);
+   ui.open();
+  }
+ }
+ for (const event of ['restomanager:screen','restomanager:notification-context','restomanager:livefloor-shell-ready']) window.addEventListener(event, synchronize);
+ window.addEventListener('pagehide', () => ui?.close({purge:true}));
+ window.addEventListener('pageshow', event => { if (event.persisted) synchronize(); });
+ window.RestoLiveFloor = Object.freeze({
+  version:LIVE_FLOOR_VERSION, open, close:() => bridge.exit(false), access,
+  layout:() => access() && window.RestoScreens.current() === 'live-floor' ? ui?.layout() ?? null : null,
+  simulate:on => access() && window.RestoScreens.current() === 'live-floor' && (ui?.setSource(!on) ?? false)
+ });
+ synchronize();
+} else if (mount) {
+ window.RestoScreens.rejectLiveFloor();
+}
