@@ -17,7 +17,21 @@ const apiModule=`export const supabase={
 const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
   '/service-v3-express-data.mjs','/rm-livefloor.js']);
 let head=null,publishedCount=0;
+const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];
+const catalogueWrites=[];
+
 function fixture(op,args) {
+  if (op==='catalogue-list') return catalogueTables;
+  if (op==='catalogue-create') {
+    assert.equal(args.roomId,prestige);
+    assert.equal(args.label,'Table 44');
+    assert.equal(args.seats,4);
+    catalogueWrites.push(args);
+    const created={id:id(44),number:44,roomId:prestige,capacity:4};
+    catalogueTables.push(created);
+    return created;
+  }
+
   if (op==='read') return {data:head,error:null};
   if (op==='history') return {data:publishedCount?[{version:1,draft_version:1,published_at:'2032-01-01T00:00:00Z'}]:[],error:null};
   assert.equal(args.p_restaurant,restaurant);assert.equal(args.p_user,user);
@@ -46,7 +60,14 @@ async function device(browser, viewport) {
     window.RestoLiveFloorSnapshotScope=JSON.stringify([restaurant,user]);
     window.RestoExpressSnapshotRestaurantId=restaurant;window.RestoSharedDataLoaded=true;
     window.RestoSharedReservations=[];window.RestoSyncState='ok';window.RestoFusionLinks=[];
-    window.TableStore={get:()=>({rooms:[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}],tables:[{id:table,number:1,roomId:room,capacity:2}]})};
+    let tables=[{id:table,number:1,roomId:room,capacity:2}];
+    window.TableStore={get:()=>({rooms:[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}],tables})};
+    window.RestoSupabaseReady=true;
+    window.RestoCreateRestaurantTable=args=>window.fixture('catalogue-create',args);
+    window.RestoRefreshSharedService=async()=>{
+      tables=await window.fixture('catalogue-list');
+      window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
+    };
   },{restaurant,user,room,table,prestige});
   return {ctx,page:await ctx.newPage()};
 }
@@ -159,6 +180,31 @@ async function run() {
     await openEditor(resizeDevice.page);
     assert.equal(await resizeDevice.page.locator('[data-rmw="'+room+'"]').inputValue(),'13.9');
     console.log('PASS largeur avec cloison au bord : réductions successives, autosave et rechargement, publication inchangée.');
+    const draftVersion=head.draft_version;
+    const beforeCatalogue=structuredClone(head);
+    await resizeDevice.page.locator('#floorCatalogOpen').click({timeout:3000});
+    await resizeDevice.page.locator('#floorCatalogRoom').selectOption(prestige);
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('44');
+    await resizeDevice.page.locator('#floorCatalogCapacity').fill('4');
+    assert.equal(catalogueWrites.length,0);
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('[data-place="44"]').waitFor({timeout:5000});
+    assert.equal(catalogueWrites.length,1);
+    assert.deepEqual(head,beforeCatalogue);
+    await resizeDevice.page.locator('[data-place="44"]').click();
+    await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+(draftVersion+1)));
+    assert.equal(head.draft.pos['t-'+id(44)].room,prestige);
+    assert.equal(head.published_version,1);
+    assert.equal(head.published.pos['t-'+id(44)],undefined);
+    await resizeDevice.page.locator('#floorCatalogOpen').click();
+    await resizeDevice.page.locator('#floorCatalogRoom').selectOption(prestige);
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('44');
+    await resizeDevice.page.locator('#floorCatalogCapacity').fill('4');
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('#toastT').filter({hasText:'Ce numéro de table existe déjà.'}).waitFor();
+    assert.equal(catalogueWrites.length,1);
+
+    console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
   } finally {await browser.close();}
 }

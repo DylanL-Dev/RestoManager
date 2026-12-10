@@ -1,7 +1,8 @@
 let persistence=null, persistenceScope=null, floorApi=null, editorBaseline='', shownDraft=null, shownPublication=null;
 let staleCatalog=false, stalePublication=false, historyText='';
-function toEditorLayout(doc) {
-  validateFloorDocument(doc,snapshot);
+function toEditorLayout(doc,{published=false}={}) {
+  if (published) doc=projectPublishedFloorDocument(doc,snapshot);
+  else validateFloorDocument(doc,snapshot);
   const roomNames=new Map(snapshot.rooms.map(r => [r.id,r.name]));
   return {version:2, rooms:doc.rooms.map(r => ({...clone(r),name:roomNames.get(r.id),doors:[]})),
     pos:Object.fromEntries(Object.entries(doc.pos).map(([key,p]) => [key.slice(2),{...p}])),
@@ -12,7 +13,7 @@ function publishedLayout() {
   stalePublication=false;
   const doc=persistence?.state.published;
   if (!doc || !snapshot) return null;
-  try { return toEditorLayout(doc); } catch { stalePublication=true; return null; }
+  try { return toEditorLayout(doc,{published:true}); } catch { stalePublication=true; return null; }
 }
 function openDraft() {
   const doc=REAL && persistence?.state.draft;

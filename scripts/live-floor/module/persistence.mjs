@@ -55,6 +55,22 @@ export function validateFloorDocument(p, catalog) {
   return p;
 }
 
+// A published revision is immutable. Project only the compatible parts for
+// service: never move a table to a different room in a published drawing.
+export function projectPublishedFloorDocument(doc,catalog) {
+  validateFloorDocument(doc);
+  const knownRooms=new Set(catalog.rooms.map(r=>r.id));
+  const tableRooms=new Map(catalog.tables.map(t=>['t-'+t.id,t.roomId]));
+  const rendered=structuredClone(doc);
+  rendered.rooms=rendered.rooms.filter(r=>knownRooms.has(r.id));
+  if (!rendered.rooms.length) throw Error('Format, géométrie ou catalogue incompatible.');
+  const rooms=new Set(rendered.rooms.map(r=>r.id));
+  rendered.pos=Object.fromEntries(Object.entries(rendered.pos).filter(([id,p])=>rooms.has(p.room) && tableRooms.get(id)===p.room));
+  rendered.decor=rendered.decor.filter(d=>rooms.has(d.room));
+  for (const section of rendered.sections) section.tables=section.tables.filter(id=>Object.hasOwn(rendered.pos,id));
+  return rendered;
+}
+
 // Each editor tab keeps its own pending copy across reloads. Readers never share unsent edits.
 export function floorDraftSession({scope, currentScope, api, storage, online, changed, beforeReceive=()=>{}, delay=650}) {
   const key = 'rm-livefloor:recovery:v1:' + scope;

@@ -69,12 +69,58 @@ function paintAt(e) {
   const v = act.op === 'on' ? paintW : (it.wt === paintW ? null : it.wt); if (v !== it.wt) { it.wt = v; act.changed = true; render(); }
 }
 const COLORS = ['#a78bfa', '#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#fb923c', '#2dd4bf', '#e879f9'];
+let catalogFields=null, catalogBusy=false;
+function catalogTableForm() {
+  if (!REAL || !bridge.catalogReady?.()) return '';
+  const c=catalogFields;
+  if (!c) return '<section class="card"><h2>Catalogue de Gestion</h2><button class="btn" type="button" id="floorCatalogOpen">Ajouter une table</button></section>';
+  return `<section class="card props"><h2>Ajouter une table</h2>
+    <form id="floorCatalogForm">
+      <label>Salle<select name="room" id="floorCatalogRoom" required>${E.rooms.map(r=>`<option value="${esc(r.id)}" ${r.id===c.room?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <label>Numéro<input type="number" name="number" id="floorCatalogNumber" min="1" step="1" required value="${esc(c.number)}"></label>
+      <label>Places<input type="number" name="capacity" id="floorCatalogCapacity" min="1" step="1" required value="${esc(c.capacity)}"></label>
+      <p class="hint">La confirmation ajoute la table dans Gestion. Placez-la ensuite sur le brouillon. Rien n’est publié automatiquement.</p>
+      <div class="acts"><button class="btn" type="button" id="floorCatalogCancel" ${catalogBusy?'disabled':''}>Annuler</button>
+      <button class="btn main" type="submit" id="floorCatalogConfirm" ${catalogBusy?'disabled':''}>${catalogBusy?'En cours…':'Confirmer dans Gestion'}</button></div>
+    </form></section>`;
+}
+$('#side').addEventListener('input',e=>{
+  if (catalogFields && e.target.closest('#floorCatalogForm') && ['room','number','capacity'].includes(e.target.name))
+    catalogFields[e.target.name]=e.target.value;
+});
+$('#side').addEventListener('submit',async e=>{
+  if (e.target.id!=='floorCatalogForm') return;
+  e.preventDefault();
+  const session=persistence;
+  if (!REAL || mode!=='edit' || catalogBusy || staleCatalog || !catalogFields || !bridge.catalogReady?.() ||
+      !session?.state.ready || session.state.conflict || session.state.busy) return toast('Enregistrez d’abord le brouillon ou résolvez le conflit.',null,true);
+  const form=new FormData(e.target);
+  const values={room:form.get('room'),number:Number(form.get('number')),capacity:Number(form.get('capacity'))};
+  const expected=bridge.scope();
+  catalogBusy=true; after();
+  try {
+    if (session.state.dirty && (!await session.save() || session.state.dirty)) {
+      toast('Brouillon non synchronisé : aucune table créée.',null,true); return;
+    }
+    if (!REAL || mode!=='edit' || persistence!==session || bridge.scope()!==expected) return;
+    const refreshed=await bridge.createCatalogTable(values);
+    if (bridge.scope()!==expected) return;
+    catalogFields=null;
+    toast(refreshed ? 'Table ajoutée dans Gestion · placez-la sur le brouillon.' :
+      'Table ajoutée dans Gestion · actualisez le catalogue avant de la placer.');
+  } catch (error) {
+    if (bridge.scope()===expected) toast(error?.code==='23505' ? 'Ce numéro de table existe déjà.' :
+      'Ajout non confirmé · vérifiez Gestion avant de réessayer.',null,true);
+  } finally { catalogBusy=false; if (REAL && mode==='edit' && E) after(); }
+});
+
 function editorHTML() {
   const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.tableId, 1]))});
   let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><div class="edhist" role="group" aria-label="Historique des modifications"><button class="btn fa-icon" id="eUndo" type="button" aria-label="Annuler" title="Annuler" ${hist.length ? '' : 'disabled'}>${I(FA_IC.undo)}<span class="fa-sr">Annuler</span></button><button class="btn fa-icon" id="eRedo" type="button" aria-label="Rétablir" title="Rétablir" ${fut.length ? '' : 'disabled'}>${I(FA_IC.redo)}<span class="fa-sr">Rétablir</span></button></div></div>
     <div class="acts">${REAL ? persistenceControls() : `<button class="btn main" id="eSaveDemo">${I(IC.check)}Enregistrer le plan fictif</button>`}<button class="btn" id="eDrop" ${REAL ? 'hidden' : ''} style="grid-column:1/-1">Abandonner le brouillon</button></div>
-    <p class="hint">Les tables, leurs places et les fusions autorisées se règlent dans « Gestion des tables » ; ici, vous les placez.</p></section>`;
+    <p class="hint">${REAL ? 'Le catalogue est partagé avec Gestion des tables. Le placement et les décors restent dans le brouillon jusqu’à publication.' : 'La simulation n’écrit pas dans le catalogue du restaurant.'}</p></section>`;
   if (REAL && staleCatalog) return h;
+  h += catalogTableForm();
   if (todo.length) h += `<section class="card"><h2>Tables à placer<small>glissez sur le plan</small></h2><div class="unplaced">${todo.map(t => `<button data-place="${t.number}">T${t.number} · ${t.capacity} pl.</button>`).join('')}</div></section>`;
   if (it && it.kind === 'table') {
     const fz = (S.chains || []).filter(g => g.includes(it.name)).map(g => g.join(' + '));
@@ -137,6 +183,13 @@ function edClick(e) {
   const it = E.items.find(i => i.id === selE), t = e.target;
   if (t.closest('#eUndo')) return undo(); if (t.closest('#eRedo')) return redo();
   if (!canEdit() || !E) return;
+  if (t.closest('#floorCatalogOpen') && REAL && bridge.catalogReady?.()) {
+    catalogFields={room:E.rooms.some(r=>r.id===roomF)?roomF:E.rooms[0]?.id,number:'',capacity:'2'};
+    after(); $('#floorCatalogNumber')?.focus(); return;
+  }
+  if (t.closest('#floorCatalogCancel') && !catalogBusy) {
+    catalogFields=null; after(); $('#floorCatalogOpen')?.focus(); return;
+  }
   if (REAL && t.closest('[data-floor-action]')) return void floorAction(t.closest('[data-floor-action]').dataset.floorAction);
   if (t.closest('#eSaveDemo')) return saveDemoLayout();
   if (t.id === 'saveRankTemplate' && SV.key) {

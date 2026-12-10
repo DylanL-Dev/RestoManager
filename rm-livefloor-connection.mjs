@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf6';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf7';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
@@ -46,7 +46,24 @@ if (mount && allowsExpressSimulation(window)) {
  const simInput = (frame, rows, plan, links) => ({
   now:frame.origin + frame.now * MINUTE, reservations:rows, tablePlan:plan.tables, fusionLinks:links
  });
+ const catalogReady = () => Boolean(scope() && window.RestoSupabaseReady &&
+  window.RestoSyncState==='ok' && navigator.onLine &&
+  typeof window.RestoCreateRestaurantTable==='function' && typeof window.RestoRefreshSharedService==='function');
  const bridge = {
+  catalogReady,
+  async createCatalogTable({number,capacity,room}) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   if (!catalogReady() || !current?.fresh || !current.rooms.some(r=>r.id===room) ||
+       !Number.isSafeInteger(number) || number<1 || !Number.isSafeInteger(capacity) || capacity<1)
+    throw Error('Catalogue indisponible ou valeurs invalides.');
+   if (current.tables.some(t=>t.number===number)) throw Object.assign(Error('Ce numéro de table existe déjà.'),{code:'23505'});
+   await window.RestoCreateRestaurantTable({label:'Table '+number,seats:capacity,roomId:room});
+   // The write is already confirmed; a failed refresh must not cause a retry.
+   if (scope()!==expected) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.tables.some(t=>t.number===number && t.roomId===room);
+  },
   scope, floorApi, minute:MINUTE, presence:PRESENCE_MINUTES, time:stamp => parisTime(stamp).time,
   read:() => readFloorSnapshot(window, TableStore.get()),
   frame(real, date, now) {
