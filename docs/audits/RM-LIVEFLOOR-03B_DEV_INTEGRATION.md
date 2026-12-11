@@ -7,6 +7,12 @@
 - Le serveur doit accepter les anciennes positions v1 sans dimensions ainsi que la paire supplémentaire bornée. Aucun changement de tables, d’historique, de rôles ni d’identifiants.
 - Exécuter le test PostgreSQL isolé (tests/postgres/rm-livefloor-persistence.cjs). Effectuer ensuite les essais hébergés uniquement au laboratoire DEV : un brouillon doté de deux salles, une table fictive réservée et un rang, et deux sessions. Vérifier la révision publiée avant et après action manuelle, l’interdiction pour Réception et l’isolement d’un autre établissement.
 
+## Activation en deux temps
+
+1. Déployer le lecteur compatible (lf9) sans la balise d’activation. Les plans dimensionnés sont lisibles et modifiables sans perte ; les contrôles de dimensions restent absents.
+2. Après validation SQL et après fermeture ou mise à jour des anciens onglets du laboratoire, activer uniquement le laboratoire via `<meta name="restomanager-live-floor-dimensions" content="qa">` sur la page DEV. Le module exige aussi le profil autorisé et l’établissement QA. Ne pas ajouter la balise au premier déploiement.
+3. En cas d’incident de l’éditeur de dimensions, enlever la balise, versionner le cache et revenir à la page lf9 compatible. Ne pas effacer les dimensions des révisions existantes.
+
 ## Retour arrière
 
 - Prendre la référence de la version Render DEV et vérifier que les brouillons locaux restent exportables. Ne jamais remplacer automatiquement un brouillon réel.

@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf8';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf9';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
@@ -51,6 +51,10 @@ if (mount && allowsExpressSimulation(window)) {
   typeof window.RestoCreateRestaurantTable==='function' && typeof window.RestoRefreshSharedService==='function');
  const bridge = {
   catalogReady,
+  // The reader is always compatible. Authoring is off by default and QA-only when enabled.
+  canEditTableDimensions:() => Boolean(scope() &&
+   document.querySelector('meta[name="restomanager-live-floor-dimensions"]')?.content==='qa' &&
+   window.RestoNotificationContext?.restaurantId==='6a750000-0000-4000-8000-000000000001'),
   canRenameCatalogRoom:() => catalogReady() && typeof window.RestoRenameRestaurantRoom==='function',
   canCreateCatalogRoom:() => catalogReady() && typeof window.RestoCreateRestaurantRoom==='function',
   async createCatalogRoom(name) {

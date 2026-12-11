@@ -6,7 +6,8 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
 const site='http://localhost:38383';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const [restaurant,user,room,table,prestige]=[1,2,3,4,5].map(id);
+const restaurant='6a750000-0000-4000-8000-000000000001';
+const [user,room,table,prestige]=[2,3,4,5].map(id);
 const html='<meta name="restomanager-channel" content="dev"><div id="liveFloorMount" data-shell-ready="true"></div>'+
   '<script src="/reservation-engine.js"></script><script type="module" src="/rm-livefloor-connection.mjs"></script>';
 const apiModule=`export const supabase={
@@ -69,12 +70,12 @@ function fixture(op,args) {
   assert.equal(op,'publish_live_floor_v1');assert.equal(args.p_expected_published,head.published_version);
   head.published=head.draft;publishedCount++;return {data:++head.published_version};
 }
-async function device(browser, viewport) {
+async function device(browser, viewport, {dimensions=false}={}) {
   const ctx=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',viewport});
   await ctx.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if (u.origin!==site) throw Error('External request');
-    if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:html});
+    if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:(dimensions?'<meta name="restomanager-live-floor-dimensions" content="qa">':'')+html});
     if (u.pathname==='/supabase-service-bridge.js') return route.fulfill({contentType:'text/javascript',body:apiModule});
     assert.ok(allowed.has(u.pathname),u.pathname);
     return route.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join(root,u.pathname))});
@@ -200,7 +201,7 @@ async function run() {
     beforeResize.decor.push({id:'d'+id(7),room,type:'wall',label:'',
       x:mainDraftRoom.x+mainDraftRoom.w-15,y:mainDraftRoom.y+200,w:80,h:20,r:0});
     head.draft=beforeResize;
-    const resizeDevice=await device(browser,{width:1440,height:900});
+    const resizeDevice=await device(browser,{width:1440,height:900},{dimensions:true});
     await openEditor(resizeDevice.page);
     for(const [meters,version] of [[15,4],[13.9,5]]) {
       await resize(resizeDevice.page,meters);
@@ -342,6 +343,19 @@ async function run() {
     await another.page.reload();
     await another.page.locator('#plan [data-id="'+key+'"]').waitFor({state:'attached',timeout:4000});
     await another.page.locator('#srcBtn').filter({hasText:'lecture seule'}).waitFor({timeout:4000});
+    // A client with the feature disabled can still re-open and edit a sized revision.
+    const rollback=await device(browser,{width:1280,height:800});
+    await openEditor(rollback.page);
+    await rollback.page.locator('#plan [data-id="'+key+'"]').click();
+    assert.equal(await rollback.page.locator('#pTableWidth').count(),0);
+    assert.equal(await rollback.page.locator('#pTableDepth').count(),0);
+    assert.equal(await rollback.page.locator('#pType').isDisabled(),true);
+    const previous=structuredClone(head);
+    await rollback.page.locator('[data-rot="15"]').click();
+    await status(rollback.page,new RegExp('Brouillon enregistré.*v'+(previous.draft_version+1)));
+    assert.deepEqual(head.draft.pos[key],{...previous.draft.pos[key],r:(previous.draft.pos[key].r+15)%360});
+    assert.deepEqual(head.published,previous.published);
+    console.log('PASS repli : édition des dimensions désactivée, rotation enregistrée sans perdre les dimensions.');
     console.log('PASS déplacement intersalles explicite, même UUID, autres placements et rangs intacts, publication manuelle.');
 
     console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');

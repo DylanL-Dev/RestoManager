@@ -187,6 +187,7 @@ $('#side').addEventListener('submit',async e=>{
 function tableCatalogEditButton(id,label='Modifier dans Gestion') {
   return REAL && bridge.canEditCatalogTable?.() ? `<button class="btn" type="button" data-floor-table-edit="${esc(id)}" ${catalogBusy?'disabled':''}>${esc(label)}</button>` : '';
 }
+const tableDimensionsEditable=() => !REAL || bridge.canEditTableDimensions?.()===true;
 function editorHTML() {
   const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.tableId, 1]))});
   let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><div class="edhist" role="group" aria-label="Historique des modifications"><button class="btn fa-icon" id="eUndo" type="button" aria-label="Annuler" title="Annuler" ${hist.length ? '' : 'disabled'}>${I(FA_IC.undo)}<span class="fa-sr">Annuler</span></button><button class="btn fa-icon" id="eRedo" type="button" aria-label="Rétablir" title="Rétablir" ${fut.length ? '' : 'disabled'}>${I(FA_IC.redo)}<span class="fa-sr">Rétablir</span></button></div></div>
@@ -199,9 +200,10 @@ function editorHTML() {
     const fz = (S.chains || []).filter(g => g.includes(it.name)).map(g => g.join(' + '));
     h += `<section class="card props"><h2>Table ${esc(it.name)}</h2>
       <label>Places<span class="ro">${it.capMin > 1 ? it.capMin + ' à ' : ''}${it.seats} · réglé dans Gestion des tables</span></label>
-      <label>Forme<select id="pType">${Object.entries(SH).map(([k, v]) => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${v.label.replace(/ \d+$/, '')}${/\d/.test(v.label) ? ' (taille ' + v.seats + ')' : ''}</option>`).join('')}</select></label>
-      <label>${it.shape==='round'?'Diamètre':it.shape==='square'?'Côté':'Largeur'} (cm)<input id="pTableWidth" type="number" min="20" max="600" step="1" value="${it.w}"></label>
-      ${['round','square'].includes(it.shape)?'':`<label>Profondeur (cm)<input id="pTableDepth" type="number" min="20" max="600" step="1" value="${it.h}"></label>`}
+      <label>Forme<select id="pType" ${!tableDimensionsEditable() && tableSizeFields(it).w ? 'disabled' : ''}>${Object.entries(SH).map(([k, v]) => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${v.label.replace(/ \d+$/, '')}${/\d/.test(v.label) ? ' (taille ' + v.seats + ')' : ''}</option>`).join('')}</select></label>
+      ${tableDimensionsEditable()?`<label>${it.shape==='round'?'Diamètre':it.shape==='square'?'Côté':'Largeur'} (cm)<input id="pTableWidth" type="number" min="20" max="600" step="1" value="${it.w}"></label>
+      ${['round','square'].includes(it.shape)?'':`<label>Profondeur (cm)<input id="pTableDepth" type="number" min="20" max="600" step="1" value="${it.h}"></label>`}`:
+      tableSizeFields(it).w?`<p class="hint">Dimensions conservées : ${it.w} × ${it.h} cm. Modification indisponible.</p>`:''}
       <label>Rotation<div class="step"><button data-rot="-15" aria-label="Tourner à gauche">↺</button><output>${it.r}°</output><button data-rot="15" aria-label="Tourner à droite">↻</button></div></label>
       <label>Rang<select id="pWt"><option value="">Aucun</option>${(E.sections || []).map(w => `<option value="${esc(w.id)}" ${w.id === it.wt ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
       <div style="font-size:13px;color:var(--ink-2);margin:4px 0 6px">Fusions autorisées (lecture seule)</div><div class="fz">${fz.length ? fz.map(f => `<button disabled aria-pressed="true">${esc(f)}</button>`).join('') : '<span class="ro">Aucune</span>'}</div>
@@ -331,6 +333,7 @@ $('#side').addEventListener('change', e => {
   if (e.target.id === 'eOp' && E.bg) { E.bg.op = +v; render(); return; }
   const rd = e.target.dataset; if (rd.rmw || rd.rmh) { const rm = E.rooms.find(r => r.id === (rd.rmw || rd.rmh)), n = parseFloat(String(v).replace(',', '.')); if (rm && n > 0) { snap(); resizeRoom(rm, rd.rmw ? n * U : rm.w, rd.rmh ? n * U : rm.h); after(); fit(true); } return; }
   if (it?.kind==='table' && ['pTableWidth','pTableDepth'].includes(e.target.id)) {
+    if (!tableDimensionsEditable()) return;
     const n=Number(v);
     if (v.trim()==='' || !Number.isInteger(n) || n<20 || n>600) {
       toast('Indiquez une dimension entière entre 20 et 600 cm.',null,true); after(); return;
@@ -338,11 +341,12 @@ $('#side').addEventListener('change', e => {
     const symmetric=['round','square'].includes(it.shape);
     const w=e.target.id==='pTableWidth' ? n : it.w, h=symmetric ? w : e.target.id==='pTableDepth' ? n : it.h;
     if (w===it.w && h===it.h) return;
-    snap(); Object.assign(it,{w,h}); after(); return;
+    snap(); Object.assign(it,{w,h,customSize:true}); after(); return;
   }
   if (!it || !['pType','pWt','pLabel'].includes(e.target.id)) return;
+  if (e.target.id==='pType' && (!Object.hasOwn(SH,v) || (!tableDimensionsEditable() && tableSizeFields(it).w))) return;
   snap();
-  if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats}); }
+  if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats,customSize:false}); }
   if (e.target.id === 'pWt') it.wt = v || null;
   if (e.target.id === 'pLabel') it.label = v.trim();
   after();

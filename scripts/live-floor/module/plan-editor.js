@@ -43,9 +43,9 @@ function openDraft() {
   shownDraft=doc;
   if (REAL) editorBaseline=JSON.stringify(editorDocument());
 }
-function tableSizeFields({type,w,h}) {
+function tableSizeFields({type,w,h,customSize}) {
   const shape=SH[type];
-  return shape && (w!==shape.w || h!==shape.h) ? {w,h} : {};
+  return shape && (customSize || w!==shape.w || h!==shape.h) ? {w,h} : {};
 }
 function editorDocument() {
   return {version:1,rooms:E.rooms.map(({id,x,y,w,h,floor,wins}) => ({id,x,y,w,h,floor,wins:clone(wins)})),
