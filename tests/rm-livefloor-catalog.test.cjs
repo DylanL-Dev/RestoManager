@@ -38,3 +38,17 @@ test('aucune géométrie d’une salle étrangère au catalogue courant n’est 
  assert.deepEqual(published.decor,[]);
  assert.throws(()=>projectPublishedFloorDocument(document,catalog([newRoom],[])),/incompatible/);
 });
+test('une salle ajoutée au catalogue prolonge seulement le brouillon, sans modifier la géométrie existante',async()=>{
+ const {appendCatalogRoomsToDraft,validateFloorDocument}=await api;
+ const document=plan(),before=structuredClone(document);
+ const current=catalog([room,prestige,newRoom],[[table,room],[other,prestige]]);
+ const draft=appendCatalogRoomsToDraft(document,current);
+ assert.deepEqual(draft.rooms.slice(0,2),before.rooms);
+ assert.equal(draft.rooms[2].id,newRoom);
+ assert.ok(draft.rooms[2].x>before.rooms[1].x+before.rooms[1].w);
+ for(const key of ['pos','decor','sections'])assert.deepEqual(draft[key],before[key]);
+ assert.deepEqual(document,before);
+ assert.equal(validateFloorDocument(draft,current),draft);
+ const incompatible=catalog([room,prestige,newRoom],[[table,prestige],[other,prestige]]);
+ assert.throws(()=>appendCatalogRoomsToDraft(document,incompatible),/incompatible/);
+});

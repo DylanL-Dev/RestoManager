@@ -24,6 +24,13 @@ const roomWrites=[];
 
 function fixture(op,args) {
   if (op==='room-list') return roomCatalogue;
+  if (op==='room-create') {
+    assert.equal(args,'Terrasse fictive');
+    const entry={id:id(61),name:args};
+    roomWrites.push({create:args});
+    roomCatalogue.push(entry);
+    return entry;
+  }
   if (op==='room-rename') {
     assert.equal(args.id,prestige);
     assert.equal(args.name,'Prestige renommée');
@@ -73,9 +80,11 @@ async function device(browser, viewport) {
     window.RestoSharedReservations=[];window.RestoSyncState='ok';window.RestoFusionLinks=[];
     let tables=[{id:table,number:1,roomId:room,capacity:2}];
     let rooms=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
+    Promise.all([window.fixture('room-list'),window.fixture('catalogue-list')]).then(([r,t])=>{rooms=r;tables=t;window.dispatchEvent(new Event('restomanager:supabase-snapshot'));});
     window.TableStore={get:()=>({rooms,tables})};
     window.RestoSupabaseReady=true;
     window.RestoCreateRestaurantTable=args=>window.fixture('catalogue-create',args);
+    window.RestoCreateRestaurantRoom=name=>window.fixture('room-create',name);
     window.RestoRenameRestaurantRoom=(id,name)=>window.fixture('room-rename',{id,name});
     window.RestoRefreshSharedService=async()=>{
       rooms=await window.fixture('room-list');
@@ -230,6 +239,26 @@ async function run() {
     await b.page.evaluate(()=>RestoRefreshSharedService());
     await b.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
     console.log('PASS renommage explicite dans Gestion, propagation sur le deuxième appareil sans réécriture du plan.');
+
+    const beforeCreate=structuredClone(head);
+    await resizeDevice.page.locator('#floorRoomCreate').click({timeout:3000});
+    await resizeDevice.page.locator('#floorRenameName').fill('Terrasse fictive');
+    assert.equal(roomWrites.length,1);
+    await resizeDevice.page.locator('#floorRenameConfirm').click();
+    await resizeDevice.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).waitFor({timeout:4000});
+    await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+(beforeCreate.draft_version+1)));
+    assert.deepEqual(roomWrites.slice(1),[{create:'Terrasse fictive'}]);
+    assert.deepEqual(head.draft.rooms.slice(0,-1),beforeCreate.draft.rooms);
+    for(const key of ['pos','decor','sections'])assert.deepEqual(head.draft[key],beforeCreate.draft[key]);
+    assert.deepEqual(head.published,beforeCreate.published);
+    assert.equal(head.published_version,beforeCreate.published_version);
+    const another=await device(browser,{width:1280,height:800});
+    await another.page.goto(site);
+    await another.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
+    assert.equal(await another.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).count(),0);
+    await another.page.locator('#navEdit').click();
+    await another.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).waitFor({timeout:4000});
+    console.log('PASS création dans Gestion, brouillon retrouvé sur une autre session, publication intacte.');
 
     console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');

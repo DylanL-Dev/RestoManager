@@ -1,7 +1,8 @@
 let persistence=null, persistenceScope=null, floorApi=null, editorBaseline='', shownDraft=null, shownPublication=null;
 let staleCatalog=false, stalePublication=false, historyText='';
-function toEditorLayout(doc,{published=false}={}) {
+function toEditorLayout(doc,{published=false,addedRooms=false}={}) {
   if (published) doc=projectPublishedFloorDocument(doc,snapshot);
+  else if (addedRooms) doc=appendCatalogRoomsToDraft(doc,snapshot);
   else validateFloorDocument(doc,snapshot);
   const roomNames=new Map(snapshot.rooms.map(r => [r.id,r.name]));
   return {version:2, rooms:doc.rooms.map(r => ({...clone(r),name:roomNames.get(r.id),doors:[]})),
@@ -20,7 +21,7 @@ function openDraft() {
   let layout=LAYOUTP;
   staleCatalog=false;
   if (doc) {
-    try { layout=toEditorLayout(doc); } catch { staleCatalog=true; }
+    try { layout=toEditorLayout(doc,{addedRooms:true}); } catch { staleCatalog=true; }
   }
   const sections=clone(layout.sections ?? ranks());
   E={rooms:clone(layout.rooms),items:buildItems(layout,sections),merges:S.merges,bg:layout.bg ?? null,sections};

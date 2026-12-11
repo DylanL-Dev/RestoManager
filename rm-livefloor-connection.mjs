@@ -52,6 +52,20 @@ if (mount && allowsExpressSimulation(window)) {
  const bridge = {
   catalogReady,
   canRenameCatalogRoom:() => catalogReady() && typeof window.RestoRenameRestaurantRoom==='function',
+  canCreateCatalogRoom:() => catalogReady() && typeof window.RestoCreateRestaurantRoom==='function',
+  async createCatalogRoom(name) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   const label=typeof name==='string' ? name.trim() : '';
+   if (!bridge.canCreateCatalogRoom() || !current?.fresh || !label || label.length>60 || current.rooms.length>=128)
+    throw Error('Catalogue indisponible ou nom invalide.');
+   if (current.rooms.some(r=>r.name.trim().toLocaleLowerCase('fr')===label.toLocaleLowerCase('fr')))
+    throw Object.assign(Error('Ce nom existe déjà.'),{code:'23505'});
+   const created=await window.RestoCreateRestaurantRoom(label);
+   if (scope()!==expected || !created?.id) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.rooms.some(r=>r.id===created.id);
+  },
   async renameCatalogRoom(id,name) {
    const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
    if (!bridge.canRenameCatalogRoom() || !current?.fresh || !current.rooms.some(r=>r.id===id) ||

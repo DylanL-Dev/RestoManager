@@ -55,6 +55,26 @@ export function validateFloorDocument(p, catalog) {
   return p;
 }
 
+// When Gestion adds rooms, expand the editable draft only. Existing room
+// geometry and assignments must still validate; removals and moves are not
+// guessed, and published documents never enter this path.
+export function appendCatalogRoomsToDraft(doc,catalog) {
+  validateFloorDocument(doc);
+  const known=new Set(doc.rooms.map(room=>room.id));
+  const pending=catalog.rooms.filter(room=>!known.has(room.id));
+  if (!pending.length) return validateFloorDocument(doc,catalog);
+  const rooms=[...doc.rooms];
+  let right=Math.max(...rooms.map(room=>room.x+room.w),-140);
+  let bottom=Math.max(...rooms.map(room=>room.y+room.h),-140);
+  for (const {id} of pending) {
+    const x=right+140,y=x<=100000?0:bottom+140;
+    const room={id,x:x<=100000?x:0,y,w:560,h:380,floor:'carpet',wins:[]};
+    rooms.push(room);
+    right=Math.max(right,room.x+room.w); bottom=Math.max(bottom,room.y+room.h);
+  }
+  return validateFloorDocument({...doc,rooms},catalog);
+}
+
 // A published revision is immutable. Project only the compatible parts for
 // service: never move a table to a different room in a published drawing.
 export function projectPublishedFloorDocument(doc,catalog) {

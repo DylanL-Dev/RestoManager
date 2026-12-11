@@ -75,7 +75,7 @@ function refresh() {
   let carry=null;
   if (catalogChanged) {
     if (mode==='edit' && E && !act && !staleCatalog && snapshot && previous?.scope===snapshot.scope) {
-      try { carry=toEditorLayout(editorDocument()); } catch { /* An incompatible draft stays in recovery. */ }
+      try { carry=toEditorLayout(editorDocument(),{addedRooms:true}); } catch { /* An incompatible draft stays in recovery. */ }
     }
     captureDraft();
     if (!carry) E=null;
