@@ -276,3 +276,11 @@ body{background:var(--rm-canvas);color:var(--rm-ink)}
 .ownerMonitorCard .ownerAction svg{width:16px;height:16px}
 @media(max-width:1100px){.ownerMonitorGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.ownerMonitorGrid,.ownerMonitorLower{grid-template-columns:1fr;gap:12px}.ownerMonitorCard{padding:16px}}
+
+/* RM-DESIGN-01 (A11Y-1) — cible tactile 44 px sur écrans tactiles. */
+@media (pointer:coarse){.ownerWelcomeActions button{min-height:44px}}
+/* RM-DESIGN-01 (A11Y-1) — lien d'évitement de la console. */
+.ownerSkip{position:absolute;left:12px;top:-100px;z-index:60;padding:12px 16px;border-radius:10px;background:#fff;color:#12352b;font:700 14px/1.2 inherit;text-decoration:none;box-shadow:0 8px 24px #102f2933}
+.ownerSkip:focus{top:12px;outline:3px solid #087f5b;outline-offset:2px}
+.ownerContent:focus{outline:none}
+

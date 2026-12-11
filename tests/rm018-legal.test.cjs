@@ -14,7 +14,7 @@ test('RM-018 legal pages are independent public draft resources, with one shared
   assert.match(html,/name="viewport"/);
   assert.match(html,/name="robots" content="noindex,nofollow"/);
   assert.match(html,/Brouillon de travail — non contractuel/);
-  assert.match(html,/legal\.css\?v=20261123-rm018/);
+  assert.match(html,/legal\.css\?v=20261210-rmds0/);
   assert.match(html,/<main id="legalContent"/);
   assert.match(html,/aria-label="Documents juridiques"/);
   assert.match(html,/href="confidentialite\.html"/);

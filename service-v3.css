@@ -1916,3 +1916,10 @@ html[data-theme="dark"] .rmLiveLegendMark.threshold{background:#e5ad70}
 @media(prefers-reduced-motion:reduce){
  [data-rm-motion],[data-rm-motion]>strong,.rmNoticeCard,.bookingSuccessCard,.restoConfirmSheet{animation:none!important;transition:none!important}
 }
+
+/* RM-DESIGN-01 (A11Y-1) — cibles tactiles de 44 px sur écrans tactiles (la taille PC ne change pas). */
+@media (pointer:coarse){
+  .tableAdminPanel .tableAdminItem button,
+  #tables #filters.tableFiltersToolbar>button{min-height:44px}
+  .v3-picker-panel header button{width:44px;height:44px}
+}
