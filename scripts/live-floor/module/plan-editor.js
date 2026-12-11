@@ -17,19 +17,10 @@ function publishedLayout() {
   try {
     const byId=new Map(snapshot.tables.map(t=>['t-'+t.id,t]));
     stalePublication=Object.entries(doc.pos).some(([id,p])=>byId.has(id) && byId.get(id).roomId!==p.room);
-    return toEditorLayout(doc,{published:true});
+    // A changed room invalidates the drawing for service. Show the current catalogue
+    // instead of silently omitting a table which may be occupied or reserved.
+    return stalePublication ? null : toEditorLayout(doc,{published:true});
   } catch { stalePublication=true; return null; }
-}
-// Only used for a confirmed, single-catalogue move against the same draft revision.
-function movedDraftDocument(doc,id,from,to,catalog) {
-  const key='t-'+id, placement=doc.pos[key];
-  if (!placement) return validateFloorDocument(doc,catalog);
-  const oldRoom=doc.rooms.find(r=>r.id===from), newRoom=doc.rooms.find(r=>r.id===to);
-  if (!oldRoom || !newRoom || placement.room!==from) throw Error('Déplacement incompatible.');
-  const pos={...doc.pos,[key]:{...placement,room:to,
-    x:newRoom.x+Math.max(0,Math.min(newRoom.w,placement.x-oldRoom.x)),
-    y:newRoom.y+Math.max(0,Math.min(newRoom.h,placement.y-oldRoom.y))}};
-  return validateFloorDocument({...doc,pos},catalog);
 }
 function openDraft() {
   const doc=REAL && persistence?.state.draft;

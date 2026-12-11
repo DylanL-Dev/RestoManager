@@ -83,17 +83,17 @@ if (mount && allowsExpressSimulation(window)) {
    return scope()===expected && readFloorSnapshot(window,TableStore.get())?.rooms.some(r=>r.id===id && r.name===label);
   },
   canEditCatalogTable:() => catalogReady() && typeof window.RestoUpdateRestaurantTable==='function',
-  async editCatalogTable({id,room,number,capacity,originalRoom,originalNumber,originalCapacity}) {
+  async editCatalogTable({id,room,number,capacity,originalNumber,originalCapacity}) {
    const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
    const table=current?.tables.find(t=>t.id===id);
-   if (!bridge.canEditCatalogTable() || !current?.fresh || !table || table.roomId!==originalRoom || !current.rooms.some(r=>r.id===room) ||
+   if (!bridge.canEditCatalogTable() || !current?.fresh || !table || table.roomId!==room ||
        table.number!==originalNumber || table.capacity!==originalCapacity ||
        !Number.isSafeInteger(number) || number<1 || !Number.isSafeInteger(capacity) || capacity<1 || capacity>50)
     throw Error('Vérifiez le catalogue et les valeurs avant de réessayer.');
    if (current.tables.some(t=>t.id!==id && t.number===number))
     throw Object.assign(Error('Ce numéro de table existe déjà.'),{code:'23505'});
-   if (number===table.number && capacity===table.capacity && room===originalRoom) return true;
-   const updated=await window.RestoUpdateRestaurantTable({id,label:'Table '+number,seats:capacity,roomId:room});
+   if (number===table.number && capacity===table.capacity) return true;
+   const updated=await window.RestoUpdateRestaurantTable({id,label:'Table '+number,seats:capacity,roomId:table.roomId});
    if (updated!==true) throw Error('Modification non confirmée.');
    if (scope()!==expected) return false;
    try { await window.RestoRefreshSharedService(); }

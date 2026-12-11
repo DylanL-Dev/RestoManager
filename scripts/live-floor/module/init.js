@@ -56,7 +56,7 @@ function setSource(real) {
 $('#srcBtn').onclick = () => setSource(!REAL);
 
 function refresh() {
-  if (host.hidden || !REAL || !bridge.scope() || catalogMove) return;
+  if (host.hidden || !REAL || !bridge.scope()) return;
   const previous = snapshot;
   snapshot = bridge.read();
   const catalogChanged = JSON.stringify([previous?.rooms, previous?.tables, previous?.links]) !==
