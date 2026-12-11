@@ -105,16 +105,17 @@ $('#side').addEventListener('submit',async e=>{
       'Modification non confirmée · vérifiez le nom dans Gestion.',null,true);
   } finally { catalogBusy=false; if (REAL && mode==='edit' && E) after(); }
 });
+let catalogMove=false;
 function catalogTableForm() {
   if (!REAL || !bridge.catalogReady?.()) return '';
   const c=catalogFields;
   if (!c) return '<section class="card"><h2>Catalogue de Gestion</h2><button class="btn" type="button" id="floorCatalogOpen">Ajouter une table</button></section>';
-  return `<section class="card props"><h2>${c.id?'Modifier le numéro et les places':'Ajouter une table'}</h2>
+  return `<section class="card props"><h2>${c.id?'Modifier la table':'Ajouter une table'}</h2>
     <form id="floorCatalogForm">
-      ${c.id ? '<p class="hint">La salle et le placement de la table restent inchangés.</p>' : `<label>Salle<select name="room" id="floorCatalogRoom" required>${E.rooms.map(r=>`<option value="${esc(r.id)}" ${r.id===c.room?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`}
+      <label>Salle<select name="room" id="floorCatalogRoom" required>${E.rooms.map(r=>`<option value="${esc(r.id)}" ${r.id===c.room?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
       <label>Numéro<input type="number" name="number" id="floorCatalogNumber" min="1" step="1" required value="${esc(c.number)}"></label>
       <label>Places<input type="number" name="capacity" id="floorCatalogCapacity" min="1" max="50" step="1" required value="${esc(c.capacity)}"></label>
-      <p class="hint">${c.id?'Le numéro et la capacité prennent effet dans Gestion dès la confirmation.':'La confirmation ajoute la table dans Gestion. Placez-la ensuite sur le brouillon. Rien n’est publié automatiquement.'}</p>
+      <p class="hint">${c.id?'Le catalogue change dès la confirmation. Si vous changez de salle, vérifiez le placement dans le brouillon puis republiez le plan.':'La confirmation ajoute la table dans Gestion. Placez-la ensuite sur le brouillon. Rien n’est publié automatiquement.'}</p>
       <div class="acts"><button class="btn" type="button" id="floorCatalogCancel" ${catalogBusy?'disabled':''}>Annuler</button>
       <button class="btn main" type="submit" id="floorCatalogConfirm" ${catalogBusy?'disabled':''}>${catalogBusy?'En cours…':'Confirmer dans Gestion'}</button></div>
     </form></section>`;
@@ -130,7 +131,7 @@ $('#side').addEventListener('submit',async e=>{
   if (!REAL || mode!=='edit' || catalogBusy || staleCatalog || !catalogFields || !bridge.catalogReady?.() ||
       !session?.state.ready || session.state.conflict || session.state.busy) return toast('Enregistrez d’abord le brouillon ou résolvez le conflit.',null,true);
   const form=new FormData(e.target);
-  const values={room:fields.id?fields.room:form.get('room'),number:Number(form.get('number')),capacity:Number(form.get('capacity'))};
+  const values={room:form.get('room'),number:Number(form.get('number')),capacity:Number(form.get('capacity'))};
   const expected=bridge.scope();
   catalogBusy=true; after();
   try {
@@ -138,16 +139,49 @@ $('#side').addEventListener('submit',async e=>{
       toast('Brouillon non synchronisé : Gestion n’a pas été modifiée.',null,true); return;
     }
     if (!REAL || mode!=='edit' || persistence!==session || bridge.scope()!==expected || catalogFields!==fields) return;
+    const moving=fields.id && values.room!==fields.originalRoom;
+    const before=session.state.draft, base=session.state.version;
+    if (moving) {
+      // Prove the existing draft can be reconciled before changing Gestion.
+      const doc=before ?? editorDocument();
+      movedDraftDocument(doc,fields.id,fields.originalRoom,values.room,{...snapshot,
+        tables:snapshot.tables.map(t=>t.id===fields.id?{...t,roomId:values.room}:t)});
+      catalogMove=true;
+    }
     const refreshed=fields.id ? await bridge.editCatalogTable({...fields,...values}) : await bridge.createCatalogTable(values);
     if (bridge.scope()!==expected) return;
+    if (moving) {
+      if (!refreshed || !await session.refresh() || session.state.version!==base ||
+          session.state.dirty || session.state.conflict || persistence!==session ||
+          bridge.scope()!==expected || mode!=='edit') {
+        toast('Salle changée dans Gestion · vérifiez la dernière copie du brouillon.',null,true); return;
+      }
+      const latest=bridge.read(), doc=before ?? editorDocument();
+      const moved=movedDraftDocument(doc,fields.id,fields.originalRoom,values.room,latest);
+      snapshot=latest; LAYOUTP=loadLayout(); assemble();
+      catalogFields=null;
+      if (moved!==doc) {
+        session.edit(moved);
+        if (!await session.save()) {
+          toast('Salle changée dans Gestion · brouillon non synchronisé, rien n’a été publié.',null,true); return;
+        }
+      } else openDraft();
+      toast('Salle changée dans Gestion · vérifiez le brouillon avant de publier.');
+      return;
+    }
     catalogFields=null;
     if (fields.id) { toast(refreshed ? 'Table mise à jour dans Gestion.' : 'Table mise à jour dans Gestion · actualisez le catalogue.'); return; }
     toast(refreshed ? 'Table ajoutée dans Gestion · placez-la sur le brouillon.' :
       'Table ajoutée dans Gestion · actualisez le catalogue avant de la placer.');
   } catch (error) {
     if (bridge.scope()===expected) toast(error?.code==='23505' ? 'Ce numéro de table existe déjà.' :
-      'Modification non confirmée · vérifiez Gestion avant de réessayer.',null,true);
-  } finally { catalogBusy=false; if (REAL && mode==='edit' && E) after(); }
+      (error?.details==='FUSION_IN_USE' || error?.message?.includes('FUSION_IN_USE')) ? 'Déplacement refusé : une fusion est utilisée.' :
+      'Vérifiez Gestion avant de réessayer. Le plan publié n’a pas changé.',null,true);
+  } finally {
+    const deferred=catalogMove; catalogMove=false; catalogBusy=false;
+    if (deferred) refresh();
+    if (REAL && mode==='edit' && E) after();
+  }
 });
 
 function tableCatalogEditButton(id,label='Modifier dans Gestion') {
@@ -240,7 +274,7 @@ function edClick(e) {
     const table=snapshot?.tables.find(entry=>entry.id===editTable.dataset.floorTableEdit);
     if (!table) return;
     catalogFields={id:table.id,room:table.roomId,number:String(table.number),capacity:String(table.capacity),
-      originalNumber:table.number,originalCapacity:table.capacity};
+      originalRoom:table.roomId,originalNumber:table.number,originalCapacity:table.capacity};
     after(); $('#floorCatalogNumber')?.focus(); return;
   }
   if (t.closest('#floorCatalogOpen') && REAL && bridge.catalogReady?.()) {

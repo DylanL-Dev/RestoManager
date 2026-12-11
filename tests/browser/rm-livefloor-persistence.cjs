@@ -16,7 +16,7 @@ const apiModule=`export const supabase={
 };`;
 const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
   '/service-v3-express-data.mjs','/rm-livefloor.js']);
-let head=null,publishedCount=0;
+let head=null,publishedCount=0,protectMove=false,blockedMoves=0;
 const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];
 const catalogueWrites=[],tableEdits=[];
 const roomCatalogue=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
@@ -40,10 +40,11 @@ function fixture(op,args) {
     return entry;
   }
   if (op==='catalogue-edit') {
-    assert.deepEqual(args,{id:id(44),label:'Table 45',seats:6,roomId:prestige});
+    assert.deepEqual(args,{id:id(44),label:'Table 45',seats:6,roomId:tableEdits.length?room:prestige});
+    if (protectMove) { blockedMoves++; throw Error('FUSION_IN_USE'); }
     tableEdits.push(args);
     const target=catalogueTables.find(entry=>entry.id===args.id);
-    Object.assign(target,{number:45,capacity:6});
+    Object.assign(target,{number:45,capacity:6,roomId:args.roomId});
     return true;
   }
   if (op==='catalogue-list') return catalogueTables;
@@ -284,6 +285,48 @@ async function run() {
     await resizeDevice.page.locator('#toastT').filter({hasText:'Ce numéro de table existe déjà.'}).waitFor();
     assert.equal(tableEdits.length,1);
     console.log('PASS numéro et capacité mis à jour dans Gestion, doublon refusé, plan intact.');
+    // A catalogue move must not update the published drawing implicitly.
+    await resizeDevice.page.locator('#floorCatalogCancel').click();
+    const publishBefore=resizeDevice.page.waitForEvent('dialog').then(dialog=>dialog.accept());
+    await Promise.all([publishBefore,action(resizeDevice.page,'publish')]);
+    await status(resizeDevice.page,/Plan publié/);
+    const beforeMove=structuredClone(head);
+    assert.equal(beforeMove.published.pos['t-'+id(44)].room,prestige);
+    await resizeDevice.page.locator('[data-floor-table-edit="'+id(44)+'"]').click();
+    await resizeDevice.page.locator('#floorCatalogRoom').selectOption(room,{timeout:3000});
+    assert.equal(tableEdits.length,1,'La sélection seule ne modifie pas Gestion');
+    assert.deepEqual(head,beforeMove);
+    protectMove=true;
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('#toastT').filter({hasText:'Déplacement refusé : une fusion est utilisée.'}).waitFor({timeout:4000});
+    assert.equal(blockedMoves,1);
+    assert.deepEqual(head,beforeMove);
+    assert.equal(tableEdits.length,1);
+    protectMove=false;
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+(beforeMove.draft_version+1)));
+    assert.deepEqual(tableEdits[1],{id:id(44),label:'Table 45',seats:6,roomId:room});
+    assert.deepEqual(head.published,beforeMove.published);
+    assert.equal(head.published_version,beforeMove.published_version);
+    const key='t-'+id(44);
+    const old=beforeMove.draft.pos[key], next=head.draft.pos[key];
+    assert.equal(next.room,room);
+    for(const k of ['type','r'])assert.equal(next[k],old[k]);
+    for(const k of ['rooms','decor','sections'])assert.deepEqual(head.draft[k],beforeMove.draft[k]);
+    for(const id of Object.keys(beforeMove.draft.pos).filter(t=>t!==key))
+      assert.deepEqual(head.draft.pos[id],beforeMove.draft.pos[id]);
+    await another.page.reload();
+    await another.page.locator('#srcBtn').filter({hasText:'plan publié à adapter'}).waitFor({timeout:4000});
+    await another.page.locator('#navEdit').click();
+    await status(another.page,new RegExp('Brouillon à jour.*v'+head.draft_version));
+    const publishAfter=resizeDevice.page.waitForEvent('dialog').then(dialog=>dialog.accept());
+    await Promise.all([publishAfter,action(resizeDevice.page,'publish')]);
+    await status(resizeDevice.page,/Plan publié/);
+    assert.equal(head.published.pos[key].room,room);
+    await another.page.reload();
+    await another.page.locator('#plan [data-id="'+key+'"]').waitFor({state:'attached',timeout:4000});
+    await another.page.locator('#srcBtn').filter({hasText:'lecture seule'}).waitFor({timeout:4000});
+    console.log('PASS déplacement intersalles explicite, même UUID, autres placements et rangs intacts, publication manuelle.');
 
     console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
