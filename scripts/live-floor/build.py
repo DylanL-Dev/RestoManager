@@ -243,8 +243,21 @@ s = R(s, "time:NOW, dur:75, table:[tb.name]", "time:NOW, dur:90, table:option.ta
 s = R(s, "const e = startOf(r) + r.dur; return r.status === 'seated' && NOW > e ? NOW + 10 : e;", "const e = startOf(r) + r.dur; return r.status === 'seated' && NOW > e ? NOW : e;")
 css += """
 .tb:focus-visible { outline: 4px solid var(--rec); }
+@media (min-width:901px) {
+  .me .menu { translate:var(--lf-menu-shift,0px) 0; max-height:var(--lf-menu-height,none); overflow:auto; overscroll-behavior:contain; }
+}
 @media (max-width:900px) {
   .top { position:sticky; top:0; z-index:12; }
+  .avbtn { min-height:44px; }
+  /* The wrapped header moves .me to the left on phones: do not anchor
+     the wide popup to its right edge. Keep every action within the viewport. */
+  .me .menu {
+    position:fixed; top:auto;
+    left:max(8px,env(safe-area-inset-left)); right:max(8px,env(safe-area-inset-right));
+    bottom:max(8px,env(safe-area-inset-bottom)); width:auto; max-width:440px; margin-inline:auto;
+    max-height:calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    overflow:auto; overscroll-behavior:contain;
+  }
   .stabs { position:static; }
   .stage { scroll-margin-block-start:155px; }
 }
