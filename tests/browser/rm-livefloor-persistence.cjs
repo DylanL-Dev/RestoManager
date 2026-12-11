@@ -18,7 +18,7 @@ const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','
   '/service-v3-express-data.mjs','/rm-livefloor.js']);
 let head=null,publishedCount=0;
 const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];
-const catalogueWrites=[];
+const catalogueWrites=[],tableEdits=[];
 const roomCatalogue=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
 const roomWrites=[];
 
@@ -38,6 +38,13 @@ function fixture(op,args) {
     const entry=roomCatalogue.find(r=>r.id===args.id);
     entry.name=args.name;
     return entry;
+  }
+  if (op==='catalogue-edit') {
+    assert.deepEqual(args,{id:id(44),label:'Table 45',seats:6,roomId:prestige});
+    tableEdits.push(args);
+    const target=catalogueTables.find(entry=>entry.id===args.id);
+    Object.assign(target,{number:45,capacity:6});
+    return true;
   }
   if (op==='catalogue-list') return catalogueTables;
   if (op==='catalogue-create') {
@@ -83,6 +90,7 @@ async function device(browser, viewport) {
     Promise.all([window.fixture('room-list'),window.fixture('catalogue-list')]).then(([r,t])=>{rooms=r;tables=t;window.dispatchEvent(new Event('restomanager:supabase-snapshot'));});
     window.TableStore={get:()=>({rooms,tables})};
     window.RestoSupabaseReady=true;
+    window.RestoUpdateRestaurantTable=args=>window.fixture('catalogue-edit',args);
     window.RestoCreateRestaurantTable=args=>window.fixture('catalogue-create',args);
     window.RestoCreateRestaurantRoom=name=>window.fixture('room-create',name);
     window.RestoRenameRestaurantRoom=(id,name)=>window.fixture('room-rename',{id,name});
@@ -259,6 +267,23 @@ async function run() {
     await another.page.locator('#navEdit').click();
     await another.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).waitFor({timeout:4000});
     console.log('PASS création dans Gestion, brouillon retrouvé sur une autre session, publication intacte.');
+
+    const beforeTableEdit=structuredClone(head);
+    await resizeDevice.page.locator('[data-floor-table-edit="'+id(44)+'"]').click({timeout:3000});
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('45');
+    await resizeDevice.page.locator('#floorCatalogCapacity').fill('6');
+    assert.equal(tableEdits.length,0);
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.getByRole('heading',{name:'Table T45'}).waitFor({timeout:4000});
+    assert.equal(tableEdits.length,1);
+    assert.deepEqual(head,beforeTableEdit,'Identifiant, emplacement, rang et révisions restent intacts');
+    assert.deepEqual(catalogueTables.find(t=>t.id===id(44)),{id:id(44),number:45,roomId:prestige,capacity:6});
+    await resizeDevice.page.locator('[data-floor-table-edit="'+id(44)+'"]').click();
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('1');
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('#toastT').filter({hasText:'Ce numéro de table existe déjà.'}).waitFor();
+    assert.equal(tableEdits.length,1);
+    console.log('PASS numéro et capacité mis à jour dans Gestion, doublon refusé, plan intact.');
 
     console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
