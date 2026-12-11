@@ -10,9 +10,13 @@ const lum=h=>{h=h.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2)
 const ratio=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)};
 const layer=pack.slice(pack.lastIndexOf('/*',pack.indexOf('RM-DESIGN-02 — Lot 1')));
 
-test('RM-DESIGN-02: les jetons sont importés en tête du pack UX, sans ressource externe',()=>{
- assert.match(pack,/^\/\*[^*]*\*\/\s*@import url\("ui\/tokens\.css\?v=[\w-]+"\);/,'@import doit précéder toute règle');
- assert.equal((pack.match(/@import/g)||[]).length,1);
+test('RM-DESIGN-02: liens versionnés dans l’ordre et jetons préchargés hors ligne',()=>{
+ const html=read('v3-connected.html'),worker=read('sw.js');
+ const tokenLink=html.indexOf('href="ui/tokens.css?v=rmdesign02"');
+ const packLink=html.indexOf('href="rm-ux-pack.css?v=rmdesign02"');
+ assert.ok(tokenLink>=0 && packLink>tokenLink,'les jetons doivent précéder le pack');
+ assert.match(worker,/const SHELL=\[.*"ui\/tokens\.css"/);
+ assert.doesNotMatch(pack,/@import/);
  assert.doesNotMatch(layer,/https?:\/\/|url\(/);
 });
 test('RM-DESIGN-02: toute variable --rmds-* utilisée par le pack est définie dans tokens.css',()=>{
