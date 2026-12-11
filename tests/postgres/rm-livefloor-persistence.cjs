@@ -88,9 +88,24 @@ async function run() {
     ]) {
       const d=structuredClone(payload);bad(d);await deny(save(a,1,3,d),'22023');
     }
+    const sized=structuredClone(changed); Object.assign(sized.pos[table],{w:120,h:120});
+    await deny(save(a,1,3,sized),'22023');
+    await db.query(readFile('supabase/migrations/20261211154000_rm_livefloor_table_dimensions_dev.sql'));
+    assert.equal((await save(a,1,3,sized)).rows[0].v,4);
+    assert.deepEqual((await b.query(select)).rows[0].draft,sized);
+    assert.deepEqual((await b.query(select)).rows[0].published,payload);
+    for(const dims of [{w:120},{w:120,h:80},{w:19,h:19},{w:601,h:601},{w:'120',h:120}]){
+      const bad=structuredClone(changed); Object.assign(bad.pos[table],dims);
+      await deny(save(a,1,4,bad),'22023');
+    }
+    await deny(save(reception,3,4,sized),'42501');
+    await deny(save(other,4,4,sized),'42501');
+    assert.equal((await publish(a,1,4,1)).rows[0].v,2);
+    assert.deepEqual((await b.query(select)).rows[0].published,sized);
+    assert.deepEqual((await a.query(history+' order by version')).rows.map(r=>r.payload),[payload,sized]);
     await db.query('update public.restaurant_tables set active=false where id=$1',[id(4,1)]);
-    await deny(publish(a,1,3,1),'22023');
-    assert.equal((await a.query(history)).rowCount,1);
+    await deny(publish(a,1,4,2),'22023');
+    assert.equal((await a.query(history)).rowCount,2);
     await db.query('update public.staff_profiles set active=false where user_id=$1',[id(2,1)]);
     await deny(save(a,1,3),'42501');assert.equal((await a.query(select)).rowCount,0);
     await db.query('set role anon');

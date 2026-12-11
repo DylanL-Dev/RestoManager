@@ -200,6 +200,8 @@ function editorHTML() {
     h += `<section class="card props"><h2>Table ${esc(it.name)}</h2>
       <label>Places<span class="ro">${it.capMin > 1 ? it.capMin + ' à ' : ''}${it.seats} · réglé dans Gestion des tables</span></label>
       <label>Forme<select id="pType">${Object.entries(SH).map(([k, v]) => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${v.label.replace(/ \d+$/, '')}${/\d/.test(v.label) ? ' (taille ' + v.seats + ')' : ''}</option>`).join('')}</select></label>
+      <label>${it.shape==='round'?'Diamètre':it.shape==='square'?'Côté':'Largeur'} (cm)<input id="pTableWidth" type="number" min="20" max="600" step="1" value="${it.w}"></label>
+      ${['round','square'].includes(it.shape)?'':`<label>Profondeur (cm)<input id="pTableDepth" type="number" min="20" max="600" step="1" value="${it.h}"></label>`}
       <label>Rotation<div class="step"><button data-rot="-15" aria-label="Tourner à gauche">↺</button><output>${it.r}°</output><button data-rot="15" aria-label="Tourner à droite">↻</button></div></label>
       <label>Rang<select id="pWt"><option value="">Aucun</option>${(E.sections || []).map(w => `<option value="${esc(w.id)}" ${w.id === it.wt ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
       <div style="font-size:13px;color:var(--ink-2);margin:4px 0 6px">Fusions autorisées (lecture seule)</div><div class="fz">${fz.length ? fz.map(f => `<button disabled aria-pressed="true">${esc(f)}</button>`).join('') : '<span class="ro">Aucune</span>'}</div>
@@ -328,6 +330,16 @@ $('#side').addEventListener('change', e => {
   if (!REAL && e.target.id === 'eBg' && e.target.files[0]) { const fr = new FileReader(); const draft = E, file = e.target.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5_000_000) return toast('Image PNG, JPEG, WebP ou GIF de 5 Mo maximum', null, true); fr.onload = () => { if (!canEdit() || E !== draft) return; snap(); E.bg = {src:fr.result, op:.45}; after(); }; fr.readAsDataURL(file); return; }
   if (e.target.id === 'eOp' && E.bg) { E.bg.op = +v; render(); return; }
   const rd = e.target.dataset; if (rd.rmw || rd.rmh) { const rm = E.rooms.find(r => r.id === (rd.rmw || rd.rmh)), n = parseFloat(String(v).replace(',', '.')); if (rm && n > 0) { snap(); resizeRoom(rm, rd.rmw ? n * U : rm.w, rd.rmh ? n * U : rm.h); after(); fit(true); } return; }
+  if (it?.kind==='table' && ['pTableWidth','pTableDepth'].includes(e.target.id)) {
+    const n=Number(v);
+    if (v.trim()==='' || !Number.isInteger(n) || n<20 || n>600) {
+      toast('Indiquez une dimension entière entre 20 et 600 cm.',null,true); after(); return;
+    }
+    const symmetric=['round','square'].includes(it.shape);
+    const w=e.target.id==='pTableWidth' ? n : it.w, h=symmetric ? w : e.target.id==='pTableDepth' ? n : it.h;
+    if (w===it.w && h===it.h) return;
+    snap(); Object.assign(it,{w,h}); after(); return;
+  }
   if (!it || !['pType','pWt','pLabel'].includes(e.target.id)) return;
   snap();
   if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats}); }
@@ -345,7 +357,7 @@ function saveDemoLayout() {
   if (REAL || !canEdit() || !E) return;
   const tables = TABLES(E);
   const layout = {version:2, rooms:clone(E.rooms),
-    pos:Object.fromEntries(tables.map(t => [t.tableId, {x:t.x,y:t.y,r:t.r,type:t.type}])),
+    pos:Object.fromEntries(tables.map(t => [t.tableId, {x:t.x,y:t.y,r:t.r,type:t.type,...tableSizeFields(t)}])),
     decor:E.items.filter(item => item.kind === 'decor'), bg:E.bg};
   if (!simWrite({layout})) return toast('Stockage local indisponible ou plein · le brouillon reste ouvert.',null,true);
   E = null; LAYOUTP = loadLayout(); assemble(); setMode('serve');

@@ -43,9 +43,13 @@ function openDraft() {
   shownDraft=doc;
   if (REAL) editorBaseline=JSON.stringify(editorDocument());
 }
+function tableSizeFields({type,w,h}) {
+  const shape=SH[type];
+  return shape && (w!==shape.w || h!==shape.h) ? {w,h} : {};
+}
 function editorDocument() {
   return {version:1,rooms:E.rooms.map(({id,x,y,w,h,floor,wins}) => ({id,x,y,w,h,floor,wins:clone(wins)})),
-    pos:Object.fromEntries(TABLES(E).map(({id,room,x,y,r,type}) => [id,{room,x,y,r,type}])),
+    pos:Object.fromEntries(TABLES(E).map(t => [t.id,{room:t.room,x:t.x,y:t.y,r:t.r,type:t.type,...tableSizeFields(t)}])),
     decor:E.items.filter(i => i.kind==='decor').map(({id,room,x,y,w,h,r,type,label}) => ({id,room,x,y,w,h,r,type,label})),
     sections:draftRanks().map(({id,name,color,tables}) => ({id,name,color,tables:tables.map(t => 't-'+t)}))};
 }

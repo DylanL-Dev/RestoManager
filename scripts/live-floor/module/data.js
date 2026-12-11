@@ -137,7 +137,7 @@ function buildItems(l, sections) {
   const plan = appPlan(), items = [];
   for (const t of plan.tables) {
     const p = l.pos[t.id]; if (!p) continue; const k = SH[p.type] ? p.type : shapeFor(t.capacity);
-    items.push({id:'t-' + t.id, tableId:t.id, kind:'table', num:t.number, name:'T' + t.number, room:roomKey(t), x:p.x, y:p.y, r:p.r || 0, type:k, ...SH[k], seats:Number(t.capacity) || 1, capMin:Number(t.capacityMin) || 1, wt:(sections || []).find(s => (s.tables || []).includes(t.id))?.id || null});
+    items.push({id:'t-' + t.id, tableId:t.id, kind:'table', num:t.number, name:'T' + t.number, room:roomKey(t), x:p.x, y:p.y, r:p.r || 0, type:k, ...SH[k], ...(Number.isFinite(p.w) && Number.isFinite(p.h) ? {w:p.w,h:p.h} : {}), seats:Number(t.capacity) || 1, capMin:Number(t.capacityMin) || 1, wt:(sections || []).find(s => (s.tables || []).includes(t.id))?.id || null});
   }
   for (const d of l.decor || []) items.push({...d, kind:'decor'});
   return items;

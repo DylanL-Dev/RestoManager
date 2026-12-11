@@ -30,7 +30,10 @@ export function validateFloorDocument(p, catalog) {
     return r && range(o.x,r.x,r.x+r.w) && range(o.y,r.y,r.y+r.h) && range(o.r,0,359);
   }
   for (const [key,t] of Object.entries(p.pos)) {
-    if (!key.startsWith('t-') || !uuid.test(key.slice(2)) || !exact(t,['room','x','y','r','type']) ||
+    const plain=exact(t,['room','x','y','r','type']);
+    const sized=exact(t,['room','x','y','r','type','w','h']) && range(t.w,20,600) && range(t.h,20,600) &&
+      (typeof t.type==='string' && !/^(?:round|square|high$)/.test(t.type) || t.w===t.h);
+    if (!key.startsWith('t-') || !uuid.test(key.slice(2)) || !(plain || sized) ||
         !located(t) || tableRooms && tableRooms.get(key) !== t.room ||
         !['round2','round4','round8','square2','square4','rect6','rect8','rect10','bench','high'].includes(t.type)) invalid();
   }

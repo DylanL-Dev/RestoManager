@@ -287,6 +287,22 @@ async function run() {
     console.log('PASS numéro et capacité mis à jour dans Gestion, doublon refusé, plan intact.');
     // A catalogue move must not update the published drawing implicitly.
     await resizeDevice.page.locator('#floorCatalogCancel').click();
+    // Shape and custom geometry are plan-only changes, not catalogue capacity.
+    await resizeDevice.page.locator('#plan [data-id="t-'+id(44)+'"]').click();
+    await resizeDevice.page.locator('#pType').selectOption('rect6');
+    await resizeDevice.page.locator('#pTableWidth').fill('160');
+    await resizeDevice.page.locator('#pTableWidth').press('Tab');
+    await resizeDevice.page.locator('#pTableDepth').fill('85');
+    await resizeDevice.page.locator('#pTableDepth').press('Tab');
+    await status(resizeDevice.page,/Brouillon enregistré/);
+    const sizedKey='t-'+id(44);
+    assert.deepEqual([head.draft.pos[sizedKey].type,head.draft.pos[sizedKey].w,head.draft.pos[sizedKey].h],['rect6',160,85]);
+    assert.deepEqual(head.published,beforeTableEdit.published);
+    assert.equal(catalogueTables.find(t=>t.id===id(44)).capacity,6);
+    await openEditor(resizeDevice.page);
+    await resizeDevice.page.locator('#plan [data-id="'+sizedKey+'"]').click();
+    assert.equal(await resizeDevice.page.locator('#pTableWidth').inputValue(),'160');
+    assert.equal(await resizeDevice.page.locator('#pTableDepth').inputValue(),'85');
     const publishBefore=resizeDevice.page.waitForEvent('dialog').then(dialog=>dialog.accept());
     await Promise.all([publishBefore,action(resizeDevice.page,'publish')]);
     await status(resizeDevice.page,/Plan publié/);
@@ -311,7 +327,7 @@ async function run() {
     const key='t-'+id(44);
     const old=beforeMove.draft.pos[key], next=head.draft.pos[key];
     assert.equal(next.room,room);
-    for(const k of ['type','r'])assert.equal(next[k],old[k]);
+    for(const k of ['type','r','w','h'])assert.equal(next[k],old[k]);
     for(const k of ['rooms','decor','sections'])assert.deepEqual(head.draft[k],beforeMove.draft[k]);
     for(const id of Object.keys(beforeMove.draft.pos).filter(t=>t!==key))
       assert.deepEqual(head.draft.pos[id],beforeMove.draft.pos[id]);

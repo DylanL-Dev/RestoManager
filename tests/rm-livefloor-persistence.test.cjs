@@ -69,3 +69,26 @@ test('Une reconnexion enregistre le brouillon local une fois sans publication',a
     assert.equal(s.state.dirty,false);assert.equal(f.head.published,null);assert.deepEqual(writes,[doc(800)]);
   } finally {s.close();}
 });
+test('Les dimensions personnalisées sont facultatives, bornées et sauvegardées en paire',async()=>{
+  const {validateFloorDocument}=await moduleReady;
+  const key='t-00000000-0000-4000-8000-000000000002';
+  const base=doc(500), shape={room,x:200,y:200,r:15,type:'rect6'};
+  base.pos[key]=shape;
+  assert.equal(validateFloorDocument(base),base);
+  const sized=structuredClone(base);
+  Object.assign(sized.pos[key],{w:160,h:85});
+  assert.equal(validateFloorDocument(sized),sized);
+  for(const dimensions of [{w:160},{h:85},{w:19,h:85},{w:160,h:601},{w:'160',h:85},{w:160,h:85,extra:1},
+    {type:'round4',w:160,h:85},{type:'high',w:160,h:85}]){
+    const bad=structuredClone(base);
+    Object.assign(bad.pos[key],dimensions);
+    assert.throws(()=>validateFloorDocument(bad),/incompatible/);
+  }
+  const {f}=await fixture(), a=f.open();
+  try {
+    await a.refresh(); a.edit(sized);
+    assert.equal(await a.save(),true);
+    assert.deepEqual(f.head.draft,sized);
+    assert.equal(f.head.published,null);
+  } finally {a.close();}
+});
