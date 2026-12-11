@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf9';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf10';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);

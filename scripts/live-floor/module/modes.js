@@ -32,9 +32,31 @@ function menuRender() {
     ${S.waiters.length ? '' : '<p class="hint" style="margin:4px 8px">Aucun rang défini : ajoutez vos serveurs dans Gestion pour leur créer un espace.</p>'}
     <hr><button data-sp="floor">${I('<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><rect x="4" y="14" width="16" height="6" rx="2"/>')}Live Floor</button>${canEdit() && S.role === 'resp' ? `<button data-sp="edit">${I('<path d="M3 21h6"/><path d="M14.5 4.5l5 5L9 20H4v-5z"/>')}Gestion · disposition du plan</button>` : ''}<button data-sp="rush">${I(IC.swap)}Coup de feu</button><button data-sp="quit">${I('<path d="m15 18-6-6 6-6"/>')}Mode complet</button>`;
 }
-function toggleMenu(open) { const m = $('#menu'), o = open ?? m.hidden; if (o) menuRender(); m.hidden = !o; $('#meBtn').setAttribute('aria-expanded', o); }
+function fitMenu() {
+  const menu=$('#menu');
+  menu.style.removeProperty('--lf-menu-shift');
+  menu.style.removeProperty('--lf-menu-height');
+  if (menu.hidden || window.innerWidth<=900) return;
+  const box=menu.getBoundingClientRect(), gap=8;
+  const shift=Math.max(gap-box.left, Math.min(0, window.innerWidth-gap-box.right));
+  menu.style.setProperty('--lf-menu-shift',shift+'px');
+  menu.style.setProperty('--lf-menu-height',Math.max(0,window.innerHeight-box.top-gap)+'px');
+}
+function toggleMenu(open) {
+  const menu=$('#menu'), show=open ?? menu.hidden;
+  if (show) menuRender();
+  menu.hidden=!show; $('#meBtn').setAttribute('aria-expanded',show);
+  if (show) { fitMenu(); window.addEventListener('resize',fitMenu); }
+  else window.removeEventListener('resize',fitMenu);
+}
 $('#meBtn').onclick = e => { e.stopPropagation(); toggleMenu(); };
 root.addEventListener('click', e => { if (!e.target.closest('.me')) toggleMenu(false); });
+root.addEventListener('keydown', e => {
+  if (e.key!=='Escape' || $('#menu').hidden) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  toggleMenu(false);
+  $('#meBtn').focus();
+});
 $('#menu').addEventListener('click', e => {
   const p = e.target.closest('[data-prof]'), sp = e.target.closest('[data-sp]');
   if (p) { S.role = p.dataset.prof; roleUI(); toggleMenu(false); if (S.role !== 'resp' && mode === 'edit') setMode('serve'); else after(); const w = W_(S.role); toast(w ? `Espace de ${w.name} : ses tables en premier, gestion masquée` : 'Espace Restaurant : tout le service', null); }
