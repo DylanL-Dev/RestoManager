@@ -1160,3 +1160,107 @@ html[data-theme="dark"] .rmCalendarTrigger svg { color: var(--rmds-link); }
   }
 }
 
+
+/* =========================================================
+   RM-DESIGN-02 — Lot 2 : Réception sur tablette
+   Recherche de réservation et confirmation d'arrivée : focus visible,
+   contrastes clair/sombre sur jetons --rmds-*, cibles tactiles ≥ 44 px.
+   Présentation seulement, limitée à html.reception : aucun identifiant,
+   ordre, raccourci ni règle métier modifié. Hors périmètre : Live Floor,
+   Coup de feu, Gestion des équipes et des accès.
+   ========================================================= */
+
+/* --- Recherche : champs et « Toutes les dates » --- */
+html.reception .reservationSearch :is(#reservationQuery, #reservationDate) {
+  background-color: var(--rmds-surface);
+  color: var(--rmds-text);
+  border: 1px solid var(--rmds-field-border);
+  border-radius: var(--rmds-radius-sm);
+}
+html.reception .reservationSearch #reservationQuery::placeholder { color: var(--rmds-text-muted); opacity: 1; }
+html.reception .reservationSearch > button#reservationShowAll {
+  background: var(--rmds-surface);
+  color: var(--rmds-link);
+  border: 1px solid var(--rmds-field-border);
+  border-radius: var(--rmds-radius-sm);
+  font-weight: var(--rmds-weight-semibold);
+}
+html.reception[data-theme="dark"] .reservationSearch :is(#reservationQuery, #reservationDate),
+html.reception[data-theme="dark"] .reservationSearch > button#reservationShowAll { background-color: var(--rmds-surface-soft); }
+html.reception[data-theme="dark"] .reservationSearch #reservationQuery { color: var(--rmds-text); }
+/* Focus : anneau net 3 px + halo, remplace le seul halo pâle du pack v1 */
+html.reception .reservationSearch :is(#reservationQuery, #reservationDate, #reservationShowAll, .rmCalendarTrigger):focus-visible {
+  outline: 3px solid var(--rmds-focus);
+  outline-offset: 2px;
+  border-color: var(--rmds-focus);
+  box-shadow: var(--rmds-ring);
+}
+
+/* --- Confirmation d'arrivée : actions des cartes de réservation --- */
+html.reception #reservationList .rmBookingCard .reservationActionsModern .reservationActionMain {
+  background: var(--rmds-action) !important;
+  border: 1px solid var(--rmds-action) !important;
+  color: var(--rmds-on-action) !important;
+}
+html.reception #reservationList .rmBookingCard .reservationActionsModern :is(.reservationActionSecondary, .reservationMoreTrigger) {
+  background: var(--rmds-surface) !important;
+  border: 1px solid var(--rmds-field-border) !important;
+  color: var(--rmds-link) !important;
+}
+@media (hover: hover) {
+  html.reception #reservationList .rmBookingCard .reservationActionsModern .reservationActionMain:hover {
+    background: var(--rmds-action-hover) !important; border-color: var(--rmds-action-hover) !important;
+  }
+  html.reception #reservationList .rmBookingCard .reservationActionsModern :is(.reservationActionSecondary, .reservationMoreTrigger):hover {
+    background: var(--rmds-surface-soft) !important;
+  }
+}
+html.reception #reservationList .rmBookingCard .reservationActionsModern button:focus-visible {
+  outline: 3px solid var(--rmds-focus) !important;
+  outline-offset: 2px !important;
+  box-shadow: var(--rmds-ring) !important;
+  position: relative;
+  z-index: 1;
+}
+/* Tablette (liste de 475 à 950 px) : cibles 44 × 44, comme sur ordinateur */
+@container rmList (min-width: 475px) and (max-width: 950px) {
+  html.reception #reservationList .rmBookingCard .reservationActionsModern :is(.reservationActionMain, .reservationActionSecondary, .reservationMoreTrigger) {
+    width: var(--rmds-tap) !important; min-width: var(--rmds-tap) !important; max-width: var(--rmds-tap) !important;
+    height: var(--rmds-tap) !important; min-height: var(--rmds-tap) !important; max-height: var(--rmds-tap) !important;
+    flex: 0 0 var(--rmds-tap) !important; padding: 10px !important;
+    border-radius: 11px !important;
+  }
+}
+/* Colonne Actions élargie pour trois cibles de 44 px ; autres colonnes inchangées */
+@container rmList (min-width: 660px) and (max-width: 950px) {
+  html.reception #reservationList .rmBookingGrid {
+    grid-template-columns: minmax(52px,62px) minmax(100px,1.25fr)
+      minmax(38px,44px) minmax(60px,.8fr) minmax(64px,.8fr)
+      minmax(96px,.9fr) minmax(48px,.8fr) minmax(144px,.95fr) !important;
+  }
+}
+
+/* --- Raccourci « Ouvrir la réservation » des arrivées attendues --- */
+html.reception .rmArrivalShortcut {
+  background: var(--rmds-surface-soft);
+  border-color: var(--rmds-field-border);
+  color: var(--rmds-link);
+  border-radius: var(--rmds-radius-md);
+}
+html.reception .rmArrivalShortcut:focus-visible {
+  outline: 3px solid var(--rmds-focus);
+  outline-offset: 2px;
+  box-shadow: var(--rmds-ring);
+}
+html.reception .rmArrivalShortcut:active { background: var(--rmds-green-100); }
+/* button : dépasse la règle sombre générique de service-v3.css (0,3,2) */
+html.reception[data-theme="dark"] button.rmArrivalShortcut { background: var(--rmds-surface-soft); border-color: var(--rmds-field-border); color: var(--rmds-link); }
+html.reception[data-theme="dark"] button.rmArrivalShortcut:active { background: var(--rmds-border); }
+
+@media (prefers-reduced-motion: reduce) {
+  html.reception :is(#reservationQuery, #reservationShowAll, .rmArrivalShortcut),
+  html.reception #reservationList .reservationActionsModern button {
+    transition: none !important;
+    transform: none !important;
+  }
+}
