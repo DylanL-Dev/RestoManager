@@ -44,7 +44,7 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
   assert.ok(offlineAssets.every(Boolean));
   const designOffline=await page.evaluate(async()=> {
     const sheets=['ui/tokens.css','rm-ux-pack.css'];
-    const results=await Promise.all(sheets.map(path=>fetch('./'+path+'?v=rmdesign02').then(r=>r.ok)));
+    const results=await Promise.all(sheets.map(path=>fetch('./'+path+'?v=rmdesign02l2').then(r=>r.ok)));
     return results.every(Boolean) && getComputedStyle(document.documentElement).getPropertyValue('--rmds-action').trim()!=='';
   });
   assert.equal(designOffline,true,'Design System chargé au redémarrage hors ligne');
