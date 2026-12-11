@@ -117,6 +117,37 @@ async function run() {
     ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE} : undefined);
   try {
     const a=await device(browser,{width:1440,height:900}),b=await device(browser,{width:1280,height:800});
+    // Real menu path, including the narrow portrait clip reported on Android.
+    for(const viewport of [{width:360,height:720},{width:390,height:700},{width:360,height:300},{width:834,height:620},{width:1280,height:800}]){
+      const {ctx,page}=await device(browser,viewport);
+      await page.goto(site);
+      const toggle=page.locator('#meBtn'), menu=page.locator('#menu');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+      const box=await menu.boundingBox();
+      assert.ok(box && box.x>=0 && box.x+box.width<=viewport.width+1 &&
+        box.y>=0 && box.y+box.height<=viewport.height+1,
+        'menu entièrement dans la fenêtre '+JSON.stringify({viewport,box}));
+      if(viewport.height===300)assert.ok(await menu.evaluate(n=>n.scrollHeight>n.clientHeight),'Le menu court défile');
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      assert.ok(await toggle.evaluate(n=>n.getRootNode().activeElement===n));
+      await toggle.click();
+      const entry=menu.getByRole('button',{name:'Gestion · disposition du plan'});
+      assert.ok((await entry.boundingBox()).height>=44);
+      await entry.click();
+      await status(page,/Brouillon à jour/);
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      assert.equal(head,null,'ouvrir le menu et l’éditeur ne doit rien enregistrer');
+      await page.locator('#plan [data-id="t-'+table+'"]').click();
+      await page.locator('#pType').waitFor();
+      await toggle.click();
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      assert.equal(await page.locator('#pType').count(),1,'Échap dans le menu conserve la table sélectionnée');
+
+      await ctx.close();
+    }
     await openEditor(a.page);
     await resize(a.page,15);
     await status(a.page,/Brouillon enregistré.*v1/);
