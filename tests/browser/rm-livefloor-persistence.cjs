@@ -139,6 +139,13 @@ async function run() {
       await status(page,/Brouillon à jour/);
       assert.equal(await toggle.getAttribute('aria-expanded'),'false');
       assert.equal(head,null,'ouvrir le menu et l’éditeur ne doit rien enregistrer');
+      await page.locator('#plan [data-id="t-'+table+'"]').click();
+      await page.locator('#pType').waitFor();
+      await toggle.click();
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      assert.equal(await page.locator('#pType').count(),1,'Échap dans le menu conserve la table sélectionnée');
+
       await ctx.close();
     }
     await openEditor(a.page);

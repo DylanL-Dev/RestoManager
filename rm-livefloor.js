@@ -1586,7 +1586,7 @@ $('#meBtn').onclick = e => { e.stopPropagation(); toggleMenu(); };
 root.addEventListener('click', e => { if (!e.target.closest('.me')) toggleMenu(false); });
 root.addEventListener('keydown', e => {
   if (e.key!=='Escape' || $('#menu').hidden) return;
-  e.preventDefault(); e.stopPropagation();
+  e.preventDefault(); e.stopImmediatePropagation();
   toggleMenu(false);
   $('#meBtn').focus();
 });
