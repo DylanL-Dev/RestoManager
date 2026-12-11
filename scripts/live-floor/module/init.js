@@ -30,6 +30,7 @@ function after() {
   roomsRender(); kpis(); render(); sideRender(); banner(); srcUI();
 }
 function resetInteractions() {
+  catalogFields=renameRoomFields=null;
   stopPlay();
   clearInterval(demoT); demoT = null; $('#demo').setAttribute('aria-pressed', 'false'); $('#feed').hidden = true;
   place = moveRes = sel = selE = hoverId = dragG = tld = gd = act = null;
@@ -71,14 +72,20 @@ function refresh() {
     place = sel = hoverId = null;
     q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
   }
+  let carry=null;
   if (catalogChanged) {
+    if (mode==='edit' && E && !act && !staleCatalog && snapshot && previous?.scope===snapshot.scope) {
+      try { carry=toEditorLayout(editorDocument(),{addedRooms:true}); } catch { /* An incompatible draft stays in recovery. */ }
+    }
     captureDraft();
-    E = null; hist.length = fut.length = 0;
+    if (!carry) E=null;
+    hist.length = fut.length = 0;
     if (geometryKey(previous) !== geometryKey(snapshot)) LAYOUTP = loadLayout();
     else for (const room of LAYOUTP.rooms) room.name = snapshot.rooms.find(item => item.id === room.id)?.name ?? room.name;
   }
   assemble();
-  if (mode === 'edit' && (!snapshot || SV.day !== oldFrame.day || SV.key !== oldFrame.key || catalogChanged)) {
+  if (carry) E={...E,rooms:carry.rooms,sections:carry.sections,items:buildItems(carry,carry.sections),merges:S.merges};
+  if (mode === 'edit' && (!snapshot || SV.day !== oldFrame.day || SV.key !== oldFrame.key || catalogChanged && !carry)) {
     E = null; setMode('serve'); return;
   }
   $('#svcName').textContent = mode === 'edit' ? 'Gestion · plan de salle' :

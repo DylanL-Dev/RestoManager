@@ -6,7 +6,8 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
 const site='http://localhost:38383';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const [restaurant,user,room,table,prestige]=[1,2,3,4,5].map(id);
+const restaurant='6a750000-0000-4000-8000-000000000001';
+const [user,room,table,prestige]=[2,3,4,5].map(id);
 const html='<meta name="restomanager-channel" content="dev"><div id="liveFloorMount" data-shell-ready="true"></div>'+
   '<script src="/reservation-engine.js"></script><script type="module" src="/rm-livefloor-connection.mjs"></script>';
 const apiModule=`export const supabase={
@@ -17,7 +18,46 @@ const apiModule=`export const supabase={
 const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
   '/service-v3-express-data.mjs','/rm-livefloor.js']);
 let head=null,publishedCount=0;
+const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];
+const catalogueWrites=[],tableEdits=[];
+const roomCatalogue=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
+const roomWrites=[];
+
 function fixture(op,args) {
+  if (op==='room-list') return roomCatalogue;
+  if (op==='room-create') {
+    assert.equal(args,'Terrasse fictive');
+    const entry={id:id(61),name:args};
+    roomWrites.push({create:args});
+    roomCatalogue.push(entry);
+    return entry;
+  }
+  if (op==='room-rename') {
+    assert.equal(args.id,prestige);
+    assert.equal(args.name,'Prestige renommée');
+    roomWrites.push(args);
+    const entry=roomCatalogue.find(r=>r.id===args.id);
+    entry.name=args.name;
+    return entry;
+  }
+  if (op==='catalogue-edit') {
+    assert.deepEqual(args,{id:id(44),label:'Table 45',seats:6,roomId:prestige});
+    tableEdits.push(args);
+    const target=catalogueTables.find(entry=>entry.id===args.id);
+    Object.assign(target,{number:45,capacity:6,roomId:args.roomId});
+    return true;
+  }
+  if (op==='catalogue-list') return catalogueTables;
+  if (op==='catalogue-create') {
+    assert.equal(args.roomId,prestige);
+    assert.equal(args.label,'Table 44');
+    assert.equal(args.seats,4);
+    catalogueWrites.push(args);
+    const created={id:id(44),number:44,roomId:prestige,capacity:4};
+    catalogueTables.push(created);
+    return created;
+  }
+
   if (op==='read') return {data:head,error:null};
   if (op==='history') return {data:publishedCount?[{version:1,draft_version:1,published_at:'2032-01-01T00:00:00Z'}]:[],error:null};
   assert.equal(args.p_restaurant,restaurant);assert.equal(args.p_user,user);
@@ -29,12 +69,12 @@ function fixture(op,args) {
   assert.equal(op,'publish_live_floor_v1');assert.equal(args.p_expected_published,head.published_version);
   head.published=head.draft;publishedCount++;return {data:++head.published_version};
 }
-async function device(browser, viewport) {
+async function device(browser, viewport, {dimensions=false}={}) {
   const ctx=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',viewport});
   await ctx.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if (u.origin!==site) throw Error('External request');
-    if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:html});
+    if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:(dimensions?'<meta name="restomanager-live-floor-dimensions" content="qa">':'')+html});
     if (u.pathname==='/supabase-service-bridge.js') return route.fulfill({contentType:'text/javascript',body:apiModule});
     assert.ok(allowed.has(u.pathname),u.pathname);
     return route.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join(root,u.pathname))});
@@ -46,7 +86,20 @@ async function device(browser, viewport) {
     window.RestoLiveFloorSnapshotScope=JSON.stringify([restaurant,user]);
     window.RestoExpressSnapshotRestaurantId=restaurant;window.RestoSharedDataLoaded=true;
     window.RestoSharedReservations=[];window.RestoSyncState='ok';window.RestoFusionLinks=[];
-    window.TableStore={get:()=>({rooms:[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}],tables:[{id:table,number:1,roomId:room,capacity:2}]})};
+    let tables=[{id:table,number:1,roomId:room,capacity:2}];
+    let rooms=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
+    Promise.all([window.fixture('room-list'),window.fixture('catalogue-list')]).then(([r,t])=>{rooms=r;tables=t;window.dispatchEvent(new Event('restomanager:supabase-snapshot'));});
+    window.TableStore={get:()=>({rooms,tables})};
+    window.RestoSupabaseReady=true;
+    window.RestoUpdateRestaurantTable=args=>window.fixture('catalogue-edit',args);
+    window.RestoCreateRestaurantTable=args=>window.fixture('catalogue-create',args);
+    window.RestoCreateRestaurantRoom=name=>window.fixture('room-create',name);
+    window.RestoRenameRestaurantRoom=(id,name)=>window.fixture('room-rename',{id,name});
+    window.RestoRefreshSharedService=async()=>{
+      rooms=await window.fixture('room-list');
+      tables=await window.fixture('catalogue-list');
+      window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
+    };
   },{restaurant,user,room,table,prestige});
   return {ctx,page:await ctx.newPage()};
 }
@@ -147,7 +200,7 @@ async function run() {
     beforeResize.decor.push({id:'d'+id(7),room,type:'wall',label:'',
       x:mainDraftRoom.x+mainDraftRoom.w-15,y:mainDraftRoom.y+200,w:80,h:20,r:0});
     head.draft=beforeResize;
-    const resizeDevice=await device(browser,{width:1440,height:900});
+    const resizeDevice=await device(browser,{width:1440,height:900},{dimensions:true});
     await openEditor(resizeDevice.page);
     for(const [meters,version] of [[15,4],[13.9,5]]) {
       await resize(resizeDevice.page,meters);
@@ -159,6 +212,133 @@ async function run() {
     await openEditor(resizeDevice.page);
     assert.equal(await resizeDevice.page.locator('[data-rmw="'+room+'"]').inputValue(),'13.9');
     console.log('PASS largeur avec cloison au bord : réductions successives, autosave et rechargement, publication inchangée.');
+    const draftVersion=head.draft_version;
+    const beforeCatalogue=structuredClone(head);
+    await resizeDevice.page.locator('#floorCatalogOpen').click({timeout:3000});
+    await resizeDevice.page.locator('#floorCatalogRoom').selectOption(prestige);
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('44');
+    await resizeDevice.page.locator('#floorCatalogCapacity').fill('4');
+    assert.equal(catalogueWrites.length,0);
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('[data-place="44"]').waitFor({timeout:5000});
+    assert.equal(catalogueWrites.length,1);
+    assert.deepEqual(head,beforeCatalogue);
+    await resizeDevice.page.locator('[data-place="44"]').click();
+    await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+(draftVersion+1)));
+    assert.equal(head.draft.pos['t-'+id(44)].room,prestige);
+    assert.equal(head.published_version,1);
+    assert.equal(head.published.pos['t-'+id(44)],undefined);
+    await resizeDevice.page.locator('#floorCatalogOpen').click();
+    await resizeDevice.page.locator('#floorCatalogRoom').selectOption(prestige);
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('44');
+    await resizeDevice.page.locator('#floorCatalogCapacity').fill('4');
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('#toastT').filter({hasText:'Ce numéro de table existe déjà.'}).waitFor();
+    assert.equal(catalogueWrites.length,1);
+
+    await resizeDevice.page.locator('#floorCatalogCancel').click();
+    const beforeRename=structuredClone(head);
+    await resizeDevice.page.locator('[data-floor-rename="'+prestige+'"]').click({timeout:3000});
+    await resizeDevice.page.locator('#floorRenameName').fill('Prestige renommée');
+    assert.equal(roomWrites.length,0);
+    await resizeDevice.page.locator('#floorRenameConfirm').click();
+    await resizeDevice.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
+    assert.deepEqual(roomWrites,[{id:prestige,name:'Prestige renommée'}]);
+    assert.deepEqual(head,beforeRename,'Renommer préserve tous les plans, les rangs et leurs révisions');
+    await b.page.evaluate(()=>RestoRefreshSharedService());
+    await b.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
+    console.log('PASS renommage explicite dans Gestion, propagation sur le deuxième appareil sans réécriture du plan.');
+
+    const beforeCreate=structuredClone(head);
+    await resizeDevice.page.locator('#floorRoomCreate').click({timeout:3000});
+    await resizeDevice.page.locator('#floorRenameName').fill('Terrasse fictive');
+    assert.equal(roomWrites.length,1);
+    await resizeDevice.page.locator('#floorRenameConfirm').click();
+    await resizeDevice.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).waitFor({timeout:4000});
+    await status(resizeDevice.page,new RegExp('Brouillon enregistré.*v'+(beforeCreate.draft_version+1)));
+    assert.deepEqual(roomWrites.slice(1),[{create:'Terrasse fictive'}]);
+    assert.deepEqual(head.draft.rooms.slice(0,-1),beforeCreate.draft.rooms);
+    for(const key of ['pos','decor','sections'])assert.deepEqual(head.draft[key],beforeCreate.draft[key]);
+    assert.deepEqual(head.published,beforeCreate.published);
+    assert.equal(head.published_version,beforeCreate.published_version);
+    const another=await device(browser,{width:1280,height:800});
+    await another.page.goto(site);
+    await another.page.locator('#plan .rlab').filter({hasText:'Prestige renommée'}).waitFor({timeout:4000});
+    assert.equal(await another.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).count(),0);
+    await another.page.locator('#navEdit').click();
+    await another.page.locator('#plan .rlab').filter({hasText:'Terrasse fictive'}).waitFor({timeout:4000});
+    console.log('PASS création dans Gestion, brouillon retrouvé sur une autre session, publication intacte.');
+
+    const beforeTableEdit=structuredClone(head);
+    await resizeDevice.page.locator('[data-floor-table-edit="'+id(44)+'"]').click({timeout:3000});
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('45');
+    await resizeDevice.page.locator('#floorCatalogCapacity').fill('6');
+    assert.equal(tableEdits.length,0);
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.getByRole('heading',{name:'Table T45'}).waitFor({timeout:4000});
+    assert.equal(tableEdits.length,1);
+    assert.deepEqual(head,beforeTableEdit,'Identifiant, emplacement, rang et révisions restent intacts');
+    assert.deepEqual(catalogueTables.find(t=>t.id===id(44)),{id:id(44),number:45,roomId:prestige,capacity:6});
+    await resizeDevice.page.locator('[data-floor-table-edit="'+id(44)+'"]').click();
+    await resizeDevice.page.locator('#floorCatalogNumber').fill('1');
+    await resizeDevice.page.locator('#floorCatalogConfirm').click();
+    await resizeDevice.page.locator('#toastT').filter({hasText:'Ce numéro de table existe déjà.'}).waitFor();
+    assert.equal(tableEdits.length,1);
+    console.log('PASS numéro et capacité mis à jour dans Gestion, doublon refusé, plan intact.');
+    // A catalogue move must not update the published drawing implicitly.
+    await resizeDevice.page.locator('#floorCatalogCancel').click();
+    // Shape and custom geometry are plan-only changes, not catalogue capacity.
+    await resizeDevice.page.locator('#plan [data-id="t-'+id(44)+'"]').click();
+    await resizeDevice.page.locator('#pType').selectOption('rect6');
+    await resizeDevice.page.locator('#pTableWidth').fill('160');
+    await resizeDevice.page.locator('#pTableWidth').press('Tab');
+    await resizeDevice.page.locator('#pTableDepth').fill('85');
+    await resizeDevice.page.locator('#pTableDepth').press('Tab');
+    await status(resizeDevice.page,/Brouillon enregistré/);
+    const sizedKey='t-'+id(44);
+    assert.deepEqual([head.draft.pos[sizedKey].type,head.draft.pos[sizedKey].w,head.draft.pos[sizedKey].h],['rect6',160,85]);
+    assert.deepEqual(head.published,beforeTableEdit.published);
+    assert.equal(catalogueTables.find(t=>t.id===id(44)).capacity,6);
+    await openEditor(resizeDevice.page);
+    await resizeDevice.page.locator('#plan [data-id="'+sizedKey+'"]').click();
+    assert.equal(await resizeDevice.page.locator('#pTableWidth').inputValue(),'160');
+    assert.equal(await resizeDevice.page.locator('#pTableDepth').inputValue(),'85');
+    const publishBefore=resizeDevice.page.waitForEvent('dialog').then(dialog=>dialog.accept());
+    await Promise.all([publishBefore,action(resizeDevice.page,'publish')]);
+    await status(resizeDevice.page,/Plan publié/);
+    const beforeMove=structuredClone(head);
+    assert.equal(beforeMove.published.pos['t-'+id(44)].room,prestige);
+    await resizeDevice.page.locator('[data-floor-table-edit="'+id(44)+'"]').click();
+    const roomControl=resizeDevice.page.locator('#floorCatalogRoom');
+    assert.equal(await roomControl.count(),0,'Le catalogue n’offre pas un second parcours de déplacement');
+    assert.deepEqual(head,beforeMove);
+    assert.equal(tableEdits.length,1);
+    // An external move through Gestion must not hide a potentially occupied table.
+    const key='t-'+id(44);
+    const movedTable=catalogueTables.find(t=>t.id===id(44));
+    movedTable.roomId=room;
+    await another.page.reload();
+    await another.page.locator('#srcBtn').filter({hasText:'plan publié à adapter'}).waitFor({timeout:4000});
+    await another.page.locator('#plan [data-id="'+key+'"]').waitFor({state:'attached',timeout:4000});
+    assert.deepEqual(head,beforeMove);
+    movedTable.roomId=prestige;
+
+    // A client with the feature disabled can still re-open and edit a sized revision.
+    const rollback=await device(browser,{width:1280,height:800});
+    await openEditor(rollback.page);
+    await rollback.page.locator('#plan [data-id="'+key+'"]').click();
+    assert.equal(await rollback.page.locator('#pTableWidth').count(),0);
+    assert.equal(await rollback.page.locator('#pTableDepth').count(),0);
+    assert.equal(await rollback.page.locator('#pType').isDisabled(),true);
+    const previous=structuredClone(head);
+    await rollback.page.locator('[data-rot="15"]').click();
+    await status(rollback.page,new RegExp('Brouillon enregistré.*v'+(previous.draft_version+1)));
+    assert.deepEqual(head.draft.pos[key],{...previous.draft.pos[key],r:(previous.draft.pos[key].r+15)%360});
+    assert.deepEqual(head.published,previous.published);
+    console.log('PASS repli : édition des dimensions désactivée, rotation enregistrée sans perdre les dimensions.');
+    console.log('PASS déplacement catalogue non doublonné et table toujours visible après changement externe.');
+
+    console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
   } finally {await browser.close();}
 }

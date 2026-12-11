@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf6';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf9';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
@@ -46,7 +46,74 @@ if (mount && allowsExpressSimulation(window)) {
  const simInput = (frame, rows, plan, links) => ({
   now:frame.origin + frame.now * MINUTE, reservations:rows, tablePlan:plan.tables, fusionLinks:links
  });
+ const catalogReady = () => Boolean(scope() && window.RestoSupabaseReady &&
+  window.RestoSyncState==='ok' && navigator.onLine &&
+  typeof window.RestoCreateRestaurantTable==='function' && typeof window.RestoRefreshSharedService==='function');
  const bridge = {
+  catalogReady,
+  // The reader is always compatible. Authoring is off by default and QA-only when enabled.
+  canEditTableDimensions:() => Boolean(scope() &&
+   document.querySelector('meta[name="restomanager-live-floor-dimensions"]')?.content==='qa' &&
+   window.RestoNotificationContext?.restaurantId==='6a750000-0000-4000-8000-000000000001'),
+  canRenameCatalogRoom:() => catalogReady() && typeof window.RestoRenameRestaurantRoom==='function',
+  canCreateCatalogRoom:() => catalogReady() && typeof window.RestoCreateRestaurantRoom==='function',
+  async createCatalogRoom(name) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   const label=typeof name==='string' ? name.trim() : '';
+   if (!bridge.canCreateCatalogRoom() || !current?.fresh || !label || label.length>60 || current.rooms.length>=128)
+    throw Error('Catalogue indisponible ou nom invalide.');
+   if (current.rooms.some(r=>r.name.trim().toLocaleLowerCase('fr')===label.toLocaleLowerCase('fr')))
+    throw Object.assign(Error('Ce nom existe déjà.'),{code:'23505'});
+   const created=await window.RestoCreateRestaurantRoom(label);
+   if (scope()!==expected || !created?.id) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.rooms.some(r=>r.id===created.id);
+  },
+  async renameCatalogRoom(id,name) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   if (!bridge.canRenameCatalogRoom() || !current?.fresh || !current.rooms.some(r=>r.id===id) ||
+       typeof name!=='string' || name.trim().length<1 || name.trim().length>60)
+    throw Error('Salle ou nom indisponible.');
+   const label=name.trim();
+   await window.RestoRenameRestaurantRoom(id,label);
+   if (scope()!==expected) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.rooms.some(r=>r.id===id && r.name===label);
+  },
+  canEditCatalogTable:() => catalogReady() && typeof window.RestoUpdateRestaurantTable==='function',
+  async editCatalogTable({id,room,number,capacity,originalNumber,originalCapacity}) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   const table=current?.tables.find(t=>t.id===id);
+   if (!bridge.canEditCatalogTable() || !current?.fresh || !table || table.roomId!==room ||
+       table.number!==originalNumber || table.capacity!==originalCapacity ||
+       !Number.isSafeInteger(number) || number<1 || !Number.isSafeInteger(capacity) || capacity<1 || capacity>50)
+    throw Error('Vérifiez le catalogue et les valeurs avant de réessayer.');
+   if (current.tables.some(t=>t.id!==id && t.number===number))
+    throw Object.assign(Error('Ce numéro de table existe déjà.'),{code:'23505'});
+   if (number===table.number && capacity===table.capacity) return true;
+   const updated=await window.RestoUpdateRestaurantTable({id,label:'Table '+number,seats:capacity,roomId:table.roomId});
+   if (updated!==true) throw Error('Modification non confirmée.');
+   if (scope()!==expected) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.tables.some(t=>
+     t.id===id && t.roomId===room && t.number===number && t.capacity===capacity);
+  },
+  async createCatalogTable({number,capacity,room}) {
+   const expected=scope(), current=expected && readFloorSnapshot(window,TableStore.get());
+   if (!catalogReady() || !current?.fresh || !current.rooms.some(r=>r.id===room) ||
+       !Number.isSafeInteger(number) || number<1 || !Number.isSafeInteger(capacity) || capacity<1)
+    throw Error('Catalogue indisponible ou valeurs invalides.');
+   if (current.tables.some(t=>t.number===number)) throw Object.assign(Error('Ce numéro de table existe déjà.'),{code:'23505'});
+   await window.RestoCreateRestaurantTable({label:'Table '+number,seats:capacity,roomId:room});
+   // The write is already confirmed; a failed refresh must not cause a retry.
+   if (scope()!==expected) return false;
+   try { await window.RestoRefreshSharedService(); }
+   catch { return false; }
+   return scope()===expected && readFloorSnapshot(window,TableStore.get())?.tables.some(t=>t.number===number && t.roomId===room);
+  },
   scope, floorApi, minute:MINUTE, presence:PRESENCE_MINUTES, time:stamp => parisTime(stamp).time,
   read:() => readFloorSnapshot(window, TableStore.get()),
   frame(real, date, now) {
