@@ -1,7 +1,9 @@
 let persistence=null, persistenceScope=null, floorApi=null, editorBaseline='', shownDraft=null, shownPublication=null;
 let staleCatalog=false, stalePublication=false, historyText='';
-function toEditorLayout(doc) {
-  validateFloorDocument(doc,snapshot);
+function toEditorLayout(doc,{published=false,addedRooms=false}={}) {
+  if (published) doc=projectPublishedFloorDocument(doc,snapshot);
+  else if (addedRooms) doc=appendCatalogRoomsToDraft(doc,snapshot);
+  else validateFloorDocument(doc,snapshot);
   const roomNames=new Map(snapshot.rooms.map(r => [r.id,r.name]));
   return {version:2, rooms:doc.rooms.map(r => ({...clone(r),name:roomNames.get(r.id),doors:[]})),
     pos:Object.fromEntries(Object.entries(doc.pos).map(([key,p]) => [key.slice(2),{...p}])),
@@ -12,23 +14,33 @@ function publishedLayout() {
   stalePublication=false;
   const doc=persistence?.state.published;
   if (!doc || !snapshot) return null;
-  try { return toEditorLayout(doc); } catch { stalePublication=true; return null; }
+  try {
+    const byId=new Map(snapshot.tables.map(t=>['t-'+t.id,t]));
+    stalePublication=Object.entries(doc.pos).some(([id,p])=>byId.has(id) && byId.get(id).roomId!==p.room);
+    // A changed room invalidates the drawing for service. Show the current catalogue
+    // instead of silently omitting a table which may be occupied or reserved.
+    return stalePublication ? null : toEditorLayout(doc,{published:true});
+  } catch { stalePublication=true; return null; }
 }
 function openDraft() {
   const doc=REAL && persistence?.state.draft;
   let layout=LAYOUTP;
   staleCatalog=false;
   if (doc) {
-    try { layout=toEditorLayout(doc); } catch { staleCatalog=true; }
+    try { layout=toEditorLayout(doc,{addedRooms:true}); } catch { staleCatalog=true; }
   }
   const sections=clone(layout.sections ?? ranks());
   E={rooms:clone(layout.rooms),items:buildItems(layout,sections),merges:S.merges,bg:layout.bg ?? null,sections};
   shownDraft=doc;
   if (REAL) editorBaseline=JSON.stringify(editorDocument());
 }
+function tableSizeFields({type,w,h,customSize}) {
+  const shape=SH[type];
+  return shape && (customSize || w!==shape.w || h!==shape.h) ? {w,h} : {};
+}
 function editorDocument() {
   return {version:1,rooms:E.rooms.map(({id,x,y,w,h,floor,wins}) => ({id,x,y,w,h,floor,wins:clone(wins)})),
-    pos:Object.fromEntries(TABLES(E).map(({id,room,x,y,r,type}) => [id,{room,x,y,r,type}])),
+    pos:Object.fromEntries(TABLES(E).map(t => [t.id,{room:t.room,x:t.x,y:t.y,r:t.r,type:t.type,...tableSizeFields(t)}])),
     decor:E.items.filter(i => i.kind==='decor').map(({id,room,x,y,w,h,r,type,label}) => ({id,room,x,y,w,h,r,type,label})),
     sections:draftRanks().map(({id,name,color,tables}) => ({id,name,color,tables:tables.map(t => 't-'+t)}))};
 }

@@ -30,7 +30,10 @@ export function validateFloorDocument(p, catalog) {
     return r && range(o.x,r.x,r.x+r.w) && range(o.y,r.y,r.y+r.h) && range(o.r,0,359);
   }
   for (const [key,t] of Object.entries(p.pos)) {
-    if (!key.startsWith('t-') || !uuid.test(key.slice(2)) || !exact(t,['room','x','y','r','type']) ||
+    const plain=exact(t,['room','x','y','r','type']);
+    const sized=exact(t,['room','x','y','r','type','w','h']) && range(t.w,20,600) && range(t.h,20,600) &&
+      (typeof t.type==='string' && !/^(?:round|square|high$)/.test(t.type) || t.w===t.h);
+    if (!key.startsWith('t-') || !uuid.test(key.slice(2)) || !(plain || sized) ||
         !located(t) || tableRooms && tableRooms.get(key) !== t.room ||
         !['round2','round4','round8','square2','square4','rect6','rect8','rect10','bench','high'].includes(t.type)) invalid();
   }
@@ -53,6 +56,42 @@ export function validateFloorDocument(p, catalog) {
     }
   }
   return p;
+}
+
+// When Gestion adds rooms, expand the editable draft only. Existing room
+// geometry and assignments must still validate; removals and moves are not
+// guessed, and published documents never enter this path.
+export function appendCatalogRoomsToDraft(doc,catalog) {
+  validateFloorDocument(doc);
+  const known=new Set(doc.rooms.map(room=>room.id));
+  const pending=catalog.rooms.filter(room=>!known.has(room.id));
+  if (!pending.length) return validateFloorDocument(doc,catalog);
+  const rooms=[...doc.rooms];
+  let right=Math.max(...rooms.map(room=>room.x+room.w),-140);
+  let bottom=Math.max(...rooms.map(room=>room.y+room.h),-140);
+  for (const {id} of pending) {
+    const x=right+140,y=x<=100000?0:bottom+140;
+    const room={id,x:x<=100000?x:0,y,w:560,h:380,floor:'carpet',wins:[]};
+    rooms.push(room);
+    right=Math.max(right,room.x+room.w); bottom=Math.max(bottom,room.y+room.h);
+  }
+  return validateFloorDocument({...doc,rooms},catalog);
+}
+
+// A published revision is immutable. Project only the compatible parts for
+// service: never move a table to a different room in a published drawing.
+export function projectPublishedFloorDocument(doc,catalog) {
+  validateFloorDocument(doc);
+  const knownRooms=new Set(catalog.rooms.map(r=>r.id));
+  const tableRooms=new Map(catalog.tables.map(t=>['t-'+t.id,t.roomId]));
+  const rendered=structuredClone(doc);
+  rendered.rooms=rendered.rooms.filter(r=>knownRooms.has(r.id));
+  if (!rendered.rooms.length) throw Error('Format, géométrie ou catalogue incompatible.');
+  const rooms=new Set(rendered.rooms.map(r=>r.id));
+  rendered.pos=Object.fromEntries(Object.entries(rendered.pos).filter(([id,p])=>rooms.has(p.room) && tableRooms.get(id)===p.room));
+  rendered.decor=rendered.decor.filter(d=>rooms.has(d.room));
+  for (const section of rendered.sections) section.tables=section.tables.filter(id=>Object.hasOwn(rendered.pos,id));
+  return rendered;
 }
 
 // Each editor tab keeps its own pending copy across reloads. Readers never share unsent edits.

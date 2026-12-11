@@ -69,22 +69,111 @@ function paintAt(e) {
   const v = act.op === 'on' ? paintW : (it.wt === paintW ? null : it.wt); if (v !== it.wt) { it.wt = v; act.changed = true; render(); }
 }
 const COLORS = ['#a78bfa', '#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#fb923c', '#2dd4bf', '#e879f9'];
+let catalogFields=null, catalogBusy=false, renameRoomFields=null;
+function roomRenameForm() {
+  if (!renameRoomFields || !REAL || !(renameRoomFields.id ? bridge.canRenameCatalogRoom?.() : bridge.canCreateCatalogRoom?.())) return '';
+  return `<form id="floorRenameForm"><label>Nom de la salle<input id="floorRenameName" name="name" required maxlength="60" value="${esc(renameRoomFields.name)}"></label>
+  <p class="hint">La confirmation met à jour Gestion. Le dessin ne change pour le service qu’à la publication.</p><div class="acts"><button class="btn" type="button" id="floorRenameCancel" ${catalogBusy?'disabled':''}>Annuler</button>
+  <button class="btn main" type="submit" id="floorRenameConfirm" ${catalogBusy?'disabled':''}>Confirmer dans Gestion</button></div></form>`;
+}
+$('#side').addEventListener('input',e=>{
+  if (renameRoomFields && e.target.id==='floorRenameName') renameRoomFields.name=e.target.value;
+});
+$('#side').addEventListener('submit',async e=>{
+  if (e.target.id!=='floorRenameForm') return;
+  e.preventDefault();
+  const session=persistence, fields=renameRoomFields, expected=bridge.scope();
+  const creating=fields?.id===null;
+  if (!REAL || mode!=='edit' || catalogBusy || staleCatalog || !fields ||
+      !(creating ? bridge.canCreateCatalogRoom?.() : bridge.canRenameCatalogRoom?.()) ||
+      !session?.state.ready || session.state.conflict || session.state.busy) return toast('Enregistrez d’abord le brouillon ou résolvez le conflit.',null,true);
+  const name=String(new FormData(e.target).get('name') ?? '').trim();
+  if (!name || name.length>60) return toast('Indiquez un nom de 1 à 60 caractères.',null,true);
+  catalogBusy=true; after();
+  try {
+    if (session.state.dirty && (!await session.save() || session.state.dirty)) {
+      toast('Brouillon non synchronisé : Gestion n’a pas été modifiée.',null,true); return;
+    }
+    if (!REAL || mode!=='edit' || persistence!==session || bridge.scope()!==expected || renameRoomFields!==fields) return;
+    const refreshed=creating ? await bridge.createCatalogRoom(name) : await bridge.renameCatalogRoom(fields.id,name);
+    if (bridge.scope()!==expected) return;
+    renameRoomFields=null;
+    const message=creating ? 'Salle créée dans Gestion' : 'Salle renommée dans Gestion';
+    toast(message+(refreshed ? '.' : ' · actualisez le catalogue.'));
+  } catch (error) {
+    if (bridge.scope()===expected) toast(error?.code==='23505' ? 'Ce nom de salle existe déjà.' :
+      'Modification non confirmée · vérifiez le nom dans Gestion.',null,true);
+  } finally { catalogBusy=false; if (REAL && mode==='edit' && E) after(); }
+});
+function catalogTableForm() {
+  if (!REAL || !bridge.catalogReady?.()) return '';
+  const c=catalogFields;
+  if (!c) return '<section class="card"><h2>Catalogue de Gestion</h2><button class="btn" type="button" id="floorCatalogOpen">Ajouter une table</button></section>';
+  return `<section class="card props"><h2>${c.id?'Modifier la table':'Ajouter une table'}</h2>
+    <form id="floorCatalogForm">
+      ${c.id?'<p class="hint">La salle et le placement de la table restent inchangés.</p>':`<label>Salle<select name="room" id="floorCatalogRoom" required>${E.rooms.map(r=>`<option value="${esc(r.id)}" ${r.id===c.room?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`}
+      <label>Numéro<input type="number" name="number" id="floorCatalogNumber" min="1" step="1" required value="${esc(c.number)}"></label>
+      <label>Places<input type="number" name="capacity" id="floorCatalogCapacity" min="1" max="50" step="1" required value="${esc(c.capacity)}"></label>
+      <p class="hint">${c.id?'Le numéro et la capacité prennent effet dans Gestion dès la confirmation.':'La confirmation ajoute la table dans Gestion. Placez-la ensuite sur le brouillon. Rien n’est publié automatiquement.'}</p>
+      <div class="acts"><button class="btn" type="button" id="floorCatalogCancel" ${catalogBusy?'disabled':''}>Annuler</button>
+      <button class="btn main" type="submit" id="floorCatalogConfirm" ${catalogBusy?'disabled':''}>${catalogBusy?'En cours…':'Confirmer dans Gestion'}</button></div>
+    </form></section>`;
+}
+$('#side').addEventListener('input',e=>{
+  if (catalogFields && e.target.closest('#floorCatalogForm') && ['room','number','capacity'].includes(e.target.name))
+    catalogFields[e.target.name]=e.target.value;
+});
+$('#side').addEventListener('submit',async e=>{
+  if (e.target.id!=='floorCatalogForm') return;
+  e.preventDefault();
+  const session=persistence, fields=catalogFields;
+  if (!REAL || mode!=='edit' || catalogBusy || staleCatalog || !catalogFields || !bridge.catalogReady?.() ||
+      !session?.state.ready || session.state.conflict || session.state.busy) return toast('Enregistrez d’abord le brouillon ou résolvez le conflit.',null,true);
+  const form=new FormData(e.target);
+  const values={room:fields.id?fields.room:form.get('room'),number:Number(form.get('number')),capacity:Number(form.get('capacity'))};
+  const expected=bridge.scope();
+  catalogBusy=true; after();
+  try {
+    if (session.state.dirty && (!await session.save() || session.state.dirty)) {
+      toast('Brouillon non synchronisé : Gestion n’a pas été modifiée.',null,true); return;
+    }
+    if (!REAL || mode!=='edit' || persistence!==session || bridge.scope()!==expected || catalogFields!==fields) return;
+    const refreshed=fields.id ? await bridge.editCatalogTable({...fields,...values}) : await bridge.createCatalogTable(values);
+    if (bridge.scope()!==expected) return;
+    catalogFields=null;
+    if (fields.id) { toast(refreshed ? 'Table mise à jour dans Gestion.' : 'Table mise à jour dans Gestion · actualisez le catalogue.'); return; }
+    toast(refreshed ? 'Table ajoutée dans Gestion · placez-la sur le brouillon.' :
+      'Table ajoutée dans Gestion · actualisez le catalogue avant de la placer.');
+  } catch (error) {
+    if (bridge.scope()===expected) toast(error?.code==='23505' ? 'Ce numéro de table existe déjà.' :
+      'Vérifiez Gestion avant de réessayer. Le plan publié n’a pas changé.',null,true);
+  } finally { catalogBusy=false; if (REAL && mode==='edit' && E) after(); }
+});
+
+function tableCatalogEditButton(id,label='Modifier dans Gestion') {
+  return REAL && bridge.canEditCatalogTable?.() ? `<button class="btn" type="button" data-floor-table-edit="${esc(id)}" ${catalogBusy?'disabled':''}>${esc(label)}</button>` : '';
+}
+const tableDimensionsEditable=() => !REAL || bridge.canEditTableDimensions?.()===true;
 function editorHTML() {
   const lay = E, ts = TABLES(lay), it = lay.items.find(i => i.id === selE), todo = unplacedTables({pos:Object.fromEntries(ts.map(t => [t.tableId, 1]))});
   let h = `<section class="card"><div class="edbar"><span class="draft">Brouillon</span><div class="edhist" role="group" aria-label="Historique des modifications"><button class="btn fa-icon" id="eUndo" type="button" aria-label="Annuler" title="Annuler" ${hist.length ? '' : 'disabled'}>${I(FA_IC.undo)}<span class="fa-sr">Annuler</span></button><button class="btn fa-icon" id="eRedo" type="button" aria-label="Rétablir" title="Rétablir" ${fut.length ? '' : 'disabled'}>${I(FA_IC.redo)}<span class="fa-sr">Rétablir</span></button></div></div>
     <div class="acts">${REAL ? persistenceControls() : `<button class="btn main" id="eSaveDemo">${I(IC.check)}Enregistrer le plan fictif</button>`}<button class="btn" id="eDrop" ${REAL ? 'hidden' : ''} style="grid-column:1/-1">Abandonner le brouillon</button></div>
-    <p class="hint">Les tables, leurs places et les fusions autorisées se règlent dans « Gestion des tables » ; ici, vous les placez.</p></section>`;
+    <p class="hint">${REAL ? 'Le catalogue est partagé avec Gestion des tables. Le placement et les décors restent dans le brouillon jusqu’à publication.' : 'La simulation n’écrit pas dans le catalogue du restaurant.'}</p></section>`;
   if (REAL && staleCatalog) return h;
-  if (todo.length) h += `<section class="card"><h2>Tables à placer<small>glissez sur le plan</small></h2><div class="unplaced">${todo.map(t => `<button data-place="${t.number}">T${t.number} · ${t.capacity} pl.</button>`).join('')}</div></section>`;
+  h += catalogTableForm();
+  if (todo.length) h += `<section class="card"><h2>Tables à placer<small>glissez sur le plan</small></h2><div class="unplaced">${todo.map(t => `<button data-place="${t.number}">T${t.number} · ${t.capacity} pl.</button>${tableCatalogEditButton(t.id,'Modifier T'+t.number)}`).join('')}</div></section>`;
   if (it && it.kind === 'table') {
     const fz = (S.chains || []).filter(g => g.includes(it.name)).map(g => g.join(' + '));
     h += `<section class="card props"><h2>Table ${esc(it.name)}</h2>
       <label>Places<span class="ro">${it.capMin > 1 ? it.capMin + ' à ' : ''}${it.seats} · réglé dans Gestion des tables</span></label>
-      <label>Forme<select id="pType">${Object.entries(SH).map(([k, v]) => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${v.label.replace(/ \d+$/, '')}${/\d/.test(v.label) ? ' (taille ' + v.seats + ')' : ''}</option>`).join('')}</select></label>
+      <label>Forme<select id="pType" ${!tableDimensionsEditable() && tableSizeFields(it).w ? 'disabled' : ''}>${Object.entries(SH).map(([k, v]) => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${v.label.replace(/ \d+$/, '')}${/\d/.test(v.label) ? ' (taille ' + v.seats + ')' : ''}</option>`).join('')}</select></label>
+      ${tableDimensionsEditable()?`<label>${it.shape==='round'?'Diamètre':it.shape==='square'?'Côté':'Largeur'} (cm)<input id="pTableWidth" type="number" min="20" max="600" step="1" value="${it.w}"></label>
+      ${['round','square'].includes(it.shape)?'':`<label>Profondeur (cm)<input id="pTableDepth" type="number" min="20" max="600" step="1" value="${it.h}"></label>`}`:
+      tableSizeFields(it).w?`<p class="hint">Dimensions conservées : ${it.w} × ${it.h} cm. Modification indisponible.</p>`:''}
       <label>Rotation<div class="step"><button data-rot="-15" aria-label="Tourner à gauche">↺</button><output>${it.r}°</output><button data-rot="15" aria-label="Tourner à droite">↻</button></div></label>
       <label>Rang<select id="pWt"><option value="">Aucun</option>${(E.sections || []).map(w => `<option value="${esc(w.id)}" ${w.id === it.wt ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
       <div style="font-size:13px;color:var(--ink-2);margin:4px 0 6px">Fusions autorisées (lecture seule)</div><div class="fz">${fz.length ? fz.map(f => `<button disabled aria-pressed="true">${esc(f)}</button>`).join('') : '<span class="ro">Aucune</span>'}</div>
-      <div class="acts"><button class="btn" data-ea="unplace">Retirer du plan</button></div></section>`;
+      <div class="acts">${tableCatalogEditButton(it.tableId)}<button class="btn" data-ea="unplace">Retirer du plan</button></div></section>`;
   } else if (it && DOORS[it.type]) {
     h += `<section class="card props"><h2>${esc(DECO[it.type][0])}</h2><label>Nom affiché<input type="text" id="pLabel" value="${esc(it.label || DOORS[it.type][0])}" maxlength="24"></label><p class="hint" style="margin-top:0">Glissez-la le long des murs : elle s’accroche au mur le plus proche.</p><div class="acts"><button class="btn" data-ea="dup">Dupliquer</button><button class="btn" data-ea="del" style="color:var(--danger)">Supprimer</button></div></section>`;
   } else if (it) {
@@ -105,7 +194,7 @@ function editorHTML() {
       <button class="btn main" id="useRanks">Utiliser pour ce service</button>
       <p class="hint">${REAL ? 'Modèles disponibles pendant cette session.' : 'Modèles de simulation conservés sur cet appareil.'}</p></section>`;
   }
-  h += `<section class="card props"><h2>Salles<small>tirez les poignées sur le plan</small></h2>${lay.rooms.map(rm => { const t = ts.filter(x => x.room === rm.id); return `<div class="roomdim"><b>${esc(rm.name)}</b><span>${t.length} tables · ${t.reduce((a, x) => a + x.seats, 0)} places</span><div class="dims"><label>Largeur<input type="number" inputmode="decimal" step="0.5" min="3" data-rmw="${esc(rm.id)}" value="${(rm.w / U).toFixed(1)}"><em>m</em></label><label>Profondeur<input type="number" inputmode="decimal" step="0.5" min="2.5" data-rmh="${esc(rm.id)}" value="${(rm.h / U).toFixed(1)}"><em>m</em></label></div></div>`; }).join('')}<p class="hint">Mesures approximatives (une table de 2 ≈ 60 cm). La salle ne peut pas devenir plus petite que ce qu’elle contient.</p></section>`;
+  h += `<section class="card props"><h2>Salles<small>tirez les poignées sur le plan</small></h2>${REAL && bridge.canCreateCatalogRoom?.() ? renameRoomFields?.id===null ? roomRenameForm() : '<button class="btn" type="button" id="floorRoomCreate">Créer une salle</button>' : ''}${lay.rooms.map(rm => { const t = ts.filter(x => x.room === rm.id); return `<div class="roomdim"><b>${esc(rm.name)}</b><span>${t.length} tables · ${t.reduce((a, x) => a + x.seats, 0)} places</span>${REAL && bridge.canRenameCatalogRoom?.() ? renameRoomFields?.id===rm.id ? roomRenameForm() : `<button class="btn" type="button" data-floor-rename="${esc(rm.id)}" ${catalogBusy?'disabled':''}>Renommer la salle</button>` : ''}<div class="dims"><label>Largeur<input type="number" inputmode="decimal" step="0.5" min="3" data-rmw="${esc(rm.id)}" value="${(rm.w / U).toFixed(1)}"><em>m</em></label><label>Profondeur<input type="number" inputmode="decimal" step="0.5" min="2.5" data-rmh="${esc(rm.id)}" value="${(rm.h / U).toFixed(1)}"><em>m</em></label></div></div>`; }).join('')}<p class="hint">Mesures approximatives (une table de 2 ≈ 60 cm). La salle ne peut pas devenir plus petite que ce qu’elle contient.</p></section>`;
   h += `<section class="card"><h2>Éléments de salle</h2><div class="pal">${Object.entries(DECO).map(([k, v]) => `<button data-deco="${k}"><svg viewBox="-60 -40 120 80">${decorSVG({type:k, x:0, y:0, w:Math.min(100, v[1]), h:Math.min(50, v[2]), r:0, id:''}).replace(/data-id="[^"]*"/, '')}</svg>${v[0]}</button>`).join('')}</div></section>`;
   if (REAL) h += '<section class="card"><h2>Calque image</h2><p>Import reporté en mode réel. La synchronisation du calque nécessite un stockage privé.</p></section>';
   else h += `<section class="card"><h2>${I(IC.img)}Calque du plan</h2><p class="hint" style="margin-top:0">Importez la photo ou le plan de l’architecte, puis placez les tables par-dessus.</p>
@@ -137,6 +226,34 @@ function edClick(e) {
   const it = E.items.find(i => i.id === selE), t = e.target;
   if (t.closest('#eUndo')) return undo(); if (t.closest('#eRedo')) return redo();
   if (!canEdit() || !E) return;
+  if (t.closest('#floorRoomCreate') && REAL && !catalogBusy && bridge.canCreateCatalogRoom?.()) {
+    renameRoomFields={id:null,name:''}; after(); $('#floorRenameName')?.focus(); return;
+  }
+  const rename=t.closest('[data-floor-rename]');
+  if (rename && REAL && !catalogBusy && bridge.canRenameCatalogRoom?.()) {
+    const room=E.rooms.find(r=>r.id===rename.dataset.floorRename);
+    if (room) { renameRoomFields={id:room.id,name:room.name}; after(); $('#floorRenameName')?.focus(); }
+    return;
+  }
+  if (t.closest('#floorRenameCancel') && !catalogBusy) {
+    const id=renameRoomFields?.id; renameRoomFields=null; after();
+    (id===null ? $('#floorRoomCreate') : [...root.querySelectorAll('[data-floor-rename]')].find(btn=>btn.dataset.floorRename===id))?.focus(); return;
+  }
+  const editTable=t.closest('[data-floor-table-edit]');
+  if (editTable && REAL && !catalogBusy && bridge.canEditCatalogTable?.()) {
+    const table=snapshot?.tables.find(entry=>entry.id===editTable.dataset.floorTableEdit);
+    if (!table) return;
+    catalogFields={id:table.id,room:table.roomId,number:String(table.number),capacity:String(table.capacity),
+      originalNumber:table.number,originalCapacity:table.capacity};
+    after(); $('#floorCatalogNumber')?.focus(); return;
+  }
+  if (t.closest('#floorCatalogOpen') && REAL && bridge.catalogReady?.()) {
+    catalogFields={room:E.rooms.some(r=>r.id===roomF)?roomF:E.rooms[0]?.id,number:'',capacity:'2'};
+    after(); $('#floorCatalogNumber')?.focus(); return;
+  }
+  if (t.closest('#floorCatalogCancel') && !catalogBusy) {
+    catalogFields=null; after(); $('#floorCatalogOpen')?.focus(); return;
+  }
   if (REAL && t.closest('[data-floor-action]')) return void floorAction(t.closest('[data-floor-action]').dataset.floorAction);
   if (t.closest('#eSaveDemo')) return saveDemoLayout();
   if (t.id === 'saveRankTemplate' && SV.key) {
@@ -181,8 +298,21 @@ $('#side').addEventListener('change', e => {
   if (!REAL && e.target.id === 'eBg' && e.target.files[0]) { const fr = new FileReader(); const draft = E, file = e.target.files[0]; if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5_000_000) return toast('Image PNG, JPEG, WebP ou GIF de 5 Mo maximum', null, true); fr.onload = () => { if (!canEdit() || E !== draft) return; snap(); E.bg = {src:fr.result, op:.45}; after(); }; fr.readAsDataURL(file); return; }
   if (e.target.id === 'eOp' && E.bg) { E.bg.op = +v; render(); return; }
   const rd = e.target.dataset; if (rd.rmw || rd.rmh) { const rm = E.rooms.find(r => r.id === (rd.rmw || rd.rmh)), n = parseFloat(String(v).replace(',', '.')); if (rm && n > 0) { snap(); resizeRoom(rm, rd.rmw ? n * U : rm.w, rd.rmh ? n * U : rm.h); after(); fit(true); } return; }
-  if (!it) return; snap();
-  if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats}); }
+  if (it?.kind==='table' && ['pTableWidth','pTableDepth'].includes(e.target.id)) {
+    if (!tableDimensionsEditable()) return;
+    const n=Number(v);
+    if (v.trim()==='' || !Number.isInteger(n) || n<20 || n>600) {
+      toast('Indiquez une dimension entière entre 20 et 600 cm.',null,true); after(); return;
+    }
+    const symmetric=['round','square'].includes(it.shape);
+    const w=e.target.id==='pTableWidth' ? n : it.w, h=symmetric ? w : e.target.id==='pTableDepth' ? n : it.h;
+    if (w===it.w && h===it.h) return;
+    snap(); Object.assign(it,{w,h,customSize:true}); after(); return;
+  }
+  if (!it || !['pType','pWt','pLabel'].includes(e.target.id)) return;
+  if (e.target.id==='pType' && (!Object.hasOwn(SH,v) || (!tableDimensionsEditable() && tableSizeFields(it).w))) return;
+  snap();
+  if (e.target.id === 'pType') { const seats = it.seats; Object.assign(it, {type:v, ...SH[v], seats,customSize:false}); }
   if (e.target.id === 'pWt') it.wt = v || null;
   if (e.target.id === 'pLabel') it.label = v.trim();
   after();
@@ -197,7 +327,7 @@ function saveDemoLayout() {
   if (REAL || !canEdit() || !E) return;
   const tables = TABLES(E);
   const layout = {version:2, rooms:clone(E.rooms),
-    pos:Object.fromEntries(tables.map(t => [t.tableId, {x:t.x,y:t.y,r:t.r,type:t.type}])),
+    pos:Object.fromEntries(tables.map(t => [t.tableId, {x:t.x,y:t.y,r:t.r,type:t.type,...tableSizeFields(t)}])),
     decor:E.items.filter(item => item.kind === 'decor'), bg:E.bg};
   if (!simWrite({layout})) return toast('Stockage local indisponible ou plein · le brouillon reste ouvert.',null,true);
   E = null; LAYOUTP = loadLayout(); assemble(); setMode('serve');
