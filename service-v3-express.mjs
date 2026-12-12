@@ -119,6 +119,7 @@ export function mountExpress(main,readPlan){
  let passage=false,passageTable=null,busy=false,previousFocus=null,previousScroll=0,lastNotice='';
  let placementMode='seat',passagePlan=null;
  let scope=null,roomId=null,roomTabSignature='',demoRelease=null;
+ let floorSession=null;
  let occupant=null,passageGeneration=0,lastPassageStamp=null;
  function invalidateOccupant(){occupant=null;passageGeneration++;}
  const handoffs=new Set();
@@ -189,9 +190,11 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf3',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
- let styled=false;style.addEventListener('load',()=>{styled=true;update();});
+ let styled=false;style.addEventListener('load',()=>{
+  styled=true;update();window.dispatchEvent(new Event('restomanager:express-ready'));
+ });
  document.head.append(style);
  const mobileLaunch=launch.cloneNode(true);
  const accountToggle=document.getElementById('mobileAccountToggle');
@@ -213,7 +216,13 @@ export function mountExpress(main,readPlan){
   mobileLaunch.setAttribute('aria-expanded',String(open));
   if(open){update();$('#rmExpressTitle').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
   else{
+   const fromFloor=floorSession;
+   floorSession=null;
+   root.removeAttribute('data-live-floor');
    window.RestoCF27Departs?.close();lastSharedRelease=quickUndo=editing=null;invalidateOccupant();
+   if(fromFloor){
+    resetView();showFixtureLabel();fromFloor.leave();return;
+   }
    const target=previousFocus?.getClientRects().length?previousFocus:desktop.matches?launch:accountToggle;
    target?.focus({preventScroll:true});
    window.scrollTo({top:previousScroll,behavior:'instant'});
@@ -228,6 +237,7 @@ export function mountExpress(main,readPlan){
    scope=nextScope;demo?.close();demo=demoRelease=null;busy=false;
    live?.close();live=null;
    resetView();
+   if(floorSession)setOpen(false);
   }
   if(open&&scope&&!live&&window.RestoPlacement){
    live=createLiveAdapter({read:readLive});live.subscribe(update);
@@ -256,7 +266,12 @@ export function mountExpress(main,readPlan){
   root.toggleAttribute('data-rm-live',!demo);
   $('[data-access]').textContent=demo?'Simulation · données fictives':
    writesAvailable('seat')||window.RestoQuickRelease?.supportsUndo()?'Service partagé':'Service partagé · consultation Express';
-  if(simulationToggle)simulationToggle.textContent=demo?'Retour au service partagé':'Simuler un service';
+  $('[data-action=close]').textContent=floorSession?'Retour au plan':'Mode complet';
+  $('[data-action=close]').disabled=Boolean(floorSession&&busy);
+  if(simulationToggle){
+   simulationToggle.hidden=Boolean(floorSession);
+   simulationToggle.textContent=demo?'Retour au service partagé':'Simuler un service';
+  }
  }
 
  function draw(snapshot){
@@ -722,7 +737,7 @@ export function mountExpress(main,readPlan){
  }
 
  async function switchSource(){
-  if(!simulationToggle||busy)return;
+  if(!simulationToggle||busy||floorSession)return;
   window.RestoCF27Departs?.close();lastSharedRelease=null;
   if(demo){demo.close();demo=demoRelease=null;}
   else{
@@ -730,7 +745,7 @@ export function mountExpress(main,readPlan){
    simulationToggle.disabled=true;
    try{
     simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051');
-    if(requestedScope!==currentScope()||!open)return;
+    if(requestedScope!==currentScope()||!open||floorSession)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}
    finally{simulationToggle.disabled=false;}
@@ -805,6 +820,43 @@ export function mountExpress(main,readPlan){
   $('[data-other-tables]').open=false;message('');update();
   $('[data-booking] h2')?.focus();
  }
+ const floorReady=()=>Boolean(styled&&!open&&!busy&&canOpen()&&window.RestoPlacement);
+ function openFromFloor(request,{enter,leave}){
+  if(!simulationAllowed||!floorReady()||window.RestoScreens?.current()!=='live-floor')return false;
+  const state=readLive();
+  if(!state.fresh||state.scope!==request.scope||state.revision!==request.revision||
+     window.RestoLiveFloorSnapshotScope!==request.scope)return false;
+  const tables=request.tables.map(({id,number})=>state.tables.find(table=>table.id===id&&table.number===number));
+  if(tables.some(table=>!table||table.active===false))return false;
+  const row=state.reservations.find(item=>item.id===request.reservationId);
+  if(request.reservationId&&(!row||row.status!==request.status||!belongsToService(state,row)))return false;
+  if(!row&&(!state.service||state.now.time<state.service.start||tables.length!==1))return false;
+  demo?.close();demo=demoRelease=null;
+  resetView();
+  floorSession={leave};
+  root.setAttribute('data-live-floor','');
+  enter();
+  setOpen(true);
+  if(row){
+   selectRecord(row.id,null);
+   if(isWaiting(row)&&tables.length){
+    const key=tables.map(table=>table.number).join(',');
+    const plan=placementPreview(state,row.id,key);
+    if(plan.ok){selectedTable=key;selectedPlan=plan;}
+    else message(plan.message);
+   }
+  }else{
+   passage=true;roomId=tables[0].roomId;
+   passageInitial=sheetValues('[data-passage]');
+   const plan=adapter().previewWalk(state,$('[data-guests]').valueAsNumber,[tables[0].number]);
+   if(plan.ok){passageTable=String(tables[0].number);passagePlan=plan;}
+   else message(plan.message);
+  }
+  update();
+  if(passage)$('[data-passage] h2').focus();
+  return true;
+ }
+ window.RestoExpressFloor=Object.freeze({ready:floorReady,open:openFromFloor});
  root.addEventListener('restomanager:express-table',event=>{
   const row=snapshot().reservations.find(item=>item.status==='seated'&&item.tables.includes(Number(event.detail)));
   if(row)selectRecord(row.id,null);
