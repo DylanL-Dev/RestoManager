@@ -3,7 +3,7 @@ let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
 const clock = () => {
   SV = bridge.frame(REAL, SIM_DATE, SIM_NOW);
-  NOW = SV.now; T_MIN = SV.min; T_MAX = Math.max(SV.max, NOW + 30);
+  NOW = SV.now; T_MIN = Math.min(SV.min, NOW); T_MAX = Math.max(SV.max, NOW + 30);
   const scrub = $('#scrub');
   scrub.min = T_MIN; scrub.max = T_MAX;
 };

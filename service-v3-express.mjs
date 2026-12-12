@@ -471,7 +471,7 @@ export function mountExpress(main,readPlan){
   if(row.notes)booking.append(element('p',row.notes,'rmExpressNote'));
   if(!isWaiting(row)){
    booking.append(element('p',row.status==='seated'?`Installation déclarée · ${tableLabel(row.tables)}${Number.isFinite(Date.parse(row.seatedAt))?` · Installé à ${parisTime(Date.parse(row.seatedAt)).time}`:''}`:'Réservation terminée.'));
-   if(row.status==='seated'&&!belongsToService(snapshot,row))
+   if(row.status==='seated'&&!belongsToService(snapshot,row)&&!(floorSession&&carriedFloorSeat(snapshot,row)))
     booking.append(element('p','Dossier hors du service actuel · consultation','rmExpressMuted'));
    if(row.status==='seated'&&canPreviewPassage(snapshot)&&belongsToService(snapshot,row)&&writesAvailable('editInstalled')){
     for(const [action,label,glyph] of [['edit-installed','Modifier','pencil'],['move-installed','Changer de table','arrow-left-right']]){
@@ -480,7 +480,7 @@ export function mountExpress(main,readPlan){
      actions.append(control);
     }
    }
-   if(row.status==='seated'&&row.tables.length&&belongsToService(snapshot,row)&&window.RestoExpressRelease){
+   if(row.status==='seated'&&row.tables.length&&(belongsToService(snapshot,row)||(floorSession&&carriedFloorSeat(snapshot,row)))&&window.RestoExpressRelease){
     const release=button('Libérer la table','quick-release',row.id);
     release.insertAdjacentHTML('afterbegin',icon('check'));
     release.disabled=busy||!canPreview(snapshot);
@@ -820,6 +820,8 @@ export function mountExpress(main,readPlan){
   $('[data-other-tables]').open=false;message('');update();
   $('[data-booking] h2')?.focus();
  }
+ // The previous day's occupied tables stay releasable from Live Floor only.
+ const carriedFloorSeat=(state,row)=>row?.status==='seated'&&row.tables.length>0&&row.date<state.now.date;
  const floorReady=()=>Boolean(styled&&!open&&!busy&&canOpen()&&window.RestoPlacement);
  function openFromFloor(request,{enter,leave}){
   if(!simulationAllowed||!floorReady()||window.RestoScreens?.current()!=='live-floor')return false;
@@ -829,7 +831,7 @@ export function mountExpress(main,readPlan){
   const tables=request.tables.map(({id,number})=>state.tables.find(table=>table.id===id&&table.number===number));
   if(tables.some(table=>!table||table.active===false))return false;
   const row=state.reservations.find(item=>item.id===request.reservationId);
-  if(request.reservationId&&(!row||row.status!==request.status||!belongsToService(state,row)))return false;
+  if(request.reservationId&&(!row||row.status!==request.status||!(belongsToService(state,row)||carriedFloorSeat(state,row))))return false;
   if(!row&&(!state.service||state.now.time<state.service.start||tables.length!==1))return false;
   demo?.close();demo=demoRelease=null;
   resetView();
@@ -897,7 +899,7 @@ export function mountExpress(main,readPlan){
    if(busy||!hook||!canPreview(state))return;
    const row=state.reservations.find(item=>item.id===selectedId);
    const undo=action==='undo-release';
-   const details=undo?quickUndo:row?.status==='seated'&&belongsToService(state,row)&&{
+   const details=undo?quickUndo:row?.status==='seated'&&(belongsToService(state,row)||(floorSession&&carriedFloorSeat(state,row)))&&{
     reservationId:row.id,tables:[...row.tables],version:row.editVersion,revision:state.revision
    };
    if(!details||undo&&Date.now()>=details.expiresAt)return;

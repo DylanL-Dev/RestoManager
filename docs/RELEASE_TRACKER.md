@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-04 — Raccord PWA et libération après minuit — CANDIDAT DEV (12/12/2026)
+
+- [#330](https://github.com/DylanL-Dev/RestoManager/pull/330) : le plan reste en direct avant l’ouverture du service suivant. Une table encore occupée de la veille conserve la confirmation de libération via le parcours existant. Ce rattrapage ne change pas les autres actions de Coup de feu ni les permissions. Cache et entrées HTML versionnés ; pas de migration.
+
+
 ### RM-LIVEFLOOR-04 — Service interactif depuis le plan — CANDIDAT DEV (12/12/2026)
 
 - Suivi [#329](https://github.com/DylanL-Dev/RestoManager/issues/329), base DEV `a47aa87`. Restaurant ouvre les confirmations de Coup de feu depuis le plan. Réception consulte son instantané partagé. La rubrique de recette détaille les contrôles sur les données fictives, la limite du Realtime authentifié et le raccord PWA à coordonner avec #327. [Rapport](audits/RM-LIVEFLOOR-04_SERVICE_INTERACTIF_20261212.md).

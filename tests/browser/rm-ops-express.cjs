@@ -46,9 +46,10 @@ function makeSnapshot(tenant,change){
   hours:owned({lunch_enabled:true,lunch_start:'12:00:00',lunch_end:'14:00:00',dinner_enabled:true,dinner_start:'19:00:00',dinner_end:'23:00:00',duration:90,arrival_limit_percent:tenant===tenantB?40:70}),
   rooms,tables,reservations,assignments:reservations.map(row=>owned({reservation_id:row.id,table_id:id(offset+100+(row.hotel_room==='215'?4:21))})),
   holds:[],serviceClosures:[],fusionLinks:[]};
- if(change==='quick-release'||change==='departure'){
-  if(change==='quick-release')snapshot.capabilities.quick_release=1;
+ if(change==='quick-release'||change==='quick-release-midnight'||change==='departure'){
+  if(change.startsWith('quick-release'))snapshot.capabilities.quick_release=1;
   Object.assign(reservations[1],{status:releaseStatus,edit_version:releaseVersion,seated_at:iso+'T17:05:00Z',ends_at:iso+'T20:19:00Z'});
+  if(change==='quick-release-midnight')Object.assign(reservations[1],{starts_at:iso+'T20:30:00Z',seated_at:iso+'T20:30:00Z',ends_at:iso+'T22:00:00Z'});
  }
  if(['express-live','express-v2','express-v2-chain','renumbered'].includes(change)){
   snapshot.capabilities.express_service=1;snapshot.revision=String(connectedService.revision);
@@ -113,7 +114,7 @@ export async function requireStaff(){return {user:{id:window.__opsTenant+'-user'
 export async function loadSharedService(){return window.__opsSnapshot(window.__opsSnapshotTenant||window.__opsTenant,window.__opsChange)}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){const apply=async()=>onSnapshot(await loadSharedService());const reconnect=()=>{onConnection(true);return apply()};window.addEventListener('fixture:push',apply);window.addEventListener('online',reconnect);await reconnect();return ()=>{}}
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
-export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};if(name==='quick_release_v1'&&window.__opsChange==='quick-release')return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};if(name==='quick_release_v1'&&window.__opsChange?.startsWith('quick-release'))return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);
@@ -141,7 +142,7 @@ async function newContext(width,{site=origin,published=false}={}){
  await context.routeWebSocket('**/*',websocket=>websocket.close());
  return context;
 }
-async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='',site=origin){
+async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='',site=origin,fixedTime=time){
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(({role,tenant,change})=>{
   window.__opsRole=role;window.__opsTenant=tenant;window.__opsChange=change;
@@ -149,7 +150,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
   addEventListener('securitypolicyviolation',event=>window.__opsCsp.push(event.violatedDirective));
  },{role,tenant,change});
  await page.exposeFunction('__opsSnapshot',makeSnapshot);await page.exposeFunction('__opsWrite',name=>writes.push(name));
- if(change==='quick-release')await page.exposeFunction('__opsRelease',args=>{
+ if(change?.startsWith('quick-release'))await page.exposeFunction('__opsRelease',args=>{
   releaseAttempts++;
   assert.equal(args.p_reservation_id,id(215));
   assert.deepEqual(args.p_table_ids,[id(104)]);
@@ -211,7 +212,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
  // These fixtures assert an exact boundary at 20:00. Keep timers running
  // without letting page loads alter the time used by the placement engine.
  if(['ops05','ops051'].includes(change))await page.clock.setFixedTime(new Date(ops05.clock));
- else await page.clock.install({time});
+ else await page.clock.install({time:fixedTime});
  await page.goto(site+'/v3-connected.html'+hash);
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&!!window.RestoPlacement);
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible()&&await welcome.getAttribute('inert')===null)await page.getByRole('button',{name:'Plus tard',exact:true}).click();
@@ -1191,14 +1192,14 @@ async function testLiveFloorService(){
  console.log('PASS Live Floor RM-OPS-05 : 192 couverts, 49 dossiers, 24 tables, conflit, fusion, passage, établissement, rôles et simulation');
 }
 
-async function testLiveFloorRelease(){
+async function testLiveFloorRelease(fixedTime=time){
  releaseStatus='seated';releaseVersion=id(4215);releaseOwner=null;releaseWrites=releaseAttempts=0;
  const context=await newContext(1440);
  try{
-  const page=await newPage(context,'fb_admin',tenantA,'quick-release','#live-floor');
+  const page=await newPage(context,'fb_admin',tenantA,fixedTime===time?'quick-release':'quick-release-midnight','#live-floor',origin,fixedTime);
   const floor=page.locator('#rmLiveFloor'),view=express(page);
   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
-  await floor.getByRole('button',{name:/^T4 · .*Départ à vérifier/}).press('Enter');
+  await floor.getByRole('button',{name:/^T4 · .*Départ à vérifier/}).press('Enter',{timeout:6000});
   await floor.getByRole('button',{name:'Gérer l’installation'}).click();
   const release=view.getByRole('button',{name:'Libérer la table',exact:true});
   page.once('dialog',dialog=>dialog.dismiss());
@@ -1212,7 +1213,7 @@ async function testLiveFloorRelease(){
   assert.equal(releaseWrites,1);
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{await context.close();}
- console.log('PASS Live Floor : annulation et confirmation d’une libération');
+ console.log('PASS Live Floor : annulation et confirmation d’une libération'+(fixedTime===time?'':' après minuit (heure de Paris)'));
 }
 
 (async()=>{
@@ -1221,7 +1222,8 @@ async function testLiveFloorRelease(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
-  if(process.argv.includes('--live-floor')){await testLiveFloor();await testLiveFloorService();await testLiveFloorRelease();return;}
+  if(process.argv.includes('--lf-midnight')){await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--live-floor')){await testLiveFloor();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

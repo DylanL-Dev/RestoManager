@@ -28,6 +28,7 @@
   --rmds-surface-soft:  #edf5ef;
   --rmds-border:        #dce9e1;
   --rmds-border-strong: #b8cfc2;
+  --rmds-field-border:  #6b8a7c;  /* contour de champ ≥ 3:1 (WCAG 1.4.11) sur surface et canevas */
   --rmds-text:          #173c30;
   --rmds-text-muted:    #496658;  /* 6,1:1 sur --rmds-canvas */
   --rmds-action:        #17634b;
@@ -98,6 +99,7 @@
     --rmds-surface-soft:  #1a3329;
     --rmds-border:        #284539;
     --rmds-border-strong: #3a5c4d;
+    --rmds-field-border:  #6f9584;
     --rmds-text:          #e6f2ec;
     --rmds-text-muted:    #a9c2b5;
     --rmds-action:        #1d7a5c;
@@ -125,6 +127,7 @@
   --rmds-surface-soft:  #1a3329;
   --rmds-border:        #284539;
   --rmds-border-strong: #3a5c4d;
+  --rmds-field-border:  #6f9584;
   --rmds-text:          #e6f2ec;
   --rmds-text-muted:    #a9c2b5;
   --rmds-action:        #1d7a5c;
