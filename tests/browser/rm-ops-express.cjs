@@ -1265,15 +1265,38 @@ async function testTabletTouchService(){
    const zoom=await vb();
    assert.ok(zoom[2]<pan[2],'pincer doit agrandir le plan et non le navigateur');
    assert.equal(await p.evaluate(()=>visualViewport.scale),1,'le navigateur reste à zoom 100 %');
-   const scale=zoom[2]/b.width;
+   // ResizeObserver peut suivre la rotation d'une trame ou être réveillé par le rendu.
+   // Le cadrage manuel est le centre et l'échelle, non la hauteur brute du viewBox.
+   const geometry=()=>plan.evaluate(el=>({vb:el.getAttribute('viewBox').split(/\s+/).map(Number),
+    width:el.clientWidth,height:el.clientHeight}));
+   const manual=await geometry();
+   const centerOf=({vb:[x,y,vw,vh]})=>[x+vw/2,y+vh/2];
+   const sameFraming=(actual,reason)=>{
+    const ratio=manual.vb[2]/manual.width;
+    const [x,y]=centerOf(manual);
+    const expected=[x-actual.width*ratio/2,y-actual.height*ratio/2,
+     actual.width*ratio,actual.height*ratio];
+    assert.ok(actual.vb.every((value,i)=>Math.abs(value-expected[i])<0.5),
+     reason+': '+JSON.stringify({actual,expected}));
+   };
+   const laidOut=()=>p.waitForFunction(()=>{
+    const el=document.querySelector('#rmLiveFloor').shadowRoot.querySelector('#plan');
+    const {width,height}=el.viewBox.baseVal;
+    return el.clientWidth>0&&el.clientHeight>0&&width>0&&Math.abs(height*el.clientWidth/width-el.clientHeight)<1;
+   });
    await p.setViewportSize({width:h,height:w});
-   await p.waitForTimeout(350);
-   const rotated=await plan.boundingBox();
-   assert.ok(Math.abs((await vb())[2]/rotated.width-scale)<0.02,'la rotation conserve l’échelle');
+   await laidOut();
+   const rotated=await geometry();
+   assert.notEqual(rotated.width,manual.width,'le plan tourne réellement');
+   sameFraming(rotated,'la rotation conserve le centre et l’échelle');
+   const count=floor.locator('#drawerN');
+   const beforeArrivals=Number(await count.innerText());
+   ops05State.reservations.find(row=>row.client==='Arrivé fictif').status='released';
+   ops05State.revision++;
    await p.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
-   const afterRefresh=await vb();
-   await p.waitForTimeout(350);
-   assert.deepEqual(await vb(),afterRefresh,'la mise à jour conserve le cadrage manuel');
+   await count.filter({hasText:new RegExp('^'+(beforeArrivals-1)+'$')}).waitFor();
+   await laidOut();
+   sameFraming(await geometry(),'la mise à jour appliquée conserve le cadrage manuel');
    await p.setViewportSize({width:w,height:h});
    await floor.locator('#zfull').tap();
    await floor.locator('#fullExit').waitFor();
