@@ -113,7 +113,7 @@ export async function requireStaff(){return {user:{id:window.__opsTenant+'-user'
 export async function loadSharedService(){return window.__opsSnapshot(window.__opsSnapshotTenant||window.__opsTenant,window.__opsChange)}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){const apply=async()=>onSnapshot(await loadSharedService());const reconnect=()=>{onConnection(true);return apply()};window.addEventListener('fixture:push',apply);window.addEventListener('online',reconnect);await reconnect();return ()=>{}}
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
-export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};if(name==='quick_release_v1'&&window.__opsChange==='quick-release')return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};if(name==='quick_release_v1'&&window.__opsChange==='quick-release')return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);
@@ -1009,8 +1009,8 @@ async function testLiveFloor() {
   const floor = page.locator('#rmLiveFloor');
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
-  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf10');
+  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf11');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1037,7 +1037,7 @@ async function testLiveFloor() {
    return [state.reservations.find(row=>row.name==='M. Durand').status, JSON.stringify(state).includes('Dupont DEV fictif')];
   }),['seated',false]);
   await chip.click();
-  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
   if (width === 1440) {
    await floor.getByRole('button',{name:/Consulter .*Dupont/}).click();
    assert.ok((await suggestions.count())>0&&(await suggestions.count())<=2);
@@ -1053,7 +1053,7 @@ async function testLiveFloor() {
    await context.setOffline(true);
    await floor.getByRole('button',{name:'Service réel · données à actualiser'}).waitFor();
    await context.setOffline(false);
-   await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
    await floor.locator('#navEdit').click();
    await floor.locator('#newW').fill('Camille');
    await floor.locator('#addW').click();
@@ -1074,7 +1074,7 @@ async function testLiveFloor() {
   await floor.waitFor({state:'hidden'});
   await page.goBack();
   await floor.waitFor();
-  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
   if (width === 1440) {
    await floor.locator('[data-nav="rush"]').click();
    await express(page).waitFor();
@@ -1090,9 +1090,9 @@ async function testLiveFloor() {
   assert.equal(await floor.count(),0);
   assert.equal(await page.evaluate(()=>window.RestoLiveFloor.open()),false);
   await context.close();
-  console.log('PASS Live Floor lecture seule, simulation, thème, navigation et révocation '+width);
+  console.log('PASS Live Floor synchronisation simulée, simulation, thème, navigation et révocation '+width);
  }
- for (const role of ['reception','unknown',null]) {
+ for (const role of ['unknown',null]) {
   const context=await newContext(1440);
   const page=await newPage(context,role,tenantA,null,'#live-floor');
   await page.waitForURL(/#tables$/);
@@ -1109,7 +1109,7 @@ async function testLiveFloor() {
    assert.equal(await page.evaluate(()=>window.RestoLiveFloor),undefined);
   } else {
    const floor=page.locator('#rmLiveFloor');
-   await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
    assert.ok(!(await floor.innerText()).includes('Durand'));
   }
   await context.close();
@@ -1120,13 +1120,108 @@ async function testLiveFloor() {
  console.log('PASS Live Floor profils refusés, service vide, canal MAIN simulé, aucun appel d’écriture');
 }
 
+async function testLiveFloorService(){
+ ops05State=ops05.service();ops05Calls=[];
+ assert.deepEqual([ops05State.fixture.covers,ops05State.reservations.length,ops05State.tables.length],[192,49,24]);
+ const contexts=await Promise.all([390,834,1440].map(width=>newContext(width)));
+ try{
+  const [restaurant,reception,other]=await Promise.all([
+   newPage(contexts[0],'fb_admin',tenantA,'ops051','#live-floor'),
+   newPage(contexts[1],'reception',tenantA,'ops05','#live-floor'),
+   newPage(contexts[2],'fb_admin',tenantB,null,'#live-floor')
+  ]);
+  const floor=page=>page.locator('#rmLiveFloor');
+  const table=(page,n)=>floor(page).getByRole('button',{name:new RegExp(`^T${n} ·`)});
+  const openBooking=async label=>{
+   await floor(restaurant).getByRole('button',{name:new RegExp('Consulter .*'+label)}).click();
+   await floor(restaurant).getByRole('button',{name:'Ouvrir le placement'}).click();
+  };
+  const view=express(restaurant);
+  await floor(restaurant).getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+  await floor(reception).getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  await table(reception,4).press('Enter');
+  assert.equal(await floor(reception).locator('[data-service],[data-service-booking]').count(),0);
+  assert.ok(await floor(reception).locator('#navEdit').isHidden());
+  assert.equal(await reception.evaluate(()=>window.RestoLiveFloor.simulate(true)),false);
+  assert.equal(await reception.evaluate(()=>window.RestoExpressFloor.ready()),false);
+
+  await table(other,4).waitFor();
+  assert.equal(await floor(other).getByText(/Prioritaire fictif/).count(),0);
+  await other.evaluate(()=>{window.RestoLiveFloorSnapshotScope='["fixture-ops-a","fixture-ops-a-user"]';dispatchEvent(new Event('restomanager:supabase-snapshot'));});
+  await table(other,4).waitFor({state:'detached'});
+
+  await floor(restaurant).getByRole('button',{name:/Consulter .*Prioritaire fictif/}).click();
+  assert.equal(await floor(restaurant).locator('[data-rec]').count(),2);
+  await floor(restaurant).getByRole('button',{name:'Ouvrir le placement'}).click();
+  await view.getByRole('button',{name:'Préparer une permutation'}).click();
+  await view.locator('[data-all-tables] [data-action=choose][data-value="3"]').click();
+  const swap=view.getByRole('button',{name:'Permuter sans installer 501 en T3'});
+  await swap.waitFor();
+  ops05State.revision++;
+  await restaurant.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  await swap.waitFor({state:'hidden'});
+  assert.equal(ops05Calls.length,0);
+  await view.locator('[data-all-tables] [data-action=choose][data-value="3"]').click();
+  await swap.click();
+  await view.getByText('réaffectation enregistrée en T3.',{exact:true}).waitFor();
+  await view.getByRole('button',{name:'Retour au plan'}).click();
+  await table(restaurant,3).waitFor();
+  assert.equal(await restaurant.evaluate(()=>window.RestoScreens.current()),'live-floor');
+
+  await openBooking('Fusion prévue fictive');
+  await view.locator('[data-suggestions] [data-action=choose][data-value="11,12"]').click();
+  await view.locator('[data-install] button').click();
+  await view.getByText('installation enregistrée en T11 + T12.',{exact:true}).waitFor();
+  await view.getByRole('button',{name:'Retour au plan'}).click();
+  await floor(restaurant).getByRole('button',{name:/^T11 · .*Installée/}).waitFor();
+  await reception.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  await floor(reception).getByRole('button',{name:/^T11 · .*Installée/}).waitFor();
+
+  await table(restaurant,7).press('Enter');
+  await floor(restaurant).getByRole('button',{name:'Passage',exact:true}).click();
+  await view.getByRole('button',{name:'Installer 2 couverts en T7'}).click();
+  await view.getByText('passage installé en T7.',{exact:true}).waitFor();
+  await view.getByRole('button',{name:'Retour au plan'}).click();
+  await floor(restaurant).getByRole('button',{name:'Service réel · synchronisé'}).click();
+  await floor(restaurant).getByRole('button',{name:'Simulation · données fictives'}).waitFor();
+  assert.equal(await floor(restaurant).locator('[data-service],[data-service-booking]').count(),0);
+  assert.equal(ops05Calls.length,3);
+  assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ }finally{await Promise.all(contexts.map(context=>context.close()));}
+ console.log('PASS Live Floor RM-OPS-05 : 192 couverts, 49 dossiers, 24 tables, conflit, fusion, passage, établissement, rôles et simulation');
+}
+
+async function testLiveFloorRelease(){
+ releaseStatus='seated';releaseVersion=id(4215);releaseOwner=null;releaseWrites=releaseAttempts=0;
+ const context=await newContext(1440);
+ try{
+  const page=await newPage(context,'fb_admin',tenantA,'quick-release','#live-floor');
+  const floor=page.locator('#rmLiveFloor'),view=express(page);
+  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+  await floor.getByRole('button',{name:/^T4 · .*Départ à vérifier/}).press('Enter');
+  await floor.getByRole('button',{name:'Gérer l’installation'}).click();
+  const release=view.getByRole('button',{name:'Libérer la table',exact:true});
+  page.once('dialog',dialog=>dialog.dismiss());
+  await release.click();
+  assert.equal(releaseAttempts,0);
+  page.once('dialog',dialog=>dialog.accept());
+  await release.click();
+  await view.getByText('T4 libérée.',{exact:true}).waitFor();
+  await view.getByRole('button',{name:'Retour au plan'}).click();
+  await floor.getByRole('button',{name:/^T4 · .*Libre/}).waitFor();
+  assert.equal(releaseWrites,1);
+  assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+ console.log('PASS Live Floor : annulation et confirmation d’une libération');
+}
+
 (async()=>{
  try{
   fs.mkdirSync(out,{recursive:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
-  if(process.argv.includes('--live-floor')){await testLiveFloor();return;}
+  if(process.argv.includes('--live-floor')){await testLiveFloor();await testLiveFloorService();await testLiveFloorRelease();return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

@@ -1,13 +1,13 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
-import {MINUTE, PRESENCE_MINUTES, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf3';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf10';
+import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf11';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
  const identity = {p_restaurant:restaurant,p_user:user};
  const result = async run => {
   const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012');
-  if (liveFloorScope(window)!==scope) throw Object.assign(Error(),{code:'42501'});
+  if (!canManageLiveFloor(window) || liveFloorScope(window)!==scope) throw Object.assign(Error(),{code:'42501'});
   const {data,error} = await run(supabase);
   if (error) throw error;
   return data;
@@ -41,18 +41,35 @@ function floorApi(scope) {
 const mount = document.getElementById('liveFloorMount');
 if (mount && allowsExpressSimulation(window)) {
  const scope = () => liveFloorScope(window);
+ const restaurant = () => Boolean(scope() && canManageLiveFloor(window));
  const engine = ReservationEngine;
  const simShifts = () => ({dinner:{enabled:true, start:'19:00', end:'21:30'}});
  const simInput = (frame, rows, plan, links) => ({
   now:frame.origin + frame.now * MINUTE, reservations:rows, tablePlan:plan.tables, fusionLinks:links
  });
- const catalogReady = () => Boolean(scope() && window.RestoSupabaseReady &&
+ const catalogReady = () => Boolean(restaurant() && window.RestoSupabaseReady &&
   window.RestoSyncState==='ok' && navigator.onLine &&
   typeof window.RestoCreateRestaurantTable==='function' && typeof window.RestoRefreshSharedService==='function');
  const bridge = {
-  catalogReady,
+  catalogReady, restaurant,
+  serviceActions:() => Boolean(restaurant() && window.RestoExpressFloor?.ready()),
+  service(request, focus) {
+   if (!bridge.serviceActions() || handoff || window.RestoScreens.current() !== 'live-floor') return false;
+   const expected = scope();
+   const ticket = {};
+   return window.RestoExpressFloor.open({...request, scope:expected}, {
+    enter() { handoff=ticket; ui.close(); },
+    leave() {
+     if (handoff!==ticket) return;
+     handoff=null;
+     if (scope()!==expected || !restaurant()) return;
+     synchronize();
+     if (window.RestoScreens.current()==='live-floor') ui.focusService(focus);
+    }
+   });
+  },
   // The reader is always compatible. Authoring is off by default and QA-only when enabled.
-  canEditTableDimensions:() => Boolean(scope() &&
+  canEditTableDimensions:() => Boolean(restaurant() &&
    document.querySelector('meta[name="restomanager-live-floor-dimensions"]')?.content==='qa' &&
    window.RestoNotificationContext?.restaurantId==='6a750000-0000-4000-8000-000000000001'),
   canRenameCatalogRoom:() => catalogReady() && typeof window.RestoRenameRestaurantRoom==='function',
@@ -122,23 +139,25 @@ if (mount && allowsExpressSimulation(window)) {
   reservations(snapshot, frame) {
    return snapshot ? floorReservations(snapshot.reservations, frame, engine, engine.getDefaultDuration()) : [];
   },
-  placement(real, snapshot, frame, id, rows, plan, links) {
+  placement(real, snapshot, frame, id, rows, plan, links, drawnTables) {
    if (real && !snapshot?.fresh) return {options:[], message:'Disponibilité à vérifier après synchronisation.'};
    if (!frame.key || !id) return {options:[]};
-   const gateway = window.RestoPlacement;
-   if (real && !gateway) return {options:[]};
+   const gateway = restaurant() ? window.RestoPlacement : null;
+   if (real && !gateway) return {options:[],message:'Consultation Réception'};
    const simulator = window.RestoSmartPlacement;
    const input = real ? null : simInput(frame, rows, plan, links);
    const preview = tables => real ? gateway.preview(id, tables) :
     simulator.preview({...input, reservationId:id, targetTables:tables});
-   const result = real ? gateway.suggest(id, {limit:2}) : simulator.suggest({...input, reservationId:id, limit:2});
+   const result = real ? gateway.suggest(id, {limit:snapshot.tables.length + 1}) : simulator.suggest({...input, reservationId:id, limit:2});
    let message = result?.message;
-   const options = (result?.choices ?? []).slice(0, 2).flatMap(choice => {
+   const options = [];
+   for (const choice of result?.choices ?? []) {
+    if (real && !choice.targetTables.every(number => drawnTables.has(number))) continue;
     const checked = real ? preview(choice.targetTables) : choice;
-    if (safeFloorPlan(checked, rows)) return [{...checked, label:choice.label}];
-    message ??= checked?.message || 'Ce changement touche une réservation déjà arrivée ou installée.';
-    return [];
-   });
+    if (safeFloorPlan(checked, rows)) options.push({...checked, label:choice.label});
+    else message ??= checked?.message || 'Ce changement touche une réservation déjà arrivée ou installée.';
+    if (options.length===2) break;
+   }
    const assigned = rows.find(row => String(row.id) === id)?.tables ?? [];
    if (!options.length && !message && assigned.length > 1) message = preview(assigned)?.message;
    return {options, message};
@@ -146,7 +165,7 @@ if (mount && allowsExpressSimulation(window)) {
   walk(real, snapshot, frame, guests, rows, plan, links) {
    if (!frame.key || real && !snapshot?.fresh || frame.now < frame.s || frame.now > frame.e) return [];
    if (real) {
-    const gateway = window.RestoPlacement;
+    const gateway = restaurant() ? window.RestoPlacement : null;
     if (!gateway) return [];
     const groups = gateway.capabilities().version === 2 ? gateway.walkInGroups(guests) :
      gateway.walkInTables(guests).map(table => ({numbers:[table.number]}));
@@ -176,7 +195,7 @@ if (mount && allowsExpressSimulation(window)) {
   },
   async exit(express) {
    if (!await window.RestoScreens.request('tables')) return;
-   if (express) {
+   if (express && restaurant()) {
     const button = [...document.querySelectorAll('.rmExpressLaunch')].find(el => !el.hidden && el.getClientRects().length);
     button?.click();
    }
@@ -188,7 +207,7 @@ if (mount && allowsExpressSimulation(window)) {
    picker.dispatchEvent(new Event('change', {bubbles:true}));
   }
  };
- let ui = null;
+ let ui = null, handoff = null;
  function launcher(label) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -208,7 +227,7 @@ if (mount && allowsExpressSimulation(window)) {
  account?.after(mobile);
  window.lucide?.createIcons?.({nodes:[desktop,mobile]});
 
- let identity = null;
+ let identity = null, role = null;
  const access = () => Boolean(scope());
  async function open() {
   if (!access()) return false;
@@ -218,9 +237,12 @@ if (mount && allowsExpressSimulation(window)) {
  }
  function synchronize() {
   const current = scope();
-  if (current !== identity) {
+  const currentRole=window.RestoNotificationContext?.role;
+  if (current !== identity || currentRole !== role) {
+   handoff=null;
    ui?.close({purge:true});
    identity = current;
+   role=currentRole;
   }
   desktop.hidden = mobile.hidden = !current;
   if (window.RestoScreens.current() !== 'live-floor') return ui?.close();
@@ -228,7 +250,7 @@ if (mount && allowsExpressSimulation(window)) {
    if (window.RestoNotificationContext || mount.dataset.authResolved === 'true') window.RestoScreens.rejectLiveFloor();
    return;
   }
-  if (mount.dataset.shellReady === 'true') {
+  if (!handoff && mount.dataset.shellReady === 'true') {
    ui ??= mountLiveFloor(bridge);
    ui.open();
   }
@@ -240,7 +262,7 @@ if (mount && allowsExpressSimulation(window)) {
   version:LIVE_FLOOR_VERSION, open, close:() => bridge.exit(false), access,
   updateState:() => access() ? ui?.updateState() : undefined,
   layout:() => access() && window.RestoScreens.current() === 'live-floor' ? ui?.layout() ?? null : null,
-  simulate:on => access() && window.RestoScreens.current() === 'live-floor' && (ui?.setSource(!on) ?? false)
+  simulate:on => restaurant() && window.RestoScreens.current() === 'live-floor' && (ui?.setSource(!on) ?? false)
  });
  synchronize();
 } else if (mount) {

@@ -1,4 +1,4 @@
-const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','online','offline'];
+const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','online','offline'];
 let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
 const clock = () => {
@@ -12,13 +12,15 @@ function sourceStatus() {
   if (!snapshot) return 'Service réel · chargement';
   if (stalePublication) return 'Service réel · plan publié à adapter au catalogue';
   if (!snapshot.fresh) return 'Service réel · données à actualiser';
+  if (bridge.serviceActions()) return 'Service réel · synchronisé';
   return 'Service réel · lecture seule';
 }
 function srcUI() {
   const b = $('#srcBtn');
   b.dataset.real = REAL;
   b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(sourceStatus()) + '</span>';
-  b.title = REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel';
+  b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : 'Consultation Réception';
+  b.setAttribute('aria-disabled',String(!bridge.restaurant()));
   host.setAttribute('aria-busy', String(REAL && !snapshot));
   $('#demo').hidden = REAL;
   $('#navEdit').hidden = !canEdit();
@@ -40,7 +42,7 @@ function resetInteractions() {
   toggleMenu(false);
 }
 function setSource(real) {
-  if (host.hidden || !bridge.scope()) return false;
+  if (host.hidden || !bridge.scope() || (!real && !bridge.restaurant())) return false;
   if (persistenceScope!==bridge.scope()) stopPersistence();
   else suspendPersistence();
   REAL = real;
@@ -50,19 +52,19 @@ function setSource(real) {
   snapshot = real ? bridge.read() : null;
   clock(); T0 = NOW;
   LAYOUTP = loadLayout(); assemble(); roleUI(); setMode('serve'); setT(NOW);
-  if (real) startPersistence();
+  if (real && bridge.restaurant()) startPersistence();
   return true;
 }
 $('#srcBtn').onclick = () => setSource(!REAL);
 
-function refresh() {
+function refresh(event) {
   if (host.hidden || !REAL || !bridge.scope()) return;
   const previous = snapshot;
   snapshot = bridge.read();
   const catalogChanged = JSON.stringify([previous?.rooms, previous?.tables, previous?.links]) !==
     JSON.stringify([snapshot?.rooms, snapshot?.tables, snapshot?.links]);
   const revisionChanged = snapshot?.revision !== previous?.revision || snapshot?.fresh !== previous?.fresh ||
-    snapshot?.scope !== previous?.scope;
+    snapshot?.scope !== previous?.scope || event?.type==='restomanager:supabase-snapshot';
   const oldFrame = SV;
   const direct = live();
   clock();
@@ -90,7 +92,7 @@ function refresh() {
   }
   $('#svcName').textContent = mode === 'edit' ? 'Gestion · plan de salle' :
     SV.key ? `${SV.name} · ${hm(SV.s)} – ${hm(SV.e)}` : SV.name;
-  if (NOW !== oldFrame.now || catalogChanged || revisionChanged) { after(); popRender(); }
+  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || event?.type==='restomanager:express-ready' || event?.type==='restomanager:placement-ready') { after(); popRender(); }
 }
 function open() {
   if (!host.hidden || !bridge.scope()) return;
@@ -141,4 +143,4 @@ function updateState() {
   const state=persistence?.state;
   return {dirty:Boolean(state?.dirty || (REAL && mode==='edit' && act)), busy:Boolean(state?.busy)};
 }
-return {open, close, setSource, updateState, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
+return {open, close, setSource, updateState, focusService, layout:() => LAYOUTP ? clone(LAYOUTP) : null};

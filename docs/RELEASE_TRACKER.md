@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-04 — Service interactif depuis le plan — CANDIDAT DEV (12/12/2026)
+
+- Suivi [#329](https://github.com/DylanL-Dev/RestoManager/issues/329), base DEV `a47aa87`. Restaurant ouvre les confirmations de Coup de feu depuis le plan. Réception consulte son instantané partagé. La rubrique de recette détaille les contrôles sur les données fictives, la limite du Realtime authentifié et le raccord PWA à coordonner avec #327. [Rapport](audits/RM-LIVEFLOOR-04_SERVICE_INTERACTIF_20261212.md).
+
 ### RM-LIVEFLOOR-01 — Intégration initiale de Live Floor — CANDIDAT DEV (09/12/2026)
 
 - [#314](https://github.com/DylanL-Dev/RestoManager/issues/314), base DEV `47272d7`. Live Floor `2027.5-lf3` est un mode facultatif, réservé à `fb_admin`, raccordé en lecture seule à l’instantané partagé et au moteur de placement existants. La simulation possède un plan et des réservations fictifs isolés. [Contrôles des 18 points et recette](audits/RM-LIVEFLOOR-01_INTEGRATION_DEV_20261209.md).

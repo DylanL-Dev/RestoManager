@@ -17,7 +17,7 @@ function setMode(m) {
   $('#timebar').hidden = true; $('#water').hidden = true;
   after(); requestAnimationFrame(() => fit(false));
 }
-const canEdit = () => Boolean(bridge.scope() && (!REAL || snapshot));
+const canEdit = () => Boolean(bridge.restaurant() && (!REAL || snapshot));
 root.querySelector('.rail').addEventListener('click', e => {
   const n = e.target.closest('[data-nav]'); if (!n) return;
   if (n.dataset.nav === 'edit') { if (!canEdit() || S.role !== 'resp') return toast('Réservé au compte Restaurant', null, true); return setMode('edit'); }
@@ -26,6 +26,10 @@ root.querySelector('.rail').addEventListener('click', e => {
   if (n.dataset.nav === 'rush') return void bridge.exit(true);
 });
 function menuRender() {
+  if (!bridge.restaurant()) {
+    $('#menu').innerHTML = '<button data-sp="quit">Mode complet</button>';
+    return;
+  }
   const me = ['resp', 'Restaurant · vous', canEdit() ? 'Tout le service et la gestion du plan' : 'Tout le service', 'var(--brass)', 'RM'];
   const prof = [me, ...S.waiters.map(w => [w.id, `Voir comme ${w.name}`, `Espace serveur · ${TABLES(S).filter(t => t.wt === w.id).length} tables dans son rang`, w.color, w.name[0]])];
   $('#menu').innerHTML = `<h4>Espace</h4>${prof.map(([id, n, d, c, i]) => `<button role="menuitemradio" aria-checked="${S.role === id}" data-prof="${esc(id)}"><i style="background:${c}">${esc(i)}</i><div>${esc(n)}<span>${esc(d)}</span></div></button>`).join('')}
@@ -64,7 +68,8 @@ $('#menu').addEventListener('click', e => {
 });
 function roleUI() {
   const w = W_(S.role);
-  $('#meI').textContent = w ? w.name[0] : 'RM'; $('#meI').style.background = w ? w.color : ''; $('#meT').textContent = w ? `${w.name} · serveur` : 'Restaurant';
+  $('#meI').textContent = w ? w.name[0] : 'RM'; $('#meI').style.background = w ? w.color : ''; $('#meT').textContent = w ? `${w.name} · serveur` : bridge.restaurant() ? 'Restaurant' : 'Réception';
+  $('[data-nav=rush]').hidden = !bridge.restaurant();
   $('#navEdit').style.display = w || !canEdit() ? 'none' : ''; focusW = w ? w.id : null; side = w ? 'mine' : 'arr';
   ACT.length = 0; const others = S.waiters.filter(x => x.id !== S.role); ACT.push(...(others.length ? others : [{name:'Julie', color:'#a78bfa'}, {name:'Martin', color:'#f472b6'}]).slice(0, 2).map((x, i) => ({n:x.name, d:i ? 'téléphone' : 'tablette', c:x.color})));
 }
