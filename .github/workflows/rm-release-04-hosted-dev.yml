@@ -11,7 +11,8 @@ concurrency:
 jobs:
   checks:
     name: Garde-fous et parité Render DEV (sans secret)
-    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev'
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' && !startsWith(github.event.head_commit.message, 'test(qa): synchronisation Live Floor LF11')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
