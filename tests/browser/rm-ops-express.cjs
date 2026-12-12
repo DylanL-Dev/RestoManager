@@ -1017,7 +1017,7 @@ async function testLiveFloor() {
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf11');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf12');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1225,6 +1225,94 @@ async function testLiveFloorRelease(fixedTime=time){
 
 // RM-LIVEFLOOR-UX-TABLET : plan prioritaire sur tablette, portrait et paysage, téléphone et PC.
 // LF_TABLET_BEFORE=1 mesure seulement (référence avant modification, mêmes données fictives).
+async function testTabletTouchService(){
+ for(const [w,h] of [[1024,768],[1280,800]]){
+  ops05State=ops05.service();ops05Calls=[];
+  const ctx=await newContext(w,{height:h,touch:true});
+  try {
+   const p=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
+   const floor=p.locator('#rmLiveFloor'),plan=floor.locator('#plan'), drawer=floor.locator('#drawerBtn');
+   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   const vb=async()=>String(await plan.getAttribute('viewBox')).split(/\s+/).map(Number);
+   const occupying=await floor.locator('#plan [role="button"][aria-label$=" · Installée"]').count();
+   assert.ok(occupying>=1,'la fixture doit présenter une table occupée');
+   const box=await plan.boundingBox();
+   assert.ok(box.width*box.height>w*h*0.65,'le plan doit dominer la tablette paysage');
+   await drawer.tap();
+   await floor.getByRole('button',{name:/Consulter .*Arrivé fictif/}).tap();
+   await p.waitForFunction(()=>document.querySelector('#rmLiveFloor').shadowRoot.querySelector('#lf').dataset.drawer==='closed');
+   await floor.locator('#arrival [data-service-booking]').waitFor();
+   await floor.locator('#arrival button').filter({hasText:'Fermer'}).first().count()
+    .then(async count=>{if(count)await floor.locator('#arrival button').filter({hasText:'Fermer'}).first().tap();});
+   // La sélection d'une salle se fait au toucher. Enchaîner le vrai pan et le vrai pincement.
+   await floor.locator('#rooms [data-room]').filter({hasText:'Salon'}).tap();
+   await p.waitForTimeout(600);
+   const beforePan=await vb();
+   const b=await plan.boundingBox();
+   const center={x:Math.round(b.x+b.width*.49),y:Math.round(b.y+b.height*.57)};
+   const cdp=await ctx.newCDPSession(p);
+   const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   await touch('touchStart',[{...center,id:1}]);
+   await touch('touchMove',[{x:center.x+65,y:center.y+25,id:1}]);
+   await touch('touchEnd',[]);
+   const pan=await vb();
+   assert.notDeepEqual(pan,beforePan,'le glissement doit déplacer le plan');
+   const first=[{x:center.x-28,y:center.y,id:1},{x:center.x+28,y:center.y,id:2}];
+   const wide=[{x:center.x-80,y:center.y,id:1},{x:center.x+80,y:center.y,id:2}];
+   await touch('touchStart',first);
+   await touch('touchMove',wide);
+   await touch('touchEnd',[]);
+   const zoom=await vb();
+   assert.ok(zoom[2]<pan[2],'pincer doit agrandir le plan et non le navigateur');
+   assert.equal(await p.evaluate(()=>visualViewport.scale),1,'le navigateur reste à zoom 100 %');
+   const scale=zoom[2]/b.width;
+   await p.setViewportSize({width:h,height:w});
+   await p.waitForTimeout(350);
+   const rotated=await plan.boundingBox();
+   assert.ok(Math.abs((await vb())[2]/rotated.width-scale)<0.02,'la rotation conserve l’échelle');
+   await p.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
+   const afterRefresh=await vb();
+   await p.waitForTimeout(350);
+   assert.deepEqual(await vb(),afterRefresh,'la mise à jour conserve le cadrage manuel');
+   await p.setViewportSize({width:w,height:h});
+   await floor.locator('#zfull').tap();
+   await floor.locator('#fullExit').waitFor();
+   await floor.locator('#fullExit').tap();
+   await floor.locator('#fullExit').waitFor({state:'hidden'});
+   await floor.locator('#rooms [data-room]').filter({hasText:'Salle principale'}).tap();
+   await p.waitForTimeout(600);
+   await floor.getByRole('button',{name:/^T7 · .*Libre/}).tap();
+   await floor.getByRole('button',{name:'Passage',exact:true}).tap();
+   const sheet=express(p);
+   await sheet.getByRole('button',{name:'Installer 2 couverts en T7'}).waitFor();
+   await sheet.getByRole('button',{name:'Retour au plan'}).tap();
+   await floor.getByRole('button',{name:/^T7 · .*Libre/}).waitFor();
+   assert.equal(ops05Calls.length,0,'retour au plan avant confirmation : aucune écriture');
+   console.log('PASS gestes de service ' + w + '×' + h + ' : arrivée, cadrage, pincement réel émulé, rotation, plein écran');
+  } finally {await ctx.close();}
+ }
+ assert.deepEqual(errors,[]);
+}
+
+async function testTabletScope() {
+ for (const [width,height,touch,mobile,tablet] of [
+  [390,844,true,true,false],[1024,768,false,false,false],[1280,800,false,false,false],
+  [1440,900,false,false,false],[1024,768,true,false,true],[1280,800,true,false,true]
+ ]) {
+  ops05State=ops05.service();
+  const context=await newContext(width,{height,touch,mobile});
+  try {
+   const page=await newPage(context,'fb_admin',tenantA,'ops051','#live-floor');
+   const floor=page.locator('#rmLiveFloor');
+   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   assert.equal(await floor.locator('#lf').getAttribute('data-lay'),tablet?'compact':'wide',width+' pointer '+touch);
+   assert.equal(await floor.locator('#drawerBtn').isVisible(),tablet,width+' drawer '+touch);
+   assert.equal(await floor.locator('#zfull').isVisible(),tablet,width+' fullscreen '+touch);
+  } finally {await context.close();}
+ }
+ console.log('PASS portée tactile : téléphone et PC inchangés, deux paysages tablette ciblés');
+}
+
 async function testLiveFloorTablet(){
  const before=process.env.LF_TABLET_BEFORE==='1',tag=before?'before':'after',results=[];
  const views=[
@@ -1300,22 +1388,24 @@ async function testLiveFloorTablet(){
    await page.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
    await page.waitForTimeout(500);
    assert.equal((await metrics()).viewBox,zoomed,'zoom manuel conservé après actualisation');
-   // Plein écran du plan avec sortie visible, même sans API native.
-   await floor.locator('#zfit').click();
-   await page.waitForTimeout(650);
-   await floor.locator('#zfull').click();
-   await page.waitForTimeout(500);
-   const full=await metrics();
-   const exit=floor.locator('#fullExit');
-   assert.ok(await exit.isVisible());
-   assert.equal(await floor.evaluate(host=>host.shadowRoot.activeElement?.id),'fullExit');
-   assert.ok(full.plan.w*full.plan.h>start.plan.w*start.plan.h,'plein écran agrandit le plan');
-   result.fullArea=full.plan.w*full.plan.h;
-   await shot('plein-ecran');
-   await exit.click();
-   await page.waitForTimeout(400);
-   assert.ok(await exit.isHidden());
-   assert.equal(await floor.evaluate(host=>host.shadowRoot.activeElement?.id),'zfull');
+   if(tablet(view)){
+    // Plein écran du plan avec sortie visible, même sans API native.
+    await floor.locator('#zfit').click();
+    await page.waitForTimeout(650);
+    await floor.locator('#zfull').click();
+    await page.waitForTimeout(500);
+    const full=await metrics();
+    const exit=floor.locator('#fullExit');
+    assert.ok(await exit.isVisible());
+    assert.equal(await floor.evaluate(host=>host.shadowRoot.activeElement?.id),'fullExit');
+    assert.ok(full.plan.w*full.plan.h>start.plan.w*start.plan.h,'plein écran agrandit le plan');
+    result.fullArea=full.plan.w*full.plan.h;
+    await shot('plein-ecran');
+    await exit.click();
+    await page.waitForTimeout(400);
+    assert.ok(await exit.isHidden());
+    assert.equal(await floor.evaluate(host=>host.shadowRoot.activeElement?.id),'zfull');
+   }else assert.ok(await floor.locator('#zfull').isHidden(),view.name+' pas de nouvelle commande hors tablette');
    if(view.name==='tablette-paysage-1024'||view.name==='tablette-portrait-768'){
     await floor.locator('#themeBtn').click();
     await page.waitForTimeout(300);
@@ -1349,8 +1439,10 @@ async function testLiveFloorTablet(){
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
   if(process.argv.includes('--lf-midnight')){await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--lf-tablet-touch')){await testTabletTouchService();return;}
+  if(process.argv.includes('--lf-tablet-scope')){await testTabletScope();return;}
   if(process.argv.includes('--lf-tablet')){await testLiveFloorTablet();return;}
-  if(process.argv.includes('--live-floor')){await testLiveFloor();await testLiveFloorTablet();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--live-floor')){await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

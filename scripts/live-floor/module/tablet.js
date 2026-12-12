@@ -6,14 +6,13 @@
 var viewManual = false, viewSize = null, drawerOpen = false, planFull = false;
 const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullExit = $('#fullExit');
 const compactQueries = [
-  matchMedia('(min-width:600px) and (max-width:1280px)'),
-  matchMedia('(pointer:coarse) and (min-width:600px) and (max-width:1366px)')
+  matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)')
 ];
 const compactLayout = () => compactQueries.some(query => query.matches);
 const overlayDrawer = () => mode === 'serve' && (compactLayout() || planFull);
-const labPx = () => matchMedia('(pointer:coarse)').matches ? 15 : 12;
+const labPx = () => compactLayout() && mode === 'serve' ? 15 : 12;
 function layoutUI() {
-  if (planFull && mode !== 'serve') return setFull(false);
+  if (planFull && (mode !== 'serve' || !compactLayout())) return setFull(false);
   const overlay = overlayDrawer(), sideEl = $('#side');
   if (!overlay) drawerOpen = false;
   lfEl.dataset.lay = compactLayout() && mode === 'serve' ? 'compact' : 'wide';
@@ -25,6 +24,7 @@ function layoutUI() {
   $('#drawerN').textContent = count;
   drawerBtn.dataset.count = count;
   drawerBtn.title = drawerOpen ? 'Masquer le panneau' : 'Afficher les arrivées et le panneau de service';
+  fullBtn.hidden = !compactLayout() || mode !== 'serve';
   fullBtn.setAttribute('aria-pressed', String(planFull));
   fullBtn.setAttribute('aria-label', planFull ? 'Quitter le plein écran du plan' : 'Plan en plein écran');
   fullExit.hidden = !planFull;
@@ -43,7 +43,7 @@ function setDrawer(open, focus = true) {
 function setFull(on) {
   on = Boolean(on);
   if (on === planFull) return layoutUI();
-  if (on && mode !== 'serve') return;
+  if (on && (mode !== 'serve' || !compactLayout())) return;
   planFull = on;
   lfEl.toggleAttribute('data-full', on);
   if (on && document.fullscreenEnabled && !document.fullscreenElement && host.requestFullscreen)
@@ -64,7 +64,7 @@ function wrapResized() {
   if (host.hidden || !S) return;
   const W = svg.clientWidth, H = svg.clientHeight;
   if (!W || !H) return;
-  if (!viewManual || !viewSize) { viewSize = [W, H]; return fit(false); }
+  if (!compactLayout() || mode !== 'serve' || !viewManual || !viewSize) { viewSize = [W, H]; return fit(false); }
   const k = vb.w / viewSize[0], cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
   vb = {w:W * k, h:H * k, x:cx - W * k / 2, y:cy - H * k / 2};
   viewSize = [W, H]; render();
