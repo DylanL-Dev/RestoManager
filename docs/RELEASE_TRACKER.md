@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-UX-TABLET — Live Floor en service sur tablette — CANDIDAT DEV (12/12/2026)
+
+- Ticket [#331](https://github.com/DylanL-Dev/RestoManager/issues/331), base DEV `063eb04`, PR brouillon depuis `claude/rm-livefloor-ux-tablet`. Le plan est prioritaire de 600 à 1280 px (tactile jusqu'à 1366 px). Le panneau Arrivées est rétractable, en surimpression, avec compteur. Le plein écran du plan offre une sortie visible, avec ou sans API native. Le zoom manuel est conservé lors des actualisations et des rotations. Les numéros de table s'affichent au moins à 15 px en tactile et les commandes mesurent au moins 44 px. La surface du plan à 1024 × 768 paysage passe de 279 594 à 543 102 px² (+94 %). `npm run test:syntax`, `npm test` (578/0) et `npm run test:live-floor:browser` (17 PASS) sont verts. Rapport : [docs/audits/RM-LIVEFLOOR-UX-TABLET_TABLETTE_20261212.md](audits/RM-LIVEFLOOR-UX-TABLET_TABLETTE_20261212.md). Version `2027.5-lf11` inchangée : la nouvelle version de cache reste à faire par Alfred.
+
 ### RM-LIVEFLOOR-04 — Raccord PWA et libération après minuit — CANDIDAT DEV (12/12/2026)
 
 - [#330](https://github.com/DylanL-Dev/RestoManager/pull/330) : le plan reste en direct avant l’ouverture du service suivant. Une table encore occupée de la veille conserve la confirmation de libération via le parcours existant. Ce rattrapage ne change pas les autres actions de Coup de feu ni les permissions. Cache et entrées HTML versionnés ; pas de migration.

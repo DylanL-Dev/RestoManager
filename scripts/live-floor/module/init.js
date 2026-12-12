@@ -29,7 +29,7 @@ function after() {
   if (!S) return;
   captureDraft();
   if (!S.rooms.some(r => r.id === roomF)) roomF = 'all';
-  roomsRender(); kpis(); render(); sideRender(); banner(); srcUI();
+  roomsRender(); kpis(); render(); sideRender(); banner(); srcUI(); layoutUI();
 }
 function resetInteractions() {
   catalogFields=renameRoomFields=null;
@@ -124,6 +124,7 @@ function close({purge = false} = {}) {
     if (purge) captureDraft(); else suspendPersistence();
     window.removeEventListener('online', syncNetwork);
     window.removeEventListener('offline', syncNetwork);
+    resetTabletUI();
     host.hidden = true;
     document.documentElement.style.overflow = previousOverflow;
     for (const [node, wasInert] of inert) node.inert = wasInert;
