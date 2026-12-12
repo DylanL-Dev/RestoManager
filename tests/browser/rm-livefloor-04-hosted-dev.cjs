@@ -11,6 +11,7 @@ const ROLES = Object.freeze([
 ]);
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const WAIT = 35000;
+const say = message => console.log(message);
 function runMarker(run,attempt) {
   check(/^\d{1,20}$/.test(run)&&/^\d{1,8}$/.test(attempt),'Identité d’exécution GitHub absente');
   const h=createHash('sha256').update('RM-LF11-RECEPTION\0'+run+':'+attempt).digest('hex');
@@ -273,7 +274,7 @@ async function scenario(restaurant,reception,scope) {
   check(reception.navigations()===nav,'Navigation pendant la vérification du retrait');
   console.log('PASS DEV : retrait également reçu sans rechargement ('+(Date.now()-started)+' ms pour le scénario).');
 }
-function selfTest(){
+async function selfTest(){
   const marker=runMarker('42','1'),id='12345678-1234-4234-8234-123456789abc';
   const base={ready:true,marker,id,fixture:{id,start:'s',end:'e'}}, p='/rest/v1/rpc/';
   for(const scope of [undefined,{...base,ready:false}]){
@@ -295,7 +296,19 @@ function selfTest(){
     starts_at:'2026-12-12T19:00Z',ends_at:'2026-12-12T20:30Z'};
   assert.equal(fixtureMatches(row,marker.name,id,marker.room),true);
   assert.equal(fixtureMatches({...row,guest_name:'autre'},marker.name,id,marker.room),false);
-  console.log('PASS hors ligne : identifiants déterministes, réseau DEV, writes bornées et nettoyage ciblé.');
+  // Exercise the first real initialization step with no browser launch or credentials.
+  let checkedOrigin=false;
+  const fakePage={
+    on(){},off(){},async goto(){},
+    url(){return ORIGIN+'/login.html';},
+    locator(selector){assert.equal(selector,'#submit');return {async waitFor(){}};},
+    async evaluate(){checkedOrigin=true;return true;}
+  };
+  const fakeContext={async route(){},async routeWebSocket(){},async newPage(){return fakePage;},async close(){}};
+  await assert.rejects(open({async newContext(){return fakeContext;}},ROLES[1]),
+    /INIT Réception · authentification : NON VALIDÉ/);
+  assert.equal(checkedOrigin,true);
+  console.log('PASS hors ligne : initialisation jusqu’à l’étape d’authentification, identité et nettoyage borné.');
 }
 async function main(){
   if(process.argv[2]==='--self-test') return selfTest();
