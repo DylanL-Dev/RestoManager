@@ -1,0 +1,90 @@
+[
+ {
+  "view": "tablette-portrait-768",
+  "planArea": 440748,
+  "plan": {
+   "x": 13,
+   "y": 181,
+   "w": 742,
+   "h": 594
+  },
+  "drawer": null
+ },
+ {
+  "view": "tablette-portrait-834",
+  "planArea": 559944,
+  "plan": {
+   "x": 13,
+   "y": 181,
+   "w": 808,
+   "h": 693
+  },
+  "drawer": null
+ },
+ {
+  "view": "tablette-portrait-1024",
+  "planArea": 658726,
+  "plan": {
+   "x": 77,
+   "y": 203,
+   "w": 634,
+   "h": 1039
+  },
+  "drawer": null
+ },
+ {
+  "view": "tablette-paysage-1024",
+  "planArea": 279594,
+  "plan": {
+   "x": 77,
+   "y": 203,
+   "w": 634,
+   "h": 441
+  },
+  "drawer": null
+ },
+ {
+  "view": "tablette-paysage-1194",
+  "planArea": 407250,
+  "plan": {
+   "x": 103,
+   "y": 215,
+   "w": 750,
+   "h": 543
+  },
+  "drawer": null
+ },
+ {
+  "view": "tablette-paysage-1280",
+  "planArea": 425524,
+  "plan": {
+   "x": 103,
+   "y": 215,
+   "w": 836,
+   "h": 509
+  },
+  "drawer": null
+ },
+ {
+  "view": "telephone-390",
+  "planArea": 178360,
+  "plan": {
+   "x": 13,
+   "y": 283,
+   "w": 364,
+   "h": 490
+  },
+  "drawer": null
+ },
+ {
+  "view": "pc-1440",
+  "planArea": 627950,
+  "plan": {
+   "x": 103,
+   "y": 163,
+   "w": 950,
+   "h": 661
+  },
+  "drawer": null
+ }
+]

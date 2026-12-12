@@ -274,12 +274,94 @@ s = R(s, "let uid = 500; const nid = p => p + (++uid);", "const nid = p => p + c
 s = R(s, "sd.innerHTML = editorHTML(); return;", "sd.innerHTML = editorHTML(); updateFloorControls(); return;")
 s = R(s, "it.x += mv[0]; it.y += mv[1]; render();", "moveDraftItem(it,mv[0],mv[1]); after();")
 s = R(s, "c.id = nid('x'); c.x += 30; c.y += 30;", "c.id = nid('d'); moveDraftItem(c,30,30);")
+
+# ---- RM-LIVEFLOOR-UX-TABLET : plan prioritaire sur tablette ----
+IC_USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
+IC_MAX = '<path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/>'
+IC_MIN = '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>'
+IC_X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
+html = R(html, '<div class="water" id="water" hidden>', '<div class="ovr" id="ovr"><button class="ovbtn" id="drawerBtn" type="button" aria-controls="side" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_USERS + '</svg><span>Arrivées</span><b id="drawerN">0</b></button><button class="ovbtn exit" id="fullExit" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MIN + '</svg><span>Quitter le plein écran</span></button></div>\n          <div class="water" id="water" hidden>')
+html = R(html, '<button id="zin" aria-label="Zoomer">+</button></div>', '<button id="zin" aria-label="Zoomer">+</button><button id="zfull" type="button" aria-pressed="false" aria-label="Plan en plein écran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MAX + '</svg></button></div>')
+s = R(s, "const roW = new ResizeObserver(() => fit(false)); roW.observe($('#wrap'));", "const roW = new ResizeObserver(() => wrapResized()); roW.observe($('#wrap'));")
+s = R(s, "function zoomAt(f, cx, cy) { const nw", "function zoomAt(f, cx, cy) { viewManual = true; const nw")
+s = R(s, "if (act.moved) { const k = act.vb.w / svg.clientWidth;", "if (act.moved) { viewManual = true; const k = act.vb.w / svg.clientWidth;")
+s = R(s, "function fitTo(b, anim) {\n", "function fitTo(b, anim) {\n  viewManual = false; viewSize = [svg.clientWidth, svg.clientHeight];\n")
+s = R(s, "const lab = Math.max(16, 12 / scale);", "const lab = Math.max(16, labPx() / scale);")
+s = R(s, 'let h = `<div class="stabs" role="tablist">', 'let h = `<button class="dclose" type="button" data-drawer-close><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_X + '</svg><span>Masquer le panneau</span></button><div class="stabs" role="tablist">')
+css += """
+/* RM-LIVEFLOOR-UX-TABLET */
+.lab .n{paint-order:stroke;stroke:var(--table);stroke-width:calc(var(--lab,16)*.16px);stroke-linejoin:round}
+.ovr{position:absolute;top:12px;right:12px;z-index:4;display:flex;gap:8px;pointer-events:none}
+.ovr>*{pointer-events:auto}
+.ovbtn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:13px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 94%,transparent);color:var(--ink);font-weight:750;font-size:14px;white-space:nowrap;backdrop-filter:blur(10px);box-shadow:0 10px 24px -16px rgba(0,0,0,.5)}
+.ovbtn b{min-width:26px;height:26px;padding:0 7px;border-radius:999px;display:grid;place-items:center;background:var(--act);color:var(--act-ink);font:800 14px/1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.ovbtn[data-count="0"] b{background:var(--panel-2);color:var(--ink-2)}
+.ovbtn[aria-expanded=true]{border-color:var(--ink)}
+.ovbtn.exit{background:var(--act);color:var(--act-ink);border-color:transparent}
+.ovbtn:focus-visible,.dclose:focus-visible,#zfull:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+#zfull[aria-pressed=true]{background:var(--act);color:var(--act-ink);border-color:transparent}
+.dclose{display:none}
+@media (pointer:coarse){
+  .chips{gap:6px}.chips button{min-height:44px;padding:0 14px}
+  .zoom{gap:8px}.zoom button{width:44px;height:44px}
+  .mode button{min-height:44px}.ghostbtn,.srcchip{min-height:44px}
+  .stabs button,.water button,.toast button{min-height:44px}
+  .x,.play{width:44px;height:44px}
+}
+/* Tablette (600–1280 px, ou tactile jusqu'à 1366 px) : plan prioritaire, bandeau compact */
+.lf[data-lay=compact]{overflow:hidden}
+.lf[data-lay=compact] .app{grid-template-columns:64px minmax(0,1fr);height:100%;min-height:0}
+.lf[data-lay=compact] .rail{display:flex;padding-inline:6px}
+.lf[data-lay=compact] .nav span,.lf[data-lay=compact] .who span{display:none}
+.lf[data-lay=compact] .main{grid-template-rows:auto auto minmax(0,1fr);min-height:0}
+.lf[data-lay=compact] .top{position:relative;padding:8px 10px;gap:8px}
+.lf[data-lay=compact] .svc small{display:none}
+.lf[data-lay=compact] .search{order:0;flex:1 1 170px;max-width:360px;min-width:150px}
+.lf[data-lay=compact] .search kbd{display:none}
+.lf[data-lay=compact] .srcchip span{max-width:13ch;overflow:hidden;text-overflow:ellipsis}
+.lf[data-lay=compact] .thl,.lf[data-lay=compact] .avbtn span{display:none}
+.lf[data-lay=compact] .search{flex-basis:140px}
+@media (max-width:1100px){.lf[data-lay=compact] .svc{display:none}}
+@media (max-width:900px){.lf[data-lay=compact] .srcchip span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.lf[data-lay=compact] .search{flex-basis:120px;min-width:120px}}
+.lf[data-lay=compact] .kpis{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;padding:0 10px 8px}
+.lf[data-lay=compact] .kpi{flex:1 0 auto;min-width:0;padding:6px 12px;border-radius:12px}
+.lf[data-lay=compact] .kpi svg.i{display:none}
+.lf[data-lay=compact] .kpi>div{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.lf[data-lay=compact] .kpi strong{font-size:15px}
+.lf[data-lay=compact] .kpi span{font-size:11.5px}
+.lf[data-lay=compact] .body{padding:0 10px 10px}
+.lf[data-lay=compact] .stage{height:100%;min-height:0;border-radius:16px}
+.lf[data-lay=compact] .stage>.wrap{height:auto;min-height:0}
+.lf[data-lay=compact] .legend span:nth-child(n+5){display:none}
+@media (max-width:900px){.lf[data-lay=compact] .svc{display:none}.lf[data-lay=compact] .demo span,.lf[data-lay=compact] .thl{display:none}}
+/* Panneau de service en surimpression : il ne réduit plus le plan */
+.lf:is([data-drawer=open],[data-drawer=closed]) .body{grid-template-columns:minmax(0,1fr);position:relative;gap:0;overflow:hidden}
+.lf:is([data-drawer=open],[data-drawer=closed]) .side{position:absolute;top:0;bottom:10px;right:10px;z-index:20;width:min(380px,calc(100% - 64px));overflow:auto;overscroll-behavior:contain;padding:10px;background:var(--ground);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 60px -24px rgba(0,0,0,.55);transition:transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s linear 0s}
+.lf[data-drawer=closed] .side{transform:translateX(calc(100% + 24px));visibility:hidden;box-shadow:none;transition:transform .22s ease-in,visibility 0s linear .22s}
+.lf:is([data-drawer=open],[data-drawer=closed]) .dclose{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;font-weight:700;flex:none}
+.lf:is([data-drawer=open],[data-drawer=closed]) .stabs{display:flex;position:sticky;top:-10px;z-index:5;background:var(--ground);padding:4px 0;flex:none}
+.lf:is([data-drawer=open],[data-drawer=closed]) .side .card[data-sec]:not(.show){display:none}
+.lf:is([data-drawer=open],[data-drawer=closed]) .stabs{gap:4px;margin-top:8px}
+.lf:is([data-drawer=open],[data-drawer=closed]) .stabs button{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-height:44px;padding:0 6px;font-weight:650;color:var(--ink-2);font-size:13px;white-space:nowrap}
+.lf:is([data-drawer=open],[data-drawer=closed]) .stabs button[aria-selected=true]{background:var(--act);color:var(--act-ink);border-color:transparent}
+.lf:is([data-drawer=open],[data-drawer=closed]) .stabs button:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+/* Plein écran du plan (API native si disponible, sinon affichage plein cadre) */
+.lf[data-full] .app{grid-template-columns:minmax(0,1fr);height:100%;min-height:0}
+.lf[data-full] .rail,.lf[data-full] .top,.lf[data-full] .kpis{display:none}
+.lf[data-full] .main{grid-template-rows:minmax(0,1fr);min-height:0}
+.lf[data-full] .body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.lf[data-full] .stage{height:100%;min-height:0;border:0;border-radius:0}
+.lf[data-full] .stage>.wrap{height:auto;min-height:0}
+@media (max-width:599px){.ovbtn.exit span{display:none}.ovbtn.exit::after{content:"Quitter"}}
+@media (prefers-reduced-motion:reduce){.lf .side{transition:none!important}}
+"""
 DATA = open(os.path.join(BASE, 'module', 'data.js')).read()
 SERVICE = open(os.path.join(BASE, 'module', 'service.js')).read()
 EDITOR = open(os.path.join(BASE, 'module', 'plan-editor.js')).read() + open(os.path.join(BASE, 'module', 'editor.js')).read()
 MODES = open(os.path.join(BASE, 'module', 'modes.js')).read()
 INIT = open(os.path.join(BASE, 'module', 'init.js')).read()
-s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", INIT)
+TABLET = open(os.path.join(BASE, 'module', 'tablet.js')).read()
+s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", TABLET + "\n" + INIT)
 
 import json
 from pathlib import Path
