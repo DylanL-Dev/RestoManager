@@ -228,6 +228,23 @@ async function openFloor(page, role) {
   if (await direct.getAttribute('aria-pressed')!=='true') await direct.click();
   check(await direct.getAttribute('aria-pressed')==='true','Le mode En direct n’est pas actif');
 }
+function pickFixture() {
+  const e=window.ReservationEngine,now=Date.now();
+  const paris=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'});
+  let time;
+  for(let offset=2;offset<=10;offset+=2){
+    const start=Math.floor(now/60000)*60000+offset*60000;
+    const [date,hhmm]=paris.format(new Date(start)).split(' ');
+    if(e.isServiceOpen(date,hhmm)){time={date,start:new Date(start).toISOString(),end:new Date(start+90*60000).toISOString()};break;}
+  }
+  if(!time)return {reason:'closed'};
+  const root=document.getElementById('rmLiveFloor')?.shadowRoot;
+  if(!root)return {reason:'plan'};
+  const table=TableStore.get().tables.find(t=>t.capacity>=2&&t.capacity<=6&&t.id&&Number.isSafeInteger(t.number)&&
+    root.querySelector('#plan [role="button"][aria-label^="T'+t.number+' ·"][aria-label$=" · Libre"]'));
+  if(!table)return {reason:'table'};
+  return {id:table.id,number:table.number,start:time.start,end:time.end};
+}
 async function scenario(restaurant,reception,scope) {
   const a=restaurant.page,r=reception.page,{marker}=scope;
   await openFloor(a,'fb_admin');
@@ -235,23 +252,11 @@ async function scenario(restaurant,reception,scope) {
   check(await floor(r).locator('#navEdit').isHidden(),'Édition inattendue dans le profil Réception');
   const booking = page => floor(page).getByRole('button',{name:new RegExp('^Consulter .*'+marker.name+'$')});
   check(await booking(a).count()===0&&await booking(r).count()===0,'Identifiant fictif déjà visible');
-  const fixture=await a.evaluate(()=>{
-    const e=window.ReservationEngine,now=Date.now();
-    const paris=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'});
-    let time;
-    for(let offset=2;offset<=10;offset+=2){
-      const start=Math.floor(now/60000)*60000+offset*60000;
-      const [date,hhmm]=paris.format(new Date(start)).split(' ');
-      if(e.isServiceOpen(date,hhmm)){time={date,start:new Date(start).toISOString(),end:new Date(start+90*60000).toISOString()};break;}
-    }
-    if(!time)return null;
-    const canUse=table=>table.capacity>=2&&table.capacity<=6&&table.id&&!window.RestoSharedReservations.some(row=>
-      row.tableIds?.includes(table.id)&&!['cancelled','completed','no_show'].includes(row.status));
-    const display=document.querySelector('#rmLiveFloor');
-    const t=TableStore.get().tables.find(table=>canUse(table)&&display?.querySelector('[role="button"][aria-label^="T'+table.number+' ·"][aria-label$=" · Libre"]'));
-    return t?{id:t.id,number:t.number,start:time.start,end:time.end}:null;
-  });
-  check(fixture&&UUID.test(fixture.id)&&Number.isSafeInteger(fixture.number),'Précondition QA : pas de table libre ou créneau de service proche');
+  const fixture=await a.evaluate(pickFixture);
+  check(fixture?.reason!=='closed','Précondition QA : aucun créneau ouvert dans les dix prochaines minutes');
+  check(fixture?.reason!=='plan','Recette : surface du plan Live Floor non accessible');
+  check(fixture?.reason!=='table','Précondition QA : aucune table simple affichée libre dans Live Floor');
+  check(fixture&&UUID.test(fixture.id)&&Number.isSafeInteger(fixture.number),'Recette : identité de la table témoin non vérifiable');
   scope.fixture=fixture;
   const started=Date.now(), nav=reception.navigations();
   scope.ready=true;
@@ -296,6 +301,22 @@ async function selfTest(){
     starts_at:'2026-12-12T19:00Z',ends_at:'2026-12-12T20:30Z'};
   assert.equal(fixtureMatches(row,marker.name,id,marker.room),true);
   assert.equal(fixtureMatches({...row,guest_name:'autre'},marker.name,id,marker.room),false);
+  const mockFixture={id,number:12,capacity:4};
+  let pointedToShadow=false;
+  global.window={ReservationEngine:{isServiceOpen:()=>true}};
+  global.TableStore={get:()=>({tables:[mockFixture]})};
+  global.document={getElementById:name=>{
+    assert.equal(name,'rmLiveFloor');
+    return {shadowRoot:{querySelector:selector=>{
+      pointedToShadow=true;return selector.includes('T12 ·')&&selector.includes(' · Libre')?{}:null;
+    }}};
+  }};
+  try {
+    assert.equal(pickFixture().id,id);
+    assert.equal(pointedToShadow,true);
+    global.window.ReservationEngine.isServiceOpen=()=>false;
+    assert.equal(pickFixture().reason,'closed');
+  } finally { delete global.window; delete global.TableStore; delete global.document; }
   // Exercise the first real initialization step with no browser launch or credentials.
   let checkedOrigin=false;
   const fakePage={
