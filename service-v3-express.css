@@ -1,5 +1,6 @@
 :is(.rmExpressLaunch,.rmLiveFloorLaunch)[hidden],.rmExpress [hidden],.rmExpress[hidden]{display:none!important}
 html.rmExpressActive .shell{grid-template-columns:minmax(0,1fr)}
+html.rmExpressActive:has(#rmExpress[data-live-floor]) #restoTourWelcome{display:none}
 html.rmExpressActive :is(.sidebar,.mobileBottomNav),html.rmExpressActive .shell main > :not(.rmExpress){display:none!important}
 :is(.rmExpressLaunch,.rmLiveFloorLaunch),.rmExpress button,.rmExpress summary{
  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 12px;

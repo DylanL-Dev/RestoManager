@@ -16,9 +16,13 @@ function source(overrides = {}) {
  };
 }
 
-test('Live Floor autorise uniquement un profil Restaurant identifié sur DEV', async () => {
- const {liveFloorScope,readFloorSnapshot} = await read;
+test('Live Floor autorise Restaurant et Réception sur DEV, avec gestion réservée au Restaurant', async () => {
+ const {liveFloorScope,canManageLiveFloor,readFloorSnapshot} = await read;
  assert.equal(liveFloorScope(source()),'["venue-a","user-a"]');
+ const reception=source({RestoReception:true,RestoNotificationContext:{role:'reception',restaurantId:'venue-a',userId:'user-a'}});
+ assert.equal(liveFloorScope(reception),'["venue-a","user-a"]');
+ assert.equal(canManageLiveFloor(reception),false);
+ assert.equal(canManageLiveFloor(source()),true);
  const rejected = [
   source({RestoNotificationContext:null}), source({RestoReception:true}),
   source({RestoNotificationContext:{role:'unknown',restaurantId:'venue-a',userId:'user-a'}}),

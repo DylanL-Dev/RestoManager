@@ -104,7 +104,7 @@ s = R(s, "for (let t = 1140; t <= 1440; t += 30) h += `<div class=\"tlv\"", "for
 s = R(s, "$('#ticks').innerHTML = ['18:30', '20:00', '21:30', '23:00', '00:30'].map(t => `<span>${t}</span>`).join('');", "$('#ticks').innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${hm(Math.round((T_MIN + (T_MAX - T_MIN) * f) / 5) * 5)}</span>`).join('');")
 # kpis for empty
 s = R(s, "[IC.chart, `${Math.round(c / cap * 100)} %`", "[IC.chart, `${cap ? Math.round(c / cap * 100) : 0} %`")
-# Initial integration keeps real service commands out of the bundle.
+# Fictional mutations stay local. Connected commands use the existing service workflow.
 s = R(s, "function seat(g, tables, how) {\n", "function seat(g, tables, how, changes = []) {\n  if (REAL || !bridge.scope() || !live() || !tables.length) return;\n")
 s = R(s, "  snap(); g.table", "  snap(); for (const move of changes) if (move.row) move.row.table = move.to; g.table")
 s = R(s, "function doMove(tb) {", "function doMove(tb) {\n  if (REAL || !bridge.scope() || !live()) return;")
@@ -119,9 +119,7 @@ a = s.index("function tryPlace(g, tb)"); b = s.index("function doMove(tb)", a)
 s = s[:a] + """function choose(g, option) {
   if (!option || !bridge.scope()) return;
   if (REAL) {
-    const table = option.tables[0];
-    cancel(); sel = table.id; render(); popRender();
-    return;
+    return openService(g, option.tables);
   }
   seat(g, option.tables, option.changes.length ? 'permutation simulée' : null, option.changes);
 }
@@ -129,6 +127,7 @@ function tryPlace(g, tb) {
   if (!tb || !live()) return;
   const option = rank(g).recs.find(item => item.tables.includes(tb));
   if (option) choose(g, option);
+  else if (REAL && serviceReady()) openService(g, [tb]);
   else toast('Cette table ne figure pas dans les propositions', null, true);
 }
 """ + s[b:]
@@ -189,7 +188,9 @@ s = R(s, "permPrev = false; ", "", 2)
 a = s.index("  const pm = rk.perm"); b = s.index("  el.innerHTML = ", a)
 s = s[:a] + s[b:]
 s = R(s, "${pm}${!rec && !pm ? '<small style=\"margin-top:6px\">Aucune table adaptée maintenant. Consultez l’attente estimée.</small>' : '<small style=\"margin-top:6px\">Ou touchez une autre table compatible sur le plan.</small>'}", "${!rec ? `<small>${esc(rk.message || 'Aucune proposition disponible pour cet instantané.')}</small>` : ''}")
-s = R(s, "Installer en ${esc(x.tables", "${REAL ? 'Voir' : 'Installer en'} ${esc(x.tables")
+s = R(s, "Installer en ${esc(x.tables", "${REAL ? 'Vérifier et installer en' : 'Installer en'} ${esc(x.tables")
+s = R(s, "${rec ? `<div class=\"recs\">${rec}</div>` : ''}", "${rec ? `<div class=\"recs\">${rec}</div>` : ''}${REAL && serviceReady() ? '<button class=\"btn\" type=\"button\" data-service-booking>Ouvrir le placement</button>' : ''}")
+s = R(s, "</div>${b}\n    ${nexts", "</div>${b}${serviceTableActions(tb, st)}\n    ${nexts")
 a = s.index("  const r = e.target.closest('[data-rec]')"); b = s.index("});", a)
 s = s[:a] + "  const r = e.target.closest('[data-rec]'); if (r && place) choose(place, rank(place).recs[+r.dataset.rec]);\n" + s[b:]
 s = R(s, "const rk = rank(g), ts = rk.perm ? [rk.perm.X, rk.perm.Y] : rk.recs.flatMap(x => x.tables);", "const ts = rank(g).recs.flatMap(option => option.tables);")
@@ -243,6 +244,9 @@ s = R(s, "time:NOW, dur:75, table:[tb.name]", "time:NOW, dur:90, table:option.ta
 s = R(s, "const e = startOf(r) + r.dur; return r.status === 'seated' && NOW > e ? NOW + 10 : e;", "const e = startOf(r) + r.dur; return r.status === 'seated' && NOW > e ? NOW : e;")
 css += """
 .tb:focus-visible { outline: 4px solid var(--rec); }
+@media (pointer:coarse) {
+  [data-service], [data-service-booking], [data-rec] { min-height:var(--rmds-tap,44px); }
+}
 @media (min-width:901px) {
   .me .menu { translate:var(--lf-menu-shift,0px) 0; max-height:var(--lf-menu-height,none); overflow:auto; overscroll-behavior:contain; }
 }
@@ -271,15 +275,16 @@ s = R(s, "sd.innerHTML = editorHTML(); return;", "sd.innerHTML = editorHTML(); u
 s = R(s, "it.x += mv[0]; it.y += mv[1]; render();", "moveDraftItem(it,mv[0],mv[1]); after();")
 s = R(s, "c.id = nid('x'); c.x += 30; c.y += 30;", "c.id = nid('d'); moveDraftItem(c,30,30);")
 DATA = open(os.path.join(BASE, 'module', 'data.js')).read()
+SERVICE = open(os.path.join(BASE, 'module', 'service.js')).read()
 EDITOR = open(os.path.join(BASE, 'module', 'plan-editor.js')).read() + open(os.path.join(BASE, 'module', 'editor.js')).read()
 MODES = open(os.path.join(BASE, 'module', 'modes.js')).read()
 INIT = open(os.path.join(BASE, 'module', 'init.js')).read()
-s = s.replace("/*@@DATA@@*/", DATA).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", INIT)
+s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", INIT)
 
 import json
 from pathlib import Path
 import sys
-version = '2027.5-lf10'
+version = '2027.5-lf11'
 out = f"/* RestoManager · Live Floor — v{version}. Generated by scripts/live-floor/build.py. */\n"
 out += (Path(BASE) / 'module' / 'persistence.mjs').read_text(encoding='utf-8') + "\n"
 out += f"export const LIVE_FLOOR_VERSION = {json.dumps(version)};\n"

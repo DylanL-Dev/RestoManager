@@ -5,8 +5,13 @@ export {PRESENCE_MINUTES} from './service-v3-express-data.mjs?v=2027.4-ops051-lf
 
 export function liveFloorScope(source) {
  const profile = source.RestoNotificationContext;
- return allowsExpressSimulation(source) && !source.RestoReception && profile?.role === 'fb_admin' &&
+ const staff = canManageLiveFloor(source) || profile?.role === 'reception' && source.RestoReception === true;
+ return allowsExpressSimulation(source) && staff &&
   profile.userId && profile.restaurantId ? JSON.stringify([profile.restaurantId, profile.userId]) : null;
+}
+
+export function canManageLiveFloor(source) {
+ return source.RestoNotificationContext?.role === 'fb_admin' && !source.RestoReception;
 }
 
 export function readFloorSnapshot(source, plan) {
