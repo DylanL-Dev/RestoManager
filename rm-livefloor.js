@@ -435,7 +435,8 @@ function simRows() {
   }));
 }
 function placement(g) {
-  return bridge.placement(REAL, snapshot, SV, REAL ? g.rid : g.id, REAL ? snapshot?.reservations : simRows(), SIM_PLAN, SIM_LINKS);
+  const drawnTables = REAL ? new Set(TABLES(S).map(table => table.num)) : null;
+  return bridge.placement(REAL, snapshot, SV, REAL ? g.rid : g.id, REAL ? snapshot?.reservations : simRows(), SIM_PLAN, SIM_LINKS, drawnTables);
 }
 function rank(g) {
   const cand = new Map(TABLES(S).map(t => [t.id, 'no']));

@@ -139,7 +139,7 @@ if (mount && allowsExpressSimulation(window)) {
   reservations(snapshot, frame) {
    return snapshot ? floorReservations(snapshot.reservations, frame, engine, engine.getDefaultDuration()) : [];
   },
-  placement(real, snapshot, frame, id, rows, plan, links) {
+  placement(real, snapshot, frame, id, rows, plan, links, drawnTables) {
    if (real && !snapshot?.fresh) return {options:[], message:'Disponibilité à vérifier après synchronisation.'};
    if (!frame.key || !id) return {options:[]};
    const gateway = restaurant() ? window.RestoPlacement : null;
@@ -152,6 +152,7 @@ if (mount && allowsExpressSimulation(window)) {
    let message = result?.message;
    const options = [];
    for (const choice of result?.choices ?? []) {
+    if (real && !choice.targetTables.every(number => drawnTables.has(number))) continue;
     const checked = real ? preview(choice.targetTables) : choice;
     if (safeFloorPlan(checked, rows)) options.push({...checked, label:choice.label});
     else message ??= checked?.message || 'Ce changement touche une réservation déjà arrivée ou installée.';
