@@ -16,12 +16,15 @@ function sourceStatus() {
   return 'Service réel · lecture seule';
 }
 function srcUI() {
-  const b = $('#srcBtn');
+  const b = $('#srcBtn'), label = sourceStatus(), mobile = $('#mobileSourceState');
   b.dataset.real = REAL;
-  b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(sourceStatus()) + '</span>';
+  b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(label) + '</span>';
   b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : 'Consultation Réception';
   b.setAttribute('aria-disabled',String(!bridge.restaurant()));
   host.setAttribute('aria-busy', String(REAL && !snapshot));
+  mobile.hidden = REAL && Boolean(snapshot?.fresh) && !stalePublication;
+  mobile.toggleAttribute('data-sim', !REAL);
+  if (mobile.textContent !== label) mobile.textContent = label;
   $('#demo').hidden = REAL;
   $('#navEdit').hidden = !canEdit();
 }
@@ -116,7 +119,7 @@ function open() {
   window.addEventListener('offline', syncNetwork);
   observer = new MutationObserver(() => { theme(); render(); });
   observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
-  $('#srcBtn').focus({preventScroll:true});
+  $(phoneMenuQuery.matches ? '#meBtn' : '#srcBtn').focus({preventScroll:true});
   requestAnimationFrame(() => { if (!host.hidden) fit(false); });
 }
 function showExpress(value) {
