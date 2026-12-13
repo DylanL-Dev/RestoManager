@@ -1226,11 +1226,11 @@ async function testLiveFloorRelease(fixedTime=time){
 // RM-LIVEFLOOR-UX-TABLET : plan prioritaire sur tablette, portrait et paysage, téléphone et PC.
 // LF_TABLET_BEFORE=1 mesure seulement (référence avant modification, mêmes données fictives).
 async function testTabletTouchService(){
- for(const [w,h] of [[1024,768],[1280,800]]){
+ for(const [w,h] of [[1024,768],[1280,800],[1376,946]]){
   ops05State=ops05.service();ops05Calls=[];
   const ctx=await newContext(w,{height:h,touch:true});
   // Exercise native fullscreen and the no-API path with identical fictional service data.
-  if(w===1280)await ctx.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
+  if(w!==1024)await ctx.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
   try {
    const p=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
    const floor=p.locator('#rmLiveFloor'),plan=floor.locator('#plan'), drawer=floor.locator('#drawerBtn');
@@ -1350,7 +1350,8 @@ async function testTabletTouchService(){
 async function testTabletScope() {
  for (const [width,height,touch,mobile,tablet] of [
   [390,844,true,true,false],[1024,768,false,false,false],[1280,800,false,false,false],
-  [1440,900,false,false,false],[1024,768,true,false,true],[1280,800,true,false,true]
+  [1376,946,false,false,false],[1440,900,false,false,false],[1024,768,true,false,true],[1280,800,true,false,true],
+  [1376,946,true,false,true],[956,440,true,true,true]
  ]) {
   ops05State=ops05.service();
   const context=await newContext(width,{height,touch,mobile});
@@ -1361,9 +1362,15 @@ async function testTabletScope() {
    assert.equal(await floor.locator('#lf').getAttribute('data-lay'),tablet?'compact':'wide',width+' pointer '+touch);
    assert.equal(await floor.locator('#drawerBtn').isVisible(),tablet,width+' drawer '+touch);
    assert.equal(await floor.locator('#zfull').isVisible(),tablet,width+' fullscreen '+touch);
+   if(mobile&&width>height){
+    await floor.locator('#zfull').tap();
+    await floor.locator('#fullExit').waitFor();
+    assert.equal(await floor.locator('#toolsBtn').isVisible(),false,'pas de mode cinéma sur le téléphone paysage');
+    await floor.locator('#fullExit').tap();
+   }
   } finally {await context.close();}
  }
- console.log('PASS portée tactile : téléphone et PC inchangés, deux paysages tablette ciblés');
+ console.log('PASS portée tactile : téléphone et PC inchangés, tablette paysage jusqu’à 1376 px');
 }
 
 async function testLiveFloorTablet(){

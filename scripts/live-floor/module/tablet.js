@@ -5,9 +5,10 @@
    par fitTo/zoomAt avant l'exécution de ce bloc. */
 var viewManual = false, viewSize = null, drawerOpen = false, planFull = false, toolsOpen = false;
 const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullExit = $('#fullExit');
-const toolsBtn = $('#toolsBtn'), landscape = matchMedia('(orientation:landscape)');
+const toolsBtn = $('#toolsBtn'), landscape = matchMedia('(orientation:landscape) and (min-height:600px)');
 const compactQueries = [
-  matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)')
+  matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)'),
+  matchMedia('(any-pointer:coarse) and (orientation:landscape) and (min-height:600px) and (min-width:1367px) and (max-width:1440px)')
 ];
 const compactLayout = () => compactQueries.some(query => query.matches);
 const cinemaLayout = () => planFull && landscape.matches && compactLayout();
