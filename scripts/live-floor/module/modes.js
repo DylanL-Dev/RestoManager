@@ -36,14 +36,20 @@ function menuRender() {
   const prof = [me, ...S.waiters.map(w => [w.id, `Voir comme ${w.name}`, `Espace serveur · ${TABLES(S).filter(t => t.wt === w.id).length} tables dans son rang`, w.color, w.name[0]])];
   $('#menu').innerHTML = `<h4>Espace</h4>${prof.map(([id, n, d, c, i]) => `<button role="menuitemradio" aria-checked="${S.role === id}" data-prof="${esc(id)}"><i style="background:${c}">${esc(i)}</i><div>${esc(n)}<span>${esc(d)}</span></div></button>`).join('')}
     ${S.waiters.length ? '' : '<p class="hint" style="margin:4px 8px">Aucun rang défini : ajoutez vos serveurs dans Gestion pour leur créer un espace.</p>'}
+    <button class="phone-source" data-sp="source">${I(REAL ? IC.layers : IC.check)}<div>${REAL ? 'Ouvrir la simulation' : 'Revenir au service réel'}<span>${esc(sourceStatus())}</span></div></button>${!REAL ? '<button class="phone-source" data-sp="demo">'+I(IC.users)+'Démo de synchronisation</button>' : ''}
     <hr><button data-sp="floor">${I('<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><rect x="4" y="14" width="16" height="6" rx="2"/>')}Live Floor</button>${canEdit() && S.role === 'resp' ? `<button data-sp="edit">${I('<path d="M3 21h6"/><path d="M14.5 4.5l5 5L9 20H4v-5z"/>')}Gestion · disposition du plan</button>` : ''}<button data-sp="rush">${I(IC.swap)}Coup de feu</button><button data-sp="quit">${I('<path d="m15 18-6-6 6-6"/>')}Mode complet</button>`;
 }
 function fitMenu() {
   const menu=$('#menu');
   menu.style.removeProperty('--lf-menu-shift');
   menu.style.removeProperty('--lf-menu-height');
-  if (menu.hidden || window.innerWidth<=900) return;
+  if (menu.hidden) return;
   const box=menu.getBoundingClientRect(), gap=8;
+  if (phoneMenuQuery.matches) {
+    menu.style.setProperty('--lf-menu-height',Math.max(0,(window.visualViewport?.height ?? window.innerHeight)-box.top-gap)+'px');
+    return;
+  }
+  if (window.innerWidth<=900) return;
   const shift=Math.max(gap-box.left, Math.min(0, window.innerWidth-gap-box.right));
   menu.style.setProperty('--lf-menu-shift',shift+'px');
   menu.style.setProperty('--lf-menu-height',Math.max(0,window.innerHeight-box.top-gap)+'px');
@@ -52,8 +58,14 @@ function toggleMenu(open) {
   const menu=$('#menu'), show=open ?? menu.hidden;
   if (show) menuRender();
   menu.hidden=!show; $('#meBtn').setAttribute('aria-expanded',show);
-  if (show) { fitMenu(); window.addEventListener('resize',fitMenu); }
-  else window.removeEventListener('resize',fitMenu);
+  if (show) {
+    fitMenu();
+    window.addEventListener('resize',fitMenu);
+    window.visualViewport?.addEventListener('resize',fitMenu);
+  } else {
+    window.removeEventListener('resize',fitMenu);
+    window.visualViewport?.removeEventListener('resize',fitMenu);
+  }
 }
 $('#meBtn').onclick = e => { e.stopPropagation(); toggleMenu(); };
 root.addEventListener('click', e => { if (!e.target.closest('.me')) toggleMenu(false); });
@@ -66,7 +78,16 @@ root.addEventListener('keydown', e => {
 $('#menu').addEventListener('click', e => {
   const p = e.target.closest('[data-prof]'), sp = e.target.closest('[data-sp]');
   if (p) { S.role = p.dataset.prof; roleUI(); toggleMenu(false); if (S.role !== 'resp' && mode === 'edit') setMode('serve'); else after(); const w = W_(S.role); toast(w ? `Espace de ${w.name} : ses tables en premier, gestion masquée` : 'Espace Restaurant : tout le service', null); }
-  if (sp) { toggleMenu(false); if (sp.dataset.sp === 'quit' || sp.dataset.sp === 'rush') return void bridge.exit(sp.dataset.sp === 'rush'); sp.dataset.sp === 'edit' ? setMode('edit') : setMode('serve'); }
+  if (sp) {
+    toggleMenu(false);
+    if (sp.dataset.sp === 'source' || sp.dataset.sp === 'demo') {
+      if (!bridge.restaurant() || !phoneMenuQuery.matches) return;
+      if (sp.dataset.sp === 'source') setSource(!REAL);
+      else if (!REAL) $('#demo').click();
+      $('#meBtn').focus({preventScroll:true});
+      return;
+    }
+    if (sp.dataset.sp === 'quit' || sp.dataset.sp === 'rush') return void bridge.exit(sp.dataset.sp === 'rush'); sp.dataset.sp === 'edit' ? setMode('edit') : setMode('serve'); }
 });
 function roleUI() {
   const w = W_(S.role);

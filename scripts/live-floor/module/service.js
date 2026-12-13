@@ -43,5 +43,5 @@ $('#arrival').addEventListener('click', e => {
 function focusService({table, record}) {
   const item = [...root.querySelectorAll('.tb[data-id]')].find(node => node.dataset.id === table) ??
     [...root.querySelectorAll('[data-g]')].find(node => node.dataset.g === record);
-  (item ?? (planFull ? fullExit : $('#srcBtn'))).focus({preventScroll:true});
+  (item ?? (planFull ? fullExit : $(phoneMenuQuery.matches ? '#meBtn' : '#srcBtn'))).focus({preventScroll:true});
 }

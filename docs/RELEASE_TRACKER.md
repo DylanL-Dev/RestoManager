@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-UX-MOBILE — Bandeau et menu sur téléphone — CANDIDAT DEV (13/12/2026)
+
+- [#338](https://github.com/DylanL-Dev/RestoManager/issues/338), LF15 : bandeau opaque pendant le défilement, menu RM en haut à droite, Service réel / Simulation rangé dans le menu. Tablette, ordinateur, plein écran et droits inchangés. [Recette et retour arrière](audits/RM-LIVEFLOOR-UX-MOBILE_BANDEAU_20261213.md).
+
 ### RM-LIVEFLOOR-UX-FULLSCREEN — Service et Disposition en plein écran — CANDIDAT DEV (13/12/2026)
 
 - [#336](https://github.com/DylanL-Dev/RestoManager/issues/336), base LF13 `a557d95`. LF14 rend Service plein écran accessible sur les trois supports et maintient les confirmations dans le même cadre. Disposition utilise les droits et l’éditeur existants, uniquement tablette paysage à partir de 1024 px et ordinateur. Brouillon et publication restent distincts. [Périmètre et retour arrière](audits/RM-LIVEFLOOR-UX-FULLSCREEN_20261213.md). Aucune migration.

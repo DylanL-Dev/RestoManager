@@ -1009,6 +1009,13 @@ async function showPanel(floor){
  if(await button.isVisible()&&await button.getAttribute('aria-expanded')!=='true')await button.click();
 }
 
+const waitFloorSource=(floor,label)=>floor.locator('#srcBtn').filter({hasText:label}).waitFor({state:'attached'});
+async function toggleFloorSource(floor){
+ const chip=floor.locator('#srcBtn');
+ if(await chip.isVisible())return chip.click();
+ await floor.locator('#meBtn').click();
+ await floor.locator('#menu [data-sp=source]').click();
+}
 async function testLiveFloor() {
  for (const width of [390,834,1440]) {
   const context = await newContext(width);
@@ -1016,8 +1023,8 @@ async function testLiveFloor() {
   const floor = page.locator('#rmLiveFloor');
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
-  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf14');
+  await waitFloorSource(floor,'Service réel · synchronisé');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf15');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1028,15 +1035,16 @@ async function testLiveFloor() {
 
   await floor.locator('#themeBtn').click();
   assert.equal(await floor.locator('#lf').getAttribute('data-theme'),'dark');
-  await chip.click();
-  await floor.getByRole('button',{name:'Simulation · données fictives'}).waitFor();
+  await toggleFloorSource(floor);
+  await waitFloorSource(floor,'Simulation · données fictives');
   assert.ok(!(await floor.innerText()).includes('Dupont DEV fictif'));
   await page.screenshot({path:path.join(out,'livefloor-demo-dark-'+width+'.png'),animations:'disabled'});
   await showPanel(floor);
   await floor.getByRole('button',{name:/Placer .*Durand/}).click();
   const suggestions = floor.locator('[data-rec]');
   assert.ok((await suggestions.count()) > 0 && (await suggestions.count()) <= 2);
-  assert.ok(await chip.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight}));
+  const sourceAccess=width===390?floor.locator('#meBtn'):chip;
+  assert.ok(await sourceAccess.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight}));
   await suggestions.first().click();
   await floor.locator('#pop').waitFor();
   assert.deepEqual(await page.evaluate(()=>{
@@ -1044,8 +1052,8 @@ async function testLiveFloor() {
    const state=JSON.parse(localStorage.getItem(key));
    return [state.reservations.find(row=>row.name==='M. Durand').status, JSON.stringify(state).includes('Dupont DEV fictif')];
   }),['seated',false]);
-  await chip.click();
-  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+  await toggleFloorSource(floor);
+  await waitFloorSource(floor,'Service réel · synchronisé');
   if (width === 1440) {
    await floor.getByRole('button',{name:/Consulter .*Dupont/}).click();
    assert.ok((await suggestions.count())>0&&(await suggestions.count())<=2);
@@ -1059,9 +1067,9 @@ async function testLiveFloor() {
    await floor.getByRole('button',{name:/T44 · 2 places/}).waitFor();
    assert.deepEqual(await page.evaluate(key=>window.RestoLiveFloor.layout().pos[key],tableKey),position);
    await context.setOffline(true);
-   await floor.getByRole('button',{name:'Service réel · données à actualiser'}).waitFor();
+   await waitFloorSource(floor,'Service réel · données à actualiser');
    await context.setOffline(false);
-   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await waitFloorSource(floor,'Service réel · synchronisé');
    await floor.locator('#navEdit').click();
    await floor.locator('#newW').fill('Camille');
    await floor.locator('#addW').click();
@@ -1082,7 +1090,7 @@ async function testLiveFloor() {
   await floor.waitFor({state:'hidden'});
   await page.goBack();
   await floor.waitFor();
-  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+  await waitFloorSource(floor,'Service réel · synchronisé');
   if (width === 1440) {
    await floor.locator('[data-nav="rush"]').click();
    await express(page).waitFor();
@@ -1117,7 +1125,7 @@ async function testLiveFloor() {
    assert.equal(await page.evaluate(()=>window.RestoLiveFloor),undefined);
   } else {
    const floor=page.locator('#rmLiveFloor');
-   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await waitFloorSource(floor,'Service réel · synchronisé');
    assert.ok(!(await floor.innerText()).includes('Durand'));
   }
   await context.close();
@@ -1145,8 +1153,8 @@ async function testLiveFloorService(){
    await floor(restaurant).getByRole('button',{name:'Ouvrir le placement'}).click();
   };
   const view=express(restaurant);
-  await floor(restaurant).getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
-  await floor(reception).getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  await waitFloorSource(floor(restaurant),'Service réel · synchronisé');
+  await waitFloorSource(floor(reception),'Service réel · lecture seule');
   await table(reception,4).press('Enter');
   assert.equal(await floor(reception).locator('[data-service],[data-service-booking]').count(),0);
   assert.ok(await floor(reception).locator('#navEdit').isHidden());
@@ -1190,8 +1198,8 @@ async function testLiveFloorService(){
   await view.getByRole('button',{name:'Installer 2 couverts en T7'}).click();
   await view.getByText('passage installé en T7.',{exact:true}).waitFor();
   await view.getByRole('button',{name:'Retour au plan'}).click();
-  await floor(restaurant).getByRole('button',{name:'Service réel · synchronisé'}).click();
-  await floor(restaurant).getByRole('button',{name:'Simulation · données fictives'}).waitFor();
+  await toggleFloorSource(floor(restaurant));
+  await waitFloorSource(floor(restaurant),'Simulation · données fictives');
   assert.equal(await floor(restaurant).locator('[data-service],[data-service-booking]').count(),0);
   assert.equal(ops05Calls.length,3);
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
@@ -1205,7 +1213,7 @@ async function testLiveFloorRelease(fixedTime=time){
  try{
   const page=await newPage(context,'fb_admin',tenantA,fixedTime===time?'quick-release':'quick-release-midnight','#live-floor',origin,fixedTime);
   const floor=page.locator('#rmLiveFloor'),view=express(page);
-  await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+  await waitFloorSource(floor,'Service réel · synchronisé');
   await floor.getByRole('button',{name:/^T4 · .*Départ à vérifier/}).press('Enter',{timeout:6000});
   await floor.getByRole('button',{name:'Gérer l’installation'}).click();
   const release=view.getByRole('button',{name:'Libérer la table',exact:true});
@@ -1234,7 +1242,7 @@ async function testTabletTouchService(){
   try {
    const p=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
    const floor=p.locator('#rmLiveFloor'),plan=floor.locator('#plan'), drawer=floor.locator('#drawerBtn');
-   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await waitFloorSource(floor,'Service réel · synchronisé');
    const vb=async()=>String(await plan.getAttribute('viewBox')).split(/\s+/).map(Number);
    const occupying=await floor.locator('#plan [role="button"][aria-label$=" · Installée"]').count();
    assert.ok(occupying>=1,'la fixture doit présenter une table occupée');
@@ -1347,6 +1355,52 @@ async function testTabletTouchService(){
  assert.deepEqual(errors,[]);
 }
 
+async function testMobileHeader(){
+ for(const [width,height,touch,mobile,phone] of [
+  [320,640,true,true,true],[390,844,true,true,true],[844,390,true,true,true],
+  [834,1194,true,false,false],[1440,900,false,false,false]
+ ]){
+  ops05State=ops05.service();ops05Calls=[];
+  const ctx=await newContext(width,{height,touch,mobile});
+  try {
+   const page=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
+   const floor=page.locator('#rmLiveFloor'), header=floor.locator('header.top'), button=floor.locator('#meBtn'), menu=floor.locator('#menu');
+   const src=floor.locator('#srcBtn');
+   await src.filter({hasText:'Service réel · synchronisé'}).waitFor({state:'attached'});
+   if(!phone){assert.ok(await src.isVisible());continue;}
+   const style=await header.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,top:el.getBoundingClientRect().top}));
+   assert.notEqual(style.bg,'rgba(0, 0, 0, 0)','l’en-tête est opaque même pendant le défilement');
+   assert.ok(await src.isHidden());
+   const m=await button.boundingBox();
+   assert.ok(m.x+m.width>=width-14 && m.y<24 && m.height>=44,'menu RM en haut à droite');
+   await floor.locator('#lf').evaluate(el=>{el.scrollTop=220;});
+   if(width<height) assert.ok(await floor.locator('#lf').evaluate(el=>el.scrollTop)>0,'la vue portrait défile vraiment');
+   assert.equal(await header.evaluate(el=>Math.round(el.getBoundingClientRect().top)),Math.round(style.top));
+   await button.click();
+   const b=await menu.boundingBox();
+   assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=width&&b.y+b.height<=height,'menu entièrement visible');
+   await menu.getByRole('button',{name:/Ouvrir la simulation/}).click();
+   await floor.getByText('Simulation · données fictives',{exact:true}).filter({visible:true}).waitFor();
+   await button.click();
+   await menu.getByRole('button',{name:/Revenir au service réel/}).click();
+   await src.filter({hasText:'Service réel · synchronisé'}).waitFor({state:'attached'});
+   assert.equal(ops05Calls.length,0);
+   await page.screenshot({path:path.join(out,'lf15-mobile-'+width+'x'+height+'.png'),animations:'disabled'});
+  }finally{await ctx.close();}
+ }
+ ops05State=ops05.service();
+ const ctx=await newContext(390,{height:844,touch:true,mobile:true});
+ try {
+  const page=await newPage(ctx,'reception',tenantA,'ops05','#live-floor');
+  const floor=page.locator('#rmLiveFloor');
+  await floor.locator('#meBtn').click();
+  assert.equal(await floor.locator('#menu [data-sp=source]').count(),0);
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.simulate(true)),false);
+ }finally{await ctx.close();}
+ assert.deepEqual(errors,[]);
+ console.log('PASS bandeau opaque en défilement, menu RM en haut à droite, simulation rangée, Réception inchangée et tablette/PC préservés');
+}
+
 async function testFullscreenServiceModes(){
  for (const [width,height,touch,mobile,mayEdit] of [
   [390,844,true,true,false],[956,440,true,true,false],[834,1194,true,false,false],
@@ -1358,13 +1412,13 @@ async function testFullscreenServiceModes(){
    if(mobile) await context.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
    const page=await newPage(context,'fb_admin',tenantA,'ops051','#live-floor');
    const floor=page.locator('#rmLiveFloor'), plan=floor.locator('#plan'), expressView=express(page);
-   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await waitFloorSource(floor,'Service réel · synchronisé');
    await floor.getByRole('button',{name:'Plan en plein écran',exact:true}).click({timeout:3000});
    await floor.locator('#fullExit').waitFor();
    assert.equal(await floor.locator('#fullDisposition').isVisible(),mayEdit);
    const full = () => page.evaluate(()=>Boolean(document.fullscreenElement));
    assert.equal(await full(),!mobile,'plein écran natif ou repli choisi');
-   await page.screenshot({path:path.join(out,'lf14-service-'+width+'x'+height+'.png'),animations:'disabled'});
+   await page.screenshot({path:path.join(out,'lf15-service-'+width+'x'+height+'.png'),animations:'disabled'});
    if(mobile){
     assert.notEqual(await floor.locator('#rooms [aria-pressed=true]').getAttribute('data-room'),'all');
     await floor.locator('#fullList').click();
@@ -1392,7 +1446,7 @@ async function testFullscreenServiceModes(){
     await floor.locator('#fullService').waitFor();
     assert.ok(await floor.locator('#drawerBtn').isHidden());
     assert.equal(await floor.locator('[data-service]').count(),0);
-    await page.screenshot({path:path.join(out,'lf14-disposition-'+width+'x'+height+'.png'),animations:'disabled'});
+    await page.screenshot({path:path.join(out,'lf15-disposition-'+width+'x'+height+'.png'),animations:'disabled'});
     if(width===1024){
      await page.setViewportSize({width:768,height:1024});
      await floor.locator('#fullService').waitFor({state:'hidden'});
@@ -1413,7 +1467,7 @@ async function testFullscreenServiceModes(){
   ops05State=ops05.service();
   const page=await newPage(context,'reception',tenantA,'ops05','#live-floor');
   const floor=page.locator('#rmLiveFloor');
-  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  await waitFloorSource(floor,'Service réel · lecture seule');
   await floor.locator('#zfull').click();
   await floor.locator('#fullExit').waitFor();
   assert.ok(await floor.locator('#fullDisposition').isHidden());
@@ -1436,7 +1490,7 @@ async function testTabletScope() {
   try {
    const page=await newPage(context,'fb_admin',tenantA,'ops051','#live-floor');
    const floor=page.locator('#rmLiveFloor');
-   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await waitFloorSource(floor,'Service réel · synchronisé');
    assert.equal(await floor.locator('#lf').getAttribute('data-lay'),tablet?'compact':'wide',width+' pointer '+touch);
    assert.equal(await floor.locator('#drawerBtn').isVisible(),tablet,width+' drawer '+touch);
    assert.equal(await floor.locator('#zfull').isVisible(),true,width+' fullscreen '+touch);
@@ -1470,7 +1524,7 @@ async function testLiveFloorTablet(){
   try{
    const page=await newPage(context,'fb_admin',tenantA,'ops051','#live-floor');
    const floor=page.locator('#rmLiveFloor');
-   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await waitFloorSource(floor,'Service réel · synchronisé');
    await page.waitForTimeout(700);
    const metrics=()=>floor.evaluate(host=>{
     const root=host.shadowRoot,box=s=>{const el=root.querySelector(s);if(!el||!el.getClientRects().length)return null;const r=el.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)};};
@@ -1558,7 +1612,7 @@ async function testLiveFloorTablet(){
   try{
    ops05State=ops05.service();
    const page=await newPage(context,'reception',tenantA,'ops05','#live-floor'),floor=page.locator('#rmLiveFloor');
-   await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+   await waitFloorSource(floor,'Service réel · lecture seule');
    await floor.locator('#drawerBtn').click();
    assert.ok(await floor.getByRole('button',{name:/^Consulter /}).first().isVisible());
    assert.equal(await floor.locator('[data-service],[data-service-booking]').count(),0);
@@ -1576,12 +1630,13 @@ async function testLiveFloorTablet(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--lf-mobile-header')){await testMobileHeader();return;}
   if(process.argv.includes('--lf-fullscreen')){await testFullscreenServiceModes();return;}
   if(process.argv.includes('--lf-midnight')){await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--lf-tablet-touch')){await testTabletTouchService();return;}
   if(process.argv.includes('--lf-tablet-scope')){await testTabletScope();return;}
   if(process.argv.includes('--lf-tablet')){await testLiveFloorTablet();return;}
-  if(process.argv.includes('--live-floor')){await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--live-floor')){await testMobileHeader();await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

@@ -11,6 +11,7 @@ const fullDisposition = $('#fullDisposition'), fullService = $('#fullService');
 const planList = $('#fullList'), planView = $('#fullPlan');
 const dispositionLayout = matchMedia('(min-width:1024px) and (min-height:600px) and (orientation:landscape), (min-width:901px) and (pointer:fine)');
 const phoneLayout = matchMedia('(max-width:599px), (pointer:coarse) and (max-height:599px)');
+const phoneMenuQuery = matchMedia('(max-width:599px), (pointer:coarse) and (max-width:1000px) and (max-height:599px)');
 let nativeFull = false;
 const mayUseFullEditor = () => dispositionLayout.matches && REAL && canEdit() && S?.role === 'resp';
 const compactQueries = [
@@ -23,6 +24,7 @@ const overlayDrawer = () => mode === 'serve' && (compactLayout() || planFull);
 const labPx = () => (compactLayout() || planFull && phoneLayout.matches) && mode === 'serve' ? 15 : 12;
 function layoutUI() {
   if (planFull && mode === 'edit' && !mayUseFullEditor()) return setMode('serve');
+  lfEl.toggleAttribute('data-phone-menu', phoneMenuQuery.matches);
   const overlay = overlayDrawer(), sideEl = $('#side');
   if (!overlay) drawerOpen = false;
   lfEl.dataset.lay = compactLayout() && mode === 'serve' ? 'compact' : 'wide';
@@ -143,7 +145,7 @@ function setTools(on) {
   if (!on) toolsBtn.focus({preventScroll:true});
 }
 toolsBtn.onclick = () => setTools(!toolsOpen);
-for (const query of [...compactQueries, dispositionLayout, phoneLayout]) query.addEventListener('change', () => {
+for (const query of [...compactQueries, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
   if (!host.hidden && S) { layoutUI(); popRender(); }
 });
 document.addEventListener('fullscreenchange', () => {
