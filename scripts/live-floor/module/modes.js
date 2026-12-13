@@ -1,5 +1,6 @@
 function setMode(m) {
-  if (m === 'edit' && (!canEdit() || S.role !== 'resp')) return;
+  if (m === 'edit' && (!canEdit() || S.role !== 'resp' || planFull && !mayUseFullEditor())) return;
+  if (mode === 'edit' && m !== 'edit') captureDraft();
   if (mode !== m) hist.length = fut.length = 0;
   paintW = null;
   stopPlay(); mode = m;
@@ -7,6 +8,7 @@ function setMode(m) {
     if (!E) openDraft();
     if (!live()) T0 = NOW; place = null; moveRes = null; sel = null; view = 'plan'; $('#vPlan').setAttribute('aria-pressed', true); $('#vTl').setAttribute('aria-pressed', false);
   }
+  if (m === 'edit') { $('#pop').replaceChildren(); $('#arrival').replaceChildren(); }
   selE = null; focusW = W_(S.role) && m === 'serve' ? S.role : null; banner(); $('#pop').hidden = true;
   root.querySelectorAll('.nav').forEach(n => n.removeAttribute('aria-current'));
   $(m === 'edit' ? '#navEdit' : '[data-nav=floor]').setAttribute('aria-current', 'page');

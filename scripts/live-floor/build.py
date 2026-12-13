@@ -144,7 +144,7 @@ s = R(s, "if (e.key === 'Delete' || e.key === 'Backspace') { snap(); E.items = E
 s = R(s, "const card = e.target.closest('[data-g]'), pal = e.target.closest('[data-add],[data-deco]');", "const card = e.target.closest('[data-g]'), pal = e.target.closest('[data-add],[data-deco],[data-place]');")
 s = R(s, "if (el && el.closest && el.closest('#plan')) { const p = toW(e); edAdd(d.pal.dataset.add || null, d.pal.dataset.deco || null, p.x, p.y); }", "if (el && el.closest && el.closest('#plan')) { const p = toW(e); d.pal.dataset.place ? placeTable(+d.pal.dataset.place, p.x, p.y) : edAdd(null, d.pal.dataset.deco || null, p.x, p.y); }")
 # In published real service, the compact viewport must fit the whole plan.
-s = R(s, "if (W < 600) k = Math.max(k, .42);", "const compactCrop = W < 600 && !(REAL && mode === 'serve' && roomF === 'all'); if (compactCrop) k = Math.max(k, .42);")
+s = R(s, "if (W < 600) k = Math.max(k, .42);", "const compactCrop = W < 600 && !planFull && !(REAL && mode === 'serve' && roomF === 'all'); if (compactCrop) k = Math.max(k, .42);")
 s = R(s, "if (W < 600 && roomF === 'all')", "if (compactCrop && roomF === 'all')")
 s = R(s, "function bounds() { if (roomF === 'all') return {x:0, y:-36, w:1880, h:796}; const r = roomOf(roomF); return {x:r.x, y:r.y - 36, w:r.w, h:r.h + 36}; }", "function bounds() { if (roomF === 'all') { const x = extents(L().rooms); return {x:x.x - 70, y:x.y - 40, w:x.w + 140, h:x.h + 90}; } const r = roomOf(roomF); return {x:r.x - 70, y:r.y - 40, w:r.w + 140, h:r.h + 90}; }")
 s = R(s, "  h += `<rect x=\"1240\" y=\"0\" width=\"40\" height=\"760\" fill=\"var(--corr)\" data-bg=\"1\"/>`;\n", "")
@@ -217,7 +217,7 @@ s = R(s, "glissez sur le plan ou touchez", "${REAL ? 'touchez pour consulter' : 
 s = R(s, "Math.round(pk[1] / cap * 100)", "(cap ? Math.round(pk[1] / cap * 100) : 0)")
 s = R(s, "Math.min(1, covers(t) / cap)", "cap ? Math.min(1, covers(t) / cap) : 0")
 s = R(s, "data-id=\"${it.id}\" transform=\"translate", "data-id=\"${esc(it.id)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(it.name)} · ${it.seats} places · ${({free:'Libre',booked:'Prévue',late:'Présence à vérifier',seated:'Installée',over:'Départ à vérifier'})[st.k] || 'Plan'}\" transform=\"translate")
-s = R(s, "document.addEventListener('keydown', e => {\n  if (host.hidden) return;", "root.addEventListener('keydown', e => {\n  if (host.hidden || !bridge.scope()) return;\n  const table = e.target.closest('.tb[data-id]');\n  if (table && mode === 'serve' && ['Enter',' '].includes(e.key)) { e.preventDefault(); tapTable(TABLES(S).find(t => t.id === table.dataset.id)); $('#pop button')?.focus(); return; }")
+s = R(s, "document.addEventListener('keydown', e => {\n  if (host.hidden) return;", "root.addEventListener('keydown', e => {\n  if (host.hidden || host.inert || !bridge.scope() || $('#fullPublish').open) return;\n  const table = e.target.closest('.tb[data-id]');\n  if (table && mode === 'serve' && ['Enter',' '].includes(e.key)) { e.preventDefault(); tapTable(TABLES(S).find(t => t.id === table.dataset.id)); $('#pop button')?.focus(); return; }")
 s = R(s, "function remote() {\n  if (REAL || host.hidden || !live() || mode !== 'serve' || act || gd) return;", "function remote() {\n  if (!demoT || REAL || host.hidden || !bridge.scope() || !live() || mode !== 'serve' || act || gd) return;")
 a = s.index("const busy = "); b = s.index("function wload", a)
 s = s[:a] + s[b:]
@@ -281,6 +281,8 @@ IC_MAX = '<path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><pat
 IC_MIN = '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>'
 IC_X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
 html = R(html, '<div class="water" id="water" hidden>', '<div class="ovr" id="ovr"><button class="ovbtn" id="drawerBtn" type="button" aria-controls="side" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_USERS + '</svg><span>Arrivées</span><b id="drawerN">0</b></button><button class="ovbtn" id="toolsBtn" type="button" aria-controls="ov planFooter" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Outils du plan</span></button><button class="ovbtn exit" id="fullExit" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MIN + '</svg><span>Quitter le plein écran</span></button></div>\n          <div class="water" id="water" hidden>')
+html = R(html, '<div class="ovr" id="ovr">', '<div class="ovr" id="ovr"><button class="ovbtn" id="fullDisposition" type="button" aria-label="Disposition du plan" hidden>Disposition</button><button class="ovbtn" id="fullService" type="button" hidden>Retour au service</button><button class="ovbtn" id="fullPlan" type="button" aria-pressed="true" hidden>Plan</button><button class="ovbtn" id="fullList" type="button" aria-pressed="false" aria-controls="side" hidden>Liste</button>')
+html = R(html, '<div class="water" id="water" hidden>', '<div id="fullContext" role="status" hidden></div><div id="fullSearch"></div><div class="water" id="water" hidden>')
 html = R(html, '<button id="zin" aria-label="Zoomer">+</button></div>', '<button id="zin" aria-label="Zoomer">+</button><button id="zfull" type="button" aria-pressed="false" aria-label="Plan en plein écran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MAX + '</svg></button></div>')
 s = R(s, "const roW = new ResizeObserver(() => fit(false)); roW.observe($('#wrap'));", "const roW = new ResizeObserver(() => wrapResized()); roW.observe($('#wrap'));")
 s = R(s, "function zoomAt(f, cx, cy) { const nw", "function zoomAt(f, cx, cy) { viewManual = true; const nw")
@@ -366,7 +368,44 @@ css += """
 .lf[data-cinema] .ovbtn.exit{pointer-events:auto}
 .lf[data-cinema][data-drawer=open] .side{top:66px}
 @media (max-width:599px){.ovbtn.exit span{display:none}.ovbtn.exit::after{content:"Quitter"}}
+:host([data-express]){visibility:hidden;pointer-events:none}
+.lf[data-full] .app{min-height:0}
+.lf[data-full] .stage>.wrap{min-height:0}
+.lf[data-full]:not([data-tools]) #fullSearch{display:none}
+.lf:not([data-full]) #fullSearch,.lf[data-disposition] #fullSearch{display:none}
+.lf[data-cinema] #fullContext{position:absolute;z-index:4;bottom:12px;left:12px;padding:6px 10px;border-radius:10px;background:var(--panel);color:var(--ink);font-weight:700}
+.lf[data-cinema] #fullSearch{position:absolute;z-index:9;top:66px;left:12px;width:min(330px,calc(100% - 24px))}
+.lf[data-cinema] #fullSearch .search{display:flex;width:100%;min-height:44px;background:var(--panel)}
+.lf[data-cinema] #ov{top:120px}
+.lf[data-disposition] .body{padding-top:64px}
+.lf[data-disposition] .stage{border:2px solid #a66300}
+.lf[data-disposition] .ovr{top:8px;isolation:isolate}
+.lf[data-disposition] #fullService{background:#965800;color:#fff;border-color:transparent}
+.lf[data-cinema] .ovr{max-width:calc(100% - 24px)}
+.lf[data-cinema] #fullPlan[aria-pressed=true],.lf[data-cinema] #fullList[aria-pressed=true]{border-color:var(--ink)}
+@media(max-width:599px), (pointer:coarse) and (max-height:599px){
+ .lf[data-full] .body{min-height:0}
+ .lf[data-full] .ovr{gap:4px;right:max(6px,env(safe-area-inset-right));max-width:calc(100% - 12px);flex-wrap:wrap;justify-content:flex-end}
+ .lf[data-full] .ovbtn{min-width:44px;padding-inline:8px;font-size:13px}
+ .lf[data-full] #toolsBtn span,.lf[data-full] #drawerBtn span,.lf[data-full] #fullExit span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .lf[data-full] #fullExit::after{content:none}
+ .lf[data-full] #drawerN{min-width:22px;padding-inline:4px;font-size:12px}
+ .lf[data-cinema][data-drawer=open] .side{top:auto;bottom:0;right:0;width:100%;max-height:65%;border-radius:16px 16px 0 0}
+ .lf[data-cinema][data-drawer=closed] .side{top:auto;bottom:0;right:0;width:100%;max-height:65%;transform:translateY(calc(100% + 24px))}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:599px){
+ .lf[data-cinema][data-drawer=open] .side,.lf[data-cinema][data-drawer=closed] .side{top:64px;right:0;width:min(390px,70%);max-height:none}
+}
 @media (prefers-reduced-motion:reduce){.lf .side{transition:none!important}}
+"""
+s = R(s, "e.preventDefault(); q.focus(); return;", "e.preventDefault(); if (cinemaLayout()) setTools(true); q.focus(); return;")
+html = R(html, '<div class="toast" id="toast"', '<dialog id="fullPublish" aria-labelledby="fullPublishTitle"><form method="dialog"><h2 id="fullPublishTitle">Publier le brouillon ?</h2><p>Le brouillon enregistré remplacera le plan de salle visible en service.</p><div class="full-publish-actions"><button class="btn" type="submit" value="cancel" autofocus>Continuer à modifier</button><button class="btn main" type="submit" value="publish">Confirmer la publication</button></div></form></dialog><div class="toast" id="toast"')
+css += """
+#fullPublish{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:20px;box-shadow:0 20px 70px #0005}
+#fullPublish::backdrop{background:#121c21a6}
+#fullPublish h2{margin-top:0;font-size:1.2rem}
+.full-publish-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.full-publish-actions .btn{min-height:44px}
 """
 DATA = open(os.path.join(BASE, 'module', 'data.js')).read()
 SERVICE = open(os.path.join(BASE, 'module', 'service.js')).read()
@@ -379,7 +418,7 @@ s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", E
 import json
 from pathlib import Path
 import sys
-version = '2027.5-lf13'
+version = '2027.5-lf14'
 out = f"/* RestoManager · Live Floor — v{version}. Generated by scripts/live-floor/build.py. */\n"
 out += (Path(BASE) / 'module' / 'persistence.mjs').read_text(encoding='utf-8') + "\n"
 out += f"export const LIVE_FLOOR_VERSION = {json.dumps(version)};\n"

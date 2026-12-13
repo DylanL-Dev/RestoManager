@@ -148,11 +148,23 @@ async function run() {
 
       await ctx.close();
     }
-    await openEditor(a.page);
+    await a.page.goto(site);
+    await a.page.locator('#zfull').click();
+    await a.page.locator('#fullDisposition').click();
+    await status(a.page,/Brouillon à jour/);
+    assert.ok(await a.page.locator('#fullService').isVisible());
     await resize(a.page,15);
     await status(a.page,/Brouillon enregistré.*v1/);
     assert.equal(head.draft.rooms[0].w,1500);
     assert.deepEqual(Object.keys(head.draft.pos),['t-'+table]);
+    await action(a.page,'publish');
+    const notice=a.page.getByRole('dialog',{name:/Publier le brouillon enregistré v1/});
+    await notice.getByRole('button',{name:'Continuer à modifier'}).click();
+    assert.equal(publishedCount,0,'annuler le dialogue plein écran ne publie rien');
+    await a.page.locator('#fullService').click();
+    assert.ok(await a.page.locator('#fullExit').isVisible());
+    await a.page.locator('#fullDisposition').click();
+    assert.equal(await a.page.locator('[data-rmw="'+room+'"]').inputValue(),'15.0');
     assert.equal(head.published,null);assert.ok(!JSON.stringify(head.draft).includes('Salle fictive'));
     // Seed décor in the otherwise empty room of the server-backed fixture.
     const emptyDraftRoom=head.draft.rooms.find(r=>r.id===prestige);
@@ -161,11 +173,19 @@ async function run() {
       x:emptyDraftRoom.x+65,y:emptyDraftRoom.y+65,w:40,h:40,r:0});
     await openEditor(b.page);
     assert.equal(await b.page.locator('[data-rmw="'+room+'"]').inputValue(),'15.0');
-    await openEditor(a.page);
+    await a.page.goto(site);
+    await a.page.locator('#zfull').click();
+    await a.page.locator('#fullDisposition').click();
+    await status(a.page,/Brouillon à jour/);
     assert.equal(await a.page.locator('[data-rmw="'+room+'"]').inputValue(),'15.0');
-    a.page.once('dialog',dialog=>dialog.accept());await action(a.page,'publish');
+    await action(a.page,'publish');
+    await notice.getByRole('button',{name:'Confirmer la publication'}).click();
+    assert.ok(await a.page.locator('#fullService').isVisible());
     await status(a.page,/Publié v1/);
     await action(a.page,'history');await a.page.locator('#floorHistory').filter({hasText:'brouillon v1'}).waitFor();
+    await a.page.locator('#fullExit').click();
+    await a.page.locator('#navEdit').click();
+    await status(a.page,/Publié v1/);
 
     await b.ctx.setOffline(true);
     await resize(b.page,17);await status(b.page,/Hors ligne/);
