@@ -3,12 +3,14 @@
    avec sortie visible, cadrage manuel conservé quand seule la taille du plan change.
    Les variables partagées avec le prototype sont en `var` : elles peuvent être lues
    par fitTo/zoomAt avant l'exécution de ce bloc. */
-var viewManual = false, viewSize = null, drawerOpen = false, planFull = false;
+var viewManual = false, viewSize = null, drawerOpen = false, planFull = false, toolsOpen = false;
 const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullExit = $('#fullExit');
+const toolsBtn = $('#toolsBtn'), landscape = matchMedia('(orientation:landscape)');
 const compactQueries = [
   matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)')
 ];
 const compactLayout = () => compactQueries.some(query => query.matches);
+const cinemaLayout = () => planFull && landscape.matches && compactLayout();
 const overlayDrawer = () => mode === 'serve' && (compactLayout() || planFull);
 const labPx = () => compactLayout() && mode === 'serve' ? 15 : 12;
 function layoutUI() {
@@ -24,7 +26,13 @@ function layoutUI() {
   $('#drawerN').textContent = count;
   drawerBtn.dataset.count = count;
   drawerBtn.title = drawerOpen ? 'Masquer le panneau' : 'Afficher les arrivées et le panneau de service';
-  fullBtn.hidden = !compactLayout() || mode !== 'serve';
+  const cinema = cinemaLayout();
+  lfEl.toggleAttribute('data-cinema', cinema);
+  if (!cinema) toolsOpen = false;
+  lfEl.toggleAttribute('data-tools', cinema && toolsOpen);
+  toolsBtn.hidden = !cinema;
+  toolsBtn.setAttribute('aria-expanded', String(cinema && toolsOpen));
+  fullBtn.hidden = !compactLayout() || mode !== 'serve' || cinema;
   fullBtn.setAttribute('aria-pressed', String(planFull));
   fullBtn.setAttribute('aria-label', planFull ? 'Quitter le plein écran du plan' : 'Plan en plein écran');
   fullExit.hidden = !planFull;
@@ -34,6 +42,7 @@ function layoutUI() {
 function setDrawer(open, focus = true) {
   if (!overlayDrawer()) return;
   drawerOpen = open;
+  if (open && cinemaLayout()) toolsOpen = false;
   if (open && side !== 'arr') { side = 'arr'; sideRender(); }
   layoutUI();
   if (!focus) return;
@@ -45,6 +54,7 @@ function setFull(on) {
   if (on === planFull) return layoutUI();
   if (on && (mode !== 'serve' || !compactLayout())) return;
   planFull = on;
+  toolsOpen = false;
   lfEl.toggleAttribute('data-full', on);
   if (on && document.fullscreenEnabled && !document.fullscreenElement && host.requestFullscreen)
     host.requestFullscreen({navigationUI:'hide'}).catch(() => {});
@@ -55,8 +65,8 @@ function setFull(on) {
 }
 function resetTabletUI() {
   if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {});
-  planFull = drawerOpen = false; viewManual = false; viewSize = null;
-  lfEl.removeAttribute('data-full');
+  planFull = drawerOpen = toolsOpen = false; viewManual = false; viewSize = null;
+  for (const attr of ['data-full','data-cinema','data-tools']) lfEl.removeAttribute(attr);
 }
 /* Une rotation, l'ouverture d'un bandeau ou le plein écran changent la taille du plan :
    sans geste manuel on recadre ; après un zoom ou un glissement on garde l'échelle et le centre. */
@@ -72,6 +82,22 @@ function wrapResized() {
 drawerBtn.onclick = () => setDrawer(!drawerOpen);
 fullBtn.onclick = () => setFull(!planFull);
 fullExit.onclick = () => setFull(false);
+function setTools(on) {
+  if (!cinemaLayout()) return;
+  if (on && drawerOpen) setDrawer(false, false);
+  toolsOpen = on;
+  layoutUI();
+  if (!on) toolsBtn.focus({preventScroll:true});
+}
+toolsBtn.onclick = () => setTools(!toolsOpen);
+landscape.addEventListener('change', () => {
+  if (!host.hidden && planFull) {
+    const focusWasInTools = root.activeElement === toolsBtn || $('#ov').contains(root.activeElement)
+      || $('.sfoot').contains(root.activeElement);
+    layoutUI();
+    if (!landscape.matches && focusWasInTools) fullExit.focus({preventScroll:true});
+  }
+});
 for (const query of compactQueries) query.addEventListener('change', () => { if (!host.hidden && S) { layoutUI(); popRender(); } });
 document.addEventListener('fullscreenchange', () => { if (planFull && document.fullscreenElement !== host) setFull(false); });
 root.addEventListener('click', e => {
@@ -85,5 +111,6 @@ root.addEventListener('click', e => {
 root.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || host.hidden || !$('#menu').hidden) return;
   if (drawerOpen && overlayDrawer()) { e.preventDefault(); e.stopImmediatePropagation(); return setDrawer(false); }
+  if (toolsOpen && cinemaLayout()) { e.preventDefault(); e.stopImmediatePropagation(); return setTools(false); }
   if (planFull && !place && !moveRes && $('#pop').hidden) { e.preventDefault(); e.stopImmediatePropagation(); setFull(false); }
 }, true);

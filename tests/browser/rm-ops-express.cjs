@@ -1017,7 +1017,7 @@ async function testLiveFloor() {
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf12');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf13');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1229,6 +1229,8 @@ async function testTabletTouchService(){
  for(const [w,h] of [[1024,768],[1280,800]]){
   ops05State=ops05.service();ops05Calls=[];
   const ctx=await newContext(w,{height:h,touch:true});
+  // Exercise native fullscreen and the no-API path with identical fictional service data.
+  if(w===1280)await ctx.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
   try {
    const p=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
    const floor=p.locator('#rmLiveFloor'),plan=floor.locator('#plan'), drawer=floor.locator('#drawerBtn');
@@ -1300,7 +1302,35 @@ async function testTabletTouchService(){
    await p.setViewportSize({width:w,height:h});
    await floor.locator('#zfull').tap();
    await floor.locator('#fullExit').waitFor();
+   const tools=floor.getByRole('button',{name:'Outils du plan',exact:true});
+   const planTools=floor.locator('#ov'), foot=floor.locator('.sfoot');
+   await tools.waitFor({timeout:4000});
+   await planTools.waitFor({state:'hidden',timeout:4000});
+   await foot.waitFor({state:'hidden',timeout:4000});
+   assert.equal(await p.evaluate(()=>!!document.fullscreenElement),w===1024);
+   const screen=async()=>plan.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return {x:r.x,y:r.y,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight};
+   });
+   const fullBox=await screen();
+   assert.ok(fullBox.x<=1&&fullBox.y<=1&&fullBox.w>=fullBox.vw-2&&fullBox.h>=fullBox.vh-2,
+    'le plan occupe tout le cadre disponible : '+JSON.stringify(fullBox));
+   await p.screenshot({path:path.join(out,'livefloor-cinema-'+w+'x'+h+'.png'),animations:'disabled'});
+   console.log('PASS plein cadre cinéma '+w+'×'+h+' '+JSON.stringify(fullBox));
+   await tools.tap();
+   await planTools.waitFor();
+   await foot.waitFor();
+   assert.equal(await tools.getAttribute('aria-expanded'),'true');
+   assert.deepEqual(await screen(),fullBox,'les outils flottent au-dessus du plan');
+   await floor.locator('#rooms [data-room]').filter({hasText:'Salle principale'}).tap();
+   await tools.tap();
+   await planTools.waitFor({state:'hidden'});
+   await drawer.tap();
+   await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).waitFor();
+   assert.deepEqual(await screen(),fullBox,'les arrivées ne réduisent pas le plan');
+   await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).tap();
    await floor.locator('#fullExit').tap();
+   await tools.waitFor({state:'hidden'});
    await floor.locator('#fullExit').waitFor({state:'hidden'});
    await floor.locator('#rooms [data-room]').filter({hasText:'Salle principale'}).tap();
    await p.waitForTimeout(600);
