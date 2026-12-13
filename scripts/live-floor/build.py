@@ -353,7 +353,9 @@ css += """
 .lf[data-full] .body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .lf[data-full] .stage{height:100%;min-height:0;border:0;border-radius:0}
 .lf[data-full] .stage>.wrap{height:auto;min-height:0}
-/* Mode paysage cinéma : le plan n'abandonne aucune ligne aux commandes. */
+/* Mode paysage cinéma : le plan n'abandonne aucune ligne aux commandes.
+   Le tiroir animé ne doit pas rendre le cadre défilable lors d'un focus. */
+.lf[data-cinema],.lf[data-cinema][data-drawer] .body{overflow:clip}
 .lf[data-cinema] .stage>.wrap{grid-row:1/-1}
 .lf[data-cinema] .stage>.arrival{position:absolute;z-index:7;inset:auto 0 0;max-height:40%;overflow:auto}
 .lf[data-cinema] .stage>.arrival[hidden]{display:none}

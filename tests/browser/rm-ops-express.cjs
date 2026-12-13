@@ -1313,7 +1313,7 @@ async function testTabletTouchService(){
     return {x:r.x,y:r.y,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight};
    });
    const fullBox=await screen();
-   assert.ok(fullBox.x<=1&&fullBox.y<=1&&fullBox.w>=fullBox.vw-2&&fullBox.h>=fullBox.vh-2,
+   assert.ok(Math.abs(fullBox.x)<=1&&Math.abs(fullBox.y)<=1&&fullBox.w>=fullBox.vw-2&&fullBox.h>=fullBox.vh-2,
     'le plan occupe tout le cadre disponible : '+JSON.stringify(fullBox));
    await p.screenshot({path:path.join(out,'livefloor-cinema-'+w+'x'+h+'.png'),animations:'disabled'});
    console.log('PASS plein cadre cinéma '+w+'×'+h+' '+JSON.stringify(fullBox));
