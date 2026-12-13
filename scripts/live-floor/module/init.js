@@ -119,12 +119,22 @@ function open() {
   $('#srcBtn').focus({preventScroll:true});
   requestAnimationFrame(() => { if (!host.hidden) fit(false); });
 }
+function showExpress(value) {
+  if (host.hidden || (value ? !planFull || mode !== 'serve' : !host.hasAttribute('data-express'))) return false;
+  host.toggleAttribute('data-express', value);
+  host.inert = value;
+  for (const [node, wasInert] of inert) node.inert = value ? wasInert : true;
+  if (!value) refresh();
+  return true;
+}
 function close({purge = false} = {}) {
   if (!host.hidden) {
     if (purge) captureDraft(); else suspendPersistence();
     window.removeEventListener('online', syncNetwork);
     window.removeEventListener('offline', syncNetwork);
     resetTabletUI();
+    host.removeAttribute('data-express');
+    host.inert = false;
     host.hidden = true;
     document.documentElement.style.overflow = previousOverflow;
     for (const [node, wasInert] of inert) node.inert = wasInert;
@@ -144,4 +154,4 @@ function updateState() {
   const state=persistence?.state;
   return {dirty:Boolean(state?.dirty || (REAL && mode==='edit' && act)), busy:Boolean(state?.busy)};
 }
-return {open, close, setSource, updateState, focusService, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
+return {open, close, setSource, updateState, focusService, showExpress, layout:() => LAYOUTP ? clone(LAYOUTP) : null};

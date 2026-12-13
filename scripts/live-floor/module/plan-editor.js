@@ -136,6 +136,17 @@ function updateFloorControls() {
   $('[data-floor-action="reload"]').disabled=s.busy || !navigator.onLine;
   $('#floorHistory').textContent=historyText;
 }
+function confirmFloorPublish(version) {
+  if (!planFull) return Promise.resolve(window.confirm('Publier le brouillon enregistré v'+version+' pour le restaurant ?'));
+  const dialog = $('#fullPublish');
+  if (dialog.open) return Promise.resolve(false);
+  $('#fullPublishTitle').textContent = 'Publier le brouillon enregistré v'+version+' ?';
+  dialog.returnValue = 'cancel';
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'publish'), {once:true});
+    dialog.showModal();
+  });
+}
 async function floorAction(action) {
   const session=persistence;
   if (!session || !bridge.scope()) return;
@@ -145,7 +156,9 @@ async function floorAction(action) {
     return session.save();
   }
   if (action==='publish') {
-    if (window.confirm('Publier le brouillon enregistré v'+session.state.version+' pour le restaurant ?'))
+    const version = session.state.version;
+    if (await confirmFloorPublish(version) && persistence === session &&
+        mode === 'edit' && canEdit() && session.state.version === version)
       await session.publish();
   }
   if (action==='reload') {

@@ -1017,7 +1017,7 @@ async function testLiveFloor() {
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf13');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf14');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1347,6 +1347,84 @@ async function testTabletTouchService(){
  assert.deepEqual(errors,[]);
 }
 
+async function testFullscreenServiceModes(){
+ for (const [width,height,touch,mobile,mayEdit] of [
+  [390,844,true,true,false],[956,440,true,true,false],[834,1194,true,false,false],
+  [1024,768,true,false,true],[1440,900,false,false,true]
+ ]) {
+  ops05State=ops05.service();ops05Calls=[];
+  const context=await newContext(width,{height,touch,mobile});
+  try {
+   if(mobile) await context.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
+   const page=await newPage(context,'fb_admin',tenantA,'ops051','#live-floor');
+   const floor=page.locator('#rmLiveFloor'), plan=floor.locator('#plan'), expressView=express(page);
+   await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
+   await floor.getByRole('button',{name:'Plan en plein écran',exact:true}).click({timeout:3000});
+   await floor.locator('#fullExit').waitFor();
+   assert.equal(await floor.locator('#fullDisposition').isVisible(),mayEdit);
+   const full = () => page.evaluate(()=>Boolean(document.fullscreenElement));
+   assert.equal(await full(),!mobile,'plein écran natif ou repli choisi');
+   await page.screenshot({path:path.join(out,'lf14-service-'+width+'x'+height+'.png'),animations:'disabled'});
+   if(mobile){
+    assert.notEqual(await floor.locator('#rooms [aria-pressed=true]').getAttribute('data-room'),'all');
+    await floor.locator('#fullList').click();
+    await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).waitFor();
+    await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).click();
+   }
+   await floor.locator('#toolsBtn').click();
+   await floor.getByRole('searchbox',{name:'Rechercher'}).fill('T7');
+   await floor.getByRole('searchbox',{name:'Rechercher'}).press('Enter');
+   await floor.locator('#toolsBtn').click();
+   await floor.getByRole('button',{name:/^T7 · .*Libre/}).press('Enter');
+   const framing=await plan.getAttribute('viewBox');
+   await floor.getByRole('button',{name:'Passage',exact:true}).click();
+   await expressView.getByRole('button',{name:'Installer 2 couverts en T7'}).waitFor();
+   assert.equal(await full(),!mobile,'le passage ne quitte pas le plein écran natif');
+   if(width===1024){
+    await expressView.getByRole('button',{name:'Installer 2 couverts en T7'}).click();
+    await expressView.getByText('passage installé en T7.',{exact:true}).waitFor();
+   }
+   await expressView.getByRole('button',{name:'Retour au plan'}).click();
+   await floor.locator('#fullExit').waitFor();
+   assert.equal(await plan.getAttribute('viewBox'),framing,'même cadrage au retour');
+   if(mayEdit){
+    await floor.locator('#fullDisposition').click();
+    await floor.locator('#fullService').waitFor();
+    assert.ok(await floor.locator('#drawerBtn').isHidden());
+    assert.equal(await floor.locator('[data-service]').count(),0);
+    await page.screenshot({path:path.join(out,'lf14-disposition-'+width+'x'+height+'.png'),animations:'disabled'});
+    if(width===1024){
+     await page.setViewportSize({width:768,height:1024});
+     await floor.locator('#fullService').waitFor({state:'hidden'});
+     assert.ok(await floor.locator('#fullDisposition').isHidden());
+     await page.setViewportSize({width,height});
+     await floor.locator('#fullDisposition').click();
+    }
+    await floor.locator('#fullService').click();
+    await floor.locator('#fullExit').waitFor();
+   }
+   await floor.locator('#fullExit').click();
+   await floor.locator('#fullExit').waitFor({state:'hidden'});
+   assert.equal(ops05Calls.length,width===1024?1:0,'la seule écriture fictive correspond au clic explicite');
+  }finally{await context.close();}
+ }
+ const context=await newContext(1280,{height:800,touch:true});
+ try {
+  ops05State=ops05.service();
+  const page=await newPage(context,'reception',tenantA,'ops05','#live-floor');
+  const floor=page.locator('#rmLiveFloor');
+  await floor.getByRole('button',{name:'Service réel · lecture seule'}).waitFor();
+  await floor.locator('#zfull').click();
+  await floor.locator('#fullExit').waitFor();
+  assert.ok(await floor.locator('#fullDisposition').isHidden());
+  await floor.locator('#drawerBtn').click();
+  await floor.getByRole('button',{name:/^Consulter /}).first().waitFor();
+  assert.equal(await floor.locator('[data-service],[data-service-booking]').count(),0);
+ }finally{await context.close();}
+ assert.deepEqual(errors,[]);
+ console.log('PASS plein écran Service tous supports, confirmation, cadrage, Disposition et Réception');
+}
+
 async function testTabletScope() {
  for (const [width,height,touch,mobile,tablet] of [
   [390,844,true,true,false],[1024,768,false,false,false],[1280,800,false,false,false],
@@ -1361,16 +1439,16 @@ async function testTabletScope() {
    await floor.getByRole('button',{name:'Service réel · synchronisé'}).waitFor();
    assert.equal(await floor.locator('#lf').getAttribute('data-lay'),tablet?'compact':'wide',width+' pointer '+touch);
    assert.equal(await floor.locator('#drawerBtn').isVisible(),tablet,width+' drawer '+touch);
-   assert.equal(await floor.locator('#zfull').isVisible(),tablet,width+' fullscreen '+touch);
+   assert.equal(await floor.locator('#zfull').isVisible(),true,width+' fullscreen '+touch);
    if(mobile&&width>height){
     await floor.locator('#zfull').tap();
     await floor.locator('#fullExit').waitFor();
-    assert.equal(await floor.locator('#toolsBtn').isVisible(),false,'pas de mode cinéma sur le téléphone paysage');
+    assert.equal(await floor.locator('#toolsBtn').isVisible(),true,'Service plein écran sur le téléphone paysage');
     await floor.locator('#fullExit').tap();
    }
   } finally {await context.close();}
  }
- console.log('PASS portée tactile : téléphone et PC inchangés, tablette paysage jusqu’à 1376 px');
+ console.log('PASS portée tactile compacte conservée, plein écran accessible indépendamment');
 }
 
 async function testLiveFloorTablet(){
@@ -1465,7 +1543,7 @@ async function testLiveFloorTablet(){
     await page.waitForTimeout(400);
     assert.ok(await exit.isHidden());
     assert.equal(await floor.evaluate(host=>host.shadowRoot.activeElement?.id),'zfull');
-   }else assert.ok(await floor.locator('#zfull').isHidden(),view.name+' pas de nouvelle commande hors tablette');
+   }else assert.ok(await floor.locator('#zfull').isVisible(),view.name+' accès au plein écran');
    if(view.name==='tablette-paysage-1024'||view.name==='tablette-portrait-768'){
     await floor.locator('#themeBtn').click();
     await page.waitForTimeout(300);
@@ -1498,11 +1576,12 @@ async function testLiveFloorTablet(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--lf-fullscreen')){await testFullscreenServiceModes();return;}
   if(process.argv.includes('--lf-midnight')){await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--lf-tablet-touch')){await testTabletTouchService();return;}
   if(process.argv.includes('--lf-tablet-scope')){await testTabletScope();return;}
   if(process.argv.includes('--lf-tablet')){await testLiveFloorTablet();return;}
-  if(process.argv.includes('--live-floor')){await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--live-floor')){await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

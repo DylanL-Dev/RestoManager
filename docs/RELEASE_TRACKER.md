@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-UX-FULLSCREEN — Service et Disposition en plein écran — CANDIDAT DEV (13/12/2026)
+
+- [#336](https://github.com/DylanL-Dev/RestoManager/issues/336), base LF13 `a557d95`. LF14 rend Service plein écran accessible sur les trois supports et maintient les confirmations dans le même cadre. Disposition utilise les droits et l’éditeur existants, uniquement tablette paysage à partir de 1024 px et ordinateur. Brouillon et publication restent distincts. [Périmètre et retour arrière](audits/RM-LIVEFLOOR-UX-FULLSCREEN_20261213.md). Aucune migration.
+
 ### RM-LIVEFLOOR-UX-TABLET — Plein écran cinéma en paysage — CANDIDAT DEV (13/12/2026)
 
 - Suite du ticket [#331](https://github.com/DylanL-Dev/RestoManager/issues/331), base DEV `1d72431` (LF12). LF13 : en plein écran paysage tactile, le plan prend tout le cadre ; Arrivées, Outils du plan et Quitter flottent sur le plan. Les outils de salle et de zoom s’ouvrent sans réduire le plan. Plein écran natif quand disponible, sinon plein cadre dans le navigateur. Cadrage manuel, portrait, téléphone, PC et parcours métier préservés.

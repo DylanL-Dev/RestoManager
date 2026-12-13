@@ -5,17 +5,24 @@
    par fitTo/zoomAt avant l'exécution de ce bloc. */
 var viewManual = false, viewSize = null, drawerOpen = false, planFull = false, toolsOpen = false;
 const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullExit = $('#fullExit');
-const toolsBtn = $('#toolsBtn'), landscape = matchMedia('(orientation:landscape) and (min-height:600px)');
+const toolsBtn = $('#toolsBtn'), fullSearch = $('.search'), searchParent = fullSearch.parentNode,
+  searchNext = fullSearch.nextSibling, fullRoot = document.documentElement;
+const fullDisposition = $('#fullDisposition'), fullService = $('#fullService');
+const planList = $('#fullList'), planView = $('#fullPlan');
+const dispositionLayout = matchMedia('(min-width:1024px) and (min-height:600px) and (orientation:landscape), (min-width:901px) and (pointer:fine)');
+const phoneLayout = matchMedia('(max-width:599px), (pointer:coarse) and (max-height:599px)');
+let nativeFull = false;
+const mayUseFullEditor = () => dispositionLayout.matches && REAL && canEdit() && S?.role === 'resp';
 const compactQueries = [
   matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)'),
   matchMedia('(any-pointer:coarse) and (orientation:landscape) and (min-height:600px) and (min-width:1367px) and (max-width:1440px)')
 ];
 const compactLayout = () => compactQueries.some(query => query.matches);
-const cinemaLayout = () => planFull && landscape.matches && compactLayout();
+const cinemaLayout = () => planFull && mode === 'serve';
 const overlayDrawer = () => mode === 'serve' && (compactLayout() || planFull);
-const labPx = () => compactLayout() && mode === 'serve' ? 15 : 12;
+const labPx = () => (compactLayout() || planFull && phoneLayout.matches) && mode === 'serve' ? 15 : 12;
 function layoutUI() {
-  if (planFull && (mode !== 'serve' || !compactLayout())) return setFull(false);
+  if (planFull && mode === 'edit' && !mayUseFullEditor()) return setMode('serve');
   const overlay = overlayDrawer(), sideEl = $('#side');
   if (!overlay) drawerOpen = false;
   lfEl.dataset.lay = compactLayout() && mode === 'serve' ? 'compact' : 'wide';
@@ -33,12 +40,28 @@ function layoutUI() {
   lfEl.toggleAttribute('data-tools', cinema && toolsOpen);
   toolsBtn.hidden = !cinema;
   toolsBtn.setAttribute('aria-expanded', String(cinema && toolsOpen));
-  fullBtn.hidden = !compactLayout() || mode !== 'serve' || cinema;
+  fullBtn.hidden = mode !== 'serve' || planFull;
+  fullDisposition.hidden = !cinema || !mayUseFullEditor();
+  fullService.hidden = !planFull || mode !== 'edit';
+  lfEl.toggleAttribute('data-disposition', !fullService.hidden);
+  if (fullService.hidden && $('#fullPublish').open) $('#fullPublish').close('cancel');
+  planList.hidden = planView.hidden = !cinema || !phoneLayout.matches;
+  planList.setAttribute('aria-pressed', String(drawerOpen));
+  planView.setAttribute('aria-pressed', String(!drawerOpen));
+  const searchTarget = cinema ? $('#fullSearch') : searchParent;
+  if (fullSearch.parentNode !== searchTarget) {
+    if (cinema) searchTarget.append(fullSearch);
+    else searchParent.insertBefore(fullSearch, searchNext);
+  }
   fullBtn.setAttribute('aria-pressed', String(planFull));
   fullBtn.setAttribute('aria-label', planFull ? 'Quitter le plein écran du plan' : 'Plan en plein écran');
   fullExit.hidden = !planFull;
+  const badge = $('#fullContext');
+  badge.hidden = !cinema || REAL && bridge.restaurant();
+  const label = !REAL ? 'Simulation' : 'Consultation · Réception';
+  if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
-  $('#ov').style.right = drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
+  $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
 }
 function setDrawer(open, focus = true) {
   if (!overlayDrawer()) return;
@@ -53,21 +76,38 @@ function setDrawer(open, focus = true) {
 function setFull(on) {
   on = Boolean(on);
   if (on === planFull) return layoutUI();
-  if (on && (mode !== 'serve' || !compactLayout())) return;
+  if (on && mode !== 'serve') return;
+  if (!on && mode === 'edit') setMode('serve');
   planFull = on;
   toolsOpen = false;
   lfEl.toggleAttribute('data-full', on);
-  if (on && document.fullscreenEnabled && !document.fullscreenElement && host.requestFullscreen)
-    host.requestFullscreen({navigationUI:'hide'}).catch(() => {});
-  if (!on && document.fullscreenElement === host) document.exitFullscreen().catch(() => {});
+  if (on && phoneLayout.matches && roomF === 'all' && S?.rooms.length) {
+    roomF = S.rooms[0].id;
+    roomsRender();
+    fit(false);
+  }
+  if (on && document.fullscreenEnabled && !document.fullscreenElement && fullRoot.requestFullscreen) {
+    // Coup de feu and its existing dialogs must remain inside the native fullscreen tree.
+    nativeFull = true;
+    fullRoot.requestFullscreen({navigationUI:'hide'}).then(() => {
+      if (!planFull && document.fullscreenElement === fullRoot) void document.exitFullscreen().catch(() => {});
+    }, () => { nativeFull = false; });
+  }
+  if (!on) exitNativeFloor();
   if (!on && !compactLayout()) drawerOpen = false;
   layoutUI();
   requestAnimationFrame(() => { if (!host.hidden) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
 }
+function exitNativeFloor() {
+  const ownsFullscreen = nativeFull;
+  nativeFull = false;
+  if (ownsFullscreen && document.fullscreenElement === fullRoot) void document.exitFullscreen().catch(() => {});
+}
 function resetTabletUI() {
-  if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {});
+  if ($('#fullPublish').open) $('#fullPublish').close('cancel');
+  exitNativeFloor();
   planFull = drawerOpen = toolsOpen = false; viewManual = false; viewSize = null;
-  for (const attr of ['data-full','data-cinema','data-tools']) lfEl.removeAttribute(attr);
+  for (const attr of ['data-full','data-cinema','data-tools','data-disposition']) lfEl.removeAttribute(attr);
 }
 /* Une rotation, l'ouverture d'un bandeau ou le plein écran changent la taille du plan :
    sans geste manuel on recadre ; après un zoom ou un glissement on garde l'échelle et le centre. */
@@ -75,7 +115,7 @@ function wrapResized() {
   if (host.hidden || !S) return;
   const W = svg.clientWidth, H = svg.clientHeight;
   if (!W || !H) return;
-  if (!compactLayout() || mode !== 'serve' || !viewManual || !viewSize) { viewSize = [W, H]; return fit(false); }
+  if (!(compactLayout() || planFull) || mode !== 'serve' || !viewManual || !viewSize) { viewSize = [W, H]; return fit(false); }
   const k = vb.w / viewSize[0], cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
   vb = {w:W * k, h:H * k, x:cx - W * k / 2, y:cy - H * k / 2};
   viewSize = [W, H]; render();
@@ -83,6 +123,18 @@ function wrapResized() {
 drawerBtn.onclick = () => setDrawer(!drawerOpen);
 fullBtn.onclick = () => setFull(!planFull);
 fullExit.onclick = () => setFull(false);
+fullDisposition.onclick = () => {
+  if (!mayUseFullEditor() || !planFull || mode !== 'serve') return;
+  setDrawer(false,false);
+  setMode('edit');
+  fullService.focus({preventScroll:true});
+};
+fullService.onclick = () => {
+  setMode('serve');
+  (fullDisposition.hidden ? fullExit : fullDisposition).focus({preventScroll:true});
+};
+planList.onclick = () => setDrawer(true);
+planView.onclick = () => { setView('plan'); setDrawer(false,false); };
 function setTools(on) {
   if (!cinemaLayout()) return;
   if (on && drawerOpen) setDrawer(false, false);
@@ -91,16 +143,12 @@ function setTools(on) {
   if (!on) toolsBtn.focus({preventScroll:true});
 }
 toolsBtn.onclick = () => setTools(!toolsOpen);
-landscape.addEventListener('change', () => {
-  if (!host.hidden && planFull) {
-    const focusWasInTools = root.activeElement === toolsBtn || $('#ov').contains(root.activeElement)
-      || $('.sfoot').contains(root.activeElement);
-    layoutUI();
-    if (!landscape.matches && focusWasInTools) fullExit.focus({preventScroll:true});
-  }
+for (const query of [...compactQueries, dispositionLayout, phoneLayout]) query.addEventListener('change', () => {
+  if (!host.hidden && S) { layoutUI(); popRender(); }
 });
-for (const query of compactQueries) query.addEventListener('change', () => { if (!host.hidden && S) { layoutUI(); popRender(); } });
-document.addEventListener('fullscreenchange', () => { if (planFull && document.fullscreenElement !== host) setFull(false); });
+document.addEventListener('fullscreenchange', () => {
+  if (planFull && nativeFull && document.fullscreenElement !== fullRoot) setFull(false);
+});
 root.addEventListener('click', e => {
   if (e.target.closest('[data-drawer-close]')) return setDrawer(false);
   // Une arrivée choisie depuis le panneau : on dégage le plan pour montrer les propositions.
@@ -110,7 +158,8 @@ root.addEventListener('click', e => {
   }
 });
 root.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || host.hidden || !$('#menu').hidden) return;
+  if (e.key !== 'Escape' || host.hidden || $('#fullPublish').open || !$('#menu').hidden) return;
+  if (e.target === q && (!sres.hidden || q.value)) return;
   if (drawerOpen && overlayDrawer()) { e.preventDefault(); e.stopImmediatePropagation(); return setDrawer(false); }
   if (toolsOpen && cinemaLayout()) { e.preventDefault(); e.stopImmediatePropagation(); return setTools(false); }
   if (planFull && !place && !moveRes && $('#pop').hidden) { e.preventDefault(); e.stopImmediatePropagation(); setFull(false); }
