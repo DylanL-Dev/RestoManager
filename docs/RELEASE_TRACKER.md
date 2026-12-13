@@ -1,5 +1,11 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-UX-TABLET — Plein écran cinéma en paysage — CANDIDAT DEV (13/12/2026)
+
+- Suite du ticket [#331](https://github.com/DylanL-Dev/RestoManager/issues/331), base DEV `1d72431` (LF12). LF13 : en plein écran paysage tactile, le plan prend tout le cadre ; Arrivées, Outils du plan et Quitter flottent sur le plan. Les outils de salle et de zoom s’ouvrent sans réduire le plan. Plein écran natif quand disponible, sinon plein cadre dans le navigateur. Cadrage manuel, portrait, téléphone, PC et parcours métier préservés.
+- [Recette et limites](audits/RM-LIVEFLOOR-UX-TABLET_CINEMA_20261213.md). Aucun changement Supabase. Repli : déploiement DEV LF12 ; pas de retour SQL.
+
+
 ### RM-LIVEFLOOR-UX-TABLET — Live Floor en service sur tablette — CANDIDAT DEV (12/12/2026)
 
 - Ticket [#331](https://github.com/DylanL-Dev/RestoManager/issues/331), base DEV `063eb04`, PR brouillon depuis `claude/rm-livefloor-ux-tablet`. Le plan est prioritaire de 600 à 1280 px (tactile jusqu'à 1366 px). Le panneau Arrivées est rétractable, en surimpression, avec compteur. Le plein écran du plan offre une sortie visible, avec ou sans API native. Le zoom manuel est conservé lors des actualisations et des rotations. Les numéros de table s'affichent au moins à 15 px en tactile et les commandes mesurent au moins 44 px. La surface du plan à 1024 × 768 paysage passe de 279 594 à 543 102 px² (+94 %). `npm run test:syntax`, `npm test` (578/0) et `npm run test:live-floor:browser` (17 PASS) sont verts. Rapport : [docs/audits/RM-LIVEFLOOR-UX-TABLET_TABLETTE_20261212.md](audits/RM-LIVEFLOOR-UX-TABLET_TABLETTE_20261212.md). Version `2027.5-lf11` inchangée : la nouvelle version de cache reste à faire par Alfred.
