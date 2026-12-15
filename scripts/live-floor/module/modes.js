@@ -34,10 +34,13 @@ function menuRender() {
   }
   const me = ['resp', 'Restaurant · vous', canEdit() ? 'Tout le service et la gestion du plan' : 'Tout le service', 'var(--brass)', 'RM'];
   const prof = [me, ...S.waiters.map(w => [w.id, `Voir comme ${w.name}`, `Espace serveur · ${TABLES(S).filter(t => t.wt === w.id).length} tables dans son rang`, w.color, w.name[0]])];
+  const rankScope = activeRankScope();
+  const rankHint = !REAL ? 'Aucun rang défini : ajoutez vos serveurs dans Gestion pour leur créer un espace.'
+    : rankScope ? 'Aucun rang pour ce service. Ouvre « Rangs du service » pour répartir les tables.' : '';
   $('#menu').innerHTML = `<h4>Espace</h4>${prof.map(([id, n, d, c, i]) => `<button role="menuitemradio" aria-checked="${S.role === id}" data-prof="${esc(id)}"><i style="background:${c}">${esc(i)}</i><div>${esc(n)}<span>${esc(d)}</span></div></button>`).join('')}
-    ${S.waiters.length ? '' : '<p class="hint" style="margin:4px 8px">Aucun rang défini : ajoutez vos serveurs dans Gestion pour leur créer un espace.</p>'}
+    ${!S.waiters.length && rankHint ? `<p class="hint" style="margin:4px 8px">${esc(rankHint)}</p>` : ''}
     <button class="phone-source" data-sp="source">${I(REAL ? IC.layers : IC.check)}<div>${REAL ? 'Ouvrir la simulation' : 'Revenir au service réel'}<span>${esc(sourceStatus())}</span></div></button>${!REAL ? '<button class="phone-source" data-sp="demo">'+I(IC.users)+'Démo de synchronisation</button>' : ''}
-    ${activeRankScope() ? '<button data-sp="ranks">Rangs du service</button>' : ''}
+    ${rankScope ? '<button data-sp="ranks">Rangs du service</button>' : ''}
     <hr><button data-sp="floor">${I('<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><rect x="4" y="14" width="16" height="6" rx="2"/>')}Live Floor</button>${canEdit() && S.role === 'resp' ? `<button data-sp="edit">${I('<path d="M3 21h6"/><path d="M14.5 4.5l5 5L9 20H4v-5z"/>')}Gestion · disposition du plan</button>` : ''}<button data-sp="rush">${I(IC.swap)}Coup de feu</button><button data-sp="quit">${I('<path d="m15 18-6-6 6-6"/>')}Mode complet</button>`;
 }
 function fitMenu() {

@@ -422,6 +422,15 @@ async function run() {
       await page.getByRole('button',{name:'Rangs du service',exact:true}).click();
       await page.locator('#serviceRankDialog button[data-shift-rank=add]:enabled').waitFor();
     }
+    const savedPublished=head.published;
+    head.published={...savedPublished,sections:[]};
+    const empty=await ranksDevice();
+    await empty.page.locator('#plan [data-id="t-'+table+'"]').waitFor();
+    await empty.page.locator('#meBtn').click();
+    await empty.page.getByRole('button',{name:'Rangs du service',exact:true}).waitFor();
+    assert.match(await empty.page.locator('#menu .hint').innerText(),/Ouvre « Rangs du service »/);
+    await empty.ctx.close();
+    head.published=savedPublished;
     const ra=await ranksDevice(), rb=await ranksDevice();
     await openRanks(ra.page);
     const dialog=ra.page.locator('#serviceRankDialog');
