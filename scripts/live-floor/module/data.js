@@ -24,19 +24,18 @@ function simWrite(update) {
   if (REAL || !bridge.scope()) return;
   try { localStorage.setItem(storageKey(), JSON.stringify({...simRead(), ...update})); return true; } catch { return false; }
 }
-const serviceRanks = new Map(), rankTemplates = new Map();
+const serviceRanks = new Map();
 const rankKey = () => JSON.stringify([REAL, SV.day, SV.key]);
 const ranks = () => serviceRanks.get(rankKey()) ?? (REAL ? LAYOUTP?.sections ?? [] : simRead().sections ?? simSections(LAYOUTP));
-const templates = () => REAL ? [...rankTemplates.values()] : simRead().templates ?? [];
+const templates = () => REAL ? [] : simRead().templates ?? [];
 function saveTemplate(name, sections) {
   const entry = {name, sections:clone(sections)};
-  if (REAL) rankTemplates.set(name, entry);
-  else simWrite({templates:[...templates().filter(item => item.name !== name), entry]});
+  if (!REAL) simWrite({templates:[...templates().filter(item => item.name !== name), entry]});
 }
 function clearPrivateState() {
   snapshot = S = LAYOUTP = E = null;
   serviceRanks.clear();
-  rankTemplates.clear();
+
   hist.length = fut.length = 0;
   clearSurfaces();
 }

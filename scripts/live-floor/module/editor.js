@@ -184,8 +184,8 @@ function editorHTML() {
     ${pw ? `<p class="paint" style="--c:${pw.color}">Touchez ou balayez les tables de <b>${esc(pw.name)}</b> sur le plan. Retouchez une table pour la retirer.</p>` : ''}
     <div class="props" style="display:flex;gap:6px;margin-top:8px"><input type="text" id="newW" placeholder="Prénom du serveur" maxlength="20" style="flex:1"><button class="btn" id="addW">Ajouter</button></div>
     ${secs.length > 1 ? `<button class="btn" id="autoW" style="width:100%;margin-top:8px">${I(IC.team)}Répartir la salle entre les ${secs.length} rangs</button>` : ''}
-    ${secs.length ? `<p class="hint">${free ? `<b>${free} table${free > 1 ? 's' : ''} sans rang.</b> ` : 'Toutes les tables ont un rang. '}Les rangs sont propres à ce service. « Voir comme » filtre le plan par prénom.</p>` : ''}</section>`;
-  if (SV.key) {
+    ${secs.length ? `<p class="hint">${free ? `<b>${free} table${free > 1 ? 's' : ''} sans rang.</b> ` : 'Toutes les tables ont un rang. '}${REAL ? 'Rangs par défaut du plan. Modifiez la répartition du service depuis le menu Restaurant.' : 'Les rangs sont propres à ce service.'} « Voir comme » filtre le plan par prénom.</p>` : ''}</section>`;
+  if (!REAL && SV.key) {
     const models = templates();
     h += `<section class="card props"><h2>Modèles de rangs</h2>
       <label>Nom du modèle<input id="rankTemplateName" maxlength="40"></label>
@@ -256,12 +256,12 @@ function edClick(e) {
   }
   if (REAL && t.closest('[data-floor-action]')) return void floorAction(t.closest('[data-floor-action]').dataset.floorAction);
   if (t.closest('#eSaveDemo')) return saveDemoLayout();
-  if (t.id === 'saveRankTemplate' && SV.key) {
+  if (!REAL && t.id === 'saveRankTemplate' && SV.key) {
     const name = $('#rankTemplateName').value.trim();
     if (name) { saveTemplate(name, draftRanks()); after(); }
     return;
   }
-  if (t.id === 'loadRankTemplate' && SV.key) {
+  if (!REAL && t.id === 'loadRankTemplate' && SV.key) {
     const template = templates()[Number($('#rankTemplate').value)];
     if (!template) return;
     snap(); E.sections = clone(template.sections);
@@ -269,7 +269,7 @@ function edClick(e) {
     after();
     return;
   }
-  if (t.id === 'useRanks' && SV.key) {
+  if (!REAL && t.id === 'useRanks' && SV.key) {
     const sections = draftRanks();
     serviceRanks.set(rankKey(), sections);
     if (!REAL) simWrite({sections});

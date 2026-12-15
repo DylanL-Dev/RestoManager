@@ -1024,7 +1024,7 @@ async function testLiveFloor() {
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
   await waitFloorSource(floor,'Service réel · synchronisé');
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf15');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf16');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1071,17 +1071,25 @@ async function testLiveFloor() {
    await context.setOffline(false);
    await waitFloorSource(floor,'Service réel · synchronisé');
    await floor.locator('#navEdit').click();
+   assert.equal(await floor.locator('#rankTemplateName').count(),0,'Les modèles réels ne font plus partie de Disposition');
+   assert.equal(await floor.locator('#eSaveDemo').count(),0);
+   await floor.locator('[data-nav="floor"]').click();
+   await toggleFloorSource(floor);
+   await waitFloorSource(floor,'Simulation · données fictives');
+   await floor.locator('#navEdit').click();
    await floor.locator('#newW').fill('Camille');
    await floor.locator('#addW').click();
    await floor.locator('#rankTemplateName').fill('Équipe du soir');
    await floor.locator('#saveRankTemplate').click();
    await floor.locator('#loadRankTemplate').click();
    await floor.locator('#useRanks').click();
-   assert.equal(await floor.locator('#eSaveDemo').count(),0);
+   assert.equal(await floor.locator('#eSaveDemo').count(),1);
    await floor.locator('[data-nav="floor"]').click();
    await floor.locator('#meBtn').click();
    await floor.getByRole('menuitemradio',{name:/Voir comme Camille/}).waitFor();
    await floor.locator('#meBtn').click();
+   await toggleFloorSource(floor);
+   await waitFloorSource(floor,'Service réel · synchronisé');
   }
   if (width <= 900) {
    await floor.locator('#meBtn').click();

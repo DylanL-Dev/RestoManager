@@ -1,6 +1,6 @@
 import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
 import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf15';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf16';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
@@ -33,6 +33,14 @@ function floorApi(scope) {
    {...identity,p_expected_version:base,p_payload:payload})),
   publish:(base,published) => result(supabase => supabase.rpc('publish_live_floor_v1',
    {...identity,p_expected_version:base,p_expected_published:published})),
+  readRanks:(day,service) => result(client => client.from('live_floor_service_ranks')
+   .select('revision,sections').eq('restaurant_id',restaurant).eq('service_day',day).eq('service_key',service).maybeSingle()),
+  rankTemplates:() => result(client => client.from('live_floor_rank_templates')
+   .select('name,sections').eq('restaurant_id',restaurant).order('name').limit(100)),
+  saveRanks:(day,service,revision,sections) => result(client => client.rpc('save_live_floor_ranks_v1',
+   {...identity,p_day:day,p_service:service,p_revision:revision,p_sections:sections})),
+  createRankTemplate:(name,sections) => result(client => client.rpc('create_live_floor_rank_template_v1',
+   {...identity,p_name:name,p_sections:sections})),
   history:() => result(supabase => supabase.from('live_floor_history').select('version,draft_version,published_at')
    .eq('restaurant_id',restaurant).order('version',{ascending:false}).limit(30))
  };
