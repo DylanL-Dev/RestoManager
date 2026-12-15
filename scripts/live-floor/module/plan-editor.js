@@ -29,7 +29,7 @@ function openDraft() {
   if (doc) {
     try { layout=toEditorLayout(doc,{addedRooms:true}); } catch { staleCatalog=true; }
   }
-  const sections=clone(layout.sections ?? ranks());
+  const sections=clone(layout.sections ?? (REAL ? [] : ranks()));
   E={rooms:clone(layout.rooms),items:buildItems(layout,sections),merges:S.merges,bg:layout.bg ?? null,sections};
   shownDraft=doc;
   if (REAL) editorBaseline=JSON.stringify(editorDocument());

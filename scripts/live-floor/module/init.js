@@ -35,6 +35,8 @@ function after() {
   roomsRender(); kpis(); render(); sideRender(); banner(); srcUI(); layoutUI();
 }
 function resetInteractions() {
+  closeRankEditor();
+  rankRequest=null;
   catalogFields=renameRoomFields=null;
   stopPlay();
   clearInterval(demoT); demoT = null; $('#demo').setAttribute('aria-pressed', 'false'); $('#feed').hidden = true;
@@ -55,7 +57,7 @@ function setSource(real) {
   snapshot = real ? bridge.read() : null;
   clock(); T0 = NOW;
   LAYOUTP = loadLayout(); assemble(); roleUI(); setMode('serve'); setT(NOW);
-  if (real && bridge.restaurant()) startPersistence();
+  if (real && bridge.restaurant()) { startPersistence(); refreshRanks(); }
   return true;
 }
 $('#srcBtn').onclick = () => setSource(!REAL);
@@ -71,6 +73,8 @@ function refresh(event) {
   const oldFrame = SV;
   const direct = live();
   clock();
+  if (rankEditor && !rankEditorCurrent(rankEditor)) closeRankEditor();
+  if (SV.day !== oldFrame.day || SV.key !== oldFrame.key || revisionChanged) refreshRanks();
   if (direct || SV.origin !== oldFrame.origin) T0 = NOW;
   else T0 = Math.min(T_MAX, Math.max(T_MIN, T0));
   if (revisionChanged) {
@@ -114,7 +118,7 @@ function open() {
   host.hidden = false;
   setSource(true); theme();
   for (const event of refreshEvents) window.addEventListener(event, refresh);
-  pollT = setInterval(() => { refresh(); syncNetwork(); }, 60_000);
+  pollT = setInterval(() => { refresh(); syncNetwork(); refreshRanks(); }, 60_000);
   window.addEventListener('online', syncNetwork);
   window.addEventListener('offline', syncNetwork);
   observer = new MutationObserver(() => { theme(); render(); });

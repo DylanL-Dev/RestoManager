@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-05 — Rangs par service et modèles — CANDIDAT DEV (15/12/2026)
+
+- [#340](https://github.com/DylanL-Dev/RestoManager/issues/340) : écran « Rangs du service » distinct de Disposition. Sauvegarde par établissement, date métier et service, et modèles nommés. La simulation et la publication du plan ne passent pas par ce stockage. Migration additive et repli applicatif documentés dans [la note de recette](audits/RM-LIVEFLOOR-05_RANGS_20261215.md).
+
+
 ### RM-LIVEFLOOR-UX-MOBILE — Bandeau et menu sur téléphone — CANDIDAT DEV (13/12/2026)
 
 - [#338](https://github.com/DylanL-Dev/RestoManager/issues/338), LF15 : bandeau opaque pendant le défilement, menu RM en haut à droite, Service réel / Simulation rangé dans le menu. Tablette, ordinateur, plein écran et droits inchangés. [Recette et retour arrière](audits/RM-LIVEFLOOR-UX-MOBILE_BANDEAU_20261213.md).

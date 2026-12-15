@@ -11,13 +11,14 @@ const [user,room,table,prestige]=[2,3,4,5].map(id);
 const html='<meta name="restomanager-channel" content="dev"><div id="liveFloorMount" data-shell-ready="true"></div>'+
   '<script src="/reservation-engine.js"></script><script type="module" src="/rm-livefloor-connection.mjs"></script>';
 const apiModule=`export const supabase={
- from(table){const q={select(){return q},eq(k,r){if(r!==window.RestoNotificationContext.restaurantId)throw Error('scope');return q},
- order(){return q},limit(){return window.fixture('history')},maybeSingle(){return window.fixture('read')}};return q},
+ from(table){const keys={},q={select(){return q},eq(k,r){if(k==='restaurant_id'&&r!==window.RestoNotificationContext.restaurantId)throw Error('scope');keys[k]=r;return q},
+ order(){return q},limit(){return window.fixture(table==='live_floor_rank_templates'?'rank-templates':'history')},maybeSingle(){return window.fixture(table==='live_floor_service_ranks'?'rank-read':'read',keys)}};return q},
  rpc:(name,args)=>window.fixture(name,args)
 };`;
 const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
   '/service-v3-express-data.mjs','/rm-livefloor.js']);
 let head=null,publishedCount=0;
+const serviceRanks=new Map(), rankTemplates=[];
 const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];
 const catalogueWrites=[],tableEdits=[];
 const roomCatalogue=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
@@ -58,9 +59,19 @@ function fixture(op,args) {
     return created;
   }
 
+  if (op==='rank-templates') return {data:rankTemplates,error:null};
+  if (op==='rank-read') return {data:serviceRanks.get(args.service_day+':'+args.service_key) ?? null,error:null};
   if (op==='read') return {data:head,error:null};
   if (op==='history') return {data:publishedCount?[{version:1,draft_version:1,published_at:'2032-01-01T00:00:00Z'}]:[],error:null};
   assert.equal(args.p_restaurant,restaurant);assert.equal(args.p_user,user);
+  if (op==='save_live_floor_ranks_v1') {
+    const key=args.p_day+':'+args.p_service, revision=serviceRanks.get(key)?.revision ?? 0;
+    if (args.p_revision!==revision) return {error:{code:'40001'}};
+    serviceRanks.set(key,{revision:revision+1,sections:args.p_sections});return {data:revision+1};
+  }
+  if (op==='create_live_floor_rank_template_v1') {
+    rankTemplates.push({name:args.p_name,sections:args.p_sections});return {data:null};
+  }
   if (args.p_expected_version!==(head?.draft_version ?? 0)) return {error:{code:'40001'}};
   if (op==='save_live_floor_draft_v1') {
     head??={restaurant_id:restaurant,draft_version:0,published_version:0,published:null};
@@ -389,6 +400,55 @@ async function run() {
     console.log('PASS repli : édition des dimensions désactivée, rotation enregistrée sans perdre les dimensions.');
     console.log('PASS déplacement catalogue non doublonné et table toujours visible après changement externe.');
 
+    head.draft={...head.draft,sections:[{id:'draft',name:'Brouillon',color:'#abcdef',tables:['t-'+table]}]};
+    head.published={...head.published,sections:[{id:'published',name:'Publié',color:'#123abc',tables:['t-'+table]}]};
+    const beforeRanks=structuredClone(head);
+    const lunch={revision:1,sections:[{id:'midi',name:'Camille',color:'#123456',tables:[table]}]};
+    serviceRanks.set('2032-11-08:lunch',lunch);
+    async function ranksDevice() {
+      const session=await device(browser,{width:1024,height:768});
+      await session.page.clock.setFixedTime(new Date('2032-11-08T23:15:00Z'));
+      await session.ctx.addInitScript(()=>{ window.RestoSharedHours={duration:90,shifts:{
+        lunch:{enabled:true,start:'12:00',end:'15:00'},dinner:{enabled:true,start:'19:00',end:'01:00'}
+      }}; });
+      await session.page.goto(site);
+      return session;
+    }
+    async function openRanks(page) {
+      await page.locator('#meBtn').click();
+      await page.getByRole('button',{name:'Rangs du service',exact:true}).click();
+      await page.getByRole('button',{name:'Ajouter un rang'}).waitFor();
+    }
+    const ra=await ranksDevice(), rb=await ranksDevice();
+    await openRanks(ra.page);
+    const dialog=ra.page.locator('#serviceRankDialog');
+    assert.match(await dialog.innerText(),/Dîner · 2032-11-08/);
+    await dialog.locator('#shiftRankName').fill('Sacha');
+    await dialog.getByRole('button',{name:'Ajouter un rang'}).click();
+    const select=dialog.locator('[data-service-rank-table="'+table+'"]');
+    await select.selectOption({label:'Sacha'});
+    await dialog.locator('#shiftRankTemplateName').fill('Dîner fictif');
+    await dialog.getByRole('button',{name:'Enregistrer comme modèle'}).click();
+    await dialog.getByRole('status').filter({hasText:'Modèle enregistré'}).waitFor();
+    await dialog.getByRole('button',{name:'Enregistrer pour ce service'}).click();
+    await dialog.waitFor({state:'hidden'});
+    assert.deepEqual(serviceRanks.get('2032-11-08:dinner').sections[0].tables,[table]);
+    assert.deepEqual(serviceRanks.get('2032-11-08:lunch'),lunch);
+    await rb.page.reload();
+    await openRanks(rb.page);
+    const second=rb.page.locator('#serviceRankDialog');
+    assert.equal(await second.locator('[data-service-rank-table="'+table+'"] option:checked').innerText(),'Sacha');
+    assert.equal(await second.locator('#shiftRankTemplate option').innerText(),'Dîner fictif');
+    const secondTable=second.locator('[data-service-rank-table="'+table+'"]');
+    await secondTable.selectOption({label:'Sans rang'});
+    await second.getByRole('button',{name:'Utiliser le modèle'}).click();
+    assert.equal(await secondTable.locator('option:checked').innerText(),'Sacha');
+    await second.getByRole('button',{name:'Fermer'}).click();
+    await rb.page.locator('#navEdit').click();
+    await rb.page.waitForTimeout(950);
+    assert.deepEqual(head,beforeRanks);
+    assert.equal(serviceRanks.get('2032-11-08:dinner').revision,1);
+    console.log('PASS rangs : dîner après minuit, deuxième session, midi et plan inchangés, modèle réutilisable.');
     console.log('PASS confirmation catalogue unique, éditeur conservé et placement uniquement dans le brouillon.');
     console.log('PASS éditeur réel, autosave, deux appareils, recharge, conflit, export/import, historique et publication explicite.');
   } finally {await browser.close();}
