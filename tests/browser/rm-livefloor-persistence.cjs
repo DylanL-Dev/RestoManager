@@ -24,7 +24,7 @@ const catalogueWrites=[],tableEdits=[];
 const roomCatalogue=[{id:room,name:'Salle fictive'},{id:prestige,name:'Prestige fictive'}];
 const roomWrites=[];
 
-function fixture(op,args) {
+async function fixture(op,args) {
   if (op==='room-list') return roomCatalogue;
   if (op==='room-create') {
     assert.equal(args,'Terrasse fictive');
@@ -60,7 +60,10 @@ function fixture(op,args) {
   }
 
   if (op==='rank-templates') return {data:rankTemplates,error:null};
-  if (op==='rank-read') return {data:serviceRanks.get(args.service_day+':'+args.service_key) ?? null,error:null};
+  if (op==='rank-read') {
+    await new Promise(resolve=>setTimeout(resolve,300));
+    return {data:serviceRanks.get(args.service_day+':'+args.service_key) ?? null,error:null};
+  }
   if (op==='read') return {data:head,error:null};
   if (op==='history') return {data:publishedCount?[{version:1,draft_version:1,published_at:'2032-01-01T00:00:00Z'}]:[],error:null};
   assert.equal(args.p_restaurant,restaurant);assert.equal(args.p_user,user);
@@ -417,7 +420,7 @@ async function run() {
     async function openRanks(page) {
       await page.locator('#meBtn').click();
       await page.getByRole('button',{name:'Rangs du service',exact:true}).click();
-      await page.getByRole('button',{name:'Ajouter un rang'}).waitFor();
+      await page.locator('#serviceRankDialog button[data-shift-rank=add]:enabled').waitFor();
     }
     const ra=await ranksDevice(), rb=await ranksDevice();
     await openRanks(ra.page);
