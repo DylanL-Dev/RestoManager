@@ -12,7 +12,7 @@ function closeRankEditor() {
   if (rankDialog.open) rankDialog.close();
   rankDialog.replaceChildren();
 }
-rankDialog.addEventListener('cancel', event => { event.preventDefault(); if (!rankEditor?.saving) closeRankEditor(); });
+rankDialog.addEventListener('cancel', event => { event.preventDefault(); if (rankEditor?.renameIndex != null) finishRankRename(rankEditor); else if (!rankEditor?.saving) closeRankEditor(); });
 function rankTables() {
   return TABLES(S).map(t => ({id:t.tableId, label:t.name}));
 }
@@ -36,12 +36,19 @@ function refreshRanks() {
 }
 function rankMarkup(state) {
   const {sections,models,busy,note} = state;
+  if (state.renameIndex != null) return `<h2 id="serviceRankTitle">Renommer le rang</h2>
+  <form id="shiftRankRename">
+    <div class="rank-line"><label>Nouveau prénom <input name="name" maxlength="20" required value="${esc(sections[state.renameIndex].name)}"></label>
+    <button class="btn main" type="submit">Appliquer le prénom</button>
+    <button class="btn" type="button" data-shift-rank="cancel-rename">Annuler</button></div>
+    <p role="status"></p>
+  </form>`;
   return `<h2 id="serviceRankTitle">Rangs du service</h2>
   <p>${esc(SV.name)} · ${esc(state.address[0])}. Le plan de salle ne change pas.</p>
   <p role="status">${esc(note)}</p>
   <fieldset ${busy?'disabled':''}>
   <div class="rank-line"><label>Prénom <input id="shiftRankName" maxlength="20"></label><button class="btn" type="button" data-shift-rank="add">Ajouter un rang</button></div>
-  ${sections.map((s,i)=>`<div class="rank-line"><span>${esc(s.name)} · ${s.tables.length} table(s)</span><button class="btn" type="button" data-remove-shift-rank="${i}">Retirer</button></div>`).join('')}
+  ${sections.map((s,i)=>`<div class="rank-line"><span>${esc(s.name)} · ${s.tables.length} table(s)</span><button class="btn" type="button" data-rename-shift-rank="${i}" aria-label="Renommer ${esc(s.name)}">Renommer</button><button class="btn" type="button" data-remove-shift-rank="${i}">Retirer</button></div>`).join('')}
   <div class="rank-tables">${rankTables().map(t => `<label>${esc(t.label)} <select data-service-rank-table="${esc(t.id)}"><option value="">Sans rang</option>${sections.map(s => `<option value="${esc(s.id)}" ${s.tables.includes(t.id)?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`).join('')}</div>
   <div class="rank-line"><label>Nom du modèle <input id="shiftRankTemplateName" maxlength="40"></label><button class="btn" type="button" data-shift-rank="template">Enregistrer comme modèle</button></div>
   ${models.length?`<div class="rank-line"><label>Modèle <select id="shiftRankTemplate">${models.map((m,i)=>`<option value="${i}">${esc(m.name)}</option>`).join('')}</select></label><button class="btn" type="button" data-shift-rank="load">Utiliser le modèle</button></div>`:''}
@@ -49,6 +56,25 @@ function rankMarkup(state) {
   </fieldset><button class="btn" type="button" data-shift-rank="close" ${state.saving?'disabled':''}>Fermer</button>`;
 }
 function drawRankEditor(state) { if (rankEditorCurrent(state)) rankDialog.innerHTML=rankMarkup(state); }
+function finishRankRename(state) {
+  const index=state.renameIndex;
+  state.renameIndex=null;
+  drawRankEditor(state);
+  rankDialog.querySelector('[data-rename-shift-rank="'+index+'"]')?.focus();
+}
+rankDialog.addEventListener('submit', event => {
+  if (event.target.id!=='shiftRankRename') return;
+  event.preventDefault();
+  const state=rankEditor;
+  if (!state || state.busy || state.renameIndex == null || !rankEditorCurrent(state)) return;
+  const input=event.target.elements.namedItem('name'), name=input.value.trim();
+  if (!name || name.length>20) {
+    event.target.querySelector('[role="status"]').textContent='Saisis un prénom de 1 à 20 caractères.';
+    return input.focus();
+  }
+  state.sections[state.renameIndex].name=name;
+  finishRankRename(state);
+});
 async function openRankEditor() {
   const scope=activeRankScope();
   if (!scope) return;
@@ -82,6 +108,18 @@ rankDialog.addEventListener('click', async event => {
   const removal=event.target.closest('[data-remove-shift-rank]')?.dataset.removeShiftRank;
   if (action==='close' && !state.saving) return closeRankEditor();
   if (state.busy) return;
+  if (state.renameIndex != null) {
+    if (action==='cancel-rename') finishRankRename(state);
+    return;
+  }
+  const rename=event.target.closest('[data-rename-shift-rank]')?.dataset.renameShiftRank;
+  if (rename!==undefined && state.sections[Number(rename)]) {
+    state.renameIndex=Number(rename);
+    drawRankEditor(state);
+    const input=rankDialog.querySelector('#shiftRankRename input');
+    input.focus(); input.select();
+    return;
+  }
   if (removal!==undefined) state.sections.splice(Number(removal),1);
   else if (action==='add') {
     const input=rankDialog.querySelector('#shiftRankName'), name=input.value.trim();
