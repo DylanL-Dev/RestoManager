@@ -1,8 +1,8 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
-### RM-PROMO-01 — Vidéo promotionnelle 60 s (projet de montage) — PROPOSÉ (16/12/2026)
+### RM-PROMO-01 — Vidéo promotionnelle (projet de montage) — PROPOSÉ (16/12/2026)
 
-- Projet reproductible dans `promo/rm-promo-01/` : captures Playwright fidèles à DEV sur PC, tablette paysage et téléphone, Supabase simulé en mémoire, données fictives uniquement, storyboard minuté (`timeline.js`), composition, rendu MP4 1920×1080 et sous-titres FR. Aucun code applicatif modifié ; MP4 et captures non versionnés (non publiés). Retour dans [#247](https://github.com/DylanL-Dev/RestoManager/issues/247).
+- Projet reproductible dans `promo/rm-promo-01/` : captures Playwright fidèles à DEV sur PC, tablette paysage et téléphone, Supabase simulé en mémoire, données fictives uniquement. Trois livrables : version 60 s sous-titrée (`composition.html`), film publicitaire 60 s (`spot/`), film 90 s en 4K (`film/` : accéléré réel de la prévision, alertes, planning, mode sombre, flou de mouvement, musique originale générée par code). Aucun code applicatif modifié ; vidéos et captures non versionnées (non publiées). Retour dans [#247](https://github.com/DylanL-Dev/RestoManager/issues/247).
 
 ### RM-LIVEFLOOR-UX-FULLSCREEN — Salle tactile et libération en plein écran — CANDIDAT DEV (16/12/2026)
 

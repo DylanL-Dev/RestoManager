@@ -6,11 +6,11 @@ const {chromium}=require('playwright');
 const dir=__dirname,args=process.argv.slice(2);
 const opt=k=>args.find(a=>a.startsWith('--'+k+'='))?.split('=')[1];
 const output=path.resolve(args.find(a=>!a.startsWith('--'))||path.join(dir,'out','RM-PROMO-01.mp4'));
-const pageFile=path.resolve(dir,opt('page')||'composition.html'),audio=opt('audio')&&path.resolve(opt('audio'));
+const pageFile=path.resolve(dir,opt('page')||'composition.html'),audio=opt('audio')&&path.resolve(opt('audio')),scale=Number(opt('scale')||1),crf=opt('crf')||'17',preset=opt('preset')||'slow';
 (async()=>{
  const browser=await chromium.launch({args:['--allow-file-access-from-files']});
  try{
-  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:scale});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>r.request().url().startsWith('file:')?r.continue():r.abort());
   await page.goto('file://'+pageFile);
@@ -19,15 +19,16 @@ const pageFile=path.resolve(dir,opt('page')||'composition.html'),audio=opt('audi
   const {fps,duration}=await page.evaluate(()=>window.PROMO_TIMELINE);
   const stills=opt('stills');
   if(stills){fs.mkdirSync(path.dirname(output),{recursive:true});
-   for(const t of stills.split(',').map(Number)){await page.evaluate(t=>window.renderAt(t),t);
+   for(const t of stills.split(',').map(Number)){await page.evaluate(t=>window.renderAt(t),t-1/fps);await page.evaluate(t=>window.renderAt(t),t);
     await page.screenshot({path:output.replace(/\.mp4$/,'')+'-'+String(t).replace('.','_')+'.png'});}
    return;}
   const from=Number(opt('from')||0),to=Number(opt('to')||duration);
   fs.mkdirSync(path.dirname(output),{recursive:true});
   const audioArgs=audio?['-ss',String(from),'-i',audio,'-map','0:v','-map','1:a','-c:a','aac','-b:a','256k','-shortest']:[];
   const ff=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','-',...audioArgs,
-   '-c:v','libx264','-preset','slow','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart','-r',String(fps),output],{stdio:['pipe','inherit','inherit']});
+   '-c:v','libx264','-preset',preset,'-crf',crf,'-pix_fmt','yuv420p','-movflags','+faststart','-r',String(fps),output],{stdio:['pipe','inherit','inherit']});
   const total=Math.round((to-from)*fps);
+  await page.evaluate(t=>window.renderAt(t),from-1/fps); // image d'amorçage : vitesses connues dès la 1re image
   for(let i=0;i<total;i++){
    await page.evaluate(t=>window.renderAt(t),from+i/fps);
    const buf=await page.screenshot({type:'jpeg',quality:95});
