@@ -28,5 +28,6 @@ window.SPOT_CROPS={
  rec_banner:['rec-3-readonly',[103,142,1053,223]],
  publish:['pc-4-publish',[500,356,940,543]],
  ranks:['pc-3-team',[1088,595,1440,800]],
- rec_arrivals:['rec-3-readonly',[1067,140,1421,500]]
+ rec_arrivals:['rec-3-readonly',[1067,140,1421,500]],
+ t4manage:['tab-11-t4',[555,209,875,467]]
 };

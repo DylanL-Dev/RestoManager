@@ -1,32 +1,35 @@
 window.SPOT_CUES={
- "fps":60,"duration":30,"bpm":120,
+ "fps":60,"duration":60,"bpm":120,
+ "sections":[
+  {"id":"rush","a":0,"b":10,"mood":"tension"},
+  {"id":"reveal","a":10,"b":14,"mood":"drop"},
+  {"id":"benefits","a":14,"b":50,"mood":"groove"},
+  {"id":"coupdefeu","a":50,"b":52,"mood":"build"},
+  {"id":"finale","a":52,"b":60,"mood":"chorus"}
+ ],
  "scenes":[
-  {"id":"hook","a":0,"b":2},
-  {"id":"chaos","a":2,"b":4},
-  {"id":"order","a":4,"b":6},
-  {"id":"booking","a":6,"b":8},
-  {"id":"reception","a":8,"b":10},
-  {"id":"floor","a":10,"b":12},
-  {"id":"two","a":12,"b":14},
-  {"id":"choice","a":14,"b":16},
-  {"id":"walkin","a":16,"b":18},
-  {"id":"release","a":18,"b":20},
-  {"id":"phone","a":20,"b":22},
-  {"id":"pc","a":22,"b":24},
-  {"id":"devices","a":24,"b":26},
-  {"id":"logo","a":26,"b":30}
+  {"id":"night","a":0,"b":8},{"id":"question","a":8,"b":10},{"id":"logo","a":10,"b":12},{"id":"trio","a":12,"b":14},
+  {"id":"booking","a":14,"b":18},{"id":"arrivals","a":18,"b":22},{"id":"floor","a":22,"b":26},{"id":"suggest","a":26,"b":28},
+  {"id":"choice","a":28,"b":30},{"id":"walkin","a":30,"b":34},{"id":"release","a":34,"b":38},{"id":"reception","a":38,"b":42},
+  {"id":"team","a":42,"b":46},{"id":"office","a":46,"b":50},{"id":"rush","a":50,"b":52},{"id":"slam","a":52,"b":55},{"id":"end","a":55,"b":60}
  ],
  "sfx":[
   {"t":0.0,"type":"tick"},{"t":0.5,"type":"tick"},{"t":1.0,"type":"tick"},{"t":1.5,"type":"tick"},
-  {"t":2.05,"type":"pop"},{"t":2.2,"type":"pop"},{"t":2.35,"type":"pop"},{"t":2.5,"type":"pop"},{"t":2.65,"type":"pop"},{"t":2.8,"type":"pop"},{"t":2.95,"type":"pop"},{"t":3.1,"type":"pop"},
-  {"t":2.4,"type":"riser","d":1.6},
-  {"t":5.75,"type":"whoosh"},{"t":7.75,"type":"whoosh"},{"t":9.75,"type":"whoosh"},{"t":11.75,"type":"whoosh"},
-  {"t":13.75,"type":"whoosh"},{"t":15.75,"type":"whoosh"},{"t":17.75,"type":"whoosh"},{"t":19.75,"type":"whoosh"},
-  {"t":21.75,"type":"whoosh"},
-  {"t":7.0,"type":"tap"},{"t":12.5,"type":"pop"},{"t":12.75,"type":"pop"},{"t":14.75,"type":"tap"},{"t":15.25,"type":"chime"},
-  {"t":16.9,"type":"tap"},{"t":17.3,"type":"merge"},{"t":18.9,"type":"tap"},{"t":19.3,"type":"chime"},
-  {"t":23.0,"type":"tap"},{"t":23.4,"type":"chime"},
-  {"t":24.6,"type":"riser","d":1.4},
-  {"t":26.0,"type":"impact"},{"t":28.5,"type":"shimmer"}
+  {"t":2.0,"type":"pop"},{"t":2.15,"type":"pop"},{"t":2.3,"type":"pop"},{"t":2.45,"type":"pop"},{"t":2.6,"type":"pop"},
+  {"t":3.0,"type":"alert"},{"t":4.0,"type":"ring"},{"t":4.6,"type":"ring"},{"t":5.0,"type":"alert"},
+  {"t":6.0,"type":"pop"},{"t":6.1,"type":"pop"},{"t":6.2,"type":"pop"},{"t":6.3,"type":"pop"},{"t":6.4,"type":"pop"},{"t":6.5,"type":"pop"},
+  {"t":6.2,"type":"riser","d":1.8},{"t":8.0,"type":"suck"},{"t":8.6,"type":"riser","d":1.4},
+  {"t":10.0,"type":"impact"},{"t":11.2,"type":"shimmer"},
+  {"t":11.75,"type":"whoosh"},{"t":13.75,"type":"whoosh"},{"t":15.0,"type":"tap"},{"t":16.0,"type":"tap"},{"t":17.0,"type":"tap"},{"t":17.15,"type":"chime"},
+  {"t":17.75,"type":"whoosh"},{"t":19.0,"type":"merge"},{"t":21.75,"type":"whoosh"},{"t":23.0,"type":"tap"},
+  {"t":25.75,"type":"whoosh"},{"t":26.5,"type":"pop"},{"t":26.75,"type":"pop"},{"t":27.75,"type":"whoosh"},
+  {"t":28.75,"type":"tap"},{"t":29.25,"type":"chime"},{"t":29.75,"type":"whoosh"},
+  {"t":32.0,"type":"tap"},{"t":32.4,"type":"merge"},{"t":33.75,"type":"whoosh"},
+  {"t":35.0,"type":"tap"},{"t":35.9,"type":"tap"},{"t":36.3,"type":"chime"},{"t":37.75,"type":"whoosh"},
+  {"t":41.75,"type":"whoosh"},{"t":43.0,"type":"tap"},{"t":45.75,"type":"whoosh"},
+  {"t":47.5,"type":"tap"},{"t":47.9,"type":"chime"},{"t":48.6,"type":"pop"},{"t":49.75,"type":"whoosh"},
+  {"t":50.4,"type":"riser","d":1.6},
+  {"t":52.0,"type":"impact"},{"t":53.0,"type":"hit"},{"t":54.0,"type":"hit"},
+  {"t":54.75,"type":"whoosh"},{"t":55.0,"type":"impact"},{"t":57.0,"type":"shimmer"},{"t":59.0,"type":"hit"}
  ]
 };
