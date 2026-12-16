@@ -4,6 +4,8 @@
 const h=require('./harness.cjs'),path=require('node:path'),fs=require('node:fs');
 const out=path.resolve(process.argv[2]||path.join(__dirname,'captures'));fs.mkdirSync(out,{recursive:true});
 const log=[];
+// PROMO_SCALE agrandit la densité de pixels (ex. 1.667 pour le spot : tablette/PC ×2,5, téléphone ×3,3).
+const K=Number(process.env.PROMO_SCALE||1);
 async function clean(p){
  const later=p.getByRole('button',{name:'Plus tard',exact:true});
  for(const b of await later.all())if(await b.isVisible().catch(()=>false))await b.click({timeout:1500}).catch(()=>{});
@@ -14,7 +16,7 @@ async function shot(p,name,{wait=650}={}){await p.waitForTimeout(wait);await cle
 const T=(n)=>({name:new RegExp(n)});
 
 async function publicBooking(){
- const ctx=await h.newContext({width:390,height:844,mobile:true,touch:true,scale:2});
+ const ctx=await h.newContext({width:390,height:844,mobile:true,touch:true,scale:2*K});
  try{const p=await ctx.newPage();p.on('pageerror',e=>h.errors.push(e.message));
   await p.clock.setFixedTime(new Date(h.ops05.clock-3*3600e3));
   await p.goto(h.origin+'/reservation/?restaurant=le-jardin-demo');await p.locator('#party-4+label').waitFor();
@@ -32,7 +34,7 @@ async function publicBooking(){
 
 async function reception(){
  h.reset();
- const ctx=await h.newContext({width:1440,height:900,touch:false,scale:1.5});
+ const ctx=await h.newContext({width:1440,height:900,touch:false,scale:1.5*K});
  try{const p=await h.appPage(ctx,{role:'reception',hash:'#reservations'});
   await shot(p,'rec-1-list',{wait:1200});
   const search=p.getByPlaceholder('Client, chambre ou table').first();await search.fill('Garnier');await shot(p,'rec-2-found');
@@ -45,7 +47,7 @@ async function reception(){
 
 async function tablet(){
  h.reset();
- const ctx=await h.newContext({width:1280,height:800,touch:true,scale:1.5});
+ const ctx=await h.newContext({width:1280,height:800,touch:true,scale:1.5*K});
  try{const p=await h.appPage(ctx);const f=p.locator('#rmLiveFloor'),x=p.locator('#rmExpress');
   await f.locator('#srcBtn').filter({hasText:'synchronisé'}).waitFor({state:'attached'});
   await shot(p,'tab-0-sync',{wait:900});
@@ -82,7 +84,7 @@ async function tablet(){
 
 async function phone(){
  h.reset();
- const ctx=await h.newContext({width:390,height:844,mobile:true,touch:true,scale:2,fullscreen:false});
+ const ctx=await h.newContext({width:390,height:844,mobile:true,touch:true,scale:2*K,fullscreen:false});
  try{const p=await h.appPage(ctx);const f=p.locator('#rmLiveFloor');
   await f.locator('#srcBtn').filter({hasText:'synchronisé'}).waitFor({state:'attached'});
   await f.locator('#zfull').tap();await f.locator('#fullExit').waitFor();await shot(p,'ph-1-full',{wait:900});
@@ -95,7 +97,7 @@ async function phone(){
 
 async function desktop(){
  h.reset();
- const ctx=await h.newContext({width:1440,height:900,touch:false,scale:1.5});
+ const ctx=await h.newContext({width:1440,height:900,touch:false,scale:1.5*K});
  try{const p=await h.appPage(ctx);const f=p.locator('#rmLiveFloor');
   p.on('dialog',d=>d.dismiss());
   await f.locator('#srcBtn').filter({hasText:'synchronisé'}).waitFor({state:'attached'});
