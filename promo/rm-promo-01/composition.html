@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>RM-PROMO-01 — composition</title>
+<!-- Composition déterministe : window.renderAt(t) dessine l'image à l'instant t (secondes).
+     Aucune animation CSS : render.cjs capture chaque image puis ffmpeg assemble le MP4. -->
+<style>
+:root{--ink:#0f2c24;--green:#143f33;--green2:#14795b;--mint:#a2ebc5;--gold:#e8b85c;--cream:#f4f1ea}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#0b231c;font-family:Inter,"Inter Display",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;
+ background:radial-gradient(1200px 700px at 20% 0%,#1d5444 0%,transparent 60%),radial-gradient(900px 600px at 100% 100%,#123a2f 0%,transparent 60%),linear-gradient(160deg,#10342a,#0a1f19)}
+.grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:4px 4px;pointer-events:none}
+.dev{position:absolute;left:0;top:0;will-change:transform,opacity}
+.dev .bezel{position:absolute;inset:0;background:#0d0f0e;box-shadow:0 40px 90px rgba(0,0,0,.45),0 0 0 1.5px rgba(255,255,255,.08) inset}
+.dev .screen{position:absolute;overflow:hidden;background:#eef0ec}
+.dev.pc .bezel{border-radius:22px}
+.dev.pc .stand{position:absolute;left:50%;width:22%;height:46px;transform:translateX(-50%);background:linear-gradient(#1a1d1c,#0d0f0e);border-radius:0 0 14px 14px}
+.dev.tablet .bezel{border-radius:38px}
+.dev.phone .bezel{border-radius:54px}
+.dev.phone .notch{position:absolute;left:50%;transform:translateX(-50%);background:#0d0f0e;border-radius:20px;z-index:3}
+.clip{position:absolute;inset:0;transform-origin:50% 50%}
+.clip img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:top left}
+.tap{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:5px solid #fff;background:rgba(20,121,91,.45);box-shadow:0 0 0 6px rgba(20,121,91,.35),0 8px 24px rgba(0,0,0,.35);opacity:0}
+.chapter{position:absolute;left:64px;top:40px;display:flex;align-items:center;gap:16px;color:#fff;font-weight:700;font-size:30px;letter-spacing:.01em}
+.chapter .dot{width:14px;height:14px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 6px rgba(162,235,197,.18)}
+.chapter small{font-weight:500;color:rgba(255,255,255,.72);font-size:26px}
+.badge{position:absolute;right:56px;top:42px;color:rgba(255,255,255,.86);font-size:22px;font-weight:600;padding:10px 20px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.sub{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);max-width:1840px;white-space:nowrap;text-align:center;color:#fff;font-size:46px;line-height:1.18;font-weight:700;letter-spacing:-.01em;
+ padding:18px 40px;border-radius:22px;background:rgba(6,22,17,.78);backdrop-filter:blur(6px);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.sub em{font-style:normal;color:var(--mint)}
+.title{position:absolute;left:0;right:0;top:112px;text-align:center;color:#fff}
+.title h1{font-size:76px;line-height:1.05;font-weight:800;letter-spacing:-.025em}
+.title p{margin-top:14px;font-size:38px;font-weight:600;color:var(--mint)}
+.side{position:absolute;color:#fff}
+.side h2{font-size:62px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.side ul{list-style:none;margin-top:34px;display:grid;gap:22px}
+.side li{display:flex;gap:18px;align-items:center;font-size:36px;font-weight:600;color:rgba(255,255,255,.55)}
+.side li i{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.08);font-style:normal;font-size:26px;color:var(--mint)}
+.side li.on{color:#fff}.side li.on i{background:var(--green2);color:#fff}
+.side li.no i{background:#5b2a24;color:#ffd2c8}
+.qr{position:absolute;padding:28px;border-radius:30px;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.4);text-align:center;color:var(--ink)}
+.qr svg{display:block;width:250px;height:250px}
+.qr b{display:block;margin-top:14px;font-size:26px}
+.qr span{display:block;font-size:19px;color:#4c6158;margin-top:4px}
+.outro{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff}
+.outro .logo{width:150px;height:150px;margin:0 auto 34px;border-radius:36px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.outro h1{font-size:120px;font-weight:800;letter-spacing:-.035em;line-height:1}
+.outro p{margin-top:18px;font-size:42px;font-weight:600;color:rgba(255,255,255,.8)}
+.outro .cta{display:inline-flex;align-items:center;gap:16px;margin-top:54px;padding:26px 54px;border-radius:999px;background:linear-gradient(180deg,#1f9a72,#14795b);font-size:44px;font-weight:800;box-shadow:0 20px 50px rgba(20,121,91,.45),0 0 0 2px rgba(162,235,197,.35) inset}
+.fade{position:absolute;inset:0;background:#07170f;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage">
+ <div class="grain"></div>
+ <div class="title" id="title"><h1>Du premier client à la dernière table</h1><p>Trois appareils, un seul service.</p></div>
+ <div class="side" id="sideQr" style="left:860px;top:250px;width:900px">
+  <h2>Réservation en ligne<br>ou par QR code</h2>
+  <div class="qr" id="qrCard" style="left:0;top:220px"><div id="qrSlot"></div><b>Le Jardin · démo</b><span>QR de démonstration · lien fictif</span></div>
+ </div>
+ <div class="side" id="sidePhone" style="left:120px;top:250px;width:900px">
+  <h2>Plein écran Service<br>sur téléphone</h2>
+  <ul><li id="b1"><i>✓</i>Arrivées du service</li><li id="b2"><i>✓</i>Lecture du plan</li><li id="b3" class="no"><i>✕</i>Pas d’édition du plan sur mobile</li></ul>
+ </div>
+ <div id="devices"></div>
+ <div class="chapter" id="chapter"><span class="dot"></span><span id="chapterText"></span></div>
+ <div class="badge">Démonstration · données fictives</div>
+ <div class="sub" id="sub"></div>
+ <div class="outro" id="outro"><div><img class="logo" src="../../pwa-icon.svg" alt=""><h1>RestoManager</h1><p>par Web Labs</p><div class="cta">Demander une démo</div></div></div>
+ <div class="fade" id="fade"></div>
+</div>
+<script src="../../vendor/qrcode-generator-1.4.4.js"></script>
+<script src="timeline.js"></script>
+<script>
+(()=>{
+const TL=window.PROMO_TIMELINE, $=id=>document.getElementById(id);
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const ratio={pc:900/1440,tablet:800/1280,phone:844/390};
+const bezel={pc:16,tablet:22,phone:14};
+// QR fictif (domaine réservé .invalid, jamais résolu).
+const qr=qrcode(0,'M');qr.addData(TL.qrUrl);qr.make();$('qrSlot').innerHTML=qr.createSvgTag({cellSize:6,margin:2,scalable:true});
+const devs={};
+for(const kind of ['pc','tablet','phone']){
+ const d=document.createElement('div');d.className='dev '+kind;
+ d.innerHTML='<div class="bezel"></div>'+(kind==='pc'?'<div class="stand"></div>':'')+(kind==='phone'?'<div class="notch"></div>':'')+'<div class="screen"></div>';
+ $('devices').append(d);devs[kind]={el:d,screen:d.querySelector('.screen'),clips:[]};
+}
+for(const c of TL.clips){
+ const el=document.createElement('div');el.className='clip';
+ const img=new Image();img.src='captures/'+c.src+'.png';img.alt='';el.append(img);
+ c.taps=(c.taps||[]).map(t=>{const dot=document.createElement('div');dot.className='tap';dot.style.left=t.x*100+'%';dot.style.top=t.y*100+'%';el.append(dot);return {...t,dot};});
+ devs[c.dev].screen.append(el);c.el=el;
+}
+function track(keys,t){ // keys: [t,x,y,w,o]
+ if(t<=keys[0][0])return keys[0];
+ for(let i=0;i<keys.length-1;i++){const a=keys[i],b=keys[i+1];if(t<=b[0]){const k=ease(clamp((t-a[0])/(b[0]-a[0]||1)));return a.map((v,j)=>v+(b[j]-v)*k);}}
+ return keys[keys.length-1];
+}
+function pick(list,t){return list.find(s=>t>=s.a&&t<s.b);}
+function fadeIn(t,a,b,d=.35){return clamp((t-a)/d)*clamp((b-t)/d);}
+window.renderAt=t=>{
+ for(const [kind,dv] of Object.entries(devs)){
+  const [,x,y,w,o]=track(TL.devices[kind],t),bz=bezel[kind]*w/1000,sh=w*ratio[kind];
+  const W=w+bz*2,H=sh+bz*2;
+  Object.assign(dv.el.style,{width:W+'px',height:H+'px',transform:`translate(${x}px,${y}px)`,opacity:o,display:o<.01?'none':'block'});
+  Object.assign(dv.screen.style,{left:bz+'px',top:bz+'px',width:w+'px',height:sh+'px',borderRadius:(kind==='phone'?bz*2.6:kind==='tablet'?bz*.9:bz*.4)+'px'});
+  if(kind==='pc')dv.el.querySelector('.stand').style.top=H+'px';
+  if(kind==='phone')Object.assign(dv.el.querySelector('.notch').style,{width:w*.035+'px',height:w*.035+'px',top:bz+w*.012+'px'});
+ }
+ for(const c of TL.clips){
+  const vis=clamp((t-c.a)/.3)*clamp((c.b-t)/.3+ (c.hold?1:0));
+  c.el.style.opacity=vis;c.el.style.display=vis<.01?'none':'block';
+  if(vis<.01)continue;
+  const k=ease(clamp((t-c.a)/(c.b-c.a))),z0=c.z0||[.5,.5,1],z1=c.z1||z0;
+  const cx=z0[0]+(z1[0]-z0[0])*k,cy=z0[1]+(z1[1]-z0[1])*k,s=z0[2]+(z1[2]-z0[2])*k;
+  // Recadre sans laisser apparaître de bord vide.
+  const tx=(.5-cx)*100*s, ty=(.5-cy)*100*s, lim=(s-1)*50;
+  c.el.style.transform=`translate(${clamp(tx,-lim,lim)}%,${clamp(ty,-lim,lim)}%) scale(${s})`;
+  for(const tp of c.taps){const p=(t-tp.t)/.7;tp.dot.style.opacity=p<0||p>1?0:Math.sin(p*Math.PI);tp.dot.style.transform=`scale(${.7+.5*clamp(p)})`;}
+ }
+ const sub=pick(TL.subs,t);$('sub').innerHTML=sub?sub.text:'';$('sub').style.opacity=sub?fadeIn(t,sub.a,sub.b,.25):0;$('sub').style.display=sub?'block':'none';
+ const ch=pick(TL.chapters,t);$('chapterText').innerHTML=ch?ch.text:'';$('chapter').style.opacity=ch?fadeIn(t,ch.a,ch.b,.3):0;
+ $('title').style.opacity=fadeIn(t,.2,5.7,.5);$('title').style.transform=`translateY(${(1-clamp((t-.2)/.8))*24}px)`;
+ $('sideQr').style.opacity=fadeIn(t,6.2,9.6,.35);$('qrCard').style.transform=`translateY(${(1-ease(clamp((t-6.4)/.6)))*40}px)`;
+ $('sidePhone').style.opacity=fadeIn(t,37.1,47.2,.35);
+ $('b1').classList.toggle('on',t>=40.4);$('b2').classList.toggle('on',t>=43.6);$('b3').classList.toggle('on',t>=44.4);
+ $('outro').style.opacity=clamp((t-56.1)/.6);$('outro').style.transform=`scale(${1.04-.04*ease(clamp((t-56.1)/1.2))})`;
+ $('fade').style.opacity=Math.max(1-clamp(t/.5),clamp((t-59.4)/.6));
+};
+window.PROMO_READY=Promise.all([...document.images].map(i=>i.decode().catch(()=>{throw Error('Image manquante : '+i.src)}))).then(()=>document.fonts.ready);
+window.renderAt(0);
+})();
+</script>
+</body>
+</html>

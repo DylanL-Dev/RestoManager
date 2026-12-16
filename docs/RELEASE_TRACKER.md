@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-PROMO-01 — Vidéo promotionnelle (projet de montage) — PROPOSÉ (16/12/2026)
+
+- Projet reproductible dans `promo/rm-promo-01/` : captures Playwright fidèles à DEV sur PC, tablette paysage et téléphone, Supabase simulé en mémoire, données fictives uniquement. Trois livrables : version 60 s sous-titrée (`composition.html`), film publicitaire 60 s (`spot/`), film 90 s en 4K (`film/` : accéléré réel de la prévision, alertes, planning, mode sombre, flou de mouvement, musique originale générée par code). Aucun code applicatif modifié ; vidéos et captures non versionnées (non publiées). Retour dans [#247](https://github.com/DylanL-Dev/RestoManager/issues/247).
+
 ### RM-LIVEFLOOR-UX-FULLSCREEN — Salle tactile et libération en plein écran — CANDIDAT DEV (16/12/2026)
 
 - [#336](https://github.com/DylanL-Dev/RestoManager/issues/336) : LF19 centre une salle en plein écran paysage tactile et garde « Toutes les salles » accessible. Libération depuis le plan confirmée dans l’application avec revérification de la révision ; comportement Coup de feu hors Live Floor inchangé. Aucun changement de tables, réservations, couverts, flux d’arrivées ou schéma. Repli LF18.
