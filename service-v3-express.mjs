@@ -119,7 +119,7 @@ export function mountExpress(main,readPlan){
  let passage=false,passageTable=null,busy=false,previousFocus=null,previousScroll=0,lastNotice='';
  let placementMode='seat',passagePlan=null;
  let scope=null,roomId=null,roomTabSignature='',demoRelease=null;
- let floorSession=null;
+ let floorSession=null, releasePrompt=null;
  let occupant=null,passageGeneration=0,lastPassageStamp=null;
  function invalidateOccupant(){occupant=null;passageGeneration++;}
  const handoffs=new Set();
@@ -863,7 +863,7 @@ export function mountExpress(main,readPlan){
   const row=snapshot().reservations.find(item=>item.status==='seated'&&item.tables.includes(Number(event.detail)));
   if(row)selectRecord(row.id,null);
  });
- root.addEventListener('click',event=>{
+ root.addEventListener('click',async event=>{
   const target=event.target.closest('button[data-action]');if(!target||target.disabled)return;
   const {action,value}=target.dataset;
   if(action==='close'){setOpen(false);return;}
@@ -903,8 +903,29 @@ export function mountExpress(main,readPlan){
     reservationId:row.id,tables:[...row.tables],version:row.editVersion,revision:state.revision
    };
    if(!details||undo&&Date.now()>=details.expiresAt)return;
-   if(!undo&&!window.confirm(`Confirmez que ${tableLabel(details.tables)} est vide. Libérer maintenant ?`))return;
    const expectedScope=scope;
+   if(!undo){
+    const warning=`Confirmez que ${tableLabel(details.tables)} est vide. Libérer maintenant ?`;
+    const session=floorSession;
+    if(!session){if(!window.confirm(warning))return;}
+    else{
+     if(releasePrompt)return;
+     if(!window.RestoDialog?.confirm){message('Confirmation indisponible. Rechargez avant de libérer la table.');return;}
+     const prompt={};releasePrompt=prompt;
+     let accepted=false;
+     try{
+      accepted=await window.RestoDialog.confirm(warning,{title:'Libérer la table',acceptLabel:'Libérer',danger:true});
+     }catch{if(open&&floorSession===session&&scope===expectedScope)message('Confirmation indisponible. Réessayez.');}
+     finally{if(releasePrompt===prompt)releasePrompt=null;}
+     if(!accepted||!open||busy||floorSession!==session||scope!==expectedScope||scope!==currentScope()||
+        selectedId!==details.reservationId||hook!==window.RestoExpressRelease)return;
+     const latest=snapshot(), current=latest.reservations.find(item=>item.id===details.reservationId);
+     if(!canPreview(latest)||latest.revision!==details.revision||current?.status!=='seated'||
+        current.editVersion!==details.version||current.tables.join(',')!==details.tables.join(',')){
+      message('Le service a changé. Vérifiez la table avant de la libérer.');return;
+     }
+    }
+   }
    const pending=hook[undo?'undo':'release'](details);
    editing=null;busy=true;message('');update();
    void (async()=>{

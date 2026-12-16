@@ -8,7 +8,28 @@ const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullE
 const toolsBtn = $('#toolsBtn'), fullSearch = $('.search'), searchParent = fullSearch.parentNode,
   searchNext = fullSearch.nextSibling, fullRoot = document.documentElement;
 const fullDisposition = $('#fullDisposition'), fullService = $('#fullService');
-const planList = $('#fullList'), planView = $('#fullPlan');
+const planList = $('#fullList'), planView = $('#fullPlan'), fullRoom = $('#fullRoom');
+const tabletFocus = matchMedia('(any-pointer:coarse) and (orientation:landscape) and (min-width:900px) and (max-width:1440px) and (min-height:600px)');
+const focusRooms = () => cinemaLayout() && view==='plan' && tabletFocus.matches;
+let roomOptions = '';
+function syncFullRooms() {
+  const available = S?.rooms ?? [];
+  fullRoom.hidden = !focusRooms() || !available.length;
+  if (fullRoom.hidden) return;
+  const key = JSON.stringify(available.map(r => [r.id,r.name]));
+  if (key !== roomOptions) {
+    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(r.name,r.id)));
+    roomOptions = key;
+  }
+  fullRoom.value = available.some(r => r.id===roomF) ? roomF : 'all';
+}
+fullRoom.onchange = () => {
+  const value = fullRoom.value;
+  if (fullRoom.hidden || value!=='all' && !S?.rooms.some(r => r.id===value)) return;
+  setDrawer(false,false);
+  roomF=value; sel=null; $('#pop').hidden=true;
+  roomsRender(); fit(true); renderTL();
+};
 const dispositionLayout = matchMedia('(min-width:1024px) and (min-height:600px) and (orientation:landscape), (min-width:901px) and (pointer:fine)');
 const phoneLayout = matchMedia('(max-width:599px), (pointer:coarse) and (max-height:599px)');
 const phoneMenuQuery = matchMedia('(max-width:599px), (pointer:coarse) and (max-width:1000px) and (max-height:599px)');
@@ -38,6 +59,7 @@ function layoutUI() {
   drawerBtn.title = drawerOpen ? 'Masquer le panneau' : 'Afficher les arrivées et le panneau de service';
   const cinema = cinemaLayout();
   lfEl.toggleAttribute('data-cinema', cinema);
+  syncFullRooms();
   if (!cinema) toolsOpen = false;
   lfEl.toggleAttribute('data-tools', cinema && toolsOpen);
   toolsBtn.hidden = !cinema;
@@ -83,8 +105,9 @@ function setFull(on) {
   planFull = on;
   toolsOpen = false;
   lfEl.toggleAttribute('data-full', on);
-  if (on && phoneLayout.matches && roomF === 'all' && S?.rooms.length) {
-    roomF = S.rooms[0].id;
+  if (on && (phoneLayout.matches || tabletFocus.matches) && roomF === 'all' && S?.rooms.length) {
+    const withTables = tabletFocus.matches && S.rooms.find(r => TABLES(S).some(t => t.room===r.id));
+    roomF = (withTables || S.rooms[0]).id;
     roomsRender();
     fit(false);
   }
@@ -145,8 +168,8 @@ function setTools(on) {
   if (!on) toolsBtn.focus({preventScroll:true});
 }
 toolsBtn.onclick = () => setTools(!toolsOpen);
-for (const query of [...compactQueries, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
-  if (!host.hidden && S) { layoutUI(); popRender(); }
+for (const query of [...compactQueries, tabletFocus, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
+  if (!host.hidden && S) { layoutUI(); render(); popRender(); }
 });
 document.addEventListener('fullscreenchange', () => {
   if (planFull && nativeFull && document.fullscreenElement !== fullRoot) setFull(false);
