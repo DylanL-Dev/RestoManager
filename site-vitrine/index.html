@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#103f35">
+<title>RestoManager · Simplifiez votre service</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap">
+<style>
+/* VOICE: un service du soir qui se passe bien — net, rassurant, rythmé
+   IDEA: la page se comporte comme une salle qui se remplit au fil du scroll
+   PICTURE: le plan de salle vu du dessus, tables qui s'allument, fusionnent, se libèrent
+   COLOUR and TYPE: vert RestoManager #103f35 / #087f5b, nappe blanche, accent menthe ; Unbounded + Inter
+   LAYOUT: sections plein écran épinglées, avant/après, piste horizontale, zoom, appel à l'action collant */
+:root{color-scheme:dark;--bg:#0b2a23;--g:#103f35;--g2:#087f5b;--mint:#3ddc97;--cloth:#f3f6f1;--deep:#061c17;--mut:#a9c3b9;--line:rgba(243,246,241,.16)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--cloth);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+a{color:inherit}
+.note{font-size:13px;color:var(--mut)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:99px;font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap}
+.btn.p{background:var(--mint);color:var(--deep)}.btn.s{border:1.5px solid var(--cloth);background:transparent;color:var(--cloth);font:inherit;font-weight:700;cursor:pointer}
+.btn:focus-visible{outline:3px solid var(--cloth);outline-offset:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:fixed;inset:0 0 auto;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(5vw,16px);transition:background .3s}
+.nav.on{background:rgba(6,28,23,.82);backdrop-filter:blur(12px)}
+.logo{display:flex;align-items:center;gap:10px;font-family:Unbounded;font-weight:700;font-size:16px;text-decoration:none}
+.lg{width:34px;height:34px;border-radius:10px;background:var(--mint);color:var(--deep);display:grid;place-items:center;flex:none}.lg svg{width:20px;height:20px}
+.nav .btn{min-height:44px;padding:0 18px;font-size:14px}
+.hero{position:relative;min-height:100svh;display:grid;place-items:center;padding:100px max(5vw,16px) 70px;overflow:hidden;background:radial-gradient(110% 70% at 50% 115%,var(--g2) 0%,var(--g) 38%,var(--bg) 72%)}
+.hero h1{font-size:clamp(44px,11.5vw,148px);font-weight:800;letter-spacing:-.02em;text-align:center;line-height:.95}
+.hero h1 .ln{display:block;overflow:hidden;padding-bottom:.07em}
+.hero h1 .wd{display:inline-block;white-space:nowrap}.hero h1 .ch{display:inline-block}
+.hero h1 .ln:last-child{color:var(--mint)}
+.hero p{max-width:38ch;margin:22px auto 0;text-align:center;font-size:17px;color:var(--mut)}
+.hero .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.float{position:absolute;pointer-events:none}
+.float svg{display:block;width:100%;height:auto}
+.f1{width:clamp(60px,9vw,130px);left:3%;top:110px}.f2{width:clamp(50px,7vw,100px);right:4%;top:130px}
+.f3{width:clamp(70px,10vw,150px);left:2%;top:520px}.f4{width:clamp(50px,7vw,100px);right:3%;top:560px}
+@media(max-width:600px){.hero{padding-top:120px}.hero>div:not(.float){position:relative;z-index:1}.hero p{max-width:28ch}.f1{width:58px;left:-12px;top:96px}.f2{width:40px;right:4%;top:84px}.f3{width:70px;left:-26px;top:460px;bottom:auto}.f4{width:46px;right:-8px;top:500px;bottom:auto}}
+</style>
+<nav class="nav" id="nav"><a class="logo" href="#top"><span class="lg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg></span>RestoManager</a><a class="btn p" href="https://dylanl-dev.github.io/RestoManager/">Essayer</a></nav>
+<header class="hero" id="top">
+  <div class="float f1" data-s="1.6"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#f3f6f1"/><g fill="#3ddc97"><circle cx="50" cy="12" r="9"/><circle cx="50" cy="88" r="9"/><circle cx="12" cy="50" r="9"/><circle cx="88" cy="50" r="9"/></g></svg></div>
+  <div class="float f2" data-s="2.4"><svg viewBox="0 0 100 100"><rect x="22" y="22" width="56" height="56" rx="8" fill="none" stroke="#f3f6f1" stroke-width="4"/><circle cx="50" cy="8" r="7" fill="#f3f6f1"/><circle cx="50" cy="92" r="7" fill="#f3f6f1"/></svg></div>
+  <div class="float f3" data-s="1.1"><svg viewBox="0 0 140 80"><rect x="10" y="18" width="120" height="44" rx="10" fill="#3ddc97"/><g fill="#f3f6f1"><circle cx="35" cy="8" r="7"/><circle cx="70" cy="8" r="7"/><circle cx="105" cy="8" r="7"/><circle cx="35" cy="72" r="7"/><circle cx="70" cy="72" r="7"/><circle cx="105" cy="72" r="7"/></g></svg></div>
+  <div class="float f4" data-s="2"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="32" fill="none" stroke="#3ddc97" stroke-width="4"/><circle cx="50" cy="50" r="14" fill="#f3f6f1"/></svg></div>
+  <div>
+    <h1><span class="ln">Simplifiez</span><span class="ln">votre service.</span></h1>
+    <p>Réservations, plan de salle, passages et clôture : tout votre service du midi et du soir dans une seule app, sur téléphone, tablette ou ordinateur.</p>
+    <div class="ctas"><a class="btn p" href="https://dylanl-dev.github.io/RestoManager/">Essayer RestoManager</a><a class="btn s" href="#en-ligne">Voir la réservation en ligne</a></div>
+    <div class="mock" aria-label="Aperçu de l'application RestoManager">
+      <div class="frame rmx">
+        <div class="rmx-top"><div class="rmx-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg><div><b>RestoManager</b><small>Simplifiez votre service</small></div></div><div class="rmx-mid"><b>Service du restaurant</b><small>vendredi 4 décembre</small><i>20:32</i></div><div class="rmx-act"><span>Aide</span><span class="ic"></span><span class="ic bell"></span></div></div>
+        <div class="rmx-body">
+          <aside class="rmx-side"><b class="on">Tables</b><b>Réservations</b><b>Ajouter un client</b><b>Passages</b><b>Gestion</b><div class="rmx-sync"><i></i>Synchronisation active</div></aside>
+          <div class="rmx-main">
+            <div class="rmx-quick"><span class="on">Voir les tables</span><span>Ajouter un client</span><span>Passage</span><span>Rechercher</span></div>
+            <div class="rmx-ban"><div><small>Aujourd'hui · 20:32</small><strong id="banT">7 couverts attendus ce soir</strong><p>Prochaine arrivée : Lefèvre · 8 couverts · 20h45</p><div class="rmx-pills"><span><b id="banS">23</b> couverts servis</span><span><b>14</b> couverts demain</span></div></div><div class="rmx-chart" id="banC"></div></div>
+            <div class="rmx-kpis">
+              <div><small>Clients installés</small><b id="kIns">23</b></div>
+              <div><small>Clients attendus</small><b id="kAtt">7</b></div>
+              <div><small>Tables occupées</small><b id="kOcc">8</b></div>
+              <div><small>Places sur tables libres</small><b id="kFree">12</b></div>
+            </div>
+            <div class="rmx-tables"><div class="rmx-th"><b>Tables du service</b><div class="rmx-f"><span class="on">Toutes</span><span>Libres</span><span>Attendus</span><span>Présents</span></div></div><div class="rmx-grid" id="rmxGrid"></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin-top:12px">L'interface de RestoManager V3 · établissement et clients fictifs</p>
+    </div>
+  </div>
+</header>
+<style>
+.mock{margin:clamp(40px,7vw,80px) auto 0;width:min(1060px,100%);perspective:1400px}
+
+.rmx{background:#f3f5f2;color:#1c2b27;font-size:13px}
+.rmx-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:#134a3c;color:#fff;padding:10px 16px}
+.rmx-brand{display:flex;align-items:center;gap:9px}.rmx-brand svg{width:26px;height:26px}
+.rmx-brand b{display:block;font-size:15px;font-weight:800}.rmx-brand small{font-size:10px;opacity:.85}
+.rmx-mid{text-align:center;line-height:1.3}.rmx-mid b{display:block;font-size:13px}.rmx-mid small{display:block;font-size:10px;opacity:.85}
+.rmx-mid i{font-style:normal;font-size:10px;font-weight:700;background:rgba(255,255,255,.14);border-radius:99px;padding:1px 8px}
+.rmx-act{display:flex;justify-content:flex-end;gap:6px}.rmx-act span{background:#fff;color:#134a3c;border-radius:8px;padding:5px 10px;font-weight:700;font-size:11px}
+.rmx-act .ic{width:28px;padding:0;background:rgba(255,255,255,.14)}.rmx-act .bell{background:#fff}
+.rmx-body{display:grid;grid-template-columns:150px minmax(0,1fr)}
+.rmx-side{background:#134a3c;padding:10px 8px;display:flex;flex-direction:column;gap:3px}
+.rmx-side b{font-weight:500;font-size:12.5px;color:#fff;padding:8px 10px;border-radius:9px}
+.rmx-side b.on{background:#bfe8d3;color:#134a3c;font-weight:700}
+.rmx-sync{margin-top:auto;font-size:10.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.1);border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:6px}
+.rmx-sync i{width:7px;height:7px;border-radius:50%;background:#3ddc97;animation:pulse 1.6s infinite}
+.rmx-main{padding:14px;display:grid;gap:10px;align-content:start}
+.rmx-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rmx-quick span{background:#fff;border:1px solid #e1e8e4;border-radius:9px;padding:7px;text-align:center;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmx-quick span.on{background:#1b6b55;border-color:#1b6b55;color:#fff}
+.rmx-ban{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;background:linear-gradient(120deg,#1e5e4c,#164d3f);color:#fff;border-radius:14px;padding:14px 16px}
+.rmx-ban small{font-size:10px;font-weight:700;color:#9fe3c2}
+.rmx-ban strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:18px;font-weight:800;margin:3px 0}
+.rmx-ban p{margin:0 0 8px;font-size:11.5px;opacity:.85}
+.rmx-pills{display:flex;gap:6px;flex-wrap:wrap}.rmx-pills span{font-size:11px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:4px 8px}
+.rmx-chart{display:flex;align-items:flex-end;gap:4px;height:78px}
+.rmx-chart i{flex:1;background:rgba(191,232,211,.35);border-radius:3px 3px 0 0;min-height:3px}
+.rmx-chart i:last-child{background:#3ddc97}
+.rmx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rmx-kpis div{background:#fff;border:1px solid #e1e8e4;border-radius:11px;padding:9px 11px}
+.rmx-kpis small{display:block;font-size:11px;color:#4f625c}
+.rmx-kpis b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.rmx-tables{background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:11px}
+.rmx-th{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rmx-th b{font-size:14px}
+.rmx-f{display:flex;gap:4px}.rmx-f span{font-size:11px;font-weight:700;border:1px solid #e1e8e4;border-radius:7px;padding:3px 8px}.rmx-f span.on{background:#bfe8d3;border-color:#9fd6bb}
+.rmx-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.rmx-t{border:1px solid #cfe6d8;border-left:4px solid #8fd1ae;border-radius:9px;padding:7px 8px;background:#f1faf4;transition:background .5s,border-color .5s}
+.rmx-t b{display:block;font-size:12.5px}
+.rmx-t em{display:inline-block;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.02em;border-radius:99px;padding:2px 7px;margin:3px 0;background:#d5f0e0;color:#2a7a55;transition:background .5s,color .5s}
+.rmx-t small{display:block;font-size:10.5px;color:#4f625c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmx-t.a{background:#fff8e8;border-color:#f1dca8;border-left-color:#e7b54a}.rmx-t.a em{background:#fbe6b5;color:#8a5a00}
+.rmx-t.p{background:#eef3ff;border-color:#cdd9f5;border-left-color:#5b7fd6}.rmx-t.p em{background:#d9e3fb;color:#2f4f9e}
+@media(max-width:760px){.rmx-top{grid-template-columns:1fr auto}.rmx-act{display:none}.rmx-body{grid-template-columns:1fr}.rmx-side{display:none}.rmx-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.rmx-ban{grid-template-columns:1fr}.rmx-chart{height:50px}.rmx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rmx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.rmx-t:nth-child(n+7){display:none}.rmx-th .rmx-f{display:none}}
+.frame.rmx{background:#f3f5f2}
+.frame{background:var(--deep);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 50px 120px -30px #000,0 0 0 1px rgba(61,220,151,.08);transform-origin:center top;text-align:left}
+.bar3{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut)}
+.bar3 i{width:10px;height:10px;border-radius:50%;background:rgba(243,246,241,.2)}
+.bar3 span{margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ui{display:grid;grid-template-columns:170px minmax(0,1fr);min-height:360px}
+.side{background:var(--g);padding:16px 10px;display:flex;flex-direction:column;gap:4px}
+.side b{font-weight:500;font-size:13px;padding:9px 12px;border-radius:10px;color:var(--mut)}
+.side b.on{background:rgba(61,220,151,.16);color:var(--cloth);font-weight:600}
+.main{padding:16px;display:grid;gap:14px;align-content:start}
+.uh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.uh small{display:block;font-size:12px;color:var(--mut)}
+.uh strong{font-family:Unbounded;font-size:16px}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--mint);background:rgba(61,220,151,.1);padding:6px 10px;border-radius:99px;white-space:nowrap}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--mint);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,220,151,.6)}100%{box-shadow:0 0 0 9px rgba(61,220,151,0)}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.k{background:var(--g);border-radius:12px;padding:11px 12px}
+.k small{display:block;font-size:12px;color:var(--mut);line-height:1.3}
+.k b{font-family:Unbounded;font-size:22px;font-variant-numeric:tabular-nums}
+.k span{font-size:12px;color:var(--mut);margin-left:4px}
+.k em{display:block;height:5px;border-radius:3px;background:rgba(243,246,241,.12);margin-top:6px;overflow:hidden}
+.k em i{display:block;height:100%;background:var(--mint);transition:width .8s}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--g);border-radius:12px;padding:12px;align-content:start}
+.mini span{aspect-ratio:1;border-radius:9px;border:2px solid rgba(243,246,241,.5);display:grid;place-items:center;font-size:12px;font-weight:700;transition:background .5s,border-color .5s,color .5s}
+.mini span.a{background:var(--mint);border-color:var(--mint);color:var(--deep)}
+.mini span.p{background:var(--cloth);border-color:var(--cloth);color:var(--deep)}
+.arrs{background:var(--g);border-radius:12px;padding:6px 12px}
+.ar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.ar:last-child{border:0}
+.ar time{font-weight:700;white-space:nowrap}
+.ar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar .t{font-size:11px;font-weight:700;border-radius:99px;padding:4px 8px;background:var(--mint);color:var(--deep);white-space:nowrap}
+.ar .t.pr{background:var(--cloth)}.ar .t.nw{background:#ffe3a3}
+@media(max-width:760px){.ui{grid-template-columns:1fr}.side{flex-direction:row;overflow:hidden;padding:8px}.side b{white-space:nowrap;padding:7px 10px;font-size:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.mini{grid-template-columns:repeat(6,1fr)}}
+</style>
+
+<style>
+.marq{background:var(--mint);color:var(--deep);overflow:hidden;padding:16px 0;white-space:nowrap}
+.marq .row{display:inline-flex;gap:36px;font-family:Unbounded;font-weight:700;font-size:clamp(22px,4vw,44px)}
+.marq .row span::after{content:"";display:inline-block;width:.45em;height:.45em;border-radius:50%;background:var(--g);margin-left:36px;vertical-align:middle}
+</style>
+<div class="marq" aria-hidden="true"><div class="row"><span>Mode Coup de feu</span><span>Réservations</span><span>Plan de salle</span><span>Passages</span><span>Fusion de tables</span><span>Statistiques</span><span>Clôture automatique</span><span>Interface réception</span><span>Mode Coup de feu</span><span>Réservations</span><span>Plan de salle</span><span>Passages</span><span>Fusion de tables</span><span>Statistiques</span><span>Clôture automatique</span><span>Interface réception</span></div></div>
+
+<style>
+.terr{padding:clamp(80px,12vw,150px) max(5vw,16px);max-width:1200px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(30px,6vw,80px);align-items:start}
+.terr h2{font-size:clamp(34px,5.4vw,66px)}
+.terr h2 span{color:var(--mint);display:block}
+.terr .lead{color:var(--mut);font-size:17px;max-width:40ch;margin:20px 0 0}
+.terr .lead b{color:var(--cloth);font-weight:600}
+.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:28px}
+.proof div{background:var(--g);border:1px solid var(--line);border-radius:16px;padding:14px}
+.proof b{display:block;font-family:Unbounded;font-size:clamp(22px,2.6vw,32px);color:var(--mint);line-height:1.1;font-variant-numeric:tabular-nums}
+.proof small{display:block;color:var(--mut);font-size:13px;margin-top:6px;line-height:1.35}
+@media(max-width:420px){.proof{grid-template-columns:1fr 1fr}.proof div:last-child{grid-column:1/-1}}
+.tl{position:relative;padding-left:34px}
+.tl .ln2{position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.tl .ln2 i{position:absolute;inset:0;background:var(--mint);transform-origin:top;transform:scaleY(var(--p,1))}
+.mo{position:relative;padding:0 0 26px}
+.mo::before{content:"";position:absolute;left:-31px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--mint)}
+.mo time{font-family:Unbounded;font-weight:700;font-size:15px;color:var(--mint)}
+.mo h3{font-family:Inter;font-weight:700;font-size:18px;margin:4px 0 6px}
+.mo p{margin:0;display:inline-flex;align-items:center;gap:8px;background:var(--g);border:1px solid var(--line);border-radius:10px;padding:6px 11px;font-size:14px}
+.mo p::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mint);flex:none}
+@media(max-width:760px){.terr{grid-template-columns:1fr}}
+</style>
+<section class="terr" id="terrain">
+  <div>
+    <h2>Conçu sur le terrain.<span>Pas dans un bureau.</span></h2>
+    <p class="lead">RestoManager est né en salle, d'un constat simple : lire les réservations dans un cahier à 80, 150 ou 200 couverts, ça ne marche pas. Chercher chaque nom, déchiffrer les ratures, un accueil qui manque de lisibilité et des collègues qui galèrent. <b>Chaque fonction a été mise en œuvre et essayée en plein service.</b></p>
+    <div class="proof">
+      <div><b><span class="cnt" data-n="300">300</span></b><small>couverts en simulation intensive</small></div>
+      <div><b><span class="cnt" data-n="30">30</span></b><small>arrivées sur le même créneau</small></div>
+      <div><b>En vrai</b><small>chaque fonction testée en service</small></div>
+    </div>
+  </div>
+  <div class="tl">
+    <span class="ln2"><i id="tlLine"></i></span>
+    <div class="mo"><time>19h45</time><h3>Le téléphone sonne en plein rush</h3><p>Disponibilité immédiate, en un coup d'œil</p></div>
+    <div class="mo"><time>20h10</time><h3>Six personnes arrivent sans réserver</h3><p>Passage placé automatiquement, fusion si besoin</p></div>
+    <div class="mo"><time>20h30</time><h3>« Je suis allergique aux arachides »</h3><p>Allergie notée sur la réservation, avec un rappel</p></div>
+    <div class="mo"><time>20h40</time><h3>Tout le monde arrive en même temps</h3><p>Mode Coup de feu : tout le rush sur un écran</p></div>
+    <div class="mo"><time>21h00</time><h3>La cuisine commence à saturer</h3><p>Seuil conseillé et conseil de service</p></div>
+    <div class="mo"><time>23h30</time><h3>Le dernier client est parti</h3><p>Le service se clôture tout seul</p></div>
+  </div>
+</section>
+
+<style>
+.who{padding:clamp(80px,12vw,150px) max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.who h2{font-size:clamp(30px,5.4vw,64px);margin-bottom:12px}
+.who h2 .rot{color:var(--mint);display:block;white-space:nowrap}
+.who>p{color:var(--mut);font-size:17px;max-width:46ch;margin:0 0 34px}
+.aud{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.au{border-radius:26px;padding:clamp(22px,3vw,34px)}
+.au.i{background:var(--cloth);color:var(--deep)}.au.h{background:var(--g2);color:var(--cloth)}
+.au svg{width:64px;height:64px}
+.au h3{font-size:clamp(22px,2.6vw,30px);margin:16px 0 14px}
+.au ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.au li{padding-left:28px;position:relative}
+.au li::before{content:"";position:absolute;left:0;top:.45em;width:14px;height:8px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(-45deg)}
+@media(max-width:760px){.aud{grid-template-columns:1fr}}
+</style>
+<section class="who" id="pour-qui">
+  <h2>Pensé pour <span class="rot">les indépendants</span></h2>
+  <p>Un restaurant de quartier ou le restaurant d'un hôtel : RestoManager s'adapte à votre façon de recevoir.</p>
+  <div class="aud">
+    <article class="au i"><svg viewBox="0 0 64 64"><path d="M10 28h44v26H10z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M6 28l6-14h40l6 14" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><rect x="26" y="38" width="12" height="16" fill="#087f5b"/></svg>
+      <h3>Restaurant indépendant</h3>
+      <ul><li>Votre propre page de réservation en ligne, sans passer par un site tiers</li><li>Plan de salle, passages et fusion de tables pendant le service</li><li>Statistiques, clôture et rapport PDF à la fin de la soirée</li></ul></article>
+    <article class="au h"><svg viewBox="0 0 64 64"><rect x="14" y="8" width="36" height="48" rx="3" fill="none" stroke="currentColor" stroke-width="3.5"/><g fill="#3ddc97"><rect x="21" y="16" width="8" height="7"/><rect x="35" y="16" width="8" height="7"/><rect x="21" y="29" width="8" height="7"/><rect x="35" y="29" width="8" height="7"/></g><rect x="27" y="42" width="10" height="14" fill="currentColor"/></svg>
+      <h3>Restaurant d'hôtel</h3>
+      <ul><li>Une interface réception dédiée, avec ses propres accès</li><li>Les clients de l'hôtel réservent leur table directement depuis leur chambre</li><li>Réservations liées au numéro de chambre, clients extérieurs à côté</li><li>Allergies et demandes notées sur chaque réservation</li></ul></article>
+  </div>
+</section>
+
+<style>
+.rec{padding:clamp(70px,11vw,140px) max(5vw,16px);max-width:1200px;margin:0 auto}
+.rec h2{font-size:clamp(30px,5vw,60px);margin-bottom:12px}
+.rec>p{color:var(--mut);font-size:17px;max-width:48ch;margin:0 0 34px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.scr{background:var(--deep);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.scr header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.scr header strong{font-family:Unbounded;font-size:15px}
+.badge{font-size:12px;font-weight:700;border-radius:99px;padding:5px 10px;white-space:nowrap}
+.badge.full{background:var(--mint);color:var(--deep)}.badge.lim{background:#ffe3a3;color:var(--deep)}
+.menu{display:grid;gap:6px;padding:14px}
+.menu div{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--g);border-radius:11px;padding:11px 13px;font-size:14px;font-weight:500}
+.menu div.off{background:transparent;border:1px dashed var(--line);color:rgba(243,246,241,.4)}
+.menu svg{width:18px;height:18px;flex:none}
+.menu .ck{color:var(--mint)}.menu .lk{color:#ffe3a3}
+.rq{margin:0 14px 14px;background:var(--cloth);color:var(--deep);border-radius:14px;padding:13px 15px;font-size:14px}
+.rq b{font-family:Unbounded;font-size:13px;display:block;margin-bottom:4px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+<section class="rec full" id="reception">
+  <h2>Pour les hôtels : deux interfaces.</h2>
+  <p>Le restaurant pilote tout son service. La réception a sa propre interface, avec des accès limités à ce dont elle a besoin : réserver une table pour un client de l'hôtel.</p>
+  <div class="two">
+    <div class="scr"><header><strong>Restaurant</strong><span class="badge full">Accès complet</span></header>
+      <div class="menu" id="mR"></div>
+      <div class="rq"><b>Reçue de la réception</b>Chambre 214 · 2 couverts · ce soir 20h00 · table 5</div></div>
+    <div class="scr"><header><strong>Réception</strong><span class="badge lim">Accès restreint</span></header>
+      <div class="menu" id="mC"></div>
+      <div class="rq"><b>Nouvelle réservation · client de l'hôtel</b>Chambre 214 · 2 couverts · ce soir 20h00</div></div>
+  </div>
+  <p class="note" style="margin-top:14px">Exemple de répartition des accès.</p>
+</section>
+
+<style>
+.ol{min-height:100svh;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:clamp(20px,4vw,60px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.ol .steps{min-height:250px}
+.phone{background:var(--cloth);color:var(--deep);border:7px solid #020d0a;border-radius:30px;padding:18px 14px 16px;min-height:430px;display:flex;flex-direction:column;gap:9px;font-size:13px;position:relative;overflow:hidden}
+.phone h4{font-family:Unbounded;font-size:14px;margin:4px 0 0}
+.phone .sub{font-size:12px;color:#3b5a52}
+.phone .lbl{font-size:11px;font-weight:700;color:#3b5a52;margin-top:2px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.chips b{font-weight:600;font-size:12px;text-align:center;white-space:nowrap;border:1.5px solid rgba(6,28,23,.25);border-radius:9px;padding:6px 4px;transition:background .3s,color .3s,border-color .3s}
+.chips b.on{background:var(--g);border-color:var(--g);color:var(--cloth)}
+.stp{display:flex;align-items:center;justify-content:space-between;border:1.5px solid rgba(6,28,23,.2);border-radius:10px;padding:5px 10px;font-weight:700}
+.stp i{font-style:normal;width:24px;height:24px;border-radius:50%;background:rgba(6,28,23,.08);display:grid;place-items:center}
+.pbtn{margin-top:auto;min-height:42px;display:grid;place-items:center;background:var(--g);color:var(--cloth);text-align:center;font-weight:700;border-radius:12px;padding:11px}
+.ok{position:absolute;inset:0;background:var(--g);color:var(--cloth);display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:16px;opacity:0;visibility:hidden}
+.ok svg{width:56px;height:56px}
+.ok b{font-family:Unbounded;font-size:15px}
+.room-tag{display:none;background:#ffe3a3;border-radius:9px;padding:6px 9px;font-weight:700;font-size:12px}
+.phone.hotel .room-tag{display:block}
+.tab{background:#f3f5f2;color:#1c2b27;border:7px solid #020d0a;border-radius:20px;padding:14px;font-size:13px;box-shadow:0 30px 70px -20px #000}
+.tab .tt{font-size:16px;font-weight:800;margin:0}.tab .ts{font-size:11.5px;color:#4f625c;margin:2px 0 10px}
+.tab .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tab .tabs span{background:#fff;border:1px solid #e1e8e4;border-radius:8px;padding:6px 4px;text-align:center;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .tabs span.on{background:#1b6b55;border-color:#1b6b55;color:#fff}
+.tab .tabs i{font-style:normal;display:inline-block;min-width:16px;border-radius:99px;background:rgba(255,255,255,.25);margin-left:3px;font-size:10px}
+.tab .tabs span:not(.on) i{background:#e1e8e4}
+.tab .list{margin-top:10px;background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:2px 12px}
+.tab .ar{border-bottom-color:#e8eee9}
+.tab .ar .t{background:#fbe6b5;color:#8a5a00}.tab .ar .t.pr{background:#d9e3fb;color:#2f4f9e}.tab .ar .t.nw{background:#d5f0e0;color:#2a7a55}
+.tab .live{background:#e3f4ea;color:#1b6b55}.tab .live i{background:#1b6b55}
+.tab .uh strong{font-size:14px}
+
+.devs2{position:relative;display:grid;place-items:center;min-height:470px}
+.qrc{position:absolute;right:250px;top:50%;translate:0 -50%;width:200px;background:#fff;color:#061c17;border-radius:20px;padding:16px;display:grid;justify-items:center;gap:8px;text-align:center;box-shadow:0 30px 60px -20px #000;z-index:1;rotate:-6deg}
+.qrc small{font-weight:700;font-size:12px;color:#3b5a52}
+.qrsvg{width:100%;height:auto;display:block;border-radius:6px}
+.qrc b{font-family:Unbounded;font-size:13px}
+.qrby{font-size:10.5px;color:#087f5b;font-weight:700}
+.cam{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#2c3b37,#0b1411);z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;border-radius:22px}
+.vf{position:relative;width:150px;height:150px}
+.vf i{position:absolute;width:34px;height:34px;border:4px solid #fff;transition:border-color .3s}
+.vf i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:10px 0 0 0}.vf i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+.vf i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 10px}.vf i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 10px 0}
+.vf.hit i{border-color:#3ddc97}
+.scan{position:absolute;left:8px;right:8px;height:2px;background:#3ddc97;box-shadow:0 0 12px #3ddc97;top:10%;animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{to{top:88%}}
+.camhint{color:#fff;font-size:12px;font-weight:600}
+.camlink{background:#fff;color:#061c17;border-radius:12px;padding:8px 12px;font-size:12px;font-weight:700;opacity:0;visibility:hidden}
+.notif{position:absolute;right:0;top:12%;width:250px;background:rgba(243,246,241,.97);color:#061c17;border-radius:18px;padding:12px 14px;box-shadow:0 24px 50px -14px #000;z-index:3;font-size:13px;opacity:0;visibility:hidden}
+.notif .nh{display:flex;justify-content:space-between;font-size:11px;color:#3b5a52;margin-bottom:4px}
+.notif .nh b{color:#087f5b}.notif .nh i{font-style:normal}
+.notif strong{display:block;font-size:14px}
+@media(max-width:760px){.devs2{min-height:0}.qrc{width:118px;padding:9px;gap:4px;right:calc(50% + 50px);top:auto;bottom:-6px;translate:none;border-radius:14px}.qrc small,.qrby{display:none}.qrc b{font-size:9px}.notif{width:180px;right:-4px;top:-10px;padding:9px 10px;font-size:11px}.notif strong{font-size:12px}.vf{width:110px;height:110px}}
+
+.device{position:relative;z-index:2;width:min(300px,74vw);padding:7px;border-radius:56px;background:linear-gradient(140deg,#e9e6df 0%,#9b978f 22%,#f2efe9 48%,#86827b 72%,#d6d3cc 100%);box-shadow:0 50px 90px -25px #000,0 0 0 1px rgba(0,0,0,.5),inset 0 0 3px rgba(0,0,0,.5)}
+.device .bt{position:absolute;width:4px;border-radius:2px;background:linear-gradient(90deg,#77736c,#d8d5ce)}
+.device .b1{left:-3px;top:110px;height:28px}.device .b2{left:-3px;top:160px;height:52px}.device .b3{left:-3px;top:222px;height:52px}.device .b4{right:-3px;top:180px;height:80px;background:linear-gradient(270deg,#77736c,#d8d5ce)}
+.devs2 .device{justify-self:end}
+.devs2 .device .phone{width:100%;max-width:none;border:8px solid #050505;border-radius:49px;aspect-ratio:9/19.3;min-height:0;padding:50px 16px 64px;position:relative;z-index:2;justify-self:auto}
+.sbar{position:absolute;top:13px;left:26px;right:22px;display:flex;justify-content:space-between;align-items:center;z-index:8;color:#fff;mix-blend-mode:difference;font:700 14px Inter}
+.sbar .ic{display:flex;gap:5px;align-items:center}.sbar svg{fill:currentColor}
+.island{position:absolute;top:9px;left:50%;translate:-50% 0;width:92px;height:27px;border-radius:20px;background:#000;z-index:9}
+.ubar{position:absolute;left:12px;right:12px;bottom:12px;height:40px;border-radius:22px;background:rgba(235,238,234,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;gap:6px;font:500 12px Inter;color:#2a2a2a;z-index:7;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.ubar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.devs2 .device .cam,.devs2 .device .ok{border-radius:40px}
+@media(max-width:760px){.device{width:min(232px,60vw);border-radius:44px;padding:5px}.device .b1{top:80px}.device .b2{top:115px;height:38px}.device .b3{top:160px;height:38px}.device .b4{top:130px;height:56px}
+.devs2 .device .phone{border-width:6px;border-radius:39px;aspect-ratio:9/17.5;padding:38px 9px 50px}.sbar{top:9px;left:18px;right:14px;font-size:11px}.sbar svg{width:12px}.island{top:7px;width:64px;height:19px}.ubar{height:30px;left:8px;right:8px;bottom:8px;font-size:9.5px}.ubar svg{width:10px}}
+@media(min-width:761px) and (max-width:900px){.ol{grid-template-columns:1fr;align-content:center;gap:24px}.ol .steps{min-height:200px}.devs2 .device{justify-self:center}.qrc{right:calc(50% + 110px)}}
+.fly{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--mint);box-shadow:0 0 18px var(--mint);left:30%;top:60%;opacity:0;pointer-events:none}
+@media(max-width:760px){.ol{grid-template-columns:1fr;align-content:center;gap:16px;padding-top:72px}.ol .steps{min-height:175px}.phone{border-width:5px;border-radius:22px;padding:10px 8px;font-size:11px;gap:5px;min-height:0;justify-self:stretch}.tab .ts,.tab .tabs{display:none}.tab .tt{font-size:12px}.phone .room-tag{padding:4px 6px;font-size:10px}.phone h4{font-size:12px}.chips b{font-size:10px;padding:3px 5px}.pbtn{padding:8px}.tab{border-width:5px;padding:8px;font-size:11px}.tab .ar{font-size:11px;gap:6px}}
+
+@media(max-width:760px){
+.ol{gap:10px;padding:64px 16px 16px}
+.ol .steps{min-height:150px}
+.ol .step h2{font-size:26px}.ol .step small{margin-bottom:4px;font-size:12px}.ol .step p{font-size:14px;line-height:1.45;margin:8px 0 0}
+.devs2{display:flex;justify-content:center;align-items:center;gap:10px;min-height:0}
+.qrc{position:relative;inset:auto;right:auto;top:auto;bottom:auto;translate:none;flex:none;width:96px;padding:8px;gap:4px;rotate:-6deg;border-radius:12px}
+.qrc small,.qrby{display:none}.qrc b{font-size:8.5px}
+.device{flex:none;width:min(178px,48vw);border-radius:36px;padding:4px}
+.devs2 .device .phone{border-width:5px;border-radius:32px;aspect-ratio:9/18;padding:30px 8px 40px;gap:4px;font-size:10px}
+.devs2 .device .cam,.devs2 .device .ok{border-radius:28px}
+.phone h4{font-size:11px}.phone .sub{font-size:9.5px}.phone .lbl{font-size:9px}
+.chips{gap:4px}.chips b{font-size:9px;padding:4px 2px;border-radius:7px}
+.stp{padding:3px 6px}.stp i{width:18px;height:18px}
+.pbtn{min-height:30px;padding:0;font-size:10.5px;border-radius:9px}
+.sbar{top:7px;left:14px;right:11px;font-size:9.5px}.sbar svg{width:10px}.island{top:6px;width:52px;height:16px}
+.ubar{height:24px;left:6px;right:6px;bottom:6px;font-size:8px;gap:4px}.ubar svg{width:9px}
+.vf{width:90px;height:90px}.vf i{width:22px;height:22px;border-width:3px}.camhint{font-size:10px}.camlink{font-size:9.5px;padding:6px 8px}
+.ok svg{width:40px;height:40px}.ok b{font-size:12px}.ok span{font-size:10px}
+.phone .room-tag{font-size:9px;padding:3px 6px}
+.notif{width:168px;right:0;top:-6px;padding:8px 10px;font-size:10.5px}.notif strong{font-size:11.5px}
+.device .b1{top:60px;height:18px}.device .b2{top:88px;height:30px}.device .b3{top:124px;height:30px}.device .b4{top:100px;height:44px}
+}
+</style>
+<section class="ol" id="en-ligne">
+  <div class="steps">
+    <div class="step o1"><small>QR code</small><h2>Je scanne, je réserve.</h2><p>RestoManager génère votre QR code. En vitrine, sur une table, sur un flyer : le client le scanne avec son téléphone et arrive directement sur votre page de réservation.</p></div>
+    <div class="step o2"><small>Réservation en ligne</small><h2>Trois choix, c'est réservé.</h2><p>Date, couverts, horaire. Votre page de réservation à votre nom, sans site tiers entre vous et vos clients.</p></div>
+    <div class="step o3"><small>Temps réel</small><h2>La résa tombe direct dans le service.</h2><p>Confirmée côté client, elle apparaît aussitôt dans vos réservations et sur votre plan de salle.</p></div>
+    <div class="step o4"><small>Hôtels</small><h2>Et depuis la chambre.</h2><p>Un QR code dans la chambre : le client de l'hôtel réserve sa table sans passer par la réception. Son numéro de chambre suit la réservation.</p></div>
+  </div>
+  <div class="devs2">
+    <div class="qrc" id="qrc"><small id="qrTop">Le Bistrot des Halles</small><svg viewBox="-1 -1 23 23" class="qrsvg" shape-rendering="crispEdges"><rect x="-1" y="-1" width="23" height="23" fill="#fff"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM12 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM20 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1z" fill="#061c17"/><rect x="0" y="0" width="7" height="7" fill="#061c17"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#061c17"/><rect x="14" y="0" width="7" height="7" fill="#061c17"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#061c17"/><rect x="0" y="14" width="7" height="7" fill="#061c17"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#061c17"/></svg><b id="qrLbl">Scannez pour réserver</b><span class="qrby">Généré par RestoManager</span></div>
+    <div class="device"><span class="bt b1"></span><span class="bt b2"></span><span class="bt b3"></span><span class="bt b4"></span>
+    <div class="phone" id="phone">
+      <div class="sbar"><b>20:47</b><span class="ic"><svg viewBox="0 0 18 12" width="17" height="11"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12" width="15" height="11"><path d="M8 11.5l2.3-2.6a3.3 3.3 0 0 0-4.6 0z"/><path d="M3.9 7.2a5.9 5.9 0 0 1 8.2 0l1.6-1.8a8.4 8.4 0 0 0-11.4 0z"/><path d="M.6 3.6a10.8 10.8 0 0 1 14.8 0L16 3A12 12 0 0 0 0 3z"/></svg><svg viewBox="0 0 27 12" width="25" height="11"><rect x=".5" y=".5" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2"/><path d="M24 4v4a2 2 0 0 0 0-4z" opacity=".5"/></svg></span></div><span class="island"></span>
+      <div class="cam" id="cam"><div class="vf"><i></i><i></i><i></i><i></i><span class="scan"></span></div><span class="camhint" id="camHint">Visez le QR code</span><span class="camlink" id="camLink">restomanager · Réserver une table</span></div>
+      <h4>Réserver une table</h4><span class="sub">Le Bistrot des Halles</span>
+      <span class="room-tag">Chambre 112 · client de l'hôtel</span>
+      <span class="lbl">Date</span><div class="chips" id="cDate"><b>Ce soir</b><b>Demain</b><b>Sam.</b></div>
+      <span class="lbl">Couverts</span><div class="stp"><i>−</i><span id="cov">2</span><i>+</i></div>
+      <span class="lbl">Horaire</span><div class="chips" id="cTime"><b>19h30</b><b>20h00</b><b>20h30</b></div>
+      <div class="pbtn">Confirmer</div>
+      <div class="ok"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="26" fill="#3ddc97"/><path d="M17 29l7 7 15-16" stroke="#061c17" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Réservation confirmée</b><span id="okTxt">Ce soir · 20h30 · 4 couverts</span></div>
+      <div class="ubar"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="uTxt">Réserver · Le Bistrot des Halles</span></div>
+    </div></div>
+    <div class="notif" id="notif"><span class="nh"><b>RestoManager</b><i>à l'instant</i></span><strong id="nT">Nouvelle réservation en ligne</strong><span id="nB">Petit · 4 couverts · ce soir 20h30</span></div>
+  </div>
+</section>
+
+<style>
+.sa{min-height:100svh;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(20px,4vw,60px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.sa .steps{min-height:240px}
+.app2{background:#f6f8f6;color:#14231f;border-radius:22px;padding:18px;box-shadow:0 40px 90px -30px #000;font-size:14px}
+.app2 .eb{font-size:12px;font-weight:700;color:#3b5a52;display:flex;align-items:center;gap:6px}
+.app2 .eb i{width:7px;height:7px;border-radius:50%;background:var(--g2);animation:pulse 1.6s infinite}
+.app2 h3{font-family:Inter;font-size:20px;font-weight:700;margin:4px 0 10px}
+.slot{background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:9px 12px;font-weight:600}
+.big{display:flex;align-items:baseline;gap:8px;margin:12px 0 2px}
+.big b{font-family:Unbounded;font-size:clamp(30px,4vw,42px);font-variant-numeric:tabular-nums}
+.big span{color:#3b5a52;font-size:13px}
+.tw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.tw div{background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px}
+.tw b{font-family:Unbounded;font-size:22px;display:block;font-variant-numeric:tabular-nums}
+.tw small{color:#3b5a52;font-size:12px;line-height:1.3;display:block}
+.chg{background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:12px}
+.chg h4{margin:0 0 8px;font-size:14px}
+.sl{display:grid;gap:3px;margin:8px 0}
+.sl .lb{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600}
+.sl .lb span{color:#3b5a52;font-weight:500;white-space:nowrap}
+.trackb{position:relative;height:12px;border-radius:6px;background:#e8eeea;display:flex;overflow:visible}
+.trackb .i{background:#9fb3ab;height:100%;border-radius:6px 0 0 6px}
+.trackb .a{background:var(--g);height:100%}
+.trackb .s{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:#d63a2f}
+.trackb.over .a{background:#d63a2f}
+.lg2{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#3b5a52;margin-top:6px}
+.lg2 b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.seuil{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;font-weight:600}
+.seuil input{flex:1;accent-color:#087f5b;height:28px}
+.seuil output{font-family:Unbounded;font-size:14px;white-space:nowrap}
+.cs{margin-top:10px;border-radius:12px;padding:10px 12px;border:1px solid #cfe3d9;background:#eef7f2;transition:background .4s,border-color .4s}
+.cs small{display:block;font-size:11px;font-weight:700;color:#3b5a52}
+.cs b{display:block;margin:2px 0}
+.cs p{margin:0;font-size:12.5px;color:#3b5a52}
+.cs.warn{background:#fff3e0;border-color:#f3c98b}
+.freed{position:absolute;right:14px;top:14px;background:var(--g);color:var(--cloth);font-size:12px;font-weight:700;border-radius:99px;padding:6px 10px;opacity:0}
+@media(max-width:760px){.sa{grid-template-columns:1fr;gap:12px;padding-top:70px;align-content:center}.sa .steps{min-height:150px}.sa .step p{font-size:15px;margin:6px 0 0}.app2{padding:12px;font-size:13px}.app2 h3{font-size:16px;margin:2px 0 6px}.tw{margin:6px 0}.tw b{font-size:18px}.big{margin:6px 0 0}.sl{margin:5px 0}.cs p{display:none}}
+</style>
+<section class="sa full" id="arrivees">
+  <div class="steps">
+    <div class="step a1"><small>Suivi des arrivées</small><h2>Chaque créneau, en direct.</h2><p>Combien de couverts arrivent sur ce créneau, combien sont déjà installés, passages inclus.</p></div>
+    <div class="step a2"><small>Attendus et installés</small><h2>La salle se lit en chiffres.</h2><p>Les clients arrivent, les attendus deviennent installés. Une table libérée retire aussitôt ses couverts.</p></div>
+    <div class="step a3"><small>Seuil conseillé</small><h2>Vous fixez votre rythme.</h2><p>Réglez le nombre de couverts que votre cuisine peut absorber par créneau. Ce n'est pas la capacité de la salle : c'est votre cadence idéale.</p></div>
+    <div class="step a4"><small>Conseil de service</small><h2>On vous prévient à temps.</h2><p>Un créneau dépasse le seuil ? Le conseil de service le signale avant que la cuisine ne soit débordée.</p></div>
+  </div>
+  <div class="app2" style="position:relative">
+    <span class="freed" id="freed">Table 3 libérée · −4 couverts</span>
+    <div class="eb"><i></i>En direct · Restaurant</div>
+    <h3>Suivi des arrivées</h3>
+    <div class="slot">Soir · 20:00 – 21:00</div>
+    <div class="big"><b id="sBig">0 / 25</b><span>arrivées actives · seuil conseillé</span></div>
+    <div class="tw"><div><b id="sAtt">0</b><small>Encore attendus sur ce créneau</small></div><div><b id="sIns">0</b><small>Installés de ce créneau, passages inclus</small></div></div>
+    <div class="chg"><h4>Charge des arrivées</h4><div id="slots"></div>
+      <div class="lg2"><span><b style="background:#103f35"></b>Attendus</span><span><b style="background:#9fb3ab"></b>Installés</span><span><b style="background:#d63a2f;width:3px"></b>Seuil conseillé</span></div>
+      <label class="seuil" for="seuilIn">Seuil <input id="seuilIn" type="range" min="10" max="40" value="25"><output id="seuilOut">25 couverts</output></label>
+    </div>
+    <div class="cs" id="cs"><small>Conseil de service</small><b id="csT">Arrivées sous le seuil conseillé</b><p id="csP">Les créneaux affichés restent sous le seuil. Vérifiez toujours la disponibilité réelle avant de confirmer.</p></div>
+  </div>
+</section>
+<p class="note full" style="text-align:center;margin:0 0 20px">Chiffres d'exemple · essayez le curseur du seuil.</p>
+
+<style>
+.cf{min-height:100svh;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.cf .steps{min-height:250px}
+.cf .step small b{background:#ff8a3d;color:#1a0d05;border-radius:99px;padding:2px 8px;margin-left:8px;font-size:11px}
+.cfx{background:#0c1512;color:#eef3ef;border:9px solid #050505;border-radius:28px;padding:14px;box-shadow:0 50px 100px -30px #000,0 0 0 1px rgba(255,255,255,.06);font-size:13px;position:relative;overflow:hidden}
+.cfx::before{content:"";position:absolute;inset:-40% 40% auto -20%;height:220px;background:radial-gradient(closest-side,rgba(255,122,48,.28),transparent);pointer-events:none}
+.cf-h{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.cf-z{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,#ff9a3d,#ff5a2a);color:#1a0d05;box-shadow:0 0 22px rgba(255,110,40,.55);animation:ember 2.2s ease-in-out infinite}
+.cf-z svg{width:20px;height:20px}
+@keyframes ember{50%{box-shadow:0 0 34px rgba(255,110,40,.85)}}
+.cf-h b{font-family:Unbounded;font-size:16px;display:block}.cf-h small{font-size:11.5px;color:#9fb5ab}
+.cf-load small{display:flex;justify-content:space-between;font-size:11px;color:#9fb5ab}
+.cf-load small b{font:700 12px Inter;color:#eef3ef}
+.cf-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin-top:5px;overflow:hidden}
+.cf-bar i{display:block;height:100%;width:0;border-radius:4px;background:#3ddc97;transition:background .4s}
+.cf-bar i.hot{background:#ff9a3d}
+.cf-tabs{display:flex;gap:6px;margin:12px 0;overflow:hidden}
+.cf-tabs span{flex:none;font-size:12px;font-weight:600;color:#9fb5ab;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:6px 11px;white-space:nowrap}
+.cf-tabs span.on{background:#eef3ef;color:#0c1512;border-color:#eef3ef}
+.cf-tabs i{font-style:normal;opacity:.7;margin-left:4px}
+.cf-body{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:12px;min-height:280px}
+.cf-search{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;margin-bottom:8px;color:#9fb5ab}
+.cf-search.typing{border-color:#3ddc97;color:#eef3ef}
+.cf-search .caret{width:2px;height:15px;background:#3ddc97;animation:blink 1s steps(1) infinite;margin-left:-6px}
+@keyframes blink{50%{opacity:0}}
+.cf-arr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);margin-bottom:6px;transition:background .3s,border-color .3s}
+.cf-arr b{font-size:13.5px;display:block}.cf-arr small{font-size:11.5px;color:#9fb5ab}
+.cf-arr.hl{border-color:rgba(61,220,151,.6);background:rgba(61,220,151,.1)}
+.cf-arr em{font-style:normal;font-size:11px;font-weight:700;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.cf-arr .soon{background:rgba(61,220,151,.15);color:#3ddc97}.cf-arr .now{background:#ff9a3d;color:#1a0d05}
+.cf-arr .late{background:rgba(255,90,80,.18);color:#ff7a70;animation:blink 1.2s steps(1) infinite}
+.cf-arr.done{opacity:.45}
+.cf-p{position:relative;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px;min-height:280px}
+.cf-v{position:absolute;inset:12px;display:flex;flex-direction:column;gap:9px}
+.cf-v:not(#vPlan){opacity:0;visibility:hidden}
+.cf-v h4{margin:0;font-size:12px;color:#9fb5ab;font-weight:600}
+.cf-tb{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.cf-tb span{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:12px;border:2px solid rgba(255,255,255,.25);transition:background .4s,border-color .4s,color .4s}
+.cf-tb .p{background:#eef3ef;color:#0c1512;border-color:#eef3ef}.cf-tb .a{background:rgba(61,220,151,.18);border-color:#3ddc97;color:#3ddc97}
+.cf-tb .d{border-color:#ff9a3d;color:#ff9a3d;animation:pulse2 1.4s infinite}
+@keyframes pulse2{50%{box-shadow:0 0 0 5px rgba(255,154,61,.25)}}
+.cf-lg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#9fb5ab}
+.cf-lg b{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
+.cf-g{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cf-g strong{font-family:Unbounded;font-size:17px;display:block}
+.cf-g small{color:#9fb5ab;font-size:12px}
+.cf-al{background:rgba(255,90,80,.18);color:#ff8a80;font-size:11px;font-weight:700;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.cf-pick{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+.cf-pick div{border:1.5px solid rgba(255,255,255,.15);border-radius:12px;padding:9px;text-align:center}
+.cf-pick div b{display:block;font-family:Unbounded;font-size:18px}
+.cf-pick div small{font-size:10.5px;color:#9fb5ab}
+.cf-pick .main{border-color:#3ddc97;background:rgba(61,220,151,.1)}
+.cf-go{margin-top:auto;background:#3ddc97;color:#06140f;font-weight:800;text-align:center;border-radius:12px;padding:11px;box-shadow:0 0 0 0 rgba(61,220,151,.5)}
+.cf-go.alt{background:#ff9a3d;color:#1a0d05}
+.cf-sw{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.cf-sw div{border-radius:12px;padding:10px;text-align:center;border:1.5px solid rgba(255,255,255,.15)}
+.cf-sw div b{display:block;font-size:13px}.cf-sw div span{font-family:Unbounded;font-size:20px}
+.cf-sw .x{width:34px;height:34px;color:#ff9a3d}
+.cf-ok{display:flex;align-items:center;gap:8px;background:rgba(61,220,151,.14);color:#3ddc97;border-radius:12px;padding:10px 12px;font-weight:700;opacity:0}
+.cf-cov{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.cf-cov b,.cf-tg b{border:1.5px solid rgba(255,255,255,.15);border-radius:10px;padding:9px 0;text-align:center;transition:background .3s,color .3s}
+.cf-cov b.on,.cf-tg b.on{background:#eef3ef;color:#0c1512;border-color:#eef3ef}
+.cf-tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cf-rel{border:2px solid #ff9a3d;border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;animation:pulse2 1.4s infinite}
+.cf-rel b{font-family:Unbounded;font-size:16px;display:block}.cf-rel small{color:#ff9a3d;font-weight:700;font-size:12px}
+.cf-toast{background:#eef3ef;color:#0c1512;border-radius:12px;padding:10px 12px;font-weight:600;opacity:0}
+.cf-toast div{display:flex;justify-content:space-between;gap:8px}.cf-toast u{text-decoration:none;font-weight:800;color:#087f5b}
+.cf-toast em{display:block;height:4px;border-radius:2px;background:rgba(12,21,18,.12);margin-top:8px;overflow:hidden}.cf-toast em i{display:block;height:100%;width:100%;background:#087f5b;transform-origin:left}
+@media(max-width:900px){.cf{grid-template-columns:1fr;align-content:center;gap:14px;padding:64px max(5vw,16px) 16px}.cf .steps{min-height:150px}.cf .step h2{font-size:26px}.cf .step p{font-size:14px;margin:6px 0 0}
+.cfx{border-width:6px;border-radius:20px;padding:9px;font-size:11px}.cf-h{grid-template-columns:auto minmax(0,1fr);gap:8px}.cf-load{grid-column:1/-1}.cf-z{width:30px;height:30px}.cf-h b{font-size:13px}
+.cf-tabs{margin:8px 0}.cf-tabs span{font-size:10.5px;padding:4px 8px}.cf-body{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:7px;min-height:230px}
+.cf-search{padding:7px 8px;font-size:10.5px}.cf-arr{padding:6px 7px}.cf-arr b{font-size:11.5px}.cf-arr small{font-size:9.5px}.cf-arr em{font-size:8.5px;padding:2px 5px}.cf-arr{gap:4px}.cf-arr:nth-of-type(n+4){display:none}
+.cf-p{min-height:230px;padding:8px}.cf-v{inset:8px;gap:6px}.cf-tb{grid-template-columns:repeat(4,minmax(0,1fr))}.cf-tb span:nth-child(n+13){display:none}
+.cf-g strong{font-size:13px}.cf-pick div{padding:6px 3px}.cf-pick div b{font-size:14px}.cf-pick div small{font-size:9px}.cf-go{padding:8px}
+.cf-sw div{padding:6px}.cf-sw div span{font-size:15px}.cf-sw div b{font-size:10.5px}.cf-cov{grid-template-columns:repeat(3,minmax(0,1fr))}.cf-cov b,.cf-tg b{padding:6px 0}.cf-rel{padding:8px}.cf-rel b{font-size:13px}}
+</style>
+<section class="cf" id="coup-de-feu">
+  <div class="steps">
+    <div class="step k1"><small>Mode Coup de feu</small><h2>Le rush, sur un seul écran.</h2><p>Pensé pour le pupitre, sur tablette : arrivées proches, clients qui attendent, plan de salle et charge du service, au même endroit. Par salle, ou toutes d'un coup.</p></div>
+    <div class="step k2"><small>Recherche</small><h2>Un nom, une chambre : trouvé.</h2><p>Tapez le nom ou le numéro de chambre. La fiche s'ouvre avec la table prévue et deux autres tables compatibles.</p></div>
+    <div class="step k3"><small>Échange de tables</small><h2>Sa table est prise ? On échange.</h2><p>Si la table est réservée pour un client pas encore arrivé, les deux réservations s'échangent en un geste. Tout est vérifié avant, et personne de déjà assis n'est déplacé.</p></div>
+    <div class="step k4"><small>Passages</small><h2>Un passage, installé en trois touches.</h2><p>Couverts, client de l'hôtel ou extérieur, table : c'est installé.</p></div>
+    <div class="step k5"><small>Départs</small><h2>Libérer sans quitter le rush.</h2><p>Une table à libérer ? Un geste. Une erreur ? Vous avez 8 secondes pour annuler.</p></div>
+  </div>
+  <div class="cfx" aria-label="Aperçu du Mode Coup de feu">
+    <div class="cf-h"><span class="cf-z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></span><div><b>Coup de feu</b><small>Service du soir · 20:41</small></div><div class="cf-load"><small>Charge du service <b id="cfPct">0 %</b></small><div class="cf-bar"><i id="cfBar"></i></div></div></div>
+    <div class="cf-tabs"><span class="on">Toutes<i>128</i></span><span>Salle principale<i>64</i></span><span>Véranda<i>38</i></span><span>Terrasse<i>26</i></span></div>
+    <div class="cf-body">
+      <div class="cf-q">
+        <div class="cf-search" id="cfS"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span id="cfQ">Nom ou chambre</span><i class="caret"></i></div>
+        <div class="cf-arr" id="cfA1"><div><b>Martin</b><small>Ch. 214 · 4 couv.</small></div><em class="now">Maintenant</em></div>
+        <div class="cf-arr"><div><b>Lefèvre</b><small>Extérieur · 8 couv.</small></div><em class="soon">Dans 3 min</em></div>
+        <div class="cf-arr"><div><b>Nguyen</b><small>Ch. 118 · 2 couv.</small></div><em class="late">+6 min</em></div>
+        <div class="cf-arr"><div><b>Roux</b><small>Ch. 305 · 3 couv.</small></div><em class="soon">Dans 9 min</em></div>
+      </div>
+      <div class="cf-p">
+        <div class="cf-v" id="vPlan"><h4>Plan · toutes les salles</h4><div class="cf-tb"><span class="" id="cft1">1</span><span class="p" id="cft2">2</span><span class="p" id="cft3">3</span><span class="a" id="cft4">4</span><span class="" id="cft5">5</span><span class="p" id="cft6">6</span><span class="a" id="cft7">7</span><span class="d" id="cft8">8</span><span class="" id="cft9">9</span><span class="p" id="cft10">10</span><span class="p" id="cft11">11</span><span class="a" id="cft12">12</span><span class="" id="cft14">14</span><span class="p" id="cft15">15</span><span class="a" id="cft21">21</span><span class="a" id="cft22">22</span><span class="p" id="cft23">23</span><span class="" id="cft30">30</span></div><div class="cf-lg"><span><b style="border:2px solid rgba(255,255,255,.4)"></b>Libre</span><span><b style="background:#3ddc97"></b>Prévue</span><span><b style="background:#eef3ef"></b>Installée</span><span><b style="background:#ff9a3d"></b>Départ à vérifier</span></div></div>
+        <div class="cf-v" id="vGuest"><div class="cf-g"><div><strong>Martin</strong><small>Chambre 214 · 4 couverts · 20h40</small></div><span class="cf-al">Allergie : gluten</span></div><h4>Table prévue et tables compatibles</h4><div class="cf-pick"><div class="main"><small>Prévue</small><b>21</b><small>4 places · Véranda</small></div><div><small>Option</small><b>14</b><small>4 places</small></div><div><small>Option</small><b>30</b><small>6 places</small></div></div><div class="cf-go">Installer à la table 21</div></div>
+        <div class="cf-v" id="vSwap"><h4>Table 21 réservée pour Dubois, pas encore arrivé</h4><div class="cf-sw"><div><b>Martin</b><span id="sw1">22</span></div><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg><div><b>Dubois</b><span id="sw2">21</span></div></div><small style="color:#9fb5ab">Vérifié : personne de déjà installé n'est déplacé.</small><div class="cf-go alt">Échanger et installer</div><div class="cf-ok" id="cfOk1">✓ Martin installé à la table 21</div></div>
+        <div class="cf-v" id="vWalk"><h4>Passage · couverts</h4><div class="cf-cov" id="cfCov"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b></div><div class="cf-tg" id="cfTg"><b>Client de l'hôtel</b><b>Extérieur</b></div><h4>Table proposée : 9 · 2 places</h4><div class="cf-go">Installer</div><div class="cf-ok" id="cfOk2">✓ Passage installé à la table 9</div></div>
+        <div class="cf-v" id="vRel"><h4>Départs à vérifier</h4><div class="cf-rel"><div><b>Table 8</b><small>Installée depuis 1 h 42</small></div><div class="cf-go alt" style="margin:0;padding:8px 14px">Libérer</div></div><div class="cf-toast" id="cfToast"><div><span>Table 8 libérée</span><u>Annuler</u></div><em><i id="cfCd"></i></em></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+<p class="note" style="text-align:center;margin:0 0 20px">Clients fictifs pour la démo.</p>
+
+<style>
+.rt{padding:clamp(70px,11vw,140px) max(5vw,16px);max-width:1200px;margin:0 auto}
+.rt h2{font-size:clamp(30px,5vw,60px);margin-bottom:12px}
+.rt>p{color:var(--mut);font-size:17px;max-width:46ch;margin:0 0 34px}
+.tiles{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:16px}
+.tile{background:var(--g);border:1px solid var(--line);border-radius:24px;padding:22px}
+.tile h3{font-size:18px;margin-bottom:14px}
+.gauge{position:relative;width:min(200px,100%);margin:0 auto}
+.gauge svg{display:block;width:100%;height:auto}
+.gauge b{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-family:Unbounded;font-size:34px}
+.gauge b small{font:500 12px Inter;color:var(--mut)}
+.trk{display:grid;gap:12px}
+.trk div{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:4px 10px;font-size:14px}
+.trk time{font-weight:700;grid-row:span 2}
+.trk em{font-style:normal;height:6px;border-radius:3px;background:rgba(243,246,241,.12);overflow:hidden}
+.trk em i{display:block;height:100%;width:var(--p);background:var(--mint)}
+.set{display:grid;gap:12px}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.sw{width:44px;height:26px;border-radius:99px;background:rgba(243,246,241,.2);position:relative;flex:none;transition:background .3s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--cloth);transition:transform .3s}
+.sw.on{background:var(--mint)}.sw.on::after{transform:translateX(18px)}
+.set .v{font-weight:700;white-space:nowrap}
+@media(max-width:900px){.tiles{grid-template-columns:1fr}}
+</style>
+<section class="rt full" id="temps-reel">
+  <h2>Tout votre service, en temps réel.</h2>
+  <p>Ce qui change sur un écran change partout : en salle sur la tablette, à l'accueil sur l'ordinateur, dans votre poche sur le téléphone.</p>
+  <div class="tiles">
+    <div class="tile"><h3>Occupation actuelle</h3><div class="gauge"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="84" fill="none" stroke="rgba(243,246,241,.12)" stroke-width="16"/><circle id="gArc" cx="100" cy="100" r="84" fill="none" stroke="#3ddc97" stroke-width="16" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 100 100)"/></svg><b><span id="gNum">0</span><small>% de la salle</small></b></div></div>
+    <div class="tile"><h3>Suivi des arrivées</h3><div class="trk">
+      <div><time>19h30</time><span>Durand · arrivés</span><em><i style="--p:100%"></i></em></div>
+      <div><time>20h00</time><span>Lefèvre · dans 10 min</span><em><i style="--p:78%"></i></em></div>
+      <div><time>20h30</time><span>Petit · dans 40 min</span><em><i style="--p:35%"></i></em></div>
+      <div><time>21h00</time><span>Roux · ch. 112</span><em><i style="--p:12%"></i></em></div>
+    </div></div>
+    <div class="tile"><h3>Vos paramètres</h3><div class="set">
+      <label>Réservation en ligne <span class="sw"></span></label>
+      <label>Service du midi <span class="sw"></span></label>
+      <label>Service du soir <span class="sw"></span></label>
+      <label>Dernière commande <span class="v">22h15</span></label>
+      <label>Durée d'un passage <span class="v">1 h 30</span></label>
+      <label>Seuil conseillé <span class="v">25 couv. / créneau</span></label>
+    </div></div>
+  </div>
+  <p class="note" style="margin-top:14px">Valeurs d'exemple.</p>
+</section>
+
+
+<style>
+.iq{padding:clamp(40px,8vw,100px) max(5vw,16px) clamp(70px,10vw,120px);max-width:1200px;margin:0 auto}
+.iq h2{font-size:clamp(30px,5vw,60px);margin-bottom:30px}
+.iq h2 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--cloth),var(--mint));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 4s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+.iqs{display:grid;gap:4px}
+.iqi{display:grid;grid-template-columns:56px minmax(0,1fr);gap:18px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.iqi svg{width:56px;height:56px}
+.iqi h3{font-size:clamp(18px,2.2vw,24px);margin-bottom:4px}
+.iqi p{margin:0;color:var(--mut)}
+</style>
+<section class="iq full" id="intelligence">
+  <h2>L'<em>intelligence</em> RestoManager fait le reste.</h2>
+  <div class="iqs">
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><path d="M12 32h8l4-10 6 18 4-12h10" stroke="#3ddc97" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h3>Conseil de service</h3><p>Il compare les arrivées de chaque créneau à votre seuil conseillé et vous alerte quand un créneau devient trop chargé.</p></div></div>
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><path d="M30 13L18 31h10l-2 12 12-18H28z" fill="#3ddc97"/></svg><div><h3>Disponibilité immédiate</h3><p>Un appel pour 2 couverts tout de suite ? RestoManager affiche en direct les tables compatibles disponibles.</p></div></div>
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><circle cx="28" cy="28" r="9" fill="#3ddc97"/><path d="M28 12v6M28 38v6M12 28h6M38 28h6" stroke="#f3f6f1" stroke-width="3" stroke-linecap="round"/></svg><div><h3>Placement automatique des passages</h3><p>Un client sans réservation ? Une table libre lui est attribuée, pour 1 h 30.</p></div></div>
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><rect x="13" y="22" width="13" height="13" rx="3" fill="#3ddc97"/><rect x="30" y="22" width="13" height="13" rx="3" fill="#f3f6f1"/></svg><div><h3>Fusion des tables voisines</h3><p>Pour un grand groupe, les tables côte à côte peuvent se réunir, sur votre accord.</p></div></div>
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><path d="M28 15l12 22H16z" fill="#ffe3a3"/><path d="M28 23v7" stroke="#061c17" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="33.5" r="1.8" fill="#061c17"/></svg><div><h3>Les allergies ne passent pas à la trappe</h3><p>Notées sur la réservation, avec un rappel : vérifiez-les toujours avec le client et la cuisine.</p></div></div>
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><circle cx="28" cy="28" r="12" fill="none" stroke="#f3f6f1" stroke-width="3"/><path d="M28 21v7l5 3" stroke="#3ddc97" stroke-width="3" fill="none" stroke-linecap="round"/></svg><div><h3>Clôture automatique des services</h3><p>Le service se termine, RestoManager le clôture et range la soirée dans l'historique. Vous pouvez aussi clôturer à la main.</p></div></div>
+    <div class="iqi"><svg viewBox="0 0 56 56"><rect x="6" y="6" width="44" height="44" rx="12" fill="#087f5b"/><path d="M16 40V30M24 40V22M32 40V27M40 40V16" stroke="#3ddc97" stroke-width="4" stroke-linecap="round"/></svg><div><h3>Des statistiques justes</h3><p>Seules les réservations terminées ou libérées comptent : vos chiffres reflètent la vraie soirée.</p></div></div>
+  </div>
+</section>
+
+
+<style>
+.plan{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,60px);align-items:center;padding:84px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.steps{position:relative;min-height:230px}
+.step{position:absolute;inset:0}
+.step:not(:first-child){opacity:0;visibility:hidden}
+.step small{display:block;color:var(--mint);font-weight:700;font-size:14px;margin-bottom:10px}
+.step h2{font-size:clamp(28px,3.8vw,50px);overflow-wrap:break-word}
+.step p{color:var(--mut);max-width:36ch;font-size:17px}
+.room{position:relative;background:var(--deep);border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:0 30px 80px -30px #000}
+.room svg{display:block;width:100%;height:auto}
+.rooms{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.rooms button{flex:none;font:600 13px Inter;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.rooms .add{flex:none;display:inline-flex;align-items:center;font:600 13px Inter;border:1px dashed var(--mint);color:var(--mint);border-radius:99px;padding:0 14px;min-height:36px}
+.rooms button.on{background:var(--mint);border-color:var(--mint);color:var(--deep)}
+.rooms button:focus-visible{outline:2px solid var(--cloth);outline-offset:2px}
+.tb,#ter g{transform-box:fill-box;transform-origin:center}
+.tb text{font:700 12px Inter;text-anchor:middle;dominant-baseline:central}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:13px;color:var(--mut)}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.pop{position:absolute;width:min(250px,72%);background:var(--cloth);color:var(--deep);border-radius:16px;padding:13px 15px;box-shadow:0 20px 50px -10px rgba(0,0,0,.6);font-size:14px;line-height:1.4}
+.pop strong{font-family:Unbounded;font-size:14px;display:block;margin-bottom:3px}
+.pop .al{display:inline-block;margin-top:6px;background:#ffe3a3;border-radius:8px;padding:3px 8px;font-weight:600;font-size:13px}
+.pop.resa{right:-10px;bottom:-22px}.pop.walk{left:-10px;top:-22px}
+.pop.walk em{font-style:normal;color:var(--g2);font-weight:700}
+@media(max-width:760px){.plan{grid-template-columns:1fr;align-content:center;gap:22px;padding-top:76px}.steps{min-height:190px}.pop.resa{right:4px}.pop.walk{left:4px}}
+</style>
+<section class="plan full" id="plan">
+  <div class="steps">
+    <div class="step s1"><small>Gestion</small><h2>Votre salle, telle qu'elle est.</h2><p>Créez vos tables avec leur capacité minimum et maximum, rangées par salle.</p></div>
+    <div class="step s2"><small>Tables</small><h2>Le service d'un coup d'œil.</h2><p>Libre, attendue, présente : filtrez et voyez où en est chaque table.</p></div>
+    <div class="step s3"><small>Réservations</small><h2>Les notes qui comptent.</h2><p>Client de l'hôtel avec son numéro de chambre ou client extérieur, allergies et demandes notées sur la réservation.</p></div>
+    <div class="step s4"><small>Passages</small><h2>Un passage ? Table trouvée.</h2><p>Les clients sans réservation sont placés automatiquement sur une table, pour 1 h 30.</p></div>
+    <div class="step s6"><small>Plusieurs salles</small><h2>Autant de salles que vous voulez.</h2><p>Salle principale, terrasse, salon privé, étage… Créez toutes les salles de votre restaurant, chacune avec son plan et ses tables, et passez de l'une à l'autre en un geste.</p></div>
+    <div class="step s5"><small>Fusion</small><h2>Un grand groupe ? On fusionne.</h2><p>Les tables voisines se réunissent en une seule, le temps du repas.</p></div>
+  </div>
+  <div class="room">
+    <div class="rooms" role="tablist"><button class="on" data-r="1">Salle principale</button><button data-r="2">Terrasse</button><button data-r="3">Salon privé</button><span class="add" aria-hidden="true">+ Nouvelle salle</span></div>
+    <svg viewBox="0 0 420 300" role="img" aria-label="Plan de salle : tables libres, attendues et présentes">
+      <rect x="6" y="6" width="408" height="288" rx="14" fill="none" stroke="rgba(243,246,241,.25)" stroke-width="2"/>
+<g id="r1">
+      <rect x="300" y="6" width="114" height="60" rx="10" fill="rgba(243,246,241,.06)"/>
+      <text x="357" y="40" fill="#a9c3b9" font-size="11" font-family="Inter" text-anchor="middle">Bar</text>
+      <line x1="170" y1="294" x2="230" y2="294" stroke="#0b2a23" stroke-width="6"/>
+      <text x="200" y="282" fill="#a9c3b9" font-size="10" font-family="Inter" text-anchor="middle">Entrée</text>
+      <g id="tables"></g>
+      <circle id="ring" cx="360" cy="150" r="30" fill="none" stroke="#3ddc97" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 360 150)"/>
+      <text id="mergeTag" x="110" y="190" fill="#3ddc97" font-size="12" font-weight="700" font-family="Inter" text-anchor="middle" opacity="0">4 + 5 · 8 couverts</text>
+      </g>
+      <g id="r2" opacity="0" visibility="hidden">
+        <path d="M20 40h380M20 120h380M20 200h380" stroke="rgba(61,220,151,.12)" stroke-width="30"/>
+        <g fill="#3ddc97" opacity=".55"><circle cx="20" cy="270" r="10"/><circle cx="60" cy="278" r="8"/><circle cx="360" cy="272" r="10"/><circle cx="400" cy="264" r="7"/></g>
+        <text x="210" y="285" fill="#a9c3b9" font-size="10" font-family="Inter" text-anchor="middle">Vue sur la place</text>
+        <g id="ter"></g>
+      </g>
+      <g id="r3" opacity="0" visibility="hidden">
+        <rect x="70" y="95" width="280" height="80" rx="16" fill="#3ddc97" stroke="#3ddc97" stroke-width="2.5"/>
+        <g fill="#f3f6f1"><circle cx="95" cy="80" r="9"/><circle cx="95" cy="190" r="9"/><circle cx="141" cy="80" r="9"/><circle cx="141" cy="190" r="9"/><circle cx="187" cy="80" r="9"/><circle cx="187" cy="190" r="9"/><circle cx="233" cy="80" r="9"/><circle cx="233" cy="190" r="9"/><circle cx="279" cy="80" r="9"/><circle cx="279" cy="190" r="9"/><circle cx="325" cy="80" r="9"/><circle cx="325" cy="190" r="9"/><circle cx="55" cy="135" r="9"/><circle cx="365" cy="135" r="9"/></g>
+        <text x="210" y="128" fill="#061c17" font-size="13" font-weight="700" font-family="Inter" text-anchor="middle">Table d'honneur · 14 couverts</text>
+        <text x="210" y="146" fill="#061c17" font-size="11" font-family="Inter" text-anchor="middle">Privatisée ce soir · anniversaire</text>
+        <rect x="150" y="235" width="120" height="34" rx="8" fill="rgba(243,246,241,.06)"/>
+        <text x="210" y="256" fill="#a9c3b9" font-size="10" font-family="Inter" text-anchor="middle">Buffet</text>
+      </g>
+    </svg>
+    <div class="legend"><span><b style="border:2px solid #f3f6f1"></b>Libre</span><span><b style="background:#3ddc97"></b>Attendue</span><span><b style="background:#f3f6f1"></b>Présente</span></div>
+    <div class="pop resa"><strong>Table 6 · 20h30</strong>Martin · 4 couverts · chambre 112<br><span class="al">Allergie : arachides</span></div>
+    <div class="pop walk"><strong>Passage · 2 couverts</strong>Placés table 7 · <em>libre dans 1 h 30</em></div>
+  </div>
+</section>
+<p class="note full" style="text-align:center;margin:0 0 20px">Noms et réservations fictifs pour la démo.</p>
+
+<style>
+.ba{min-height:100svh;display:grid;place-items:center;padding:80px max(5vw,16px);overflow:hidden}
+.ba h2{font-size:clamp(30px,5vw,60px);text-align:center;margin-bottom:34px}
+.ba h2 span{color:var(--mint)}
+.duo{position:relative;width:min(460px,100%);height:min(440px,62svh)}
+.paper,.app{position:absolute;inset:0;border-radius:18px;padding:24px 22px}
+.paper{background:#fbf8ef;color:#2a2a2a;font-family:Caveat,cursive;font-size:24px;line-height:1.5;background-image:repeating-linear-gradient(transparent 0 35px,#c9d6e8 35px 36px);box-shadow:0 20px 50px -12px #000}
+.paper div{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper .x::after{content:"";position:absolute;left:0;top:52%;height:2.5px;width:var(--w,0%);background:#c0392b}
+.paper .blot{position:absolute;right:30px;bottom:40px;width:70px;height:50px;border-radius:50%;background:radial-gradient(#3a4a8a 30%,transparent 70%);opacity:.55}
+.app{background:var(--cloth);color:var(--deep);font-size:15px;box-shadow:0 20px 50px -12px #000}
+.app h3{font-size:20px;margin-bottom:12px}
+.app .r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid rgba(6,28,23,.12)}
+.app time{font-family:Unbounded;font-weight:700;white-space:nowrap}
+.app .t{font-size:12px;font-weight:700;border-radius:99px;padding:5px 9px;background:var(--mint);white-space:nowrap}
+.app .t.pr{background:var(--g);color:var(--cloth)}
+</style>
+<section class="ba full" id="avant-apres">
+  <div style="width:100%;display:grid;justify-items:center">
+    <h2>Le cahier, c'était <span class="swap">avant</span>.</h2>
+    <div class="duo">
+      <div class="app">
+        <h3>Réservations · ce soir</h3>
+        <div class="r"><time>19h30</time><span>Durand · 2 couv. · table 3</span><span class="t pr">Présente</span></div>
+        <div class="r"><time>20h00</time><span>Lefèvre · 8 couv. · tables 4+5</span><span class="t">Attendue</span></div>
+        <div class="r"><time>20h30</time><span>Martin · 4 couv. · table 6</span><span class="t">Attendue</span></div>
+        <div class="r"><time>21h00</time><span>Bernard · 3 couv. · table 2</span><span class="t">Attendue</span></div>
+      </div>
+      <div class="paper">
+        <div>Jeudi soir —</div>
+        <div class="x">19h Durand 2p</div>
+        <div>19h30 Durand ?? 2p t3</div>
+        <div class="x">20h Lefevre 6p</div>
+        <div>20h Lefèvre 8 (rappeler)</div>
+        <div>20h30 Martin 4 — allerg ?</div>
+        <div>21h Bern... 3p</div>
+        
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.hz{overflow:hidden}
+.hz{display:flex;flex-direction:column;justify-content:center;align-items:stretch;min-height:100svh}.hz-head{position:relative;z-index:2;padding:80px max(5vw,16px) 0 calc(max(5vw,16px) + max(0px,(100% - 1200px)/2))}
+.hz-head{text-align:left;align-self:stretch}
+.hz-head h2{font-size:clamp(30px,5vw,60px)}
+.track{display:flex;gap:20px;padding:28px max(5vw,16px) 40px max(calc(max(5vw,16px) + (100vw - 1200px)/2),max(5vw,16px));width:max-content}
+.card{width:min(80vw,400px);min-height:min(52svh,420px);border-radius:26px;padding:28px;display:flex;flex-direction:column;justify-content:space-between}
+.card h3{font-size:clamp(22px,2.8vw,32px);margin-bottom:10px}
+.card p{font-size:16px;max-width:32ch;margin:0}
+.c1{background:var(--cloth);color:var(--deep)}.c2{background:var(--mint);color:var(--deep)}
+.c3{background:var(--g2);color:var(--cloth)}.c4{background:var(--g);color:var(--cloth)}
+.c5{background:var(--deep);color:var(--cloth);border:1px solid var(--line)}
+.card svg{width:80px;height:80px}
+</style>
+<section class="hz full" id="fonctions">
+  <div class="hz-head"><h2>Tout le service, dans une app.</h2></div>
+  <div class="track">
+    <article class="card c1"><svg viewBox="0 0 84 84"><rect x="12" y="16" width="60" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="4"/><line x1="12" y1="32" x2="72" y2="32" stroke="currentColor" stroke-width="4"/><circle cx="30" cy="48" r="5" fill="#087f5b"/></svg><div><h3>Réservations</h3><p>Liste, recherche et filtre par date. Clients de l'hôtel ou extérieurs, allergies et demandes notées.</p></div></article>
+    <article class="card c2"><svg viewBox="0 0 84 84"><circle cx="26" cy="28" r="12" fill="currentColor"/><rect x="46" y="16" width="26" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><rect x="14" y="52" width="58" height="18" rx="6" fill="currentColor"/></svg><div><h3>Tables</h3><p>L'état de chaque table par salle, avec les filtres libres, attendues et présentes.</p></div></article>
+    <article class="card c3"><svg viewBox="0 0 84 84"><path d="M20 62V30l22-12 22 12v32" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M34 62V46h16v16" fill="none" stroke="#3ddc97" stroke-width="4"/></svg><div><h3>Passages</h3><p>Un client sans réservation ? Il est placé automatiquement sur une table, pour 1 h 30.</p></div></article>
+    <article class="card c4"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="28" fill="none" stroke="currentColor" stroke-width="4"/><path d="M42 24v18l12 8" stroke="#3ddc97" stroke-width="4" fill="none" stroke-linecap="round"/></svg><div><h3>Gestion</h3><p>Horaires du midi et du soir, avec ouverture et dernière commande. Autant de salles que nécessaire, et des tables à créer, modifier, fusionner.</p></div></article>
+    <article class="card c5"><svg viewBox="0 0 84 84"><path d="M18 64V44M34 64V30M50 64V38M66 64V20" stroke="#3ddc97" stroke-width="7" stroke-linecap="round"/></svg><div><h3>Clôture et statistiques</h3><p>Les services se clôturent automatiquement. L'activité par jour, semaine ou mois, et le rapport PDF à exporter.</p></div></article>
+  </div>
+</section>
+
+<style>
+.fill{padding:clamp(80px,13vw,170px) max(5vw,16px);max-width:1200px;margin:0 auto}
+.fill p{font-family:Unbounded;font-weight:700;font-size:clamp(28px,5.2vw,66px);line-height:1.12;margin:0}
+.fill .w{opacity:.15}
+.fill .w.hl{color:var(--mint)}
+</style>
+<section class="fill full"><p class="words">Moins de temps au téléphone et dans le cahier, plus de temps en salle avec vos clients.</p></section>
+
+<style>
+.stats{padding:20px max(5vw,16px) clamp(70px,10vw,130px);max-width:1200px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,5vw,70px);align-items:center}
+.stats h2{font-size:clamp(28px,4vw,48px)}
+.stats p{color:var(--mut);font-size:17px;max-width:38ch}
+.bars{background:var(--deep);border:1px solid var(--line);border-radius:22px;padding:22px}
+.bar{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em;gap:10px;align-items:center;margin:9px 0;font-size:14px}
+.bar i{display:block;height:18px;border-radius:6px;background:var(--g2);width:var(--v);transform-origin:left}
+.bar.top i{background:var(--mint)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.stats{grid-template-columns:1fr}}
+</style>
+<section class="stats full" id="stats">
+  <div><h2>Le service fini, les chiffres sont là.</h2><p>Le service se clôture tout seul à la fin, ou à la main si besoin. Retrouvez l'activité de la journée, de la semaine ou du mois. Seules les réservations terminées ou libérées sont comptées. Le rapport s'exporte en PDF.</p></div>
+  <div class="bars" id="bars"><p class="note" style="margin:0 0 8px">Couverts de la semaine · exemple fictif</p></div>
+</section>
+
+<style>
+.zoom{height:100svh;display:grid;place-items:center;overflow:hidden}
+.screen{width:100%;height:100%;background:var(--cloth);color:var(--deep);clip-path:inset(18% 12% round 32px);display:grid;place-items:center;padding:24px}
+.inst{width:min(620px,100%);text-align:center}
+.inst h2{font-size:clamp(30px,6vw,60px)}
+.inst p{color:#3b5a52;font-size:17px;max-width:40ch;margin:14px auto 24px}
+.devs{display:flex;justify-content:center;align-items:flex-end;gap:14px}
+.dev{background:var(--g);border-radius:14px;border:5px solid var(--deep);display:grid;place-items:center}
+.dev span{display:block;width:60%;height:8px;border-radius:4px;background:var(--mint);box-shadow:0 16px 0 rgba(243,246,241,.5),0 32px 0 rgba(243,246,241,.3)}
+.d1{width:56px;height:104px}.d2{width:130px;height:96px}.d3{width:190px;height:122px;border-radius:10px}
+.inst .btn.p{background:var(--g);color:var(--cloth);margin-top:28px}
+</style>
+<section class="zoom full" id="partout">
+  <div class="screen">
+    <div class="inst">
+      <h2>Sur le téléphone, la tablette, l'ordi.</h2>
+      <p>RestoManager s'ouvre dans le navigateur et s'installe directement sur l'écran d'accueil. Pas de magasin d'applications.</p>
+      <div class="devs" aria-hidden="true"><div class="dev d1"><span></span></div><div class="dev d2"><span></span></div><div class="dev d3"><span></span></div></div>
+      <a class="btn p" href="https://dylanl-dev.github.io/RestoManager/">Ouvrir RestoManager</a>
+    </div>
+  </div>
+</section>
+
+<style>
+.go{padding:clamp(80px,12vw,150px) max(5vw,16px);max-width:1200px;margin:0 auto}
+.go h2{font-size:clamp(30px,5vw,60px);margin-bottom:34px}
+.gs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.g1{background:var(--g);border-radius:22px;padding:24px;border:1px solid var(--line)}
+.g1 h3{font-size:20px;margin:16px 0 8px}
+.g1 p{margin:0;color:var(--mut)}
+.g1 svg{width:46px;height:46px}
+@media(max-width:760px){.gs{grid-template-columns:1fr}}
+</style>
+<section class="go full" id="demarrer">
+  <h2>Prêt en trois étapes.</h2>
+  <div class="gs">
+    <div class="g1"><svg viewBox="0 0 46 46"><rect x="6" y="10" width="34" height="28" rx="6" fill="none" stroke="#3ddc97" stroke-width="3"/><path d="M14 10V6h18v4" stroke="#3ddc97" stroke-width="3" fill="none"/></svg><h3>Votre établissement</h3><p>Renseignez vos horaires du midi et du soir.</p></div>
+    <div class="g1"><svg viewBox="0 0 46 46"><circle cx="14" cy="16" r="7" fill="#3ddc97"/><rect x="26" y="9" width="14" height="14" rx="3" fill="none" stroke="#3ddc97" stroke-width="3"/><rect x="6" y="30" width="34" height="10" rx="4" fill="#3ddc97"/></svg><h3>Vos tables</h3><p>Ajoutez vos tables, leur capacité et leur salle.</p></div>
+    <div class="g1"><svg viewBox="0 0 46 46"><path d="M10 24l9 9 18-20" stroke="#3ddc97" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Votre premier service</h3><p>Ajoutez les réservations et les passages, le plan suit.</p></div>
+  </div>
+</section>
+
+<style>
+.end{padding:clamp(80px,13vw,160px) max(5vw,16px) clamp(110px,14vw,170px);text-align:center;background:radial-gradient(90% 70% at 50% 100%,var(--g2),var(--bg) 70%)}
+.end h2{font-size:clamp(38px,8vw,100px);font-weight:800}
+.end h2 em{font-style:normal;color:var(--mint)}
+.end p{color:var(--mut);font-size:17px;margin:18px auto 0;max-width:36ch}
+.mag{margin-top:34px;min-height:66px;padding:0 36px;font-size:18px}
+footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--mut)}
+.sticky{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;display:none;align-items:center;justify-content:space-between;gap:12px;background:var(--cloth);color:var(--deep);border-radius:18px;padding:10px 10px 10px 16px;box-shadow:0 14px 40px -8px rgba(0,0,0,.6);transform:translateY(140%)}
+.sticky span{font-weight:600;font-size:14px}
+.sticky .btn{min-height:44px;padding:0 18px;font-size:14px;background:var(--g);color:var(--cloth)}
+@media(max-width:760px){.sticky{display:flex}}
+</style>
+<style>
+.more{display:none;padding:10px 16px 0;text-align:center}
+.more>p{color:var(--mut);font-size:15px;margin:0 auto 16px;max-width:30ch}
+.more .btn{width:100%;max-width:340px;gap:8px}
+.more .btn svg{width:18px;height:18px;transition:transform .3s}
+.more.open .btn svg{transform:rotate(180deg)}
+.feat{display:none;text-align:left;margin:18px auto 0;max-width:520px}
+.more.open .feat{display:grid;gap:10px}
+.ft{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--g);border:1px solid var(--line);border-radius:16px;padding:14px}
+.fti{width:44px;height:44px;border-radius:12px;background:rgba(61,220,151,.14);color:var(--mint);display:grid;place-items:center}
+.fti svg{width:22px;height:22px}
+.ft h3{font-family:Inter;font-weight:700;font-size:16px;margin:0 0 4px}
+.ft p{margin:0;color:var(--mut);font-size:14px;line-height:1.45}
+@media(max-width:760px){.full{display:none!important}.more{display:block}}
+</style>
+<div class="more" id="more"><p>Réservations, plan de salle, suivi des arrivées, statistiques et bien plus.</p><button class="btn s" type="button" id="moreBtn" aria-expanded="false" aria-controls="feat"><span id="moreTxt">Voir toutes les fonctionnalités</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
+<div class="feat" id="feat"><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><h3>Plan de salle, plusieurs salles</h3><p>Toutes vos salles et leurs tables : libres, attendues, présentes, en un coup d'œil.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg></span><div><h3>Réservations</h3><p>Liste, recherche et filtre par date. Clients de l'hôtel ou extérieurs, allergies et demandes notées.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><div><h3>Suivi des arrivées et seuil conseillé</h3><p>Les couverts attendus et installés par créneau, comparés au seuil que vous réglez.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span><div><h3>Deux interfaces pour les hôtels</h3><p>Une interface réception dédiée, avec ses propres accès, qui réserve pour les clients de l'hôtel.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M19 8v6M22 11h-6"/></svg></span><div><h3>Passages</h3><p>Un client sans réservation est placé automatiquement sur une table libre, pour 1 h 30.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 12h8"/></svg></span><div><h3>Fusion de tables</h3><p>Les tables voisines se réunissent pour un grand groupe, sur votre accord.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><div><h3>Disponibilité immédiate</h3><p>Un appel en plein service ? Les tables compatibles s'affichent tout de suite.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg></span><div><h3>Clôture automatique et statistiques</h3><p>Le service se clôture tout seul. Activité par jour, semaine ou mois, rapport PDF.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><div><h3>Temps réel sur tous vos écrans</h3><p>Tablette, ordinateur, téléphone : ce qui change sur l'un change partout.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span><div><h3>S'installe sans magasin d'applications</h3><p>RestoManager s'ouvre dans le navigateur et s'ajoute à l'écran d'accueil.</p></div></div></div></div>
+<section class="end"><h2>Ce soir,<br><em>sans le cahier.</em></h2><p>Ouvrez RestoManager et préparez votre prochain service en quelques minutes.</p><a class="btn p mag" href="https://dylanl-dev.github.io/RestoManager/">Essayer RestoManager</a></section>
+<footer><span>RestoManager · Simplifiez votre service</span><span>Prototype de site vitrine</span></footer>
+<div class="sticky" id="sticky"><span>Simplifiez votre service</span><a class="btn" href="https://dylanl-dev.github.io/RestoManager/">Essayer</a></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+{
+  const T=[
+    {n:1,x:50,y:50,c:1,st:'l'},{n:2,x:120,y:50,c:1,st:'a'},{n:3,x:190,y:50,c:1,st:'p'},
+    {n:4,x:60,y:150,w:64,h:40,st:'l'},{n:5,x:160,y:150,w:64,h:40,st:'l'},{n:6,x:265,y:150,w:70,h:40,st:'a'},
+    {n:7,x:360,y:150,c:1,st:'l'},{n:8,x:60,y:240,c:1,st:'p'},{n:9,x:150,y:240,w:90,h:40,st:'a'},{n:10,x:340,y:240,c:1,st:'p'}
+  ];
+  document.getElementById('tables').innerHTML=T.map(t=>{
+    const sh=t.c?`<circle cx="${t.x}" cy="${t.y}" r="22"/>`:`<rect x="${t.x-t.w/2}" y="${t.y-t.h/2}" width="${t.w}" height="${t.h}" rx="8"/>`;
+    return `<g class="tb st-${t.st}" id="t${t.n}" fill="transparent" stroke="#f3f6f1" stroke-width="2.5">${sh}<text x="${t.x}" y="${t.y}" stroke="none" style="fill:#f3f6f1">${t.n}</text></g>`;
+  }).join('');
+  const W=[['Lun',42],['Mar',55],['Mer',61],['Jeu',74],['Ven',96],['Sam',112],['Dim',68]];
+  const mx=Math.max(...W.map(w=>w[1]));
+  document.getElementById('bars').insertAdjacentHTML('beforeend',W.map(([d,v])=>`<div class="bar${v===mx?' top':''}"><span>${d}</span><i style="--v:${v/mx*100}%"></i><b>${v}</b></div>`).join(''));
+
+
+  const RT=[[1,4,'p'],[2,2,'p'],[3,2,'a'],[4,2,''],[5,2,'p'],[6,4,'a'],[7,2,''],[8,2,'p'],[9,6,'p'],[10,2,''],[11,2,'p'],[12,4,'']];
+  const LBL={'':'LIBRE',a:'ATTENDU',p:'PRÉSENT'},SUB={'':'Disponible',a:'Réservée 20h45',p:'Installés'};
+  const grid=document.getElementById('rmxGrid');
+  const drawRT=()=>{grid.innerHTML=RT.map(([n,c,st])=>`<div class="rmx-t ${st}"><b>Table ${n}</b><em>${LBL[st]}</em><small>${SUB[st]} · 1 – ${c} pl.</small></div>`).join('');
+    const sum=f=>RT.filter(f).reduce((x,t)=>x+t[1],0);
+    document.getElementById('kIns').textContent=sum(t=>t[2]==='p');document.getElementById('kAtt').textContent=sum(t=>t[2]==='a');
+    document.getElementById('kOcc').textContent=RT.filter(t=>t[2]==='p').length;document.getElementById('kFree').textContent=sum(t=>t[2]==='');
+    document.getElementById('banT').textContent=sum(t=>t[2]==='a')+' couverts attendus ce soir';};
+  drawRT();
+  document.getElementById('banC').innerHTML=[0,0,12,9,25,14,18,0,16,11,21,19,26,23].map(v=>`<i style="height:${Math.max(4,v/26*100)}%"></i>`).join('');
+  let served=23;
+  const liveTick=()=>{
+    const a=RT.find(t=>t[2]==='a'),f=RT.filter(t=>t[2]==='');
+    if(a&&RT.filter(t=>t[2]==='a').length>1&&Math.random()<.55){a[2]='p'}else if(f.length>1){f[Math.floor(Math.random()*f.length)][2]='a'}else{const p=RT.find(t=>t[2]==='p');p[2]='';served+=p[1];document.getElementById('banS').textContent=served}
+    drawRT();
+  };
+  let heroVis=true;try{new IntersectionObserver(e=>{heroVis=e[0].isIntersecting}).observe(document.querySelector('.mock'))}catch(e){}
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{if(heroVis)liveTick()},2600);
+
+  const ck='<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>';
+  const lk='<svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const M=[['Tables',1],['Réservations',1],['Ajouter un client',1],['Passages',0],['Gestion',0],['Historique et statistiques',0]];
+  document.getElementById('mR').innerHTML=M.map(m=>`<div><span>${m[0]}</span>${ck}</div>`).join('');
+  document.getElementById('mC').innerHTML=M.map(m=>`<div class="${m[1]?'':'off'}"><span>${m[0]}</span>${m[1]?ck:lk}</div>`).join('');
+
+  const SA={a1:0,i1:0,a2:0,i2:0,a3:0,i3:0,seuil:25};
+  const SL=[['20:00 – 21:00','a1','i1'],['21:00 – 22:00','a2','i2'],['22:00 – 22:30','a3','i3']];
+  const slotsEl=document.getElementById('slots'),SCALE=40;
+  slotsEl.innerHTML=SL.map((x,k)=>`<div class="sl"><div class="lb">${x[0]}<span id="slt${k}"></span></div><div class="trackb" id="tb${k}"><span class="i"></span><span class="a"></span><span class="s"></span></div></div>`).join('');
+  const seuilIn=document.getElementById('seuilIn'),seuilOut=document.getElementById('seuilOut'),cs=document.getElementById('cs');
+  const renderSA=()=>{
+    const r=Math.round,se=r(SA.seuil);
+    document.getElementById('sBig').textContent=r(SA.a1+SA.i1)+' / '+se;
+    document.getElementById('sAtt').textContent=r(SA.a1);document.getElementById('sIns').textContent=r(SA.i1);
+    let over=null;
+    SL.forEach((x,k)=>{const a=SA[x[1]],i=SA[x[2]],tb=document.getElementById('tb'+k);
+      tb.querySelector('.i').style.width=i/SCALE*100+'%';tb.querySelector('.a').style.width=a/SCALE*100+'%';
+      tb.querySelector('.s').style.left=se/SCALE*100+'%';
+      const o=r(a+i)>se;tb.classList.toggle('over',o);if(o&&!over)over=x[0];
+      document.getElementById('slt'+k).textContent=r(a)+' attendus · '+r(i)+' installés'});
+    seuilIn.value=se;seuilOut.textContent=se+' couverts';
+    cs.classList.toggle('warn',!!over);
+    document.getElementById('csT').textContent=over?'Créneau '+over+' au-dessus du seuil':'Arrivées sous le seuil conseillé';
+    document.getElementById('csP').textContent=over?'Pensez à étaler les prochaines réservations sur un autre créneau.':'Les créneaux affichés restent sous le seuil. Vérifiez toujours la disponibilité réelle avant de confirmer.';
+  };
+  seuilIn.addEventListener('input',()=>{SA.seuil=+seuilIn.value;renderSA()});
+  renderSA();
+
+  const TER=[[60,70],[140,70],[220,70],[300,70],[380,70],[60,160],[140,160],[220,160],[300,160],[380,160]];
+  const TST=['p','p','a','','p','a','','p','p',''];
+  document.getElementById('ter').innerHTML=TER.map(([x,y],k)=>{const st=TST[k],f=st==='p'?'#f3f6f1':st==='a'?'#3ddc97':'transparent',st2=st?f:'#f3f6f1',tc=st?'#061c17':'#f3f6f1';
+    return `<g><circle cx="${x}" cy="${y}" r="17" fill="${f}" stroke="${st2}" stroke-width="2.5"/><text x="${x}" y="${y}" font-size="11" font-weight="700" font-family="Inter" text-anchor="middle" dominant-baseline="central" fill="${tc}">T${k+1}</text></g>`}).join('');
+  const roomBtns=document.querySelectorAll('.rooms button');
+  const showRoom=n=>{roomBtns.forEach(b=>b.classList.toggle('on',b.dataset.r==n));
+    ['r1','r2','r3'].forEach((id,k)=>{const el=document.getElementById(id),v=k+1==n;
+      if(window.gsap)gsap.to(el,{autoAlpha:v?1:0,duration:.35,overwrite:true});else{el.setAttribute('opacity',v?1:0);el.setAttribute('visibility',v?'visible':'hidden')}})};
+  roomBtns.forEach(b=>b.addEventListener('click',()=>showRoom(+b.dataset.r)));
+  const moreEl=document.getElementById('more'),moreBtn=document.getElementById('moreBtn');
+  moreBtn.addEventListener('click',()=>{const o=!moreEl.classList.contains('open');moreEl.classList.toggle('open',o);moreBtn.setAttribute('aria-expanded',o);document.getElementById('moreTxt').textContent=o?'Masquer les fonctionnalités':'Voir toutes les fonctionnalités';if(window.ScrollTrigger)ScrollTrigger.refresh()});
+  const nav=document.getElementById('nav'),sticky=document.getElementById('sticky');
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce||!window.gsap||!window.ScrollTrigger){
+    document.querySelectorAll('.step').forEach(s=>{s.style.position='static';s.style.opacity=1;s.style.visibility='visible'});
+    document.querySelectorAll('.steps').forEach(x=>x.style.minHeight='0');Object.assign(SA,{a1:4,i1:10,a2:18,a3:6});renderSA();document.querySelectorAll('.sw').forEach(x=>x.classList.add('on'));document.getElementById('gArc').style.strokeDashoffset=36;document.getElementById('gNum').textContent=64;
+    document.querySelectorAll('.fill .w').forEach(w=>w.style.opacity=1);
+    document.querySelector('.screen').style.clipPath='none';
+    document.querySelector('.paper').style.display='none';document.getElementById('cam').style.display='none';
+    addEventListener('scroll',()=>{nav.classList.toggle('on',scrollY>40);sticky.style.transform=scrollY>innerHeight*.8?'none':''},{passive:true});
+  } else {
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ignoreMobileResize:true});
+    let lenis=null;
+    try{lenis=new Lenis({lerp:.09});lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0)}catch(e){lenis=null}
+
+    ScrollTrigger.create({start:40,onToggle:s=>nav.classList.toggle('on',s.isActive)});
+    gsap.set(sticky,{yPercent:140});
+    ScrollTrigger.create({trigger:'.hero',start:'bottom 20%',endTrigger:'.end',end:'top 80%',
+      onToggle:s=>{stOn=s.isActive;upSticky()}});
+    let stOn=false,inPin=0;
+    function upSticky(){gsap.to(sticky,{yPercent:stOn&&!inPin?0:140,duration:.4,ease:'power3.out',overwrite:true})}
+
+    document.querySelectorAll('.hero .ln').forEach(ln=>{ln.innerHTML=ln.textContent.split(' ').map(w=>`<span class="wd">${[...w].map(c=>`<span class="ch">${c}</span>`).join('')}</span>`).join(' ')});
+    gsap.from('.hero .ch',{yPercent:115,rotate:10,duration:1.1,ease:'expo.out',stagger:.03,delay:.15});
+    gsap.from('.hero p, .hero .ctas',{y:24,autoAlpha:0,duration:1,delay:.8,stagger:.12,ease:'power3.out'});
+    gsap.from('.float',{scale:0,rotate:-40,duration:1.2,ease:'back.out(1.6)',stagger:.12,delay:.4});
+    document.querySelectorAll('.float').forEach(f=>{const s=parseFloat(f.dataset.s);
+      gsap.to(f,{y:-160*s,rotate:60*s,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}})});
+    gsap.to('.hero h1',{yPercent:-28,autoAlpha:.15,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
+
+
+    const step=(a,b,tl)=>tl.to(a,{autoAlpha:0,y:-20,duration:.3}).fromTo(b,{autoAlpha:0,y:20},{autoAlpha:1,y:0,duration:.3},'<');
+    gsap.fromTo('.frame',{rotateX:26,scale:.9,y:30},{rotateX:0,scale:1,y:0,ease:'none',scrollTrigger:{trigger:'.mock',start:'top 95%',end:'top 25%',scrub:1}});
+    gsap.from('.mock',{y:80,autoAlpha:0,duration:1.2,delay:.9,ease:'expo.out'});
+
+    const rot=document.querySelector('.rot'),W2=['les indépendants','les hôtels','votre service'];let wi=0;
+    setInterval(()=>{wi=(wi+1)%W2.length;gsap.to(rot,{yPercent:-60,autoAlpha:0,duration:.35,ease:'power2.in',onComplete:()=>{rot.textContent=W2[wi];gsap.fromTo(rot,{yPercent:60,autoAlpha:0},{yPercent:0,autoAlpha:1,duration:.45,ease:'power3.out'})}})},2400);
+    gsap.from('.au.i',{x:-80,rotate:-4,autoAlpha:0,duration:1,ease:'power3.out',scrollTrigger:{trigger:'.aud',start:'top 80%'}});
+    gsap.from('.au.h',{x:80,rotate:4,autoAlpha:0,duration:1,ease:'power3.out',scrollTrigger:{trigger:'.aud',start:'top 80%'}});
+    gsap.from('.au li',{x:20,autoAlpha:0,stagger:.08,duration:.6,delay:.3,scrollTrigger:{trigger:'.aud',start:'top 80%'}});
+
+
+    const d=s=>document.querySelectorAll(s);
+    const on=(sel,i)=>({onStart:()=>d(sel).forEach((b,k)=>b.classList.toggle('on',k===i)),onReverseComplete:()=>d(sel).forEach(b=>b.classList.remove('on'))});
+    const cov=document.getElementById('cov'),okTxt=document.getElementById('okTxt'),phone=document.getElementById('phone');
+    const vf=document.querySelector('.vf'),hint=document.getElementById('camHint');
+    const txt=(id,a,b)=>({onStart:()=>document.getElementById(id).textContent=b,onReverseComplete:()=>document.getElementById(id).textContent=a});
+    const ol=gsap.timeline({scrollTrigger:{trigger:'#en-ligne',start:'top top',end:'+=460%',pin:true,scrub:1,anticipatePin:1}});
+    ol.from('.device',{y:60,autoAlpha:0,duration:.4}).from('.qrc',{x:-60,rotate:-20,autoAlpha:0,duration:.4},'<')
+      .to('.device',{x:-30,rotate:-3,duration:.4})
+      .to({},{duration:.2,onStart:()=>{vf.classList.add('hit');hint.textContent='QR code détecté'},onReverseComplete:()=>{vf.classList.remove('hit');hint.textContent='Visez le QR code'}})
+      .to('#camLink',{autoAlpha:1,y:-4,duration:.25})
+      .to('.device',{x:0,rotate:0,duration:.3})
+      .to('#cam',{autoAlpha:0,scale:1.06,duration:.35})
+      .from('.ubar',{autoAlpha:0,y:10,duration:.3},'<');
+    step('.o1','.o2',ol);
+    ol.to({},{duration:.25,...on('#cDate b',0)})
+      .to({},{duration:.25,...txt('cov','2','3')})
+      .to({},{duration:.25,...txt('cov','3','4')})
+      .to({},{duration:.25,...on('#cTime b',2)})
+      .to('.pbtn',{scale:.94,duration:.1,yoyo:true,repeat:1})
+      .to('#phone .ok',{autoAlpha:1,duration:.3});
+    step('.o2','.o3',ol);
+    ol.to('.qrc',{x:-30,autoAlpha:.25,duration:.3})
+      .fromTo('#notif',{autoAlpha:0,y:-30,scale:.9},{autoAlpha:1,y:0,scale:1,duration:.4,ease:'back.out(1.6)'},'<')
+      .to('#notif',{scale:1.04,duration:.12,yoyo:true,repeat:1})
+      .to({},{duration:.4});
+    step('.o3','.o4',ol);
+    ol.to('#notif',{autoAlpha:0,y:-20,duration:.25})
+      .to('.qrc',{x:0,autoAlpha:1,duration:.3},'<')
+      .to({},{duration:.01,...txt('qrTop','Le Bistrot des Halles','Hôtel · chambre 112')})
+      .to({},{duration:.01,...txt('qrLbl','Scannez pour réserver','Réservez votre table au restaurant')})
+      .to({},{duration:.01,...txt('uTxt','Réserver · Le Bistrot des Halles','Hôtel · Réserver au restaurant')})
+      .to('#phone .ok',{autoAlpha:0,duration:.2})
+      .to({},{duration:.01,onStart:()=>{phone.classList.add('hotel');cov.textContent='2';okTxt.textContent='Ce soir · 21h00 · chambre 112';d('#cTime b').forEach(b=>b.classList.remove('on'))},onReverseComplete:()=>{phone.classList.remove('hotel');cov.textContent='4';okTxt.textContent='Ce soir · 20h30 · 4 couverts';d('#cTime b').forEach((b,k)=>b.classList.toggle('on',k===2))}})
+      .from('.room-tag',{scale:.6,autoAlpha:0,duration:.3})
+      .to('.pbtn',{scale:.94,duration:.1,yoyo:true,repeat:1})
+      .to('#phone .ok',{autoAlpha:1,duration:.3})
+      .to({},{duration:.01,...txt('nT','Nouvelle réservation en ligne','Réservation depuis la chambre 112')})
+      .to({},{duration:.01,...txt('nB','Petit · 4 couverts · ce soir 20h30','Roux · 2 couverts · ce soir 21h00')})
+      .fromTo('#notif',{autoAlpha:0,y:-30},{autoAlpha:1,y:0,duration:.4,ease:'back.out(1.6)'})
+      .to({},{duration:.4});
+    const sa=gsap.timeline({scrollTrigger:{trigger:'#arrivees',start:'top top',end:'+=360%',pin:true,scrub:1,anticipatePin:1}});
+    sa.from('.app2',{y:60,rotate:2,autoAlpha:0,duration:.4})
+      .to(SA,{a1:10,i1:8,a2:18,a3:6,duration:.8,ease:'power2.out',onUpdate:renderSA});
+    step('.a1','.a2',sa);
+    sa.to(SA,{a1:0,i1:18,duration:.7,onUpdate:renderSA})
+      .to('#freed',{opacity:1,y:-6,duration:.2})
+      .to(SA,{i1:14,duration:.3,onUpdate:renderSA},'<')
+      .to('#freed',{opacity:0,duration:.2,delay:.3});
+    step('.a2','.a3',sa);
+    sa.to(SA,{seuil:16,duration:.8,ease:'none',onUpdate:renderSA})
+      .fromTo('.seuil input',{scale:1},{scale:1.04,duration:.15,yoyo:true,repeat:1},'<');
+    step('.a3','.a4',sa);
+    sa.fromTo('#cs',{scale:1},{scale:1.04,duration:.2,yoyo:true,repeat:1}).to({},{duration:.4});
+
+    const gNum=document.getElementById('gNum'),go={v:0};
+    ScrollTrigger.create({trigger:'#temps-reel',start:'top 70%',once:true,onEnter:()=>{
+      gsap.to('#gArc',{strokeDashoffset:36,duration:1.6,ease:'expo.out'});
+      gsap.to(go,{v:64,duration:1.6,ease:'expo.out',onUpdate:()=>gNum.textContent=Math.round(go.v)});
+      d('.sw').forEach((s,i)=>setTimeout(()=>s.classList.add('on'),400+i*350));
+      gsap.from('.trk em i',{width:0,duration:1.2,stagger:.12,ease:'power3.out'});
+      setInterval(()=>{const v=Math.round(55+Math.random()*30);gsap.to('#gArc',{strokeDashoffset:100-v,duration:1,ease:'power2.out'});gsap.to(go,{v,duration:1,onUpdate:()=>gNum.textContent=Math.round(go.v)})},3200);
+    }});
+    gsap.from('.tile',{y:60,autoAlpha:0,stagger:.12,duration:.9,ease:'power3.out',scrollTrigger:{trigger:'.tiles',start:'top 80%'}});
+    gsap.utils.toArray('.iqi').forEach(el=>gsap.from(el,{x:-40,autoAlpha:0,duration:.8,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 85%'}}));
+
+    gsap.from('.scr',{y:60,autoAlpha:0,stagger:.15,duration:.9,ease:'power3.out',scrollTrigger:{trigger:'.two',start:'top 80%'}});
+    gsap.from('#mR div,#mC div',{x:-20,autoAlpha:0,stagger:.05,duration:.5,scrollTrigger:{trigger:'.two',start:'top 75%'}});
+    gsap.from('#mC .lk',{scale:0,rotate:-30,stagger:.15,duration:.5,delay:.8,ease:'back.out(3)',scrollTrigger:{trigger:'.two',start:'top 75%'}});
+    gsap.from('.rq',{y:30,autoAlpha:0,duration:.7,delay:1.2,stagger:.3,scrollTrigger:{trigger:'.two',start:'top 75%'}});
+
+    gsap.from('.terr h2',{y:60,autoAlpha:0,duration:1,ease:'expo.out',scrollTrigger:{trigger:'#terrain',start:'top 75%'}});
+    gsap.from('.terr .lead',{y:30,autoAlpha:0,duration:1,delay:.2,ease:'power3.out',scrollTrigger:{trigger:'#terrain',start:'top 75%'}});
+
+    document.querySelectorAll('.cnt').forEach(c=>{const o={v:0},n=+c.dataset.n;gsap.to(o,{v:n,duration:1.6,ease:'expo.out',scrollTrigger:{trigger:'.proof',start:'top 85%'},onUpdate:()=>c.textContent=Math.round(o.v)})});
+    gsap.from('.proof div',{y:30,autoAlpha:0,stagger:.1,duration:.7,ease:'power3.out',scrollTrigger:{trigger:'.proof',start:'top 85%'}});
+    gsap.fromTo('#tlLine',{'--p':0},{'--p':1,ease:'none',scrollTrigger:{trigger:'.tl',start:'top 70%',end:'bottom 60%',scrub:true}});
+    gsap.utils.toArray('.mo').forEach(m=>gsap.from(m,{x:30,autoAlpha:0,duration:.7,ease:'power3.out',scrollTrigger:{trigger:m,start:'top 80%'}}));
+
+    const marq=gsap.to('.marq .row',{xPercent:-50,duration:20,ease:'none',repeat:-1});
+    ScrollTrigger.create({onUpdate:s=>{const v=s.getVelocity();
+      marq.timeScale(1+Math.min(Math.abs(v)/400,6)*(v<0?-1:1));
+      gsap.to(marq,{timeScale:1,duration:1.2,delay:.1,overwrite:true})}});
+
+    const cfQ=document.getElementById('cfQ'),cfS=document.getElementById('cfS'),cfPct=document.getElementById('cfPct'),cfBar=document.getElementById('cfBar');
+    const cfLoad={v:0};const drawLoad=()=>{const v=Math.round(cfLoad.v);cfPct.textContent=v+' %';cfBar.style.width=v+'%';cfBar.classList.toggle('hot',v>=80)};
+    const view=id=>({onStart:()=>showV(id),onReverseComplete:()=>showV(prevV[id])});
+    const prevV={vGuest:'vPlan',vSwap:'vGuest',vWalk:'vSwap',vRel:'vWalk'};
+    const showV=id=>['vPlan','vGuest','vSwap','vWalk','vRel'].forEach(v=>gsap.to('#'+v,{autoAlpha:v===id?1:0,y:v===id?0:10,duration:.3,overwrite:true}));
+    const cls=(sel,c,i)=>({onStart:()=>d(sel).forEach((b,k)=>b.classList.toggle(c,k===i)),onReverseComplete:()=>d(sel).forEach(b=>b.classList.remove(c))});
+    const typeQ=(t)=>{const o={n:0};return gsap.to(o,{n:t.length,duration:.4,ease:'none',onUpdate:()=>{const n=Math.round(o.n);cfQ.textContent=n?t.slice(0,n):'Nom ou chambre';cfS.classList.toggle('typing',n>0)}})};
+    const cf=gsap.timeline({scrollTrigger:{trigger:'#coup-de-feu',start:'top top',end:'+=560%',pin:true,scrub:1,anticipatePin:1}});
+    cf.from('.cfx',{y:70,rotateX:12,autoAlpha:0,duration:.4})
+      .to(cfLoad,{v:86,duration:.7,ease:'power2.out',onUpdate:drawLoad})
+      .from('.cf-arr',{x:-20,autoAlpha:0,stagger:.08,duration:.3},'<')
+      .from('.cf-tb span',{scale:0,stagger:.02,duration:.3,ease:'back.out(2)'},'<');
+    step('.k1','.k2',cf);
+    cf.add(typeQ('214'))
+      .to({},{duration:.01,...cls('#cfA1','hl',0)})
+      .to({},{duration:.3,...view('vGuest')})
+      .from('#vGuest .cf-pick div',{y:16,autoAlpha:0,stagger:.08,duration:.3});
+    step('.k2','.k3',cf);
+    cf.to({},{duration:.3,...view('vSwap')})
+      .fromTo('#vSwap .x',{rotate:0},{rotate:180,duration:.4})
+      .to({},{duration:.01,onStart:()=>{sw1.textContent='21';sw2.textContent='22'},onReverseComplete:()=>{sw1.textContent='22';sw2.textContent='21'}})
+      .to('#cfOk1',{opacity:1,duration:.3})
+      .to({},{duration:.01,onStart:()=>{document.getElementById('cfA1').classList.add('done');cfQ.textContent='Nom ou chambre';cfS.classList.remove('typing')},onReverseComplete:()=>{document.getElementById('cfA1').classList.remove('done');cfQ.textContent='214';cfS.classList.add('typing')}});
+    step('.k3','.k4',cf);
+    cf.to({},{duration:.3,...view('vWalk')})
+      .to({},{duration:.2,...cls('#cfCov b','on',1)})
+      .to({},{duration:.2,...cls('#cfTg b','on',1)})
+      .to('#cfOk2',{opacity:1,duration:.3})
+      .to(cfLoad,{v:91,duration:.3,onUpdate:drawLoad});
+    step('.k4','.k5',cf);
+    cf.to({},{duration:.3,...view('vRel')})
+      .to('#cfToast',{opacity:1,y:-4,duration:.25})
+      .fromTo('#cfCd',{scaleX:1},{scaleX:0,duration:.9,ease:'none'})
+      .to(cfLoad,{v:84,duration:.3,onUpdate:drawLoad},'<');
+    const sw1=document.getElementById('sw1'),sw2=document.getElementById('sw2');
+
+    const tl=gsap.timeline({scrollTrigger:{trigger:'#plan',start:'top top',end:'+=560%',pin:true,scrub:1,anticipatePin:1}});
+    tl.from('.tb',{scale:0,rotate:-90,stagger:.07,duration:.5,ease:'back.out(2)'});
+    step('.s1','.s2',tl);
+    tl.to('.st-p',{fill:'#f3f6f1',stagger:.1,duration:.3}).to('.st-p text',{fill:'#061c17',duration:.01},'<')
+      .to('.st-a',{fill:'#3ddc97',stroke:'#3ddc97',stagger:.1,duration:.3}).to('.st-a text',{fill:'#061c17',duration:.01},'<');
+    step('.s2','.s3',tl);
+    tl.from('.pop.resa',{xPercent:60,yPercent:40,rotate:8,autoAlpha:0,duration:.5,ease:'power3.out'})
+      .to('#t6',{scale:1.18,duration:.2,yoyo:true,repeat:1})
+      .to('.pop.resa',{autoAlpha:0,y:20,duration:.3,delay:.3});
+    step('.s3','.s4',tl);
+    tl.from('.pop.walk',{xPercent:-60,yPercent:-40,rotate:-8,autoAlpha:0,duration:.5,ease:'power3.out'})
+      .to('#t7',{fill:'#f3f6f1',duration:.3}).to('#t7 text',{fill:'#061c17',duration:.01},'<')
+      .to('#ring',{strokeDashoffset:0,duration:.8,ease:'none'})
+      .to('.pop.walk',{autoAlpha:0,y:-20,duration:.3});
+    step('.s4','.s5',tl);
+    tl.to('#t4',{x:18,duration:.5,ease:'power2.inOut'})
+      .to('#t5',{x:-18,duration:.5,ease:'power2.inOut'},'<')
+      .to('#t4,#t5',{fill:'#3ddc97',stroke:'#3ddc97',duration:.3})
+      .to('#t4 text,#t5 text',{fill:'#061c17',duration:.01},'<')
+      .to('#mergeTag',{opacity:1,y:-4,duration:.3})
+    step('.s5','.s6',tl);
+    tl.to({},{duration:.3,onStart:()=>showRoom(2),onReverseComplete:()=>showRoom(1)})
+      .from('#ter g',{scale:0,transformOrigin:'center',stagger:.04,duration:.4,ease:'back.out(2)'})
+      .to({},{duration:.5,onStart:()=>showRoom(3),onReverseComplete:()=>showRoom(2)})
+      .to({},{duration:.4});
+
+    document.querySelectorAll('.paper .x').forEach(x=>x.style.setProperty('--w','0%'));
+    const ba=gsap.timeline({scrollTrigger:{trigger:'#avant-apres',start:'top top',end:'+=180%',pin:true,scrub:1,anticipatePin:1}});
+    ba.from('.paper',{rotate:-6,y:60,autoAlpha:0,duration:.4})
+      .to('.paper .x',{'--w':'100%',stagger:.2,duration:.3})
+      .to('.paper',{rotate:-18,x:'-120%',y:80,scale:.7,autoAlpha:0,duration:.7,ease:'power2.in'},'+=.2')
+      .from('.app .r',{y:30,autoAlpha:0,stagger:.12,duration:.4},'-=.3');
+    const sw=document.querySelector('.swap');
+    ScrollTrigger.create({trigger:'#avant-apres',start:'top top',end:'+=180%',onUpdate:s=>{sw.textContent=s.progress>.55?'fini':'avant'}});
+
+    const track=document.querySelector('.track');
+    gsap.to(track,{x:()=>-(track.scrollWidth-innerWidth),ease:'none',
+      scrollTrigger:{trigger:'#fonctions',start:'top top',end:()=>'+='+(track.scrollWidth-innerWidth),pin:true,scrub:1,anticipatePin:1,invalidateOnRefresh:true}});
+    gsap.from('.card',{y:40,autoAlpha:0,duration:1,ease:'power3.out',stagger:.08,scrollTrigger:{trigger:'#fonctions',start:'top 70%'}});
+
+    const p=document.querySelector('.words');
+    p.innerHTML=p.textContent.split(' ').map(w=>`<span class="w${/salle|clients\./.test(w)?' hl':''}">${w}</span>`).join(' ');
+    gsap.to('.fill .w',{opacity:1,stagger:.1,ease:'none',scrollTrigger:{trigger:'.fill',start:'top 75%',end:'bottom 55%',scrub:true}});
+
+    gsap.from('.bar i',{scaleX:0,duration:1,ease:'expo.out',stagger:.07,scrollTrigger:{trigger:'#bars',start:'top 75%'}});
+    document.querySelectorAll('.bar b').forEach(b=>{const v=+b.textContent,o={v:0};
+      gsap.to(o,{v,duration:1.2,ease:'expo.out',scrollTrigger:{trigger:'#bars',start:'top 75%'},onUpdate:()=>b.textContent=Math.round(o.v)})});
+
+    const z=gsap.timeline({scrollTrigger:{trigger:'#partout',start:'top top',end:'+=120%',pin:true,scrub:1,anticipatePin:1}});
+    z.fromTo('.screen',{clipPath:'inset(18% 12% round 32px)'},{clipPath:'inset(0% 0% round 0px)',ease:'none'})
+     .from('.inst > *',{y:40,autoAlpha:0,stagger:.1,duration:.4},'-=.45')
+     .from('.dev',{y:60,rotate:i=>(i-1)*10,stagger:.08,duration:.4},'<');
+
+    gsap.from('.g1',{y:60,autoAlpha:0,stagger:.12,duration:.9,ease:'power3.out',scrollTrigger:{trigger:'.gs',start:'top 80%'}});
+    gsap.from('.end h2',{y:80,autoAlpha:0,duration:1.1,ease:'expo.out',scrollTrigger:{trigger:'.end',start:'top 75%'}});
+
+    const mag=document.querySelector('.mag');
+    const qx=gsap.quickTo(mag,'x',{duration:.4,ease:'power3'}),qy=gsap.quickTo(mag,'y',{duration:.4,ease:'power3'});
+    mag.addEventListener('pointermove',e=>{const r=mag.getBoundingClientRect();qx((e.clientX-r.left-r.width/2)*.35);qy((e.clientY-r.top-r.height/2)*.35)});
+    mag.addEventListener('pointerleave',()=>{qx(0);qy(0)});
+
+    document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
+      const t=document.querySelector(a.getAttribute('href'));if(!t)return;e.preventDefault();
+      lenis?lenis.scrollTo(t):t.scrollIntoView({behavior:'smooth'})}));
+    let pinTs=[];pinTs=['#en-ligne','#arrivees','#coup-de-feu','#plan','#avant-apres','#partout'].map(id=>ScrollTrigger.create({trigger:id,start:'top 60%',end:'bottom 40%',onToggle:()=>{inPin=pinTs.filter(t=>t.isActive&&t.trigger.offsetParent).length;upSticky()}}));
+
+    document.querySelectorAll('section.full').forEach(sec=>{const p=sec.parentElement;if(p&&p.classList.contains('pin-spacer'))p.classList.add('full')});
+    document.getElementById('moreBtn').addEventListener('click',()=>{if(!document.querySelector('#more').classList.contains('open'))return;gsap.from('.ft',{y:24,autoAlpha:0,stagger:.06,duration:.5,ease:'power3.out',delay:.05})});
+    if(document.fonts)document.fonts.ready.then(()=>ScrollTrigger.refresh());
+  }
+}
+</script>
+</body>
+</html>
