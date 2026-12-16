@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-05 — Renommer un rang du service — CANDIDAT DEV (16/12/2026)
+
+- [#340](https://github.com/DylanL-Dev/RestoManager/issues/340) : LF18 permet de corriger un prénom sans retirer le rang. Réutilise l’enregistrement du service ; identifiant, couleur, affectations et modèle source inchangés. Aucun changement de schéma. Repli applicatif LF17 sans annuler les noms enregistrés.
+
 ### RM-LIVEFLOOR-05 — Rangs par service et modèles — CANDIDAT DEV (15/12/2026)
 
 - [#340](https://github.com/DylanL-Dev/RestoManager/issues/340) : écran « Rangs du service » distinct de Disposition. Sauvegarde par établissement, date métier et service, et modèles nommés. La simulation et la publication du plan ne passent pas par ce stockage. Migration additive et repli applicatif documentés dans [la note de recette](audits/RM-LIVEFLOOR-05_RANGS_20261215.md).
