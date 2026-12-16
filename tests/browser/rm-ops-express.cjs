@@ -1024,7 +1024,7 @@ async function testLiveFloor() {
   const chip = floor.locator('#srcBtn');
   await floor.waitFor();
   await waitFloorSource(floor,'Service réel · synchronisé');
-  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf18');
+  assert.equal(await page.evaluate(()=>window.RestoLiveFloor.version),'2027.5-lf19');
   assert.equal(await page.evaluate(()=>window.RestoScreens.current()),'live-floor');
   assert.ok(await floor.getByRole('button',{name:/T4 · 2 places/}).count());
   await floor.getByRole('button',{name:/T4 · 2 places/}).press('Enter');
@@ -1217,22 +1217,42 @@ async function testLiveFloorService(){
 
 async function testLiveFloorRelease(fixedTime=time){
  releaseStatus='seated';releaseVersion=id(4215);releaseOwner=null;releaseWrites=releaseAttempts=0;
- const context=await newContext(1440);
+ const context=await newContext(1024,{height:768,touch:true,mobile:false});
  try{
   const page=await newPage(context,'fb_admin',tenantA,fixedTime===time?'quick-release':'quick-release-midnight','#live-floor',origin,fixedTime);
   const floor=page.locator('#rmLiveFloor'),view=express(page);
+  const full=()=>page.evaluate(()=>Boolean(document.fullscreenElement));
   await waitFloorSource(floor,'Service réel · synchronisé');
+  await floor.getByRole('button',{name:'Plan en plein écran',exact:true}).tap();
+  await page.waitForFunction(()=>Boolean(document.fullscreenElement));
   await floor.getByRole('button',{name:/^T4 · .*Départ à vérifier/}).press('Enter',{timeout:6000});
   await floor.getByRole('button',{name:'Gérer l’installation'}).click();
   const release=view.getByRole('button',{name:'Libérer la table',exact:true});
-  page.once('dialog',dialog=>dialog.dismiss());
+  let native=0;
+  page.on('dialog',async dialog=>{native++;await dialog.dismiss();});
+  const confirm=page.getByRole('alertdialog',{name:'Libérer la table'});
   await release.click();
+  await confirm.waitFor({timeout:3000});
+  assert.equal(await full(),true);
+  await confirm.getByRole('button',{name:'Annuler',exact:true}).click();
+  await confirm.waitFor({state:'hidden'});
   assert.equal(releaseAttempts,0);
-  page.once('dialog',dialog=>dialog.accept());
   await release.click();
+  await confirm.waitFor({timeout:3000});
+  releaseVersion=id(4216);
+  await page.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  await page.waitForFunction(version=>window.RestoSharedReservations.some(row=>row.editVersion===version),releaseVersion,{timeout:4000});
+  await confirm.getByRole('button',{name:'Libérer',exact:true}).click();
+  await view.getByText('Le service a changé. Vérifiez la table avant de la libérer.',{exact:true}).waitFor({timeout:4000});
+  assert.equal(releaseAttempts,0,'aucune libération avec un instantané devenu obsolète');
+  await release.click();
+  await confirm.getByRole('button',{name:'Libérer',exact:true}).click();
+  assert.equal(native,0);
   await view.getByText('T4 libérée.',{exact:true}).waitFor();
   await view.getByRole('button',{name:'Retour au plan'}).click();
   await floor.getByRole('button',{name:/^T4 · .*Libre/}).waitFor();
+  await floor.locator('#fullExit').waitFor({timeout:3000});
+  assert.equal(await full(),true);
   assert.equal(releaseWrites,1);
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -1407,6 +1427,38 @@ async function testMobileHeader(){
  }finally{await ctx.close();}
  assert.deepEqual(errors,[]);
  console.log('PASS bandeau opaque en défilement, menu RM en haut à droite, simulation rangée, Réception inchangée et tablette/PC préservés');
+}
+
+async function testRushRoomFocus(){
+ for(const [width,height] of [[1024,768],[1280,800]]){
+  ops05State=ops05.service();ops05Calls=[];
+  const ctx=await newContext(width,{height,touch:true,mobile:false});
+  try{
+   if(width===1280)await ctx.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
+   const p=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
+   const f=p.locator('#rmLiveFloor'),plan=f.locator('#plan'),table=f.getByRole('button',{name:/^T7 · .*Libre/});
+   await waitFloorSource(f,'Service réel · synchronisé');
+   const count=f.locator('#drawerN'),initialCount=await count.innerText(),all=await table.boundingBox();
+   await f.getByRole('button',{name:'Plan en plein écran',exact:true}).tap();
+   const picker=f.getByRole('combobox',{name:'Salle affichée'});
+   await picker.waitFor({timeout:3000});
+   assert.equal(await picker.locator('option:checked').innerText(),'Salle principale');
+   await p.waitForTimeout(600);
+   const fit=await table.boundingBox();
+   assert.ok(fit.width>=44&&fit.height>=44&&fit.width>all.width,'la cible de T7 grandit dans la salle ciblée');
+   const iso=await plan.getAttribute('viewBox');
+   await picker.selectOption({label:'Salon'});
+   await p.waitForTimeout(600);
+   assert.notEqual(await plan.getAttribute('viewBox'),iso);
+   assert.equal(await table.count(),0,'les cibles des salles hors cadre ne sont pas actionnables');
+   await picker.selectOption({label:'Toutes les salles'});
+   await table.waitFor();
+   assert.equal(await count.innerText(),initialCount);
+   assert.deepEqual(ops05Calls,[]);
+   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+   console.log('PASS Salle tactile '+width+'×'+height+' : '+Math.round(all.width)+' → '+Math.round(fit.width)+' px');
+  }finally{await ctx.close();}
+ }
 }
 
 async function testFullscreenServiceModes(){
@@ -1638,13 +1690,14 @@ async function testLiveFloorTablet(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--lf-rush-focus')){await testRushRoomFocus();return;}
   if(process.argv.includes('--lf-mobile-header')){await testMobileHeader();return;}
   if(process.argv.includes('--lf-fullscreen')){await testFullscreenServiceModes();return;}
   if(process.argv.includes('--lf-midnight')){await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--lf-tablet-touch')){await testTabletTouchService();return;}
   if(process.argv.includes('--lf-tablet-scope')){await testTabletScope();return;}
   if(process.argv.includes('--lf-tablet')){await testLiveFloorTablet();return;}
-  if(process.argv.includes('--live-floor')){await testMobileHeader();await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--live-floor')){await testRushRoomFocus();await testMobileHeader();await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

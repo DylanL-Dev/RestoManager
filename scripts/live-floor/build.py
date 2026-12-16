@@ -314,7 +314,7 @@ IC_MAX = '<path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><pat
 IC_MIN = '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>'
 IC_X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
 html = R(html, '<div class="water" id="water" hidden>', '<div class="ovr" id="ovr"><button class="ovbtn" id="drawerBtn" type="button" aria-controls="side" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_USERS + '</svg><span>Arrivées</span><b id="drawerN">0</b></button><button class="ovbtn" id="toolsBtn" type="button" aria-controls="ov planFooter" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Outils du plan</span></button><button class="ovbtn exit" id="fullExit" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MIN + '</svg><span>Quitter le plein écran</span></button></div>\n          <div class="water" id="water" hidden>')
-html = R(html, '<div class="ovr" id="ovr">', '<div class="ovr" id="ovr"><button class="ovbtn" id="fullDisposition" type="button" aria-label="Disposition du plan" hidden>Disposition</button><button class="ovbtn" id="fullService" type="button" hidden>Retour au service</button><button class="ovbtn" id="fullPlan" type="button" aria-pressed="true" hidden>Plan</button><button class="ovbtn" id="fullList" type="button" aria-pressed="false" aria-controls="side" hidden>Liste</button>')
+html = R(html, '<div class="ovr" id="ovr">', '<div class="ovr" id="ovr"><select id="fullRoom" aria-label="Salle affichée" hidden></select><button class="ovbtn" id="fullDisposition" type="button" aria-label="Disposition du plan" hidden>Disposition</button><button class="ovbtn" id="fullService" type="button" hidden>Retour au service</button><button class="ovbtn" id="fullPlan" type="button" aria-pressed="true" hidden>Plan</button><button class="ovbtn" id="fullList" type="button" aria-pressed="false" aria-controls="side" hidden>Liste</button>')
 html = R(html, '<div class="water" id="water" hidden>', '<div id="fullContext" role="status" hidden></div><div id="fullSearch"></div><div class="water" id="water" hidden>')
 html = R(html, '<button id="zin" aria-label="Zoomer">+</button></div>', '<button id="zin" aria-label="Zoomer">+</button><button id="zfull" type="button" aria-pressed="false" aria-label="Plan en plein écran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MAX + '</svg></button></div>')
 s = R(s, "const roW = new ResizeObserver(() => fit(false)); roW.observe($('#wrap'));", "const roW = new ResizeObserver(() => wrapResized()); roW.observe($('#wrap'));")
@@ -322,6 +322,11 @@ s = R(s, "function zoomAt(f, cx, cy) { const nw", "function zoomAt(f, cx, cy) { 
 s = R(s, "if (act.moved) { const k = act.vb.w / svg.clientWidth;", "if (act.moved) { viewManual = true; const k = act.vb.w / svg.clientWidth;")
 s = R(s, "function fitTo(b, anim) {\n", "function fitTo(b, anim) {\n  viewManual = false; viewSize = [svg.clientWidth, svg.clientHeight];\n")
 s = R(s, "const lab = Math.max(16, 12 / scale);", "const lab = Math.max(16, labPx() / scale);")
+s = R(s, "const lay = L(), edit = mode === 'edit';\n  const rk", "const source = L(), edit = mode === 'edit';\n  const focused = !edit && cinemaLayout() && tabletFocus.matches && roomF !== 'all';\n  const lay = focused ? {...source, rooms:source.rooms.filter(r => r.id === roomF), items:source.items.filter(it => it.room === roomF)} : source;\n  const rk")
+s = R(s, "const ex = extents(lay.rooms); if (lay.bg)", "const ex = extents(source.rooms); if (lay.bg)")
+s = R(s, "function roomsRender() {\n", "function roomsRender() {\n  syncFullRooms();\n")
+s = R(s, "function setView(v) { view = v;", "function setView(v) { view = v; syncFullRooms();")
+
 s = R(s, 'let h = `<div class="stabs" role="tablist">', 'let h = `<button class="dclose" type="button" data-drawer-close><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_X + '</svg><span>Masquer le panneau</span></button><div class="stabs" role="tablist">')
 html = R(html, '<div class="sfoot">', '<div class="sfoot" id="planFooter">')
 css += """
@@ -415,6 +420,8 @@ css += """
 .lf[data-disposition] .ovr{top:8px;isolation:isolate}
 .lf[data-disposition] #fullService{background:#965800;color:#fff;border-color:transparent}
 .lf[data-cinema] .ovr{max-width:calc(100% - 24px)}
+#fullRoom:not([hidden]){min-height:44px;min-width:120px;max-width:205px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-weight:700;pointer-events:auto}
+#fullRoom:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
 .lf[data-cinema] #fullPlan[aria-pressed=true],.lf[data-cinema] #fullList[aria-pressed=true]{border-color:var(--ink)}
 @media(max-width:599px), (pointer:coarse) and (max-height:599px){
  .lf[data-full] .body{min-height:0}
@@ -460,7 +467,7 @@ s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", E
 import json
 from pathlib import Path
 import sys
-version = '2027.5-lf18'
+version = '2027.5-lf19'
 out = f"/* RestoManager · Live Floor — v{version}. Generated by scripts/live-floor/build.py. */\n"
 out += (Path(BASE) / 'module' / 'persistence.mjs').read_text(encoding='utf-8') + "\n"
 out += (Path(BASE) / "module" / "ranks.mjs").read_text(encoding="utf-8") + "\n"

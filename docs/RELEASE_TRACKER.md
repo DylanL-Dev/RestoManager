@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LIVEFLOOR-UX-FULLSCREEN — Salle tactile et libération en plein écran — CANDIDAT DEV (16/12/2026)
+
+- [#336](https://github.com/DylanL-Dev/RestoManager/issues/336) : LF19 centre une salle en plein écran paysage tactile et garde « Toutes les salles » accessible. Libération depuis le plan confirmée dans l’application avec revérification de la révision ; comportement Coup de feu hors Live Floor inchangé. Aucun changement de tables, réservations, couverts, flux d’arrivées ou schéma. Repli LF18.
+
 ### RM-LIVEFLOOR-05 — Renommer un rang du service — CANDIDAT DEV (16/12/2026)
 
 - [#340](https://github.com/DylanL-Dev/RestoManager/issues/340) : LF18 permet de corriger un prénom sans retirer le rang. Réutilise l’enregistrement du service ; identifiant, couleur, affectations et modèle source inchangés. Aucun changement de schéma. Repli applicatif LF17 sans annuler les noms enregistrés.
