@@ -1171,6 +1171,10 @@ async function testPassageFirstSlot(){
    await panel.getByText('Premier créneau compatible : 20:45', {exact:false}).waitFor();
    assert.equal(await panel.getByRole('button',{name:/Installer/}).count(),0);
   }
+  const legacy=await newPage(contexts[1],'fb_admin',tenantA,null,'#passages');
+  await legacy.locator('#walkinForm').waitFor({state:'visible',timeout:5000});
+  assert.equal(await legacy.locator('#passages [data-action=open-service-passage]').isVisible(),false);
+  await legacy.close();
   const regular=await newPage(contexts[1],'fb_admin',tenantA,'ops051','#passages');
   await regular.evaluate(()=>{window.__trackPassage=true;});
   const opening=regular.locator('[data-screen=passages]').getByRole('button',{name:'Passage sans réservation',exact:true});

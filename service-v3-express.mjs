@@ -129,6 +129,9 @@ export function mountExpress(main,readPlan){
   const context=window.RestoNotificationContext;
   return Boolean(context?.role==='fb_admin'&&context.restaurantId&&context.userId&&!window.RestoReception);
  };
+ const sharedPassageEnabled=()=>simulationAllowed&&canOpen()&&
+  window.RestoServiceCapabilities?.express_service===1&&window.RestoServiceCapabilities?.express_service_v2===1&&
+  window.RestoNotificationContext.restaurantId===window.RestoExpressSnapshotRestaurantId&&Boolean(window.RestoPlacement);
  const currentScope=()=>canOpen()?JSON.stringify([window.RestoNotificationContext.userId,window.RestoNotificationContext.restaurantId]):null;
  const readLive=()=>{
   const clock=Date.now(),state=liveSnapshot(window,readPlan,clock);
@@ -215,7 +218,7 @@ export function mountExpress(main,readPlan){
  sharedPassage.hidden=true;
  legacyWalkin?.before(sharedPassage);
  sharedPassage.addEventListener('click',()=>{
-  if(!styled||!canOpen()||!window.RestoPlacement||open||busy)return;
+  if(!styled||!sharedPassageEnabled()||open||busy)return;
   // This route always opens the connected service, never a previous simulation.
   demo?.close();demo=demoRelease=null;
   resetView();
@@ -269,7 +272,7 @@ export function mountExpress(main,readPlan){
   launch.hidden=!canOpen()||!styled;
   mobileLaunch.hidden=launch.hidden;
   if(legacyWalkin){
-   const useShared=styled&&canOpen()&&Boolean(window.RestoPlacement)&&
+   const useShared=styled&&sharedPassageEnabled()&&
     !window.RestoScreens?.hasUnsavedChanges?.();
    sharedPassage.hidden=!useShared;
    legacyWalkin.hidden=useShared;
