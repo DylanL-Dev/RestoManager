@@ -1,0 +1,27 @@
+name: RM05 - preuve du paquet inactif en base jetable
+on:
+  push:
+    branches: [alfred/rm05-isolated-qa-preflight]
+permissions:
+  contents: read
+jobs:
+  atomic-staging:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm05-isolated-qa-preflight' &&
+      startsWith(github.event.head_commit.message, 'test(qa): prouver le paquet inactif RM05')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 013896dcb096430dd4804e6af5d9c191a65862b4
+          path: rm05-candidate
+      - name: Prouver l’installation inactive et le retour arrière, sans secrets
+        run: |
+          RM05_SQL_FIXTURES="$PWD/rm05-candidate/supabase/proposals/rm-release-05-capacity" node --test tests/rm-release-05-staging-package.test.cjs
+          node tests/browser/rm-release-05-staging-proof.cjs rm05-candidate
