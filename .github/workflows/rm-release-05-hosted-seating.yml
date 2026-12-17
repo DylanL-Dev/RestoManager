@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          node --test tests/rm-release-05-{candidate,fixture-gate,fixture-lifecycle,auth-seating}.test.cjs
+          node --test tests/rm-release-05-{candidate,fixture-gate,fixture-lifecycle,auth-seating,hosted-seating}.test.cjs
           node tests/browser/rm-release-05-hosted-seating.cjs --self-test
   hosted:
     name: Recette authentifiée sur le seul laboratoire Supabase DEV

@@ -71,14 +71,14 @@ async function open(browser,origin,role,email,password){
   },{email,password,role,lab:LAB,backend:BACKEND});
   expected=null;
   check(!blocked&&verified,`Session ${role==='fb_admin'?'Restaurant':'Réception'} non vérifiée`);
-  async function rpc(name,body={}){
+  async function rpc(name,body={},cleanup=false){
    expected={kind:'rpc',name,body};
    try{
     const response=await page.evaluate(async ({name,body})=>{
      const x=await window.qa.client.rpc(name,body);
      return {data:x.data,failed:!!x.error};
     },{name,body});
-    check(!blocked&&!response.failed,'Action QA non confirmée : '+name);
+    check((cleanup||!blocked)&&!response.failed,'Action QA non confirmée : '+name);
     return response.data;
    }finally{expected=null;}
   }
@@ -127,6 +127,11 @@ function runUuid(run,attempt){
  const h=createHash('sha256').update('rm05-hosted-seating:'+run+':'+attempt).digest('hex');
  return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32);
 }
+async function readSeatingWitness(a,b,marker){
+ const [restaurant,reception]=await Promise.all([a.fixture(marker),b.fixture(marker)]);
+ const revision=await a.rpc('service_sync_state_v1');
+ return [restaurant,reception,revision];
+}
 async function hosted(root){
  check(process.env.RM05_APPROVED_HOSTED==='1'&&process.env.GITHUB_ACTIONS==='true'&&
   process.env.GITHUB_REPOSITORY==='DylanL-Dev/RestoManager'&&process.env.GITHUB_REF==='refs/heads/alfred/rm-release-04-hosted-dev'&&
@@ -162,7 +167,7 @@ async function hosted(root){
   created=true;
   const confirmation=await a.rpc('booking_draft_v3',{p_key:key,p_action:'confirm',p_name:marker,p_notes:'[RESTOMANAGER:EXTERIEUR]'});
   bookingId=confirmation?.booking??null;
-  const [rows,seen,revision]=await Promise.all([a.fixture(marker),b.fixture(marker),a.rpc('service_sync_state_v1')]);
+  const [rows,seen,revision]=await readSeatingWitness(a,b,marker);
   const fixture=Array.isArray(rows)&&rows.length===1?rows[0]:null;
   check(fixture?.id===bookingId&&fixture.created_by===a.user_id&&seen?.length===1&&seen[0].id===bookingId&&
    revision?.rm_release05_first_install===true&&revision.revisable_reservations?.includes(bookingId),'Dossier fictif confirmé non vérifiable sur les deux postes');
@@ -170,10 +175,15 @@ async function hosted(root){
    proof:{capability:true,restaurant_id:LAB,user_id:a.user_id,reservation_id:bookingId,revision:revision.revision,proposals:[hold.tables]},
    subscribeExact:(scope,recv)=>realtime(b,scope,recv),requestInstall:body=>a.rpc('rm_release05_install_v1',body)});
   console.log('PASS : installation Restaurant et notification exacte Réception sans rechargement');
+ }catch(error){
+  if(/^(?:Session (?:Restaurant|Réception)|Laboratoire|Capacité invisible|Pas de table|Dossier fictif|Abonnement Réception|Événement temps réel|Action QA non confirmée|Fixture QA|Réponse de l’installation)/.test(error?.message??'')){
+   console.error('Premier échec avant nettoyage : '+error.message.split('\n')[0]);
+  }else console.error('Premier échec avant nettoyage : détail masqué');
+  throw error;
  }finally{
   try{
    if(a&&held){
-    try{await a.rpc('booking_draft_v3',{p_key:key,p_action:'release'});}catch{}
+    try{await a.rpc('booking_draft_v3',{p_key:key,p_action:'release'},true);}catch{}
    }
    if(a&&created){
     let rows=await a.fixture(marker);
@@ -182,10 +192,10 @@ async function hosted(root){
      const x=rows[0];
      check((bookingId===null||x.id===bookingId)&&x.restaurant_id===LAB&&x.guest_name===marker&&
        x.party_size===4&&x.created_by===a.user_id&&x.walkin_type===null,'Nettoyage QA : identité non vérifiée, aucun effacement');
-     if(x.status!=='cancelled')await a.rpc('cancel_reservation_v3',{p_reservation_id:x.id});
+     if(x.status!=='cancelled')await a.rpc('cancel_reservation_v3',{p_reservation_id:x.id},true);
      rows=await a.fixture(marker);
      check(rows?.length===1&&rows[0].id===x.id&&rows[0].status==='cancelled','Annulation QA non confirmée');
-     await a.rpc('delete_cancelled_reservation_v3',{p_reservation_id:x.id});
+     await a.rpc('delete_cancelled_reservation_v3',{p_reservation_id:x.id},true);
      check((await a.fixture(marker))?.length===0,'Suppression du seul dossier QA non confirmée');
     }
     console.log('PASS : aucune réservation fictive résiduelle');
@@ -220,4 +230,4 @@ if(require.main===module){
   process.exitCode=1;
  });
 }
-module.exports={network};
+module.exports={network,readSeatingWitness};
