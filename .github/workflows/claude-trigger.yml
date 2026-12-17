@@ -28,8 +28,8 @@
 #   3. Mission : format, longueur, aucun secret, aucune donnée sensible publiable,
 #      aucune demande de déclencher Claude.
 #   4. Historique COMPLET (toutes les pages, aucun filtre plafonné) : mission identique
-#      refusée, aucun nouvel appel 24 h après une erreur 429, au plus 4 appels par
-#      24 h, une seule session Claude à la fois.
+#      refusée, aucun nouvel appel 24 h après une erreur 429 et une seule
+#      session Claude à la fois. Aucun plafond glissant interne.
 #
 # Verrou « une session à la fois » : l'API Claude ne permet pas de lire l'état
 # d'une session, et une PR ouverte ne prouve pas que la session est terminée.
@@ -83,7 +83,6 @@ env:
   CONFIRMED_STEP: "Transmission confirmée (HTTP 2xx)"
   QUOTA_STEP: "Quota Claude atteint (429)"
   REFUSED_STEP: "Refus définitif de l'API (mission non lancée)"
-  MAX_CALLS_24H: "4"
   MAX_PAGES: "100"
 
 jobs:
@@ -161,7 +160,7 @@ jobs:
           echo "hash12=$hash" >> "$GITHUB_OUTPUT"
           echo "Mission $MISSION_ID valide (empreinte $hash)."
 
-      - name: Historique (doublons, 429, plafond, session active)
+      - name: Historique (doublons, 429, session active)
         env:
           GH_TOKEN: ${{ github.token }}
           MISSION_ID: ${{ inputs.mission_id }}
@@ -226,7 +225,6 @@ jobs:
             fi
           done < <(jq -c '.[]' <<<"$runs")
 
-          (( calls24 < MAX_CALLS_24H )) || fail "plafond de $MAX_CALLS_24H appels par 24 h atteint"
           case "$lock_kind" in
             "") expected="AUCUNE" ;;
             confirmed) expected="$lock_id" ;;

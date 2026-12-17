@@ -51,7 +51,7 @@ Prérequis : le navigateur d'Alfred est connecté à GitHub avec le compte `Dyla
 5. Cliquer sur le bouton vert **Run workflow** une seule fois.
 6. Ouvrir le run créé :
    - **vert :** la mission est transmise. Le résumé le confirme sans lien de session (voir section 0) ;
-   - **rouge :** lire le message d'erreur et **ne pas relancer automatiquement**. Si le message indique un **état indéterminé**, appliquer la section 2. Transmettre à Dylan tout quota (429), plafond ou problème d'intégrité.
+   - **rouge :** lire le message d'erreur et **ne pas relancer automatiquement**. Si le message indique un **état indéterminé**, appliquer la section 2. Transmettre à Dylan tout quota (429) ou problème d'intégrité.
 
 Le bouton **Run workflow** n'apparaît qu'une fois le workflow présent sur `main` (PR #321, fusion soumise à l'accord de Dylan).
 
@@ -72,7 +72,7 @@ Réponse attendue : `204 No Content`. Le jeton GitHub ne doit jamais apparaître
 - Mission invalide, contenant un secret, un lien de session, une adresse e-mail ou un lien hors de ce dépôt, ou demandant de déclencher Claude.
 - Mission identique (même contenu ou même identifiant) déjà transmise, y compris lors d'un appel à état indéterminé.
 - Fin de la mission précédente non confirmée, ou état indéterminé non vérifié (`previous_mission_done` incorrect).
-- Erreur 429 dans les dernières 24 h, ou 4 appels déjà effectués sur 24 h.
+- Erreur 429 dans les dernières 24 h. Aucun plafond glissant interne.
 - Historique des exécutions illisible ou incomplet : le workflow refuse plutôt que de supposer qu'aucun verrou n'existe.
 
 ## 6. Historique des exécutions et verrou
@@ -90,7 +90,7 @@ Limites à connaître :
 | `RM_CLAUDE_WORKFLOW_SHA256` | variable de dépôt | empreinte du workflow, ci-dessous |
 | ruleset de `automation/claude-trigger` | réglages du dépôt | branche protégée |
 
-**Empreinte SHA-256 du workflow** (valeur à saisir dans `RM_CLAUDE_WORKFLOW_SHA256`) : `3fc4085b4e6eeb3fc123aebea051e90272e76e8e48bf41c362be19664db1f3e7`
+**Empreinte SHA-256 du workflow** (valeur à saisir dans `RM_CLAUDE_WORKFLOW_SHA256`) : `1034315aec57d4fb58b24fe4620e338275cda2adce9633f281352d04e5c16527`
 
 Toute modification du workflow change l'empreinte : mettre à jour la variable et ce document. Vérification : `sha256sum .github/workflows/claude-trigger.yml`. Le test `tests/claude-trigger-workflow.test.cjs` échoue si la valeur ci-dessus ne correspond plus au fichier.
 
