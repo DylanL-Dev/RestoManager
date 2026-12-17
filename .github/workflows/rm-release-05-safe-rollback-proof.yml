@@ -1,0 +1,28 @@
+name: RM-RELEASE-05 safe rollback proof (fixtures)
+on:
+  push:
+    branches: [alfred/rm-release-05-safe-rollback-proof]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-05-safe-rollback-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [channels, foundation]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "9994eefec0f008bb305613f281151c1888832e39" HEAD
+          git diff --exit-code "9994eefec0f008bb305613f281151c1888832e39" HEAD -- . ':!.github/workflows/rm-release-05-safe-rollback-proof.yml'
+      - if: matrix.suite == 'channels'
+        run: node tests/postgres/rm-release-05-channels.cjs
+      - if: matrix.suite == 'foundation'
+        run: node tests/postgres/rm-ops-engine.cjs --with-proposals
