@@ -3,9 +3,9 @@ import {canWrite} from './service-sync.js?v=20261108-tables-display';
 import {setupBookingDraft} from './booking-draft.js?v=20261117-rm016-readonly';
 import {encodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 import {supabase,loadSharedService} from './supabase-service-bridge.js?v=20261109-twins1';
-import './placement-gateway.js?v=2027.4-first-seat';
-import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops051';
-import {allowsExpressSimulation} from './service-v3-express-data.mjs?v=2027.4-ops051';
+import './placement-gateway.js?v=2027.4-first-seat-passage1';
+import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1';
+import {allowsExpressSimulation,passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
 
 function requireWrite(){
  if(navigator.onLine===false||!window.RestoSupabaseReady)throw window.RestoErrors?.business('Connexion interrompue. Votre saisie est conservée ; attendez la synchronisation avant d’enregistrer.')||Error('Connexion interrompue.');
@@ -234,6 +234,7 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
   },
   tableId:number=>window.RestoSmartPlacementTableIds instanceof Map?window.RestoSmartPlacementTableIds.get(number):null,
   isOnline:()=>navigator.onLine!==false,
+  passageOpen:stamp=>Boolean(passageService(ReservationEngine,stamp)),
   serverFeatures:()=>({expressService:expressService(),expressServiceV2:expressService()&&window.RestoServiceCapabilities?.express_service_v2===1,
    expressInstalled:expressService()&&window.RestoServiceCapabilities?.express_installed===1,
    expressOperations:expressService()&&window.RestoServiceCapabilities?.express_operations===1,

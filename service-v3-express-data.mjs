@@ -1,5 +1,6 @@
 const parisClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const PRESENCE_MINUTES=20;
+export const MINUTE=60_000;
 const waitingStatuses=new Set(['reserved','confirmed','late','arrived']);
 const simulationHosts=new Set(['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1']);
 
@@ -20,6 +21,42 @@ export function normalize(value){return String(value??'').trim().normalize('NFD'
 export function currentService(shifts,now){
  const enabled=Object.values(shifts??{}).filter(shift=>shift.enabled&&shift.end>=now.time).sort((a,b)=>a.start.localeCompare(b.start));
  return enabled[0]??null;
+}
+
+function addDay(date, days) {
+ return new Date(Date.parse(date + 'T12:00Z') + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function serviceFrame(engine, stamp, shiftsFor = date => engine.getShiftsForDate(date)) {
+ const {date} = parisTime(stamp);
+ const windows = [-1, 0].flatMap(offset => {
+  const day = addDay(date, offset);
+  return Object.entries(shiftsFor(day) ?? {}).filter(([, shift]) => shift.enabled && shift.start && shift.end)
+   .map(([key, shift]) => {
+    const start = engine.parisInstant(day, shift.start);
+    const end = engine.parisInstant(shift.end < shift.start ? addDay(day, 1) : day, shift.end);
+    return {day, key, start, end};
+   }).filter(({start,end}) => Number.isFinite(start) && end >= start);
+ }).sort((a,b) => a.start - b.start);
+ const chosen = windows.find(({start,end}) => start <= stamp && stamp <= end) ??
+  windows.find(({day,start}) => day === date && stamp < start);
+ const day = chosen?.day ?? date;
+ const origin = engine.parisInstant(day, '00:00');
+ const now = Math.floor((stamp - origin) / MINUTE);
+ const s = chosen ? (chosen.start - origin) / MINUTE : now;
+ const e = chosen ? (chosen.end - origin) / MINUTE : now;
+ return {day, key:chosen?.key ?? null, origin, now, s, e, min:s - 30, max:e + 90,
+  name:chosen?.key === 'lunch' ? 'Déjeuner' : chosen?.key === 'dinner' ? 'Dîner' : 'Hors service'};
+}
+
+// The shift bounds are the permitted arrival times. The engine independently
+// protects the full meal interval, including reservations in later services.
+export function passageService(engine,stamp,shiftsFor=date=>engine.getShiftsForDate(date)){
+ const frame=serviceFrame(engine,Math.floor(stamp/MINUTE)*MINUTE,date=>Object.fromEntries(
+  Object.entries(shiftsFor(date)??{}).map(([key,shift])=>[key,{...shift,
+   enabled:shift.enabled&&!engine.closedWeekendLunch(date,shift.start)}])
+ ));
+ return frame.key&&frame.now>=frame.s?{end:frame.origin+frame.e*MINUTE}:null;
 }
 
 export function belongsToService(snapshot,row){

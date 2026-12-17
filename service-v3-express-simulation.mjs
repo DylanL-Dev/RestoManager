@@ -1,6 +1,6 @@
-import './smart-placement-engine.js?v=2027.4-minuit3';
-import {forDisplay,placementOptions,walkInOptions} from './placement-express-adapter.mjs?v=2027.4-ops051';
-import {allowsExpressSimulation,belongsToService,isWaiting,minute,normalize,parisTime} from './service-v3-express-data.mjs?v=2027.4-devonly1';
+import './smart-placement-engine.js?v=2027.4-minuit3-passage1';
+import {findPassageAvailability,forDisplay,placementOptions,walkInOptions} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1';
+import {allowsExpressSimulation,belongsToService,isWaiting,minute,normalize,parisTime,passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
 
 const date='2032-11-08';
 const initialClock=Date.parse(`${date}T18:44:00Z`);
@@ -60,7 +60,7 @@ export function suggestions(snapshot,row,roomId=null,options={}){
  return result;
 }
 export function previewWalk(snapshot,guests,numbers){
- return engine.preview({...placementInput(snapshot),mode:'walk-in',guests,targetTables:numbers,allowRoomChange:true});
+ return engine.preview({...placementInput(snapshot),mode:'walk-in',guests,targetTables:numbers,directOnly:true});
 }
 function walkOptions(snapshot,guests,roomId=null){
  if(!Number.isInteger(guests)||guests<1)return {primary:[],entries:[]};
@@ -75,6 +75,7 @@ export function suggestWalkIn(snapshot,guests){
 const moveInstalled=(snapshot,row,guests)=>engine.moveInstalledGroups({...placementInput(snapshot),guests},row.id)
  .map(group=>({...group,number:group.numbers[0]}));
 
+const simulationService={start:'18:00',end:'23:59'};
 export function simulationSnapshot(state){
  const now=parisTime(state.clock),start=minute(now.date,now.time.slice(0,2)+':00');
  const counted=state.reservations.filter(row=>{
@@ -85,7 +86,8 @@ export function simulationSnapshot(state){
  }).reduce((sum,row)=>sum+row.guests,0);
  const capacity=state.tables.filter(table=>activeTable(state,table)).reduce((sum,table)=>sum+table.capacity,0);
  const limit=Math.ceil(capacity*state.threshold/100);
- return {...state,now,service:{start:'18:00',end:'23:59'},loaded:true,fresh:true,updatedAt:state.clock,
+ return {...state,now,service:simulationService,
+  passageService:passageService(globalThis.ReservationEngine,state.clock,()=>({dinner:{...simulationService,enabled:true}})),loaded:true,fresh:true,updatedAt:state.clock,
   charge:limit?{current:counted,limit,blocked:counted>limit}:null};
 }
 
@@ -136,6 +138,10 @@ export function createSimulation(source=window,scope='demo'){
  return {read,subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},
   close(){closed=true;listeners.clear();source.removeEventListener('storage',sync);},
   preview:previewPlacement,suggestions,suggestWalkIn,walkOptions,previewWalk,moveInstalled,
+  walkAvailability(snapshot,guests){
+   const data=placementInput(snapshot);
+   return findPassageAvailability(snapshot,guests,now=>engine.walkInGroups({...data,guests,now,protectUnassigned:true}));
+  },
   release({reservationId,tables,revision}){
    return update(snapshot=>{
     const previous=snapshot.reservations.find(row=>row.id===reservationId);
@@ -200,6 +206,7 @@ export function createSimulation(source=window,scope='demo'){
   walkIn(draft){return update(snapshot=>{
    if(snapshot.revision!==draft.revision)throw failure('STALE','Le service a changé. Vérifiez les nouvelles propositions.');
    const tables=draft.tables??[draft.table];
+   if(!snapshot.passageService)throw failure('OUT_OF_SERVICE','Le service est fermé.');
    const plan=previewWalk(snapshot,draft.guests,tables);
    if(!plan.ok||JSON.stringify(plan.changes)!==JSON.stringify(draft.plan?.changes??[]))
     throw failure('STALE','Les tables du passage ont changé. Vérifiez la proposition.');

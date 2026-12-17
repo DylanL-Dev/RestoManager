@@ -1,5 +1,5 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051';
+import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
 const symbols=()=>window.lucide?.createIcons();
@@ -93,9 +93,10 @@ export function mountExpress(main,readPlan){
       <label>Type de client<select data-guest-type><option value="external">Extérieur</option><option value="hotel">Hôtel</option></select></label>
       <label data-room-field hidden>Chambre (facultatif)<input type="text" maxlength="12" data-guest-room></label>
      </div>
-     <p>Choisissez la table constatée sur place.</p><div class="rmExpressTiles" data-passage-tables></div>
+     <p data-passage-instruction hidden>Choisissez la table constatée sur place.</p>
+     <div data-passage-availability class="rmExpressMuted" role="status" hidden></div>
+     <div class="rmExpressTiles" data-passage-tables></div>
      <details data-passage-details hidden><summary>Toutes les tables</summary><div class="rmExpressTiles" data-passage-all></div></details>
-     <p data-passage-plan class="rmExpressRoomChange" hidden></p>
      <div class="rmExpressConfirm rmExpressOccupant" data-occupant role="group" aria-labelledby="rmExpressOccupantTitle" hidden>
       <p id="rmExpressOccupantTitle" tabindex="-1">Une réservation existe déjà pour cette chambre.</p>
       <button type="button" data-action="view-occupant">Voir la réservation</button>
@@ -129,11 +130,15 @@ export function mountExpress(main,readPlan){
   return Boolean(context?.role==='fb_admin'&&context.restaurantId&&context.userId&&!window.RestoReception);
  };
  const currentScope=()=>canOpen()?JSON.stringify([window.RestoNotificationContext.userId,window.RestoNotificationContext.restaurantId]):null;
- const readLive=()=>liveSnapshot(window,readPlan);
+ const readLive=()=>{
+  const clock=Date.now(),state=liveSnapshot(window,readPlan,clock);
+  return {...state,clock,passageService:state.loaded?passageService(window.ReservationEngine,clock):null};
+ };
  const adapter=()=>demo??live;
  const snapshot=()=>adapter()?.read()??readLive();
  const canPreview=state=>Boolean(adapter()&&scope===currentScope()&&navigator.onLine!==false&&(demo||state.fresh));
- const canPreviewPassage=state=>canPreview(state)&&Boolean(demo||state.service&&state.now.time>=state.service.start);
+ const canPreviewInstalled=state=>canPreview(state)&&Boolean(demo||state.service&&state.now.time>=state.service.start);
+ const canPreviewPassage=state=>canPreview(state)&&Boolean(state.passageService);
  const writesAvailable=action=>Boolean(demo||live?.capabilities()?.[action]);
  const canAct=(action='seat')=>writesAvailable(action)&&Boolean(scope)&&scope===currentScope()&&
   navigator.onLine!==false&&!busy&&Boolean(demo||window.RestoSupabaseReady===true&&snapshot().fresh);
@@ -190,7 +195,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{
   styled=true;update();window.dispatchEvent(new Event('restomanager:express-ready'));
@@ -473,7 +478,7 @@ export function mountExpress(main,readPlan){
    booking.append(element('p',row.status==='seated'?`Installation déclarée · ${tableLabel(row.tables)}${Number.isFinite(Date.parse(row.seatedAt))?` · Installé à ${parisTime(Date.parse(row.seatedAt)).time}`:''}`:'Réservation terminée.'));
    if(row.status==='seated'&&!belongsToService(snapshot,row)&&!(floorSession&&carriedFloorSeat(snapshot,row)))
     booking.append(element('p','Dossier hors du service actuel · consultation','rmExpressMuted'));
-   if(row.status==='seated'&&canPreviewPassage(snapshot)&&belongsToService(snapshot,row)&&writesAvailable('editInstalled')){
+   if(row.status==='seated'&&canPreviewInstalled(snapshot)&&belongsToService(snapshot,row)&&writesAvailable('editInstalled')){
     for(const [action,label,glyph] of [['edit-installed','Modifier','pencil'],['move-installed','Changer de table','arrow-left-right']]){
      const control=button(label,action,row.id);
      control.insertAdjacentHTML('afterbegin',icon(glyph));control.disabled=!canAct('editInstalled');
@@ -595,7 +600,7 @@ export function mountExpress(main,readPlan){
   if(!editing)return;
   const current=state.reservations.find(row=>row.id===editing.id);
   const stale=current?.status!=='seated'||state.revision!==editing.revision||
-   current.editVersion!==editing.version||!canPreviewPassage(state)||!belongsToService(state,current);
+   current.editVersion!==editing.version||!canPreviewInstalled(state)||!belongsToService(state,current);
   if(stale||!canPreview(state))editing.challenge=null;
   const type=$('[data-edit-type]').value;
   $('[data-edit-room-field]').hidden=type!=='hotel';
@@ -608,7 +613,7 @@ export function mountExpress(main,readPlan){
 
  function startInstalledEditor(state,move){
   const row=state.reservations.find(item=>item.id===selectedId);
-  if(!canAct('editInstalled')||row?.status!=='seated'||!canPreviewPassage(state)||!belongsToService(state,row))return;
+  if(!canAct('editInstalled')||row?.status!=='seated'||!canPreviewInstalled(state)||!belongsToService(state,row))return;
   editing={id:row.id,revision:state.revision,version:row.editVersion,scope:state.scope,challenge:null};
   const name=row.walkIn&&['Client de passage','Client extérieur',row.hotelRoom,`Chambre ${row.hotelRoom}`].includes(row.client)?'':row.client;
   $('[data-edit-name]').value=name??'';
@@ -653,7 +658,9 @@ export function mountExpress(main,readPlan){
 
  function drawPassage(snapshot,room){
   const guests=$('[data-guests]').valueAsNumber;
-  const {primary,entries}=canPreviewPassage(snapshot)?adapter().walkOptions(snapshot,guests,roomId):{primary:[],entries:[]};
+  const availability=canPreview(snapshot)?adapter().walkAvailability(snapshot,guests):{status:'unavailable'};
+  const {primary,entries}=['now','later','none'].includes(availability.status)?
+   adapter().walkOptions(snapshot,guests,roomId):{primary:[],entries:[]};
   const choices=entries.filter(entry=>entry.plan.ok);
   const plan=passageTable&&choices.some(entry=>groupKey(entry.table)===passageTable)?
    adapter().previewWalk(snapshot,guests,parseTables(passageTable)):null;
@@ -677,12 +684,22 @@ export function mountExpress(main,readPlan){
   options.replaceChildren(...(advancedPlacement()?primary:choices).map(tileFor));
   $('[data-passage-all]').replaceChildren(...entries.map(tileFor));
   $('[data-passage-details]').hidden=!entries.length;
-  $('[data-passage-plan]').hidden=!passagePlan?.changes.length;
-  $('[data-passage-plan]').textContent=passagePlan?.changes.length?moveSummary(snapshot,passagePlan):'';
-  if(!choices.length){
-   const empty=room?`Aucune table compatible avec ce passage dans ${room.name}.`:'Aucune table compatible avec ce passage.';
-   options.append(element('p',canPreviewPassage(snapshot)?empty:'Aperçu en pause pendant la synchronisation ou hors service.','rmExpressMuted'));
-  }
+  const status=$('[data-passage-availability]');
+  const day=availability.date&&availability.date!==snapshot.now.date?' demain':'';
+  const filtered=room?`Aucune table compatible avec ce passage dans ${room.name}.`:'';
+  const labels={
+   later:`Premier créneau compatible : ${availability.time}${day}. Horaire indicatif.`,
+   none:'Aucune disponibilité compatible pour ce service.',
+   unavailable:'Synchronisation indisponible. Réessayez après actualisation.',
+   uncertain:'Disponibilités à vérifier. Des réservations sont en attente d’attribution.',
+   closed:'Service fermé.',
+   invalid:'Indiquez le nombre de couverts.'
+  };
+  const feedback=choices.length?'':[filtered&&['now','none','later'].includes(availability.status)?filtered:'',
+   labels[availability.status]].filter(Boolean).join(' ');
+  if(status.textContent!==feedback)status.textContent=feedback;
+  status.hidden=!feedback;
+  $('[data-passage-instruction]').hidden=!choices.length;
   appendOtherRooms(options,snapshot,room);
   $('[data-room-field]').hidden=$('[data-guest-type]').value!=='hotel';
   $('[data-guest-name-field]').hidden=!writesAvailable('editInstalled');
@@ -694,7 +711,7 @@ export function mountExpress(main,readPlan){
   confirm.hidden=!writesAvailable('walkIn')||!choices.length||Boolean(occupant);
   confirm.disabled=passageTable===null||!canAct('walkIn');
   confirm.textContent=passageTable===null?'Installer le passage':
-   `${passagePlan?.changes.length?'Réaffecter et installer':'Installer'} ${covers(guests)} en ${tableLabel(parseTables(passageTable))}`;
+   `Installer ${covers(guests)} en ${tableLabel(parseTables(passageTable))}`;
  }
 
  function passageStamp(state){
@@ -707,9 +724,15 @@ export function mountExpress(main,readPlan){
   const state=snapshot();
   if(!passageTable||!canPreviewPassage(state)||challenge&&challenge.stamp!==passageStamp(state))return;
   const tables=parseTables(passageTable),stamp=passageStamp(state);
+  const guests=$('[data-guests]').valueAsNumber;
+  const plan=adapter().previewWalk(state,guests,tables);
+  if(!plan.ok||plan.changes.length||plan.fingerprint!==passagePlan?.fingerprint){
+   passageTable=passagePlan=null;invalidateOccupant();
+   message('Le placement a changé. Vérifiez les tables et choisissez de nouveau.');update();return;
+  }
   const generation=passageGeneration;
-  const draft={contract:!demo&&live.capabilities().version===2?2:undefined,revision:state.revision,scope:state.scope,plan:passagePlan,
-   guests:$('[data-guests]').valueAsNumber,table:tables[0],tables,type:$('[data-guest-type]').value,room:$('[data-guest-room]').value,
+  const draft={contract:!demo&&live.capabilities().version===2?2:undefined,revision:state.revision,scope:state.scope,plan,
+   guests,table:tables[0],tables,type:$('[data-guest-type]').value,room:$('[data-guest-room]').value,
    name:writesAvailable('editInstalled')?$('[data-guest-name]').value:'',confirmation:challenge?.token};
   occupant=null;
   void run('walkIn',async(adapter,sameContext)=>{
@@ -744,7 +767,7 @@ export function mountExpress(main,readPlan){
    const requestedScope=scope;
    simulationToggle.disabled=true;
    try{
-    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051');
+    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1');
     if(requestedScope!==currentScope()||!open||floorSession)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}
@@ -832,7 +855,7 @@ export function mountExpress(main,readPlan){
   if(tables.some(table=>!table||table.active===false))return false;
   const row=state.reservations.find(item=>item.id===request.reservationId);
   if(request.reservationId&&(!row||row.status!==request.status||!(belongsToService(state,row)||carriedFloorSeat(state,row))))return false;
-  if(!row&&(!state.service||state.now.time<state.service.start||tables.length!==1))return false;
+  if(!row&&(!state.passageService||tables.length>1))return false;
   demo?.close();demo=demoRelease=null;
   resetView();
   floorSession={leave};
@@ -848,11 +871,13 @@ export function mountExpress(main,readPlan){
     else message(plan.message);
    }
   }else{
-   passage=true;roomId=tables[0].roomId;
+   passage=true;roomId=tables[0]?.roomId??null;
    passageInitial=sheetValues('[data-passage]');
-   const plan=adapter().previewWalk(state,$('[data-guests]').valueAsNumber,[tables[0].number]);
-   if(plan.ok){passageTable=String(tables[0].number);passagePlan=plan;}
-   else message(plan.message);
+   if(tables.length){
+    const plan=adapter().previewWalk(state,$('[data-guests]').valueAsNumber,[tables[0].number]);
+    if(plan.ok){passageTable=String(tables[0].number);passagePlan=plan;}
+    else message(plan.message);
+   }
   }
   update();
   if(passage)$('[data-passage] h2').focus();

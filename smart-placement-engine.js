@@ -39,11 +39,14 @@
   const start=reservationsApi.scheduledStart(r)/60000;
   return [start,start+Math.max(1,Number(r.duration)||90)];
  }
+ const walkInSpan=(now,duration)=>[now/60000,now/60000+Math.max(1,Number(duration)||90)];
  const overlaps=(a,b)=>Number.isFinite(a[0])&&Number.isFinite(b[0])&&a[0]<b[1]&&b[0]<a[1];
 
  function normalize(list){
   return (list||[]).filter(r=>r&&BLOCKING.has(r.status)).map(r=>({...r,id:String(r.id),guests:Math.max(1,Number(r.guests)||1),tables:[...new Set((r.tables||[]).map(Number).filter(Number.isInteger))]}));
  }
+ // A booking without an assigned table prevents a reliable direct passage decision.
+ const unassignedOverlaps=(rows,span)=>rows.some(row=>!row.tables.length&&(row.status==='seated'||overlaps(interval(row),span)));
  function planIndex(tablePlan){
   const plan=(tablePlan||[]).filter(t=>t&&t.active!==false&&Number(t.capacity)>0).map(t=>({...t,number:Number(t.number),capacity:Number(t.capacity),capacityMin:Number(t.capacityMin||1),roomId:t.roomId==null?'main':String(t.roomId)}));
   return {plan,byNum:new Map(plan.map(t=>[t.number,t]))};
@@ -73,7 +76,7 @@
 
  /* Cœur : calcule la réorganisation nécessaire pour installer `reservationId` sur `targetTables`. */
  function preview(input){
-  const {mode='seat',reservationId,targetTables,holds=[],fusionLinks,allowRoomChange=false,guests,duration=90,now=Date.now(),budget=4000,maxDepth=MAX_CHANGES,explainRoomChange=true,enforceService=true}=input||{};
+  const {mode='seat',reservationId,targetTables,holds=[],fusionLinks,allowRoomChange=false,guests,duration=90,now=Date.now(),budget=4000,maxDepth=MAX_CHANGES,explainRoomChange=true,enforceService=true,directOnly=false}=input||{};
   const walk=mode==='walk-in',seat=mode==='seat',preparing=mode==='reassign';
   if(!walk&&!seat&&!preparing)return fail('INVALID_INPUT');
   if(walk&&(!Number.isInteger(guests)||guests<1))return fail('INVALID_INPUT');
@@ -101,7 +104,7 @@
   if(capacity<target.guests||(wanted.length===1&&byNum.get(wanted[0]).capacityMin>target.guests))return fail('CAPACITY',{table:wanted[0],capacity});
   // Installer maintenant occupe la table dès maintenant : en cas d'installation anticipée ou
   // tardive, l'intervalle réel part de l'heure actuelle (fenêtre de 12 h autour du créneau).
-  const nowMin=now/60000,planned=walk?[nowMin,nowMin+Math.max(1,Number(duration)||90)]:interval(target);
+  const nowMin=now/60000,planned=walk?walkInSpan(now,duration):interval(target);
   if(walk&&!Number.isFinite(nowMin))return fail('INVALID_INPUT');
   // Réservation d'un autre service ou d'une autre date (recherche élargie) : jamais installée par erreur.
   if(enforceService&&Number.isFinite(nowMin)&&Number.isFinite(planned[0])&&Math.abs(nowMin-planned[0])>SERVICE_WINDOW)return fail('OUT_OF_SERVICE',{plannedAt:target.date+' '+target.time});
@@ -137,8 +140,10 @@
    if(displaced.length)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
    return {...base,kind:'direct',firstAssignment:true,changes:[],warnings,fingerprint:fp()};
   }
+  if(walk&&directOnly&&unassignedOverlaps(all,span))return fail('NO_SAFE_PLAN',{reason:'unassigned'});
   const fused=displaced.find(r=>r.tables.length!==1||r.walkIn);
   if(fused)return fail('FUSION_UNSUPPORTED',{reason:'displaced-is-fusion',...blockerDetail(fused)});
+  if(walk&&directOnly&&displaced.length)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
   const protectedBooking=displaced.find(r=>!MOVABLE.has(r.status));
   if(protectedBooking)return fail('NO_SAFE_PLAN',{reason:'protected',...blockerDetail(protectedBooking)});
   if(!displaced.length)return {...base,kind:'direct',changes:[],warnings,fingerprint:fp()};
@@ -275,12 +280,13 @@
  /* Tables proposables pour un passage maintenant : même règle que la RPC install_walkin_group_v3
   * (aucun installé, aucune réservation sur [maintenant, maintenant + durée], aucun maintien actif). */
  function availableWalkInTables(input){
-  const {duration=90,holds=[],now=Date.now(),excludeId,window}=input||{};
+  const {duration=90,holds=[],now=Date.now(),excludeId,window,protectUnassigned=false}=input||{};
   const all=normalize(input?.reservations);
   const {plan}=planIndex(input?.tablePlan);
   const start=now/60000;
   if(!Number.isFinite(start))return [];
-  const span=window??[start,start+Math.max(1,Number(duration)||90)];
+  const span=window??walkInSpan(now,duration);
+  if(protectUnassigned&&unassignedOverlaps(all,span))return null;
   const unavailable=new Set(all.filter(r=>r.id!==excludeId&&(r.status==='seated'||overlaps(interval(r),span))).flatMap(r=>r.tables));
   for(const h of holds){
    if(Number(h.expiry)>now&&overlaps(span,[h.start/60000,h.end/60000]))unavailable.add(Number(h.number));
@@ -290,13 +296,14 @@
  function walkInTables(input){
   const n=Number(input?.guests);
   if(!Number.isInteger(n)||n<1)return [];
-  return availableWalkInTables(input).filter(t=>fits(t,n)).sort((a,b)=>a.capacity-b.capacity||a.number-b.number)
+  return (availableWalkInTables(input)??[]).filter(t=>fits(t,n)).sort((a,b)=>a.capacity-b.capacity||a.number-b.number)
    .map(t=>({number:t.number,capacity:t.capacity,roomId:t.roomId}));
  }
  function walkInGroups(input){
   const guests=Number(input?.guests);
   if(!Number.isInteger(guests)||guests<1)return [];
-  return fusionGroups(availableWalkInTables(input),input.fusionLinks,guests);
+  const tables=availableWalkInTables(input);
+  return tables===null?null:fusionGroups(tables,input.fusionLinks,guests);
  }
  function fusionGroups(tables,links,guests){
   const available=[...tables].sort((a,b)=>a.number-b.number);
@@ -330,7 +337,7 @@
    .filter(group=>!group.numbers.some(number=>row.tables.includes(number)));
  }
  function canWalkInGroup(input,numbers){
-  const {byNum}=planIndex(availableWalkInTables(input));
+  const {byNum}=planIndex(availableWalkInTables(input)??[]);
   const guests=Number(input?.guests);
   if(!Number.isInteger(guests)||guests<1||!Array.isArray(numbers)||new Set(numbers).size!==numbers.length)return false;
   return numbers.length===1?fits(byNum.get(numbers[0]),guests):

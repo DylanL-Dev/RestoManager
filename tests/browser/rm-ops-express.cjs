@@ -15,6 +15,7 @@ function makeSnapshot(tenant,change){
  if(['ops05','ops051'].includes(change)){
   const snapshot=ops05.connectedSnapshot(ops05State,tenant,++revision);
   if(change==='ops051')snapshot.capabilities.express_operations=1;
+  if(ops05State.dinnerEnd)snapshot.hours.dinner_end=ops05State.dinnerEnd;
   return snapshot;
  }
  const offset=tenant===tenantB?1000:0;
@@ -114,7 +115,7 @@ export async function requireStaff(){return {user:{id:window.__opsTenant+'-user'
 export async function loadSharedService(){return window.__opsSnapshot(window.__opsSnapshotTenant||window.__opsTenant,window.__opsChange)}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){const apply=async()=>onSnapshot(await loadSharedService());const reconnect=()=>{onConnection(true);return apply()};window.addEventListener('fixture:push',apply);window.addEventListener('online',reconnect);await reconnect();return ()=>{}}
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
-export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};if(name==='quick_release_v1'&&window.__opsChange?.startsWith('quick-release'))return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3'){if(window.__trackPassage)await window.__opsWrite(name+':'+args.p_action);return {data:{tables:[],holds:[],seconds:180},error:null};}if(name==='quick_release_v1'&&window.__opsChange?.startsWith('quick-release'))return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);
@@ -211,7 +212,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
  });
  // These fixtures assert an exact boundary at 20:00. Keep timers running
  // without letting page loads alter the time used by the placement engine.
- if(['ops05','ops051'].includes(change))await page.clock.setFixedTime(new Date(ops05.clock));
+ if(['ops05','ops051'].includes(change))await page.clock.setFixedTime(new Date(ops05State.clock));
  else await page.clock.install({time:fixedTime});
  await page.goto(site+'/v3-connected.html'+hash);
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&!!window.RestoPlacement);
@@ -827,7 +828,9 @@ async function testOps05(){
   await view.locator('[data-guests]').fill('1');
   assert.deepEqual(await walkTables(tablet),[7,16]);
   await view.locator('[data-passage-details] summary').click();
-  await view.locator('[data-passage-all] [data-action=walk-table][data-value="6"]').waitFor();
+  const futureTable=view.locator('[data-passage-all] [data-value="6"]');
+  assert.ok(await futureTable.isDisabled());
+  assert.match(await futureTable.innerText(),/Réservation future incompatible/);
   await capture(tablet,'simulation-834');
   const search=view.getByRole('searchbox');
   await search.fill('Passage installé');
@@ -910,7 +913,8 @@ async function testOps051Connected(){
    assert.ok(await table(number).isDisabled());
    assert.match(await table(number).innerText(),new RegExp(reason));
   }
-  assert.match(await table(6).innerText(),/Réservation réaffectable/);
+  assert.ok(await table(6).isDisabled());
+  assert.match(await table(6).innerText(),/Réservation future incompatible/);
   await table(6).scrollIntoViewIfNeeded();
   await capture(phone,'toutes-les-tables-390');
   await validateAxe(phone);
@@ -930,21 +934,20 @@ async function testOps051Connected(){
   await mobile.locator('[data-guests]').fill('7');
   assert.match(await table(16).innerText(),/Capacité insuffisante/);
   await mobile.locator('[data-guests]').fill('1');
-  await table(6).click();
-  await mobile.locator('[data-passage-plan]').getByText(/Réservation future T6 : T6 → T/).waitFor();
-  const install=mobile.getByRole('button',{name:'Réaffecter et installer 1 couvert en T6'});
+  await table(7).click();
+  const install=mobile.getByRole('button',{name:'Installer 1 couvert en T7'});
   await install.scrollIntoViewIfNeeded();
-  await capture(phone,'passage-reaffectation-390');
+  await capture(phone,'passage-direct-390');
   assert.equal(ops05Calls.length,1);
   await install.click();
-  await mobile.getByText('passage installé en T6.',{exact:true}).waitFor();
+  await mobile.getByText('passage installé en T7.',{exact:true}).waitFor();
   assert.equal(ops05Calls.length,2);
-  assert.equal(ops05State.reservations.find(row=>row.client==='Réservation future T6').status,'reserved');
+  assert.deepEqual(ops05State.reservations.find(row=>row.client==='Réservation future T6').tables,[6]);
   assert.equal(ops05State.reservations.find(row=>row.client==='Installé en retard fictif').tables[0],4);
   await desktop.evaluate(()=>dispatchEvent(new Event('fixture:push')));
-  await desktop.waitForFunction(()=>window.RestoSharedReservations.some(row=>row.walkIn&&row.status==='seated'&&row.tables.includes(6)));
+  await desktop.waitForFunction(()=>window.RestoSharedReservations.some(row=>row.walkIn&&row.status==='seated'&&row.tables.includes(7)));
   await validateAxe(phone);
-  console.log('PASS RM-OPS-05.1 : permutation sans installer, 24 motifs, passage avec réaffectation confirmée et deux sessions');
+  console.log('PASS RM-OPS-05.1 : permutation sans installer, 24 motifs, passage direct sans réaffectation et deux sessions');
  }finally{await Promise.all(contexts.map(context=>context.close()));}
 }
 
@@ -1142,6 +1145,69 @@ async function testLiveFloor() {
  assert.deepEqual(external,[]);
  assert.deepEqual(errors,[]);
  console.log('PASS Live Floor profils refusés, service vide, canal MAIN simulé, aucun appel d’écriture');
+}
+
+async function testPassageFirstSlot(){
+ ops05State=ops05.service();ops05Calls=[];
+ assert.equal(ops05State.fixture.covers,192);
+ for(const table of ops05State.tables)table.active=table.number===7;
+ const reservation=ops05State.reservations.find(row=>row.client==='Limite exacte T7');
+ reservation.time='19:15';
+ ops05State.clock=ops05.at('20:30');
+ const contexts=await Promise.all([1440,834,834].map(width=>newContext(width)));
+ try{
+  const [floor,expressPage,reception]=await Promise.all([
+   newPage(contexts[0],'fb_admin',tenantA,'ops051','#live-floor'),
+   newPage(contexts[1],'fb_admin',tenantA,'ops051'),
+   newPage(contexts[2],'reception',tenantA,'ops051','#live-floor')
+  ]);
+  await Promise.all([floor,expressPage].map(page=>page.evaluate(()=>{window.__trackPassage=true;})));
+  await floor.locator('#rmLiveFloor').getByRole('button',{name:'Passage sans réservation',exact:true}).click();
+  await enter(expressPage);
+  await express(expressPage).getByRole('button',{name:'Passage',exact:true}).click();
+  const panels=[floor,expressPage].map(page=>express(page).getByRole('region',{name:'Passage express'}));
+  for(const panel of panels){
+   await panel.getByLabel('Couverts',{exact:true}).fill('4');
+   await panel.getByText('Premier créneau compatible : 20:45', {exact:false}).waitFor();
+   assert.equal(await panel.getByRole('button',{name:/Installer/}).count(),0);
+  }
+  assert.equal(await reception.evaluate(()=>window.RestoExpressFloor.ready()),false);
+  assert.equal(await reception.locator('#rmLiveFloor').getByRole('button',{name:/^Passage/}).count(),0);
+  assert.deepEqual(ops05Calls,[]);
+  assert.deepEqual(writes,[]);
+  await floor.screenshot({path:path.join(out,'passage-premier-creneau-live-floor.png'),animations:'disabled'});
+  await expressPage.screenshot({path:path.join(out,'passage-premier-creneau-coup-de-feu.png'),animations:'disabled'});
+  await contexts[0].setOffline(true);
+  await panels[0].getByText('Synchronisation indisponible', {exact:false}).waitFor();
+  assert.equal(await panels[0].getByText('Premier créneau compatible', {exact:false}).count(),0);
+  await expressPage.clock.setFixedTime(new Date(ops05.at('20:45')));
+  await expressPage.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  const table=panels[1].locator('[data-passage-tables] [data-action=walk-table][data-value="7"]');
+  await table.click();
+  assert.deepEqual(ops05Calls,[]);
+  reservation.status='seated';
+  ops05State.revision++;
+  await panels[1].getByRole('button',{name:'Installer 4 couverts en T7'}).click();
+  await panels[1].getByText('Aucune disponibilité compatible pour ce service.',{exact:true}).waitFor();
+  ops05State.clock=ops05.at('23:50');
+  ops05State.dinnerEnd='00:45:00';
+  reservation.status='reserved';reservation.time='22:45';
+  const wave=ops05State.reservations.find(row=>row.time==='23:06'&&row.tables.includes(7));
+  wave.status='released';
+  const overnight=await newPage(contexts[1],'fb_admin',tenantA,'ops051');
+  await overnight.evaluate(()=>{window.__trackPassage=true;});
+  await enter(overnight);
+  await express(overnight).getByRole('button',{name:'Passage',exact:true}).click();
+  const latePanel=express(overnight).getByRole('region',{name:'Passage express'});
+  await latePanel.getByLabel('Couverts',{exact:true}).fill('4');
+  await latePanel.getByText('Premier créneau compatible : 00:15 demain.',{exact:false}).waitFor();
+  assert.equal(await latePanel.getByRole('button',{name:/Installer/}).count(),0);
+  assert.deepEqual(ops05Calls,[]);
+  assert.deepEqual(writes,[]);
+  assert.deepEqual(external,[]);
+  assert.deepEqual(errors,[]);
+ }finally{await Promise.all(contexts.map(context=>context.close()));}
+ console.log('PASS Passage : parité Live Floor / Coup de feu, minuit, Réception, synchronisation et conflit au clic sans écriture');
 }
 
 async function testLiveFloorService(){
@@ -1690,6 +1756,7 @@ async function testLiveFloorTablet(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--passage')){await testPassageFirstSlot();return;}
   if(process.argv.includes('--lf-rush-focus')){await testRushRoomFocus();return;}
   if(process.argv.includes('--lf-mobile-header')){await testMobileHeader();return;}
   if(process.argv.includes('--lf-fullscreen')){await testFullscreenServiceModes();return;}
@@ -1944,6 +2011,7 @@ async function testLiveFloorTablet(){
   await measureRush();
   await testOps05();
   await testOps051Connected();
+  await testPassageFirstSlot();
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

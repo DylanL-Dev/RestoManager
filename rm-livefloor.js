@@ -485,7 +485,7 @@ function openService(record, tables = []) {
   if (!serviceReady() || (record && !row) || !bridge.service({
     revision:snapshot.revision, reservationId:record?.rid, status:row?.status,
     tables:tables.map(({tableId,num}) => ({id:tableId,number:num}))
-  }, {table:tables[0]?.id, record:record?.id})) {
+  }, {table:tables[0]?.id, record:record?.id, passage:!record&&!tables.length})) {
     toast('Action indisponible. Vérifiez la synchronisation et le service affiché.', null, true);
   }
 }
@@ -514,13 +514,21 @@ $('#pop').addEventListener('click', e => {
     if (row) openService(row, row.status === 'seated' || row.table?.length > 1 ? [] : [table]);
   }
 });
+function realPassageAction() {
+  return serviceReady() && SV.key && NOW >= SV.s && NOW <= SV.e
+    ? `<button class="btn" type="button" data-service-passage>${I(IC.walk)}Passage sans réservation</button>` : '';
+}
+$('#side').addEventListener('click', e => {
+  if (e.target.closest('[data-service-passage]')) openService(null);
+});
 $('#arrival').addEventListener('click', e => {
   if (place && e.target.closest('[data-service-booking]')) openService(place);
 });
 
-function focusService({table, record}) {
+function focusService({table, record, passage}) {
   const item = [...root.querySelectorAll('.tb[data-id]')].find(node => node.dataset.id === table) ??
-    [...root.querySelectorAll('[data-g]')].find(node => node.dataset.g === record);
+    [...root.querySelectorAll('[data-g]')].find(node => node.dataset.g === record) ??
+    (passage ? $('[data-service-passage]') : null);
   (item ?? (planFull ? fullExit : $(phoneMenuQuery.matches ? '#meBtn' : '#srcBtn'))).focus({preventScroll:true});
 }
 
@@ -914,7 +922,7 @@ function sideRender() {
   if (me) { const mine = TABLES(S).filter(t => t.wt === me);
     h += `<section class="card${side === 'mine' ? ' show' : ''}" data-sec="mine"><h2>${I(IC.users)}Mes tables · ${esc(W_(me)?.name)}<small>${mine.length} tables</small></h2><button class="btn" data-focus="1" style="width:100%;margin-bottom:6px">${focusW === me ? 'Afficher toutes les tables' : 'N’afficher que mes tables sur le plan'}</button>${mine.map(t => { const s = state(t, NOW); const lbl = {free:'Libre', booked:'Prévue ' + (s.r ? hm(s.r.time) : ''), late:'Présence à vérifier', seated:s.r ? `${s.r.guests} couv. · fin ${hm(s.e)}` : '', over:'Départ à vérifier'}[s.k]; return `<button class="alert" data-go="${esc(t.name)}"><span class="ic" style="background:var(--${s.k === 'late' ? 'booked' : s.k})"></span><div><b>${esc(t.name)}</b><span>${esc(lbl)}${s.r ? ' · ' + esc(s.r.name) : ''}</span></div><em>${t.seats} pl.</em></button>`; }).join('')}</section>`; }
   h += `<section class="card${side === 'arr' ? ' show' : ''}" data-sec="arr"><h2>${I(IC.users)}Arrivées<small>${REAL ? 'touchez pour consulter' : 'glissez sur le plan ou touchez'}</small></h2>${arr.length ? arr.map(r => { const late = NOW - r.time; return `<div class="guest${place && place.id === r.id ? ' on' : ''}" data-g="${r.id}" tabindex="0" role="button" aria-label="${REAL ? 'Consulter' : 'Placer'} ${esc(r.name)}"><div class="t">${hm(r.time)}<small class="${late > 5 ? 'late' : ''}">${r.present || r.status === 'waiting' ? 'Arrivé' : late > 5 ? '+' + late + ' min' : late >= 0 ? 'arrive' : 'dans ' + -late}</small></div><div><div class="n">${esc(r.name)}</div><div class="s">${r.table ? `<span class="tag">${esc(r.table.join(' + '))}</span>` : ''}${r.hotel ? '<span class="tag hot">Hôtel</span>' : ''}${r.vip ? '<span class="tag vip">VIP</span>' : ''}${r.allergy ? `<span class="tag al">${esc(r.allergy)}</span>` : ''}${r.note ? `<span class="tag">${esc(r.note)}</span>` : ''}</div></div><div class="pax">${I(IC.users)}${r.guests}</div></div>`; }).join('') : '<div class="empty">Personne n’attend. Les prochaines arrivées apparaîtront ici.</div>'}
-    <h2 style="margin-top:12px">${I(IC.walk)}Passage sans réservation<small>disponibilité immédiate</small></h2><div class="walk">${[2, 4, 6].map(n => { const w = waitFor(n); return `<button ${w ? `data-go="${esc(w.tb.name)}"` : 'disabled'}><small>${n} pers.</small><b>${w ? 'Maintenant' : 'À vérifier'}</b><small>${w ? esc(w.label) + ' · ' + esc(roomOf(w.tb.room).name) : 'aucune proposition immédiate'}</small></button>`; }).join('')}</div></section>`;
+    ${REAL ? realPassageAction() : `<h2 style="margin-top:12px">${I(IC.walk)}Passage sans réservation<small>disponibilité immédiate</small></h2><div class="walk">${[2, 4, 6].map(n => { const w = waitFor(n); return `<button ${w ? `data-go="${esc(w.tb.name)}"` : 'disabled'}><small>${n} pers.</small><b>${w ? 'Maintenant' : 'À vérifier'}</b><small>${w ? esc(w.label) + ' · ' + esc(roomOf(w.tb.room).name) : 'aucune proposition immédiate'}</small></button>`; }).join('')}</div>`}</section>`;
   h += `<section class="card${side === 'al' ? ' show' : ''}" data-sec="al"><h2>${I(IC.alert)}Alertes<small>${al.length}</small></h2>${al.length ? al.map(a => `<button class="alert" data-go="${esc(a.t.name)}"><span class="ic" style="background:${a.c}">${I(a.i)}</span><div><b>${esc(a.b)}</b><span>${esc(a.s)}</span></div><em>${esc(a.e)}</em></button>`).join('') : '<div class="empty">Aucune alerte en cours.</div>'}<p class="hint marks">Repères sur le plan : <span style="background:var(--danger)">!</span> allergie · <span style="background:#c8952f">♛</span> client VIP · <span style="background:#db2777">◆</span> occasion (anniversaire, gâteau)</p></section>`;
   h += `<section class="card${side === 'team' ? ' show' : ''}" data-sec="team"><h2>${I(IC.team)}Rangs<small>touchez pour isoler</small></h2>${S.waiters.map(w => { const l = wload(w.id); const f = Math.round(l.pct * 10); return `<button class="wrow${focusW === w.id ? ' on' : ''}" data-w="${w.id}"><i style="background:${w.color};color:#0b1a16">${esc(w.name[0])}</i><div><b>${esc(w.name)}</b><span>${l.occ}/${l.n} tables · ${l.c} couv.${l.o ? ` · <span style="color:var(--over);margin:0">${l.o} à vérifier</span>` : ''}</span><div class="bar10">${[...Array(10)].map((_, i) => `<s style="${i < f ? `background:${w.color}` : ''}"></s>`).join('')}</div></div><strong>${Math.round(l.pct * 100)} %</strong></button>`; }).join('')}<p class="hint">Les rangs sont propres au service affiché.</p></section>`;
   const steps = []; for (let t = Math.ceil(T_MIN / 30) * 30; t <= T_MAX - 30; t += 30) steps.push([t, covers(t)]); const mx = Math.max(...steps.map(s => s[1]), 1), cap = CAP(), pk = steps.reduce((a, b) => b[1] > a[1] ? b : a);

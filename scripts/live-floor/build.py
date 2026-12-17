@@ -201,6 +201,10 @@ s = s[:a] + s[b:]
 s = R(s, "<b>${!w ? 'Complet' : w.at <= NOW ? 'Maintenant' : '~' + (w.at - NOW) + ' min'}</b><small>${w ? esc(w.tb.name) + ' · ' + esc(roomOf(w.tb.room).name) : 'ce soir'}</small>", "<b>${w ? 'Maintenant' : 'À vérifier'}</b><small>${w ? esc(w.label) + ' · ' + esc(roomOf(w.tb.room).name) : 'aucune proposition immédiate'}</small>")
 s = R(s, ": 'Complet', 'attente passage · 2 pers.']", ": 'À vérifier', 'disponibilité passage · 2 pers.']")
 s = R(s, "attente à annoncer", "disponibilité immédiate")
+s = R(s, '<h2 style="margin-top:12px">${I(IC.walk)}Passage sans réservation',
+         '${REAL ? realPassageAction() : `<h2 style="margin-top:12px">${I(IC.walk)}Passage sans réservation')
+s = R(s, "'aucune proposition immédiate'}</small></button>`; }).join('')}</div></section>",
+         "'aucune proposition immédiate'}</small></button>`; }).join('')}</div>`}</section>")
 s = R(s, "À taille égale, la recommandation va au rang le moins chargé. Aucune répartition n’est imposée.", "Les rangs sont propres au service affiché.")
 s = R(s, "if (!place) { el.hidden = true; return; }", "if (!place) { el.hidden = true; el.replaceChildren(); return; }")
 s = R(s, "const L = () => E || S;", "const L = () => mode === 'edit' && E ? E : S;")
