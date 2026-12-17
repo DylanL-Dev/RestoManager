@@ -316,7 +316,13 @@ async function testArrivalCategories(){
   const pulse=document.querySelector('#rmExpress .cf-pulse');
   return pulse&&list.getBoundingClientRect().top<pulse.getBoundingClientRect().top;
  });
- await cards('arrived').getByText('Arrivé · à installer',{exact:true}).waitFor();
+ const main=view.locator('[data-arrivals]');
+ const toSeat=main.locator(':scope > button[data-arrived-record]');
+ await toSeat.getByText('Arrivé · à installer',{exact:true}).waitFor();
+ assert.equal(await category('arrived').count(),0);
+ assert.equal(await main.locator(':scope > :first-child').getAttribute('data-arrived-record'),'');
+ assert.equal(await toSeat.count(),1);
+ assert.ok(await toSeat.first().evaluate(node=>node.getBoundingClientRect().height>=44));
  assert.equal(await toggle('upcoming').getAttribute('aria-expanded'),'false');
  assert.equal(await toggle('upcoming').locator('.rmExpressArrivalCount').textContent(),'2');
  await toggle('upcoming').click();
@@ -329,8 +335,10 @@ async function testArrivalCategories(){
   window.RestoSharedReservations=window.RestoSharedReservations.map(row=>row.id===id?{...row,status:'arrived'}:row);
   window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
  },id(313));
- await cards('arrived').getByText('Bientôt imminent',{exact:true}).waitFor();
- assert.equal(await toggle('arrived').locator('.rmExpressArrivalCount').textContent(),'2');
+ await toSeat.getByText('Bientôt imminent',{exact:true}).waitFor();
+ assert.equal(await toSeat.count(),2);
+ assert.equal(await cards('imminent').getByText('Bientôt imminent',{exact:true}).count(),0);
+ assert.equal(await category('arrived').count(),0);
  await toggle('seated').click();
  await cards('seated').getByText('Installé fictif',{exact:true}).waitFor();
  const search=view.getByRole('searchbox');
@@ -338,11 +346,25 @@ async function testArrivalCategories(){
  await view.locator('[data-arrivals]').getByRole('button',{name:/Retard fictif/}).waitFor();
  await search.clear();
  await validateAxe(page);
- await cards('arrived').filter({hasText:'Arrivé fictif'}).click();
+ await toSeat.filter({hasText:'Arrivé fictif'}).click();
  await view.locator('[data-booking] h2').waitFor();
  assert.match(await view.locator('[data-booking] h2').textContent(),/Arrivé fictif/);
+ await view.locator('[data-action=dismiss-sheet]:visible').first().click();
+ await page.evaluate(id=>{
+  window.RestoSharedReservations=window.RestoSharedReservations.filter(row=>row.id===id);
+  window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
+ },id(310));
+ await toSeat.first().waitFor({state:'detached'});
+ assert.equal(await category('arrived').count(),0);
+ assert.equal(await main.getByText('Aucun dossier',{exact:true}).count(),0);
+ await page.evaluate(()=>{
+  window.RestoSharedReservations=[];
+  window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
+ });
+ await main.getByText('Aucune arrivée dans ce service.',{exact:true}).waitFor();
+ assert.equal(await main.locator('[data-action=toggle-arrivals]').count(),0);
  await context.close();
- console.log('PASS Arrivées du service : catégories, compteurs, recherche, horloge, instantané et fiche mobile');
+ console.log('PASS Arrivées du service : pas d’onglet Arrivés, dossiers accessibles, état vide, compteurs et fiche mobile');
 }
 async function testInstalledFiche(width){
  const context=await newContext(width),page=await newPage(context);
@@ -850,7 +872,7 @@ async function testOps05(){
    await enter(page);
    const view=express(page);
    await view.locator('[data-arrival-category=late]').getByText('Retard fictif',{exact:true}).waitFor();
-   await view.locator('[data-arrival-category=arrived]').getByText('Arrivé fictif',{exact:true}).waitFor();
+   await view.locator('[data-arrived-record]').getByText('Arrivé fictif',{exact:true}).waitFor();
    await view.getByRole('button',{name:'Passage',exact:true}).click();
    await view.locator('[data-guests]').fill('1');
    assert.deepEqual(await walkTables(page),candidates);
@@ -1838,7 +1860,7 @@ async function testLiveFloorTablet(){
   if(process.argv.includes('--lf-tablet')){await testLiveFloorTablet();return;}
   if(process.argv.includes('--live-floor')){await testRushRoomFocus();await testMobileHeader();await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
-  if(process.argv.includes('--arrivals')){await testArrivalCategories();return;}
+  if(process.argv.includes('--arrivals')){await testArrivalCategories();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--rush')){await measureRush();return;}
   if(process.argv.includes('--sheet')){await testSheetDismissal();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--ops04')){
