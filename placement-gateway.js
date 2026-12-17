@@ -61,6 +61,7 @@
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
   const operations=()=>installed()&&serverFeatures().expressOperations===true;
   const firstSeat=()=>operations()&&serverFeatures().expressFirstSeat===true;
+  const capacityInstall=()=>v2()&&serverFeatures().capacityFirstInstall===true;
 
   function input(extra){
    const state=getState();
@@ -83,7 +84,7 @@
     duration:getState()?.duration??90,...(opts.budget?{budget:opts.budget}:{})});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,changes:[]};
    const result=engine.preview(data);
-   if(result.firstAssignment&&!firstSeat())return {ok:false,code:'CAPABILITY_REQUIRED',message:MESSAGES.CAPABILITY_REQUIRED,changes:[]};
+   if(result.firstAssignment&&!(findRecord(reservationId)?.capacityRevisable?capacityInstall():firstSeat()))return {ok:false,code:'CAPABILITY_REQUIRED',message:MESSAGES.CAPABILITY_REQUIRED,changes:[]};
    return result.ok?{...result,status:findRecord(reservationId)?.status,allowRoomChange:!!opts.allowRoomChange,offline:!isOnline(),
     ...(v2()?{contract:2,scope:getState().scope,revision:getState().revision}:{})}:result;
   }
@@ -114,6 +115,11 @@
   }
   async function write(fresh,current,state){
    if(expressOnly){
+    if(fresh.firstAssignment&&current.capacityRevisable){
+     if(!capacityInstall())throw new RestoEngineError('CAPABILITY_REQUIRED');
+     return rpc('rm_release05_install_v1',{p_revision:state.revision,p_reservation_id:current.id,
+      p_version:current.editVersion,p_tables:fresh.targetTables.map(uuid)});
+    }
     if(fresh.firstAssignment){
      if(!firstSeat())throw new RestoEngineError('CAPABILITY_REQUIRED');
      return rpc('express_first_seat_v1',{p_revision:state.revision,p_reservation_id:current.id,
@@ -356,7 +362,7 @@
   }
 
   function capabilities(){
-   return {version:v2()?2:1,seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
+   return {version:v2()?2:1,capacityFirstInstall:capacityInstall(),seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
   }
   return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
  }

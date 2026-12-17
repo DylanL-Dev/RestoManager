@@ -24,3 +24,15 @@ test('staging preserves FUN01 exterior marker and all details after a room remov
  const r=prepareServiceSnapshot(input,decodeBookingDetails).values.RestoSharedReservations[0];
  assert.equal(r.type,'exterieur');assert.equal(r.hotelRoom,'');assert.equal(r.allergies,'Allergie fictive');assert.equal(r.notes,'Note fictive');
 });
+
+test('a revisable capacity commitment retains blocking tables and represents one expected booking',async()=>{
+ const {prepareServiceSnapshot}=await modulePromise,{decodeBookingDetails}=await detailsPromise,input=snapshot();
+ input.revisableReservations=['res1'];
+ Object.assign(input.reservations[0],{status:'confirmed',party_size:4});
+ const [booking,...duplicates]=prepareServiceSnapshot(input,decodeBookingDetails).values.RestoSharedReservations;
+ assert.deepEqual(duplicates,[]);
+ assert.equal(booking.capacityRevisable,true);
+ assert.equal(booking.guests,4);
+ assert.deepEqual(booking.tables,[2]);
+ assert.equal(booking.status,'confirmed');
+});

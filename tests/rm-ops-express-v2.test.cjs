@@ -184,3 +184,40 @@ test('RM-OPS-04 édition : capacité, contexte et version exigés, échec résea
  assert.equal(writes,1);
  assert.equal(refreshes,3);
 });
+
+test('un dossier confirmé avec preuve interne peut choisir une autre fusion libre sans déplacer un dossier existant',()=>{
+ const target={...row(1,4),status:'confirmed',capacityRevisable:true};
+ const state={reservationId:target.id,now,
+  reservations:[target,{...row(2,2),tables:[7]}],
+  tablePlan:[table(1,4),table(5),table(6),table(7)],fusionLinks:[[5,6],[6,7]]};
+ const fusion=engine.preview({...state,targetTables:[5,6]});
+ assert.equal(fusion.firstAssignment,true);
+ assert.deepEqual(fusion.changes,[]);
+ assert.equal(engine.preview({...state,targetTables:[6,7]}).ok,false);
+ assert.equal(engine.preview({...state,fusionLinks:[],targetTables:[5,6]}).ok,false);
+ assert.equal(engine.preview({...state,targetTables:[1]}).firstAssignment,true);
+});
+
+test('la passerelle transmet la fusion choisie avec la révision et la version du dossier confirmé',async()=>{
+ const target={...row(1,4),status:'confirmed',capacityRevisable:true};
+ const state={scope:'restaurant:équipe',revision:'7',reservations:[target],
+  tablePlan:[table(1,4),table(5),table(6)],fusionLinks:[[5,6]]};
+ const calls=[];
+ let enabled=false;
+ const gateway=createPlacementGateway({engine,expressOnly:true,getState:()=>state,tableId:uuid,now:()=>now,
+  getRole:async()=>'fb_admin',serverFeatures:()=>({expressService:true,expressServiceV2:true,capacityFirstInstall:enabled}),
+  refresh:async()=>{},rpc:async(name,args)=>{
+   calls.push([name,args]);Object.assign(target,{tables:[5,6],status:'seated',capacityRevisable:false});
+   return {seated_at:new Date(now).toISOString()};
+  }});
+ assert.equal(gateway.preview(target.id,[5,6]).code,'CAPABILITY_REQUIRED');
+ enabled=true;
+ const stale=gateway.preview(target.id,[5,6]);
+ state.revision='8';
+ await assert.rejects(gateway.seat(stale),{code:'STALE'});
+ assert.deepEqual(calls,[]);
+ const fresh=gateway.preview(target.id,[5,6]);
+ assert.equal((await gateway.seat(fresh)).verified,true);
+ assert.deepEqual(calls,[['rm_release05_install_v1',{p_revision:'8',p_reservation_id:'1',p_version:'version-1',
+  p_tables:[uuid(5),uuid(6)]}]]);
+});

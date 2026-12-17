@@ -524,7 +524,8 @@ export function mountExpress(main,readPlan){
    return;
   }
   if(!demo){
-   if(row.tables.length)booking.append(element('p',`Affectation prévue · ${row.tables.map(number=>'T'+number).join(' + ')}`));
+   if(row.capacityRevisable)booking.append(element('p','Table à attribuer'));
+   else if(row.tables.length)booking.append(element('p',`Affectation prévue · ${row.tables.map(number=>'T'+number).join(' + ')}`));
    if(!writesAvailable('seat'))booking.append(element('p','Aperçu uniquement. Utilisez le mode complet pour enregistrer une installation.','rmExpressMuted'));
    if(!canPreview(snapshot)){
     selectedTable=selectedPlan=null;
@@ -539,7 +540,7 @@ export function mountExpress(main,readPlan){
    handoff.disabled=!canAct();booking.append(handoff);
   }
   const modeButton=$('[data-action=placement-mode]');
-  modeButton.hidden=!advancedPlacement()||!['reserved','confirmed','late'].includes(row.status)||row.tables.length!==1;
+  modeButton.hidden=row.capacityRevisable||!advancedPlacement()||!['reserved','confirmed','late'].includes(row.status)||row.tables.length!==1;
   modeButton.setAttribute('aria-pressed',String(placementMode==='reassign'));
   modeButton.textContent=placementMode==='reassign'?'Revenir à l’installation':'Préparer une permutation';
   const {primary,entries,message:reason}=adapter().suggestions(snapshot,row,roomId,placementOptions());
@@ -548,7 +549,7 @@ export function mountExpress(main,readPlan){
    let detail=optionDetail(plan,table);
    if(plan.ok){
     if(!advancedPlacement())detail=tableStatus(snapshot,table.number).label;
-    if(row.tables.includes(table.number))detail=table.numbers?`Fusion prévue · ${covers(row.guests)}`:'Prévue pour ce client';
+    if(!row.capacityRevisable&&row.tables.includes(table.number))detail=table.numbers?`Fusion prévue · ${covers(row.guests)}`:'Prévue pour ce client';
     if(plan.kind==='swap')detail=`Échange avec ${plan.changes[0].client}`;
     if(plan.kind==='chain')detail=`${plan.changes.length} déplacements à vérifier`;
    }

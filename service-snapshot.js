@@ -21,6 +21,7 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   if(!assigned.has(a.reservation_id))assigned.set(a.reservation_id,[]);
   assigned.get(a.reservation_id).push(a.table_id);
  }
+ const revisable=new Set(snapshot.revisableReservations??[]);
  const reservations=snapshot.reservations.map(r=>{
   const dt=new Date(r.starts_at);
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(dt).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
@@ -28,6 +29,7 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   const details=decodeBookingDetails(r.notes,r.hotel_room);
   const tableIds=assigned.get(r.id)||[];
   return {id:r.id,client:r.guest_name||r.hotel_room||'Client',date:parts.year+'-'+parts.month+'-'+parts.day,time,guests:r.party_size,
+   ...(revisable.has(r.id)&&['confirmed','late','arrived'].includes(r.status)?{capacityRevisable:true}:{}),
    tableIds,tables:tableIds.map(number).filter(n=>Number.isInteger(n)&&n>0),status:r.status==='departed'?'released':r.status,
    channel:r.source_channel==='web'?'web':null,guestRequestNotes:r.source_channel==='web'?String(r.guest_request_notes||''):'',walkIn:!!r.walkin_type,type:r.walkin_type||details.type,confirmedAt:r.confirmed_at,arrivedAt:r.arrived_at,seatedAt:r.seated_at,releasedAt:r.released_at,
    startsAt:r.starts_at,duration:Math.round((new Date(r.ends_at)-dt)/60000),notes:details.notes,allergies:details.allergies,hotelRoom:r.hotel_room||'',editVersion:r.edit_version||null};
@@ -44,6 +46,6 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   })).filter(table=>Number.isInteger(table.number)&&table.number>0),
   RestoSharedRoomIds:new Map(activeRooms.map((r,i)=>[i===0?'main':r.id,r.id])),
   RestoFusionLinks:snapshot.fusionLinks.map(l=>[number(l.table_a),number(l.table_b)]).filter(p=>p.every(n=>Number.isInteger(n)&&tables.some(t=>t.number===n))),
-  RestoServiceRevision:snapshot.revision,RestoServiceCapabilities:snapshot.capabilities
+  RestoServiceRevision:snapshot.revision,RestoServiceCapabilities:snapshot.capacityFirstInstall?{...snapshot.capabilities,rm_release05_first_install:1}:snapshot.capabilities
  }};
 }

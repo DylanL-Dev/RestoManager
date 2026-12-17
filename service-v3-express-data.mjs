@@ -97,7 +97,7 @@ export function findServiceRecords(snapshot,query,otherDates=false){
   if(!otherDates&&!belongsToService(snapshot,row))return false;
   const guest=normalize(row.client);
   const room=normalize(row.hotelRoom);
-  return words.every(word=>row.tables.some(number=>matchesTable(word,number))||
+  return words.every(word=>!row.capacityRevisable&&row.tables.some(number=>matchesTable(word,number))||
    (!/^t\d+$/.test(word)&&(guest.includes(word)||room===word||row.time===word)));
  }).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
  const matchingTables=tables.filter(table=>words.length===1&&matchesTable(words[0],table.number));
@@ -119,6 +119,7 @@ export function tableStatus(snapshot,number){
   ?{kind:'departure',label:'Départ à vérifier'}:{kind:'occupied',label:'Installé déclaré'};
  const waiting=attached.filter(isWaiting).filter(row=>row.date<=snapshot.now.date&&elapsedMinutes(snapshot,row)<row.duration)
   .sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))[0];
+ if(waiting?.capacityRevisable)return {kind:'planned',label:'Capacité réservée'};
  if(waiting)return elapsedMinutes(snapshot,waiting)>=PRESENCE_MINUTES
   ?{kind:'check',label:'Présence à vérifier'}:{kind:'planned',label:`Prévue · ${waiting.time}`};
  return {kind:'unknown',label:'Aucun client enregistré'};
@@ -149,6 +150,7 @@ export function roomViews(snapshot){
 }
 
 export function assignedRoom(snapshot,row){
+ if(row.capacityRevisable)return null;
  const rooms=new Set(row.tables.map(number=>snapshot.tables.find(table=>table.number===number)?.roomId));
  return rooms.size===1?[...rooms][0]??null:null;
 }

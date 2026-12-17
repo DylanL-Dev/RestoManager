@@ -113,7 +113,8 @@ export function setupBookingDraft(supabase, parisDateTime){
   if(!draft?.numbers)return;
   const seconds=remaining();
   extend.textContent=seconds?'Prolonger':'Revérifier';
-  const tables=(draft.numbers.length===1?'Table ':'Tables ')+draft.numbers.join(' + ');
+  const tables=window.RestoServiceCapabilities?.rm_release05_first_install===1?'Capacité provisoire':
+   (draft.numbers.length===1?'Table ':'Tables ')+draft.numbers.join(' + ');
   show(seconds?tables+' · Maintien pour vous · '+Math.floor(seconds/60)+' min '+String(seconds%60).padStart(2,'0')+' s':
    'Le maintien a expiré. Revérifiez la disponibilité avant de valider.',true);
  }

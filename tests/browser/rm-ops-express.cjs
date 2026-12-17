@@ -52,6 +52,22 @@ function makeSnapshot(tenant,change){
   Object.assign(reservations[1],{status:releaseStatus,edit_version:releaseVersion,seated_at:iso+'T17:05:00Z',ends_at:iso+'T20:19:00Z'});
   if(change==='quick-release-midnight')Object.assign(reservations[1],{starts_at:iso+'T20:30:00Z',seated_at:iso+'T20:30:00Z',ends_at:iso+'T22:00:00Z'});
  }
+ if(change==='rm05-capacity'){
+  Object.assign(snapshot.capabilities,{express_service:1,express_service_v2:1,express_installed:1,express_operations:1});
+  const booking=snapshot.reservations[0],placed=connectedService.bookings.get(booking.id);
+  Object.assign(booking,{party_size:4,status:placed?'seated':'confirmed',
+   confirmed_at:iso+'T13:00:00Z',seated_at:placed?iso+'T18:44:00Z':null});
+  snapshot.capacityFirstInstall=true;
+  snapshot.revisableReservations=placed?[]:[booking.id];
+  snapshot.revision=String(connectedService.revision);
+  snapshot.tables.find(t=>t.id===id(121)).seats=4;
+  snapshot.tables.push(table(5,1),table(6,1));
+  snapshot.fusionLinks=[owned({table_a:id(105),table_b:id(106)})];
+  if(placed)snapshot.assignments=[
+   ...snapshot.assignments.filter(a=>a.reservation_id!==booking.id),
+   ...placed.tables.map(table_id=>owned({reservation_id:booking.id,table_id}))
+  ];
+ }
  if(['express-live','express-v2','express-v2-chain','renumbered'].includes(change)){
   snapshot.capabilities.express_service=1;snapshot.revision=String(connectedService.revision);
   if(change==='express-v2'){
@@ -115,7 +131,7 @@ export async function requireStaff(){return {user:{id:window.__opsTenant+'-user'
 export async function loadSharedService(){return window.__opsSnapshot(window.__opsSnapshotTenant||window.__opsTenant,window.__opsChange)}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){const apply=async()=>onSnapshot(await loadSharedService());const reconnect=()=>{onConnection(true);return apply()};window.addEventListener('fixture:push',apply);window.addEventListener('online',reconnect);await reconnect();return ()=>{}}
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
-export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3'){if(window.__trackPassage)await window.__opsWrite(name+':'+args.p_action);return {data:{tables:[],holds:[],seconds:180},error:null};}if(name==='quick_release_v1'&&window.__opsChange?.startsWith('quick-release'))return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+export const supabase={from:query,rpc:async(name,args)=>{if(name==='booking_draft_v3'){if(window.__trackPassage)await window.__opsWrite(name+':'+args.p_action);return {data:{tables:[],holds:[],seconds:180},error:null};}if(name==='quick_release_v1'&&window.__opsChange?.startsWith('quick-release'))return window.__opsRelease(args);if(window.__opsChange==='express-live'&&['express_seat_v1','express_walkin_v1'].includes(name))return window.__opsPlacement(name,args);if(['express-v2','express-v2-chain'].includes(window.__opsChange)&&['express_seat_v2','express_walkin_v2'].includes(name))return window.__opsPlacement(name,args);if(window.__opsChange==='rm05-capacity'&&name==='rm_release05_install_v1')return window.__opsPlacement(name,args);if(window.__opsChange==='ops051'&&name==='express_placement_v3')return window.__opsOperational(args);if(window.__opsChange==='ops051'&&name==='express_named_walkin_v1')return window.__opsOperational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});await window.__opsWrite(name);throw Error('Unexpected write');},auth:{getUser:async()=>({data:{user:{id:window.__opsTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);
@@ -163,7 +179,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
   releaseOwner=args.p_undo?null:page;
   return {data:releaseVersion,error:null};
  });
- if(['express-live','express-v2','express-v2-chain'].includes(change))await page.exposeFunction('__opsPlacement',async(name,args)=>{
+ if(['express-live','express-v2','express-v2-chain','rm05-capacity'].includes(change))await page.exposeFunction('__opsPlacement',async(name,args)=>{
   connectedService.calls.push([name,args]);
   if(args.p_revision!==String(connectedService.revision))return {data:null,error:{code:'40001',message:'Service modifié'}};
   if(name==='express_walkin_v2'){
@@ -183,7 +199,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
    connectedService.bookings.set(reservationId,{status:'seated',table:args.p_table,type:args.p_type,room:args.p_room});
    return {data:reservationId,error:null};
   }
-  for(const move of args.p_changes)connectedService.bookings.set(move.id,{status:move.expected_status,table:move.to_table});
+  for(const move of args.p_changes??[])connectedService.bookings.set(move.id,{status:move.expected_status,table:move.to_table});
   connectedService.bookings.set(args.p_reservation_id,{status:'seated',tables:args.p_tables??[args.p_table]});
   return {data:{seated_at:iso+'T18:44:00Z'},error:null};
  });
@@ -656,6 +672,40 @@ async function testConnectedExpressService(){
  await floorTable(tablet,16).getByText('Installé déclaré').waitFor();
  for(const context of contexts)await context.close();
  console.log('PASS service Express habilité : permutation, installation, passage et synchronisation sur tablette, mobile et ordinateur');
+}
+
+async function testCapacityInstallation(){
+ const [tablet,desk]=await Promise.all([newContext(834),newContext(1440)]);
+ try{
+  const [restaurant,reception]=await Promise.all([
+   newPage(tablet,'fb_admin',tenantA,'rm05-capacity'),newPage(desk,'reception',tenantA,'rm05-capacity')
+  ]);
+  const read=page=>page.evaluate(()=>window.RestoSharedReservations.filter(row=>row.hotelRoom==='214')
+   .map(row=>[row.guests,row.status,Boolean(row.capacityRevisable),row.tables]));
+  assert.deepEqual(await read(restaurant),[[4,'confirmed',true,[21]]]);
+  assert.deepEqual(await read(reception),await read(restaurant));
+  await enter(restaurant);await select(restaurant,'214');
+  const view=express(restaurant);
+  await view.getByText('Table à attribuer',{exact:true}).waitFor();
+  assert.equal(await view.getByText(/Affectation prévue/).count(),0);
+  assert.equal(await view.locator('[data-suggestions] button').count(),2);
+  await view.locator('[data-suggestions]').getByRole('button',{name:/^T5 \+ T6 /}).click();
+  await view.getByRole('button',{name:'Installer 214 en T5 + T6'}).click();
+  await view.getByText('installation enregistrée en T5 + T6.',{exact:true}).waitFor();
+  assert.deepEqual(connectedService.calls,[['rm_release05_install_v1',{
+   p_revision:'100',p_reservation_id:id(214),p_version:id(4214),p_tables:[id(105),id(106)]
+  }]]);
+  await reception.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  await reception.waitForFunction(()=>window.RestoSharedReservations.some(row=>row.hotelRoom==='214'&&row.status==='seated'));
+  assert.deepEqual(await read(reception),[[4,'seated',false,[5,6]]]);
+  assert.deepEqual(await read(restaurant),await read(reception));
+  assert.equal(await express(reception).isVisible(),false);
+  assert.equal(await reception.getByRole('button',{name:'Mode Coup de feu',exact:true}).count(),0);
+  assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+  console.log('PASS réservation confirmée : deux propositions et première fusion, projection Restaurant/Réception après actualisation simulée');
+ }finally{
+  await tablet.close();await desk.close();
+ }
 }
 
 async function testVersionedOccupantsAndFusions(){
@@ -1770,6 +1820,7 @@ async function testLiveFloorTablet(){
   const {makeSimulation}=await import('../../service-v3-express-simulation.mjs');rushFixture=makeSimulation();
   assert.equal(rushFixture.fixture.covers,200);
   browser=await chromium.launch();
+  if(process.argv.includes('--rm05-capacity')){await testCapacityInstallation();return;}
   if(process.argv.includes('--passage')){await testPassageFirstSlot();return;}
   if(process.argv.includes('--lf-rush-focus')){await testRushRoomFocus();return;}
   if(process.argv.includes('--lf-mobile-header')){await testMobileHeader();return;}

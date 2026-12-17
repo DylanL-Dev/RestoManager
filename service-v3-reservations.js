@@ -48,7 +48,7 @@ function updateEditSummary(r){
  set('editSummaryDate',new Date(r.date+'T12:00:00').toLocaleDateString('fr-FR'));
  set('editSummaryTime',r.time);
  set('editSummaryGuests',r.guests+' couvert'+(r.guests>1?'s':''));
- set('editSummaryTable',r.tables.length===1?'Table '+r.tables[0]:'Tables '+r.tables.join(' + '));
+ set('editSummaryTable',r.capacityRevisable?'Table à attribuer':r.tables.length===1?'Table '+r.tables[0]:'Tables '+r.tables.join(' + '));
 }
 
 function navigationEditSnapshot(){
@@ -175,7 +175,7 @@ async function reviewCurrentEdit(){
  $('editCurrentValues').textContent=[
   'Version actuellement enregistrée', 'Client : '+current.client,
   'Chambre : '+(current.hotelRoom||'—'), 'Date / heure : '+current.date+' à '+current.time,
-  'Couverts : '+current.guests, 'Tables : '+current.tables.join(' + '),
+  'Couverts : '+current.guests, current.capacityRevisable?'Table à attribuer':'Tables : '+current.tables.join(' + '),
   'Statut : '+(statuses[current.status]||current.status),
   'Allergies : '+(current.allergies||'Aucune signalée'), 'Notes : '+(publicNotes(current)||'Aucune')
  ].join('\n');
@@ -209,6 +209,7 @@ async function action(id,kind){
   }
   const all=load(),current=all.find(r=>r.id===id);
   if(!current)return notify('Réservation introuvable.');
+  if(kind==='seated'&&current.capacityRevisable)return notify('Choisissez une proposition dans les Arrivées du service.');
   if(kind==='seated'&&window.RestoCheckOccupiedTables?.(current,all))return;
   if(kind==='seated'&&!(await window.RestoConfirmEarlySeating(current)))return;
   const status=kind==='confirm'?'confirmed':kind;
@@ -435,7 +436,7 @@ function render(){
  line.append(client);
  const guestCount=el('span',undefined,'rmBookingGuests');guestCount.append(icon('users-round'),el('b',String(r.guests)));
  guestCount.setAttribute('aria-label',String(r.guests)+' couvert'+(Number(r.guests)>1?'s':''));line.append(guestCount);
- const tableLabel=r.tables.length>1?'Fusion '+r.tables.join(' + '):'Table '+(r.tables[0]??'—');
+ const tableLabel=r.capacityRevisable?'Table à attribuer':r.tables.length>1?'Fusion '+r.tables.join(' + '):'Table '+(r.tables[0]??'—');
  const tableCell=el('span',undefined,'rmBookingTable');tableCell.append(icon('armchair'),el('span',tableLabel));line.append(tableCell);
  const origin=el('span',undefined,'rmBookingOrigin');origin.append(icon(r.type==='hotel'?'hotel':'user-round'),el('span',r.type==='hotel'?'Hôtel':'Extérieur'));line.append(origin);
  const status=el('span',undefined,'rmBookingStatus');status.dataset.status=r.status;
@@ -463,7 +464,7 @@ function render(){
  if(!flags.children.length)flags.append(el('span','—','rmBookingNoFlag'));
  line.append(flags);card.append(line);
  const total=r.tables.reduce((sum,n)=>sum+(TableStore.get().tables.find(t=>t.number===n)?.capacity||0),0);
- if(r.tables.length>1&&total>r.guests)card.append(el('p','Préparation : retirer '+(total-r.guests)+' couvert(s)','fusionCoverHint'));
+ if(!r.capacityRevisable&&r.tables.length>1&&total>r.guests)card.append(el('p','Préparation : retirer '+(total-r.guests)+' couvert(s)','fusionCoverHint'));
  if(expanded===r.id){
  const details=el('section',undefined,'reservationExpanded');
  details.append(el('h3','Suivi de la réservation'));details.append(el('p','Date du service : '+reservationDateLabel(r.date)));
@@ -488,7 +489,7 @@ function render(){
   else if(kind==='edit')secondary.append(makeAction(kind,label,'reservationActionSecondary'));
   else extra.push({label,run:()=>action(r.id,kind),danger:kind==='cancel'});
  }
- if(window.RestoSharedReservations&&!window.RestoReception&&['reserved','confirmed','late','arrived'].includes(r.status)){
+ if(window.RestoSharedReservations&&!window.RestoReception&&!r.capacityRevisable&&['reserved','confirmed','late','arrived'].includes(r.status)){
   // Keep the reservation card compact: table reassignment is available in
   // the ellipsis menu and via the dedicated shortcut on the table itself.
   extra.push({label:'Changer la table',run:()=>openChangeTablePicker(r.id)});
