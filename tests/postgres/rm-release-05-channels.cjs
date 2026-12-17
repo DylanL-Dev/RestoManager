@@ -157,6 +157,20 @@ async function run(){
   if(!process.argv.includes('--without-installation'))await apply('first-installation-v1.PROPOSAL.sql');
 
   await reset();
+  const rejectRollback=async(name,message)=>{
+   const result=await db.sql(fs.readFileSync(path.join(proposal,name+'-v1.ROLLBACK.sql'),'utf8'));
+   assert.notEqual(result.code,0,result.stdout);
+   assert.match(result.stderr,message);
+  };
+  const fullDefinitions=await definitions();
+  await rejectRollback('first-installation',/Désactivez d’abord le laboratoire QA/);
+  await rejectRollback('channels',/Désactivez d’abord le laboratoire QA/);
+  await rejectRollback('capacity',/Retirez d’abord les propositions/);
+  await db.ok('update private.rm_release05_qa_control set enabled=false');
+  await rejectRollback('channels',/retirez d’abord la proposition d’installation/);
+  assert.equal(await definitions(),fullDefinitions);
+  await db.ok('update private.rm_release05_qa_control set enabled=true');
+  console.log('PASS désinstallation refusée si QA actif ou ordre incorrect, définitions intactes');
   const zero=(await sqlStaff(1,'select public.service_sync_state_v1()')).revision;
   const id=await book(1,{table:tableId(1)});
   const other=await book(3,{table:null});
@@ -272,6 +286,8 @@ async function run(){
   await sqlStaff(1,await proposalFor([table(3),table(4)],1,promisedFusion));
   assert.equal((await snapshot()).find(row=>row.id===promisedFusion).status,'seated');
 
+  await rejectRollback('first-installation',/Désactivez d’abord le laboratoire QA/);
+  await rejectRollback('capacity',/Retirez d’abord les propositions/);
   await db.ok('update private.rm_release05_qa_control set enabled=false');
   const old=await book(3);
   assert.equal((await snapshot()).find(row=>row.id===old).status,'reserved');
@@ -281,8 +297,11 @@ async function run(){
   assert.equal(await db.ok(`select sum(party_size) from public.reservations where id=${lit(promise)}`),'4');
   await sqlStaff(1,`select to_json(public.change_reservation_status_v3(${lit(promise)},'confirmed','seated'))`);
   assert.equal(await db.ok(`select table_id from public.reservation_tables where reservation_id=${lit(promise)}`),tableId(8));
-  const rollback=fs.readFileSync(path.join(proposal,'first-installation-v1.ROLLBACK.sql'),'utf8');
-  assert.match((await db.sql(rollback)).stderr,/repli par désactivation/);
+  const beforeRefusal=await snapshot();
+  await rejectRollback('first-installation',/repli par désactivation/);
+  await rejectRollback('channels',/des promesses existent/);
+  await rejectRollback('capacity',/Retirez d’abord les propositions/);
+  assert.deepEqual(await snapshot(),beforeRefusal);
   assert.equal(await db.ok(`select kind from private.rm_release05_capacity_commitments where reservation_id=${lit(promise)}`),'promised');
   console.log('PASS repli fonctionnel : promesse conservée, création historique et couverts uniques');
 

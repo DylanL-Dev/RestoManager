@@ -1,12 +1,17 @@
 -- Run after the QA venue is disabled and the installation proposal has been removed.
 begin;
 set local lock_timeout = '3s';
+lock table private.rm_release05_qa_control in share row exclusive mode nowait;
+lock table private.rm_release05_capacity_commitments in share row exclusive mode nowait;
 
 do $unpatch$
 declare
   target regprocedure;
   definition text;
 begin
+  if exists(select 1 from private.rm_release05_qa_control where enabled) then
+    raise exception 'Désactivez d’abord le laboratoire QA avant la désinstallation.';
+  end if;
   if to_regprocedure('public.rm_release05_install_v1(text,uuid,uuid,uuid[])') is not null
     or exists(select 1 from private.rm_release05_capacity_commitments where kind='promised') then
     raise exception 'Utilisez le repli fonctionnel si des promesses existent, sinon retirez d’abord la proposition d’installation.';
