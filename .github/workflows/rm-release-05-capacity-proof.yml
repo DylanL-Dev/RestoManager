@@ -1,0 +1,23 @@
+name: RM-RELEASE-05 capacity — disposable PostgreSQL proof
+on:
+  push:
+    branches: [alfred/rm-release-05-capacity-proof]
+permissions:
+  contents: read
+jobs:
+  capacity:
+    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-05-capacity-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm exact proposal source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "7f7094965d0b65cd771ad2f52caa73773a5c57ee"
+          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/rm-release-05-capacity-proof.yml'
+          node --version
+      - name: Verify the capacity proposal and its rollback against disposable PostgreSQL
+        run: node tests/postgres/rm-ops-engine.cjs --with-proposals
