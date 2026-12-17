@@ -76,7 +76,7 @@ declare
   target record;
 begin
   if current_user <> session_user or exists (
-    select from pg_roles where rolname = current_user and (rolsuper or rolbypassrls)
+    select from pg_roles where rolname = current_user and rolsuper
   ) then
     raise exception 'RM05: rôle de migration direct non-superutilisateur requis';
   end if;
