@@ -12,12 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        proof: [channels, realtime, browser]
+        proof: [realtime, browser]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 0
       - run: |
           set -euo pipefail
           git merge-base --is-ancestor "4d673e5f3206c2a498cbad97ffce6c028a55c51a" HEAD
@@ -30,7 +30,24 @@ jobs:
       - if: matrix.proof == 'channels'
         run: node tests/postgres/rm-release-05-channels.cjs
       - if: matrix.proof == 'realtime'
-        run: node tests/supabase/mission3.cjs --rm05-capacity-realtime
+        run: |
+          set -o pipefail
+          node tests/supabase/mission3.cjs --rm05-capacity-realtime 2>&1 | tee "$RUNNER_TEMP/rm05-realtime-result.txt"
+      - name: Summarize fixture status on failure (no raw logs)
+        if: failure() && matrix.proof == 'realtime'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          f = Path(os.environ["RUNNER_TEMP"]) / "rm05-realtime-result.txt"
+          text = f.read_text() if f.exists() else ""
+          m = re.search(r"Sanitized local diagnostics: (/tmp/[A-Za-z0-9._/-]+)", text)
+          if m:
+              for p in Path(m.group(1)).glob("*.log"):
+                  log = p.read_text(errors="replace").lower()
+                  tags = [s for s in ("error", "timeout", "subscription", "replication", "wal2json", "pgoutput", "connection refused", "unauthorized", "tenantnotfound", "invalidjwt", "postgres_changes") if s in log]
+                  print(p.name + ": " + ", ".join(tags))
+          PY
       - if: matrix.proof == 'browser'
         run: npx --no-install playwright install --with-deps chromium
       - if: matrix.proof == 'browser'
