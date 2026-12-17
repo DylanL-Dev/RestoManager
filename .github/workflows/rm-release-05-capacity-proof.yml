@@ -13,11 +13,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 3
       - name: Confirm exact proposal source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "7f7094965d0b65cd771ad2f52caa73773a5c57ee"
-          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/rm-release-05-capacity-proof.yml'
+          git merge-base --is-ancestor "7f7094965d0b65cd771ad2f52caa73773a5c57ee" HEAD
+          git diff --exit-code "7f7094965d0b65cd771ad2f52caa73773a5c57ee" HEAD -- . ':!.github/workflows/rm-release-05-capacity-proof.yml'
           node --version
       - name: Verify the capacity proposal and its rollback against disposable PostgreSQL
         run: node tests/postgres/rm-ops-engine.cjs --with-proposals
