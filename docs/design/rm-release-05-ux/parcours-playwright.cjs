@@ -112,6 +112,51 @@ const ok = (c, m) => { if (!c) { errors.push(m); console.log('FAIL', m); } else 
   ok(await p.evaluate(() => document.activeElement.dataset.k) === 't-T9', 'focus sur la table installée (retour au plan)');
   await p.close();
 
+  // 7b. Passage sans réservation
+  p = await open('?device=tablet&theme=light&role=host');
+  await T(p).locator('[data-walkin]').click();
+  ok(await T(p).locator('.pax [aria-checked=true]').innerText() === '2', 'passage : 2 pers. par défaut');
+  await T(p).locator('[data-pax="4"]').click();
+  await T(p).locator('[data-origin=hotel]').click();
+  await T(p).locator('[data-wf=room]').fill('204');
+  ok(await T(p).getByText('3 tables libres maintenant').count() === 1, 'passage 4 pers. : tables libres annoncées');
+  await shot(p, '13-tablette-passage-formulaire');
+  await T(p).locator('[data-walkgo]').click();
+  ok(await T(p).locator('.recs .rec').count() === 2, 'passage : deux propositions');
+  ok(await T(p).getByText('Passage · sans réservation').count() >= 1 && await T(p).getByText('Ch. 204').count() === 1, 'passage : origine hôtel et chambre');
+  await shot(p, '14-tablette-passage-je-laccompagne');
+  await T(p).locator('[data-cancel]').click();
+  ok(await T(p).locator('[data-pax="4"][aria-checked=true]').count() === 1 && await T(p).locator('[data-arr^=w]').count() === 0, 'retour : formulaire conservé, rien enregistré');
+  await T(p).locator('[data-walkgo]').click();
+  const pick = (await T(p).locator('[data-install]').innerText()).match(/T\d+/)[0];
+  await T(p).locator('[data-install]').click();
+  ok(await T(p).locator(`[data-table=${pick}].seated`).count() === 1 && await T(p).locator('.toast').count() === 1, 'passage installé, retour au plan');
+  await T(p).locator('[data-walkin]').click();
+  await T(p).locator('[data-pax="8"]').click();
+  ok(await T(p).getByText('Aucune table maintenant pour 8+ pers.').count() === 1, 'passage 8+ : aucune table annoncée');
+  await T(p).locator('[data-walkgo]').click();
+  ok(await T(p).locator('[data-install]').count() === 0, 'passage 8+ : pas d’Installer');
+  await T(p).locator('[data-wait]').click();
+  ok(await T(p).getByText('En attente · pas de table').count() === 1, 'passage 8+ ajouté en attente');
+  await shot(p, '15-tablette-passage-en-attente');
+  await p.close();
+  p = await open('?device=tablet&theme=light&role=server');
+  await p.locator('#proto').focus(); await p.keyboard.press('p');
+  ok(await p.evaluate(() => document.activeElement.dataset.k) === 'pax-2', 'P → passage, focus sur 2 pers.');
+  await p.keyboard.press('ArrowRight');
+  ok(await p.evaluate(() => document.activeElement.dataset.k) === 'pax-3', '→ 3 pers. au clavier');
+  await p.keyboard.press('Escape');
+  ok(await p.evaluate(() => document.activeElement.dataset.k) === 'walkin-open', 'Échap → retour, focus sur Passage');
+  await p.close();
+  p = await open('?device=phone&theme=dark&role=server', 430, 900);
+  await T(p).locator('[data-sheet]').last().click();
+  await T(p).locator('[data-walkin]').click();
+  await shot(p, '16-telephone-sombre-passage');
+  await p.close();
+  p = await open('?device=tablet&role=reception');
+  ok(await T(p).locator('[data-walkin]').count() === 0, 'Réception : pas de passage');
+  await p.close();
+
   // 8. Page sans défilement horizontal à 390 px
   p = await open('?device=phone', 390, 844);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'pas de défilement horizontal à 390 px');

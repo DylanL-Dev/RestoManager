@@ -153,6 +153,16 @@ background:var(--ground);color:var(--ink);font:14.5px/1.45 Inter,system-ui,-appl
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .btn{flex:1}
+.walkin{display:flex;align-items:center;gap:10px;width:100%;border:1.5px dashed var(--line);background:var(--panel-2);border-radius:16px;min-height:52px;padding:8px 12px;text-align:left;font-weight:800;font-size:14.5px}
+.walkin small{display:block;font-weight:600;font-size:12px;color:var(--ink-2)}
+.walkin kbd{margin-left:auto}
+.pax{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pax button{min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);font:800 16px "Inter Tight",Inter,sans-serif}
+.pax button[aria-checked=true]{background:var(--act);color:var(--act-ink);border-color:transparent}
+.fld{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.fld input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px;color:var(--ink)}
+.seg2{display:flex;gap:6px}.seg2 button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg2 button[aria-checked=true]{border-color:var(--act);box-shadow:0 0 0 2px var(--act) inset}
 .more{border:1px dashed var(--line);background:none;border-radius:14px;min-height:44px;color:var(--ink-2);font-weight:700}
 /* parcours accompagner */
 .flow h3{margin:0;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
@@ -243,6 +253,7 @@ background:var(--ground);color:var(--ink);font:14.5px/1.45 Inter,system-ui,-appl
       <li><b>Client déjà accompagné</b> : « Hugo l’accompagne » — action indisponible pour les autres postes.</li>
       <li><b>Aucun choix</b> : « Groupe Fictif » (8 pers.) — pas de table compatible, aucune installation forcée.</li>
       <li><b>Réception hôtel</b> : consultation seule, aucun bouton d’action.</li>
+      <li><b>Passage sans réservation</b> (<kbd>P</kbd>) : nombre de personnes, Extérieur / Client hôtel, deux propositions, même parcours jusqu’à Installer. 7 ou 8+ pers. : aucune table, ajout en attente.</li>
     </ul></section>
     <section><h2>Clavier</h2><ul>
       <li><kbd>Tab</kbd> parcourt barre, plan, Arrivées ; <kbd>↑</kbd> <kbd>↓</kbd> dans la liste.</li>
@@ -302,7 +313,7 @@ const SIZES = {tablet:[1180, 820], phone:[390, 844], pc:[1440, 900]};
 let S;
 function fresh(keep) {
   const k = keep || {device:'tablet', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', role:'server', scenario:'normal'};
-  S = {...k, scope: ROLES[k.role].scopes[0], sel:null, step:'list', choice:null, picking:false, err:null, toast:null, just:null, sheet:false, takenDone:false,
+  S = {...k, scope: ROLES[k.role].scopes[0], sel:null, step:'list', choice:null, picking:false, err:null, toast:null, just:null, sheet:false, takenDone:false, walk:{pax:2, name:'', origin:'ext', room:''}, wn:0,
        tables: BASE_TABLES.map(t => ({...t})), arrivals: BASE_ARRIVALS.map(a => ({...a, recs:[...a.recs], alt:[...(a.alt || [])]}))};
 }
 const tableOf = id => S.tables.find(t => t.id === id);
@@ -311,6 +322,12 @@ const role = () => ROLES[S.role];
 const canAct = () => role().act;
 const inMine = a => a.recs.some(r => tableOf(r)?.rank === 'L') || (!a.recs.length);
 const visibleArrivals = () => S.arrivals.filter(a => S.scope === 'all' || inMine(a));
+function walkRecs(pax) {
+  const a = {pax};
+  return S.tables.filter(t => compatible(a, t))
+    .sort((x, y) => (S.scope === 'mine' ? (x.rank !== 'L') - (y.rank !== 'L') : 0) || x.seats - y.seats)
+    .map(t => t.id);
+}
 function compatible(a, t) { return t.st === 'free' && t.seats >= a.pax && t.seats <= a.pax + 2; }
 function say(msg) { const l = document.getElementById('live'); l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 30); }
 
@@ -352,36 +369,53 @@ function arrivalCard(a) {
     a.allergy ? `<span class="chip al">${I('alert')}${esc(a.allergy)}</span>` : '',
     a.note ? `<span>${esc(a.note)}</span>` : ''
   ].join('');
-  const st = a.state === 'arrived' ? `<span class="chip a">${I('walk')}Arrivé · non installé</span>` : `<span class="chip w">${I('clock')}Attendu</span>`;
+  const st = a.waiting ? `<span class="chip c">${I('clock')}En attente · pas de table</span>` : a.state === 'arrived' ? `<span class="chip a">${I('walk')}Arrivé · non installé</span>` : `<span class="chip w">${I('clock')}Attendu</span>`;
   let action = '';
   if (!canAct()) action = '';
   else if (claimed) action = `<div class="claim">${I('lock')}${esc(a.claimedBy)} l’accompagne · ${esc(a.claimPost)}</div>`;
   else action = `<button class="btn p" data-go="${a.id}" data-k="go-${a.id}">${I('walk')}${a.state === 'arrived' ? 'Je l’accompagne' : 'Il est là · Je l’accompagne'}</button>`;
   return `<article class="arr" data-arr="${a.id}" aria-current="${S.sel === a.id}" aria-label="${esc(a.name)}, ${a.pax} personnes, ${a.time}">
     <div class="l1"><span class="nm">${esc(a.name)}</span><span class="t">${a.time}</span></div>
-    <div class="meta">${st}<span class="chip c">Confirmée · table à attribuer</span></div>
+    <div class="meta">${st}${a.walkin ? `<span class="chip w">${I('walk')}Passage · sans réservation</span>` : `<span class="chip c">Confirmée · table à attribuer</span>`}</div>
     <div class="meta">${meta}</div>${action}</article>`;
 }
 function listPanel() {
   const vis = visibleArrivals(), hidden = S.arrivals.length - vis.length;
   let b = '';
+  if (canAct()) { b += `<button class="walkin" data-walkin data-k="walkin-open">${I('walk')}<span>Passage sans réservation<small>Client qui n’a pas réservé : trouver une table maintenant</small></span><kbd>P</kbd></button>`; }
   if (!canAct()) b += `<div class="alert i">${I('lock')}<div><b>Consultation · Réception hôtel</b>La Réception voit les arrivées et le plan. L’accompagnement et l’installation se font à l’Accueil du restaurant.</div></div>`;
   b += vis.length ? `<div role="list" aria-label="Arrivées" class="list" style="display:grid;gap:10px">${vis.map(a => `<div role="listitem">${arrivalCard(a)}</div>`).join('')}</div>`
     : `<div class="empty">${I('check')}<b>Aucune arrivée en attente</b><span class="note">Tous les clients arrivés sont installés.</span></div>`;
   if (hidden > 0) b += `<button class="more" data-scope="all" data-k="more">${hidden} autre${hidden > 1 ? 's' : ''} arrivée${hidden > 1 ? 's' : ''} hors de votre rang · voir Tout</button>`;
   return {title:`${I('users')}Arrivées`, small:`${vis.length} à installer`, body:b};
 }
+function walkPanel() {
+  const w = S.walk, recs = walkRecs(w.pax);
+  let b = `<button class="btn ghost" data-walkback data-k="walkback" style="justify-self:start;padding-left:4px">${I('back')}Retour aux arrivées</button>`;
+  b += `<h3 id="paxT">Combien de personnes ?</h3><div class="pax" role="radiogroup" aria-labelledby="paxT">${[1,2,3,4,5,6,7,8].map(n => `<button role="radio" aria-checked="${w.pax === n}" tabindex="${w.pax === n ? 0 : -1}" data-pax="${n}" data-k="pax-${n}">${n}${n === 8 ? '+' : ''}</button>`).join('')}</div>`;
+  b += `<h3 id="oriT">Client</h3><div class="seg2" role="radiogroup" aria-labelledby="oriT">
+    <button role="radio" aria-checked="${w.origin === 'ext'}" tabindex="${w.origin === 'ext' ? 0 : -1}" data-origin="ext" data-k="ori-ext">${I('door')}Extérieur</button>
+    <button role="radio" aria-checked="${w.origin === 'hotel'}" tabindex="${w.origin === 'hotel' ? 0 : -1}" data-origin="hotel" data-k="ori-hotel">${I('bed')}Client hôtel</button></div>`;
+  if (w.origin === 'hotel') b += `<label class="fld">Chambre (facultatif)<input inputmode="numeric" maxlength="5" data-wf="room" data-k="wf-room" value="${esc(w.room)}" placeholder="ex. 204"></label>`;
+  b += `<label class="fld">Nom (facultatif)<input maxlength="30" data-wf="name" data-k="wf-name" value="${esc(w.name)}" placeholder="Pour retrouver le client"></label>`;
+  b += recs.length
+    ? `<div class="alert i" aria-live="polite">${I('map')}<div><b>${recs.length} table${recs.length > 1 ? 's' : ''} libre${recs.length > 1 ? 's' : ''} maintenant</b>${recs.slice(0, 2).join(' et ')} proposée${recs.length > 1 ? 's' : ''}, sans toucher aux réservations prévues.</div></div>`
+    : `<div class="alert w" aria-live="polite">${I('clock')}<div><b>Aucune table maintenant pour ${w.pax}${w.pax === 8 ? '+' : ''} pers.</b>Prochaine possibilité : ${w.pax > 6 ? 'T10 + T11 vers 21:10' : 'T10 vers 21:10'} (indicatif). Vous pourrez l’ajouter en attente.</div></div>`;
+  b += `<button class="btn p big" data-walkgo data-k="walkgo">${I('walk')}${recs.length ? 'Je l’accompagne' : 'Continuer'}</button>`;
+  b += `<p class="note">Aucune réservation n’est créée avant « Installer » : si vous revenez en arrière, rien n’est enregistré.</p>`;
+  return {title:`${I('walk')}Passage`, small:'sans réservation', body:b};
+}
 function flowPanel() {
   const a = arrOf(S.sel);
-  const g = `<div class="guest"><span class="nm">${esc(a.name)}</span><div class="meta" style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--ink-2)"><span>${a.pax} pers. · ${a.time}</span>${a.origin === 'hotel' ? `<span class="chip h">${I('bed')}Ch. ${esc(a.room)}</span>` : ''}${a.allergy ? `<span class="chip al">${I('alert')}${esc(a.allergy)}</span>` : ''}</div>
+  const g = `<div class="guest"><span class="nm">${esc(a.name)}</span><div class="meta" style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--ink-2)"><span>${a.pax} pers. · ${a.time}</span>${a.walkin ? `<span class="chip w">Passage · sans réservation</span>` : ''}${a.origin === 'hotel' ? `<span class="chip h">${I('bed')}${a.room ? 'Ch. ' + esc(a.room) : 'Client hôtel'}</span>` : ''}${a.allergy ? `<span class="chip al">${I('alert')}${esc(a.allergy)}</span>` : ''}</div>
     <div class="claim">${I('walk')}${esc(role().short)} l’accompagne · les autres postes le voient</div></div>`;
-  let b = `<button class="btn ghost" data-cancel data-k="cancel" style="justify-self:start;padding-left:4px">${I('back')}Retour aux arrivées</button>` + g;
+  let b = `<button class="btn ghost" data-cancel data-k="cancel" style="justify-self:start;padding-left:4px">${I('back')}${a.draft ? 'Modifier le passage' : 'Retour aux arrivées'}</button>` + g;
   if (S.err) b += `<div class="alert e" role="alert">${I('alert')}<div><b>${esc(S.err.title)}</b>${esc(S.err.text)}</div></div>`;
   if (!a.recs.length) {
     b += `<div class="empty">${I('map')}<b>Aucune table compatible libre</b><span class="note">${a.pax} pers. · aucune table ni fusion disponible maintenant sans déplacer une réservation installée ou à venir.</span></div>
       <div class="alert w">${I('clock')}<div><b>Prochaine possibilité</b>${esc(a.next || 'À réévaluer au prochain départ')}</div></div>
-      <div class="row"><button class="btn" data-wait data-k="wait">${I('clock')}Garder en attente</button><button class="btn" data-notify data-k="notify">${I('bell')}Prévenir le responsable</button></div>
-      <p class="note">Aucune installation forcée. Le client reste « arrivé · non installé » et réapparaît en tête des Arrivées dès qu’une table se libère.</p>`;
+      <div class="row"><button class="btn" data-wait data-k="wait">${I('clock')}${a.draft ? 'Ajouter en attente' : 'Garder en attente'}</button><button class="btn" data-notify data-k="notify">${I('bell')}Prévenir le responsable</button></div>
+      <p class="note">Aucune installation forcée. ${a.draft ? 'Le passage rejoint les Arrivées « en attente » ; rien n’est réservé.' : 'Le client reste « arrivé · non installé » et réapparaît en tête des Arrivées dès qu’une table se libère.'}</p>`;
     return {title:`${I('walk')}J’accompagne`, small:'aucun choix', body:b};
   }
   b += `<h3 id="recsT">Propositions</h3><div class="recs" role="radiogroup" aria-labelledby="recsT">${a.recs.map((id, i) => {
@@ -400,7 +434,7 @@ function render() {
   const root = document.getElementById('proto');
   const fk = document.activeElement?.closest?.('[data-k]')?.dataset.k;
   const r = role(), phone = S.device === 'phone';
-  const p = S.step === 'accompany' ? flowPanel() : listPanel();
+  const p = S.step === 'accompany' ? flowPanel() : S.step === 'walkin' ? walkPanel() : listPanel();
   const vis = visibleArrivals().length;
   root.setAttribute('data-theme', S.theme);
   root.innerHTML = `<div class="app">
@@ -426,7 +460,7 @@ function render() {
       <div class="side-h"><h2 id="sideT">${p.title}</h2><small>${p.small}</small><span class="sp"></span>
         ${phone && S.step === 'list' ? `<button class="btn" data-sheet data-k="sheet2" style="min-height:40px">${S.sheet ? 'Réduire' : 'Ouvrir'}</button>` : ''}</div>
       <div class="side-b" id="sideB">${p.body}</div>
-      <div class="kbd-help"><span><kbd>A</kbd> Arrivées</span><span><kbd>↑</kbd><kbd>↓</kbd> liste</span><span><kbd>1</kbd><kbd>2</kbd> proposition</span><span><kbd>Échap</kbd> retour</span></div>
+      <div class="kbd-help"><span><kbd>A</kbd> Arrivées</span><span><kbd>P</kbd> Passage</span><span><kbd>↑</kbd><kbd>↓</kbd> liste</span><span><kbd>1</kbd><kbd>2</kbd> proposition</span><span><kbd>Échap</kbd> retour</span></div>
     </aside>
     ${S.toast ? `<div class="toast" role="status">${I('check')}<span>${esc(S.toast.text)}</span>${S.toast.undo ? `<button data-undo data-k="undo">Annuler</button>` : ''}</div>` : ''}
   </div>`;
@@ -434,7 +468,7 @@ function render() {
 }
 function focusDefault() {
   const root = document.getElementById('proto');
-  const el = root.querySelector('.rec[aria-checked=true]') || root.querySelector('[data-k=install]:not([disabled])') || root.querySelector('[data-go]') || root.querySelector('.side-b button');
+  const el = root.querySelector('.rec[aria-checked=true]') || root.querySelector('.pax [aria-checked=true]') || root.querySelector('[data-k=install]:not([disabled])') || root.querySelector('[data-go]') || root.querySelector('.side-b button');
   el?.focus({preventScroll:true});
 }
 
@@ -447,6 +481,18 @@ function start(id) {
   render(); focusDefault();
   say(a.recs.length ? `Vous accompagnez ${a.name}. ${a.recs.length} propositions : ${a.recs.join(' et ')}.` : `Vous accompagnez ${a.name}. Aucune table compatible libre.`);
 }
+function openWalk() {
+  if (!canAct()) return;
+  S.step = 'walkin'; S.sel = null; S.choice = null; S.err = null; S.toast = null; S.sheet = true; S.walk = {pax:2, name:'', origin:'ext', room:''};
+  render(); focusDefault(); say('Passage sans réservation. Choisissez le nombre de personnes.');
+}
+function closeWalk() { S.step = 'list'; render(); document.querySelector('#proto [data-k=walkin-open]')?.focus(); say('Retour aux arrivées.'); }
+function walkGo() {
+  const w = S.walk, recs = walkRecs(w.pax), id = 'w' + (++S.wn);
+  S.arrivals.push({id, walkin:true, draft:true, name: w.name.trim() || `Passage · ${w.pax}${w.pax === 8 ? '+' : ''} pers.`, pax:w.pax, time:'20:05', origin:w.origin, room:w.room.trim(), state:'arrived',
+    recs: recs.slice(0, 2), alt: recs.slice(2), next: w.pax > 6 ? 'T10 + T11 vers 21:10 (indicatif)' : 'T10 vers 21:10 (indicatif)'});
+  start(id);
+}
 function choose(id) {
   const a = arrOf(S.sel), t = tableOf(id);
   if (!a || !t || !compatible(a, t)) { say(`${id} n’est pas compatible`); return; }
@@ -454,7 +500,9 @@ function choose(id) {
 }
 function cancel() {
   if (S.step !== 'accompany') return;
-  const id = S.sel; S.step = 'list'; S.sel = null; S.choice = null; S.picking = false; S.err = null;
+  const id = S.sel, a = arrOf(id);
+  if (a?.draft) { S.arrivals = S.arrivals.filter(x => x !== a); S.step = 'walkin'; S.sel = null; S.choice = null; S.picking = false; S.err = null; render(); focusDefault(); say('Retour au passage, rien n’a été enregistré.'); return; }
+  S.step = 'list'; S.sel = null; S.choice = null; S.picking = false; S.err = null;
   render(); document.querySelector(`#proto [data-k="go-${id}"]`)?.focus(); say('Accompagnement annulé, retour aux arrivées.');
 }
 function install() {
@@ -485,6 +533,7 @@ function undo() {
 }
 
 const root = document.getElementById('proto');
+root.addEventListener('input', e => { const f = e.target.dataset?.wf; if (f) S.walk[f] = e.target.value; });
 root.addEventListener('click', e => {
   const q = s => e.target.closest(s);
   let el;
@@ -497,7 +546,12 @@ root.addEventListener('click', e => {
   if (q('[data-pick]')) { S.picking = !S.picking; render(); return; }
   if (q('[data-sheet]')) { S.sheet = !S.sheet; render(); return; }
   if (q('[data-focus-arr]')) { S.sheet = true; render(); focusDefault(); return; }
-  if (q('[data-wait]')) { cancel(); S.toast = {text:'Gardé en attente · en tête des arrivées'}; render(); return; }
+  if ((el = q('[data-pax]'))) { S.walk.pax = +el.dataset.pax; render(); return; }
+  if ((el = q('[data-origin]'))) { S.walk.origin = el.dataset.origin; render(); return; }
+  if (q('[data-walkin]')) return openWalk();
+  if (q('[data-walkback]')) return closeWalk();
+  if (q('[data-walkgo]')) return walkGo();
+  if (q('[data-wait]')) { const a = arrOf(S.sel); if (a?.draft) { a.draft = false; a.waiting = true; S.arrivals = [a, ...S.arrivals.filter(x => x !== a)]; S.step = 'list'; S.sel = null; S.choice = null; S.toast = {text:`${a.name} ajouté en attente`}; render(); return; } cancel(); S.toast = {text:'Gardé en attente · en tête des arrivées'}; render(); return; }
   if (q('[data-notify]')) { S.toast = {text:'Responsable prévenu (simulation)'}; render(); return; }
   if ((el = q('[data-table]'))) return tableTap(el.dataset.table);
 });
@@ -510,15 +564,18 @@ root.addEventListener('keydown', e => {
   if (tag === 'INPUT' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
   const tb = e.target.closest?.('[data-table]');
   if (tb && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return tableTap(tb.dataset.table); }
-  if (e.key === 'Escape') { e.preventDefault(); return cancel(); }
+  if (e.key === 'Escape') { e.preventDefault(); return S.step === 'walkin' ? closeWalk() : cancel(); }
+  if (e.target.closest?.('input')) return;
+  if ((e.key === 'p' || e.key === 'P') && S.step === 'list') { e.preventDefault(); return openWalk(); }
   if (e.key === 'a' || e.key === 'A') { e.preventDefault(); S.sheet = true; render(); (root.querySelector('[data-go]') || root.querySelector('.side-b button'))?.focus(); return; }
   if ((e.key === '1' || e.key === '2') && S.step === 'accompany') { const r = arrOf(S.sel)?.recs[+e.key - 1]; if (r) { e.preventDefault(); choose(r); root.querySelector(`[data-k="rec-${r}"]`)?.focus(); } return; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    const grp = e.target.closest('[role=radiogroup]') ? [...root.querySelectorAll('.rec')] : e.target.closest('.side-b') ? [...root.querySelectorAll('.side-b [data-go], .side-b .more')] : null;
+    const rg = e.target.closest('[role=radiogroup]');
+    const grp = rg ? [...rg.querySelectorAll('[role=radio]')] : e.target.closest('.side-b') ? [...root.querySelectorAll('.side-b [data-go], .side-b .more')] : null;
     if (!grp || !grp.length) return;
     const i = grp.indexOf(e.target.closest('button')); if (i < 0) return;
     const n = grp[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + grp.length) % grp.length];
-    e.preventDefault(); n.focus(); if (n.classList.contains('rec')) choose(n.dataset.choose);
+    e.preventDefault(); if (rg) { n.click(); root.querySelector(`[data-k="${n.dataset.k}"]`)?.focus(); } else n.focus();
   }
 });
 
