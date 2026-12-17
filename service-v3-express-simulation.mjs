@@ -1,6 +1,6 @@
-import './smart-placement-engine.js?v=2027.4-minuit3-passage1';
-import {findPassageAvailability,forDisplay,placementOptions,walkInOptions} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1';
-import {allowsExpressSimulation,belongsToService,isWaiting,minute,normalize,parisTime,passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+import './smart-placement-engine.js?v=2027.4-minuit3-passage1-rm05c1';
+import {findPassageAvailability,forDisplay,placementOptions,walkInOptions} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {allowsExpressSimulation,belongsToService,isWaiting,minute,normalize,parisTime,passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const date='2032-11-08';
 const initialClock=Date.parse(`${date}T18:44:00Z`);

@@ -1,5 +1,5 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1';
+import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
 const symbols=()=>window.lucide?.createIcons();
@@ -529,7 +529,8 @@ export function mountExpress(main,readPlan){
    return;
   }
   if(!demo){
-   if(row.tables.length)booking.append(element('p',`Affectation prévue · ${row.tables.map(number=>'T'+number).join(' + ')}`));
+   if(row.capacityRevisable)booking.append(element('p','Table à attribuer'));
+   else if(row.tables.length)booking.append(element('p',`Affectation prévue · ${row.tables.map(number=>'T'+number).join(' + ')}`));
    if(!writesAvailable('seat'))booking.append(element('p','Aperçu uniquement. Utilisez le mode complet pour enregistrer une installation.','rmExpressMuted'));
    if(!canPreview(snapshot)){
     selectedTable=selectedPlan=null;
@@ -544,7 +545,7 @@ export function mountExpress(main,readPlan){
    handoff.disabled=!canAct();booking.append(handoff);
   }
   const modeButton=$('[data-action=placement-mode]');
-  modeButton.hidden=!advancedPlacement()||!['reserved','confirmed','late'].includes(row.status)||row.tables.length!==1;
+  modeButton.hidden=row.capacityRevisable||row.capacityPromised||!advancedPlacement()||!['reserved','confirmed','late'].includes(row.status)||row.tables.length!==1;
   modeButton.setAttribute('aria-pressed',String(placementMode==='reassign'));
   modeButton.textContent=placementMode==='reassign'?'Revenir à l’installation':'Préparer une permutation';
   const {primary,entries,message:reason}=adapter().suggestions(snapshot,row,roomId,placementOptions());
@@ -553,7 +554,7 @@ export function mountExpress(main,readPlan){
    let detail=optionDetail(plan,table);
    if(plan.ok){
     if(!advancedPlacement())detail=tableStatus(snapshot,table.number).label;
-    if(row.tables.includes(table.number))detail=table.numbers?`Fusion prévue · ${covers(row.guests)}`:'Prévue pour ce client';
+    if(!row.capacityRevisable&&row.tables.includes(table.number))detail=table.numbers?`Fusion prévue · ${covers(row.guests)}`:'Prévue pour ce client';
     if(plan.kind==='swap')detail=`Échange avec ${plan.changes[0].client}`;
     if(plan.kind==='chain')detail=`${plan.changes.length} déplacements à vérifier`;
    }
@@ -801,7 +802,7 @@ export function mountExpress(main,readPlan){
    const requestedScope=scope;
    simulationToggle.disabled=true;
    try{
-    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1');
+    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1-rm05c1');
     if(requestedScope!==currentScope()||!open||floorSession)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}

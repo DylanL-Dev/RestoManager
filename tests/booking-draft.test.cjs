@@ -27,10 +27,10 @@ test('maintenir, prolonger, expirer, revérifier, valider et abandonner une fusi
   ReservationEngine:{getDefaultDuration:()=>45},
   setTimeout:f=>(debounced=f),clearTimeout:()=>{},setInterval:f=>(interval=f)
  });
- const calls=[];
+ const calls=[],requests=[];
  let unblock;let delayRelease=false;
  const draft=api({rpc:async(_name,args)=>{
-  calls.push(args.p_action);
+  calls.push(args.p_action);requests.push(args);
   if(delayRelease&&args.p_action==='release')await new Promise(resolve=>unblock=resolve);
   return {data:{state:args.p_action==='release'?'released':undefined,tables:['a','b'],holds:['h1','h2'],seconds:180}};
  }},(d,t)=>d+'T'+t+':00.000Z');
@@ -55,4 +55,15 @@ test('maintenir, prolonger, expirer, revérifier, valider et abandonner une fusi
  await new Promise(resolve=>setImmediate(resolve));assert.equal(calls.at(-1),'release');
  await type();events['restomanager:screen']({detail:'tables'});
  await new Promise(resolve=>setImmediate(resolve));assert.equal(calls.at(-1),'release');assert.equal(element('bookingDraft').hidden,true);
+
+ window.RestoReception=false;
+ window.RestoNotificationContext={role:'fb_admin'};
+ window.RestoServiceCapabilities={rm_release05_first_install:1};
+ await type();
+ assert.equal(element('bookingPromiseLabel').hidden,false);
+ element('bookingPromise').checked=true;
+ await draft.confirm(candidate);
+ assert.equal(calls.at(-1),'confirm_promised');
+ assert.deepEqual(Array.from(requests.at(-1).p_tables),['a','b']);
+ assert.equal(candidate.capacityRevisable,false);
 });

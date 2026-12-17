@@ -24,6 +24,7 @@
   ALREADY_SEATED:'Client déjà installé : déplacement interdit dans ce parcours.',
   INVALID_INPUT:'Table inconnue, inactive ou demande invalide.',
   CAPACITY:'Capacité de la table incompatible avec le nombre de couverts.',
+  PROMISED_TABLE:'Cette réservation conserve sa table promise.',
   TARGET_HELD:'Table momentanément gardée par un autre collaborateur.',
   TARGET_OCCUPIED:'Table occupée par un client installé. Confirmez d’abord son départ.',
   FUSION_UNSUPPORTED:'Fusion de tables : réorganisation automatique non disponible, utilisez le mode complet.',
@@ -94,10 +95,12 @@
   const wanted=[...new Set((Array.isArray(targetTables)?targetTables:[targetTables]).map(Number))];
   if(!wanted.length||wanted.some(n=>!Number.isInteger(n)))return fail('INVALID_INPUT');
   const sameSet=wanted.length===target.tables.length&&wanted.every(n=>target.tables.includes(n));
-  const firstAssignment=!walk&&target.tables.length===0;
+  const capacityRevisable=!walk&&target.capacityRevisable===true;
+  const firstAssignment=!walk&&(capacityRevisable||target.tables.length===0);
+  if(target.capacityPromised&&!sameSet)return fail('PROMISED_TABLE');
   if(firstAssignment&&!seat)return fail('INVALID_INPUT');
-  if(!walk&&wanted.length!==1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-tables'});
-  if(!walk&&target.tables.length>1&&!sameSet)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
+  if(!walk&&wanted.length!==1&&!sameSet&&(!capacityRevisable||!fusionLinks||wanted.length>3))return fail('FUSION_UNSUPPORTED',{reason:'target-tables'});
+  if(!walk&&target.tables.length>1&&!sameSet&&!capacityRevisable)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
   for(const n of wanted)if(!byNum.has(n))return fail('INVALID_INPUT',{table:n});
   if((walk||fusionLinks)&&wanted.length>1&&!validFusion(wanted,byNum,fusionLinks||[]))return fail('FUSION_UNSUPPORTED');
   const capacity=groupCapacity(wanted,byNum);
@@ -125,11 +128,11 @@
   const warnings=[];
   const minutesEarly=Math.ceil(planned[0]-nowMin);
   if(seat&&minutesEarly>30)warnings.push({code:'EARLY_SEATING',minutesEarly,message:'Installation '+minutesEarly+' min avant l’heure prévue.'});
-  const targetRoomChange=target.tables.length===1&&wanted.length===1&&roomOf(byNum,target.tables[0])!==roomOf(byNum,wanted[0]);
+  const targetRoomChange=!capacityRevisable&&target.tables.length===1&&wanted.length===1&&roomOf(byNum,target.tables[0])!==roomOf(byNum,wanted[0]);
   if(targetRoomChange)warnings.push({code:'ROOM_CHANGE',ids:[target.id],message:'Changement de salle pour '+displayName(target)+'.'});
   const base={ok:true,mode,reservationId:target.id,client:target.client,label:displayName(target),guests:target.guests,targetTables:wanted,from:target.tables.slice(),targetRoomChange,requiresConfirmation:true,
    notice:'Simulation uniquement : les tables réelles peuvent avoir changé depuis la synchronisation.'};
-  if(sameSet){
+  if(sameSet&&!capacityRevisable){
    const blocker=all.find(r=>r.id!==target.id&&wanted.some(n=>occupying(r,n,span)));
    if(blocker)return fail('NO_SAFE_PLAN',{blocking:blocker.id});
    return {...base,kind:'direct',changes:[],warnings,fingerprint:fp()};
@@ -138,13 +141,14 @@
   const blockerDetail=row=>({blocking:row.id,plannedAt:row.time,future:interval(row)[0]>nowMin});
   if(firstAssignment){
    if(displaced.length)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
+   if(capacityRevisable&&unassignedOverlaps(all.filter(row=>row.id!==target.id),span))return fail('NO_SAFE_PLAN',{reason:'unassigned'});
    return {...base,kind:'direct',firstAssignment:true,changes:[],warnings,fingerprint:fp()};
   }
   if(walk&&directOnly&&unassignedOverlaps(all,span))return fail('NO_SAFE_PLAN',{reason:'unassigned'});
   const fused=displaced.find(r=>r.tables.length!==1||r.walkIn);
   if(fused)return fail('FUSION_UNSUPPORTED',{reason:'displaced-is-fusion',...blockerDetail(fused)});
   if(walk&&directOnly&&displaced.length)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
-  const protectedBooking=displaced.find(r=>!MOVABLE.has(r.status));
+  const protectedBooking=displaced.find(r=>r.capacityRevisable||r.capacityPromised||!MOVABLE.has(r.status));
   if(protectedBooking)return fail('NO_SAFE_PLAN',{reason:'protected',...blockerDetail(protectedBooking)});
   if(!displaced.length)return {...base,kind:'direct',changes:[],warnings,fingerprint:fp()};
 
@@ -186,7 +190,7 @@
      if(++steps>budget)break;
      if(holdOn(holds,t.number,spans.get(id),now))continue;
      const collide=occupantsAt(r,t.number);
-     if(collide.some(o=>o.id===target.id||o.status==='seated'||o.walkIn||!MOVABLE.has(o.status)||(assignment.get(o.id)||[]).length!==1||changed.has(o.id)))continue;
+     if(collide.some(o=>o.id===target.id||o.status==='seated'||o.walkIn||o.capacityRevisable||o.capacityPromised||!MOVABLE.has(o.status)||(assignment.get(o.id)||[]).length!==1||changed.has(o.id)))continue;
      if(changed.size+1+collide.length>MAX_CHANGES)continue;
      if(depth+1>=maxDepth&&collide.length)continue;
      const key=JSON.stringify([id,t.number,[...work].sort(),[...changed].sort().map(id=>[id,assignment.get(id)])]);

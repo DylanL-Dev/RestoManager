@@ -46,10 +46,14 @@ export async function readRevisionSnapshot(client,{attempts=3,pageSize=500}={}){
   const before=await readServiceState(client);
   const rows=await Promise.all(collections.map(([name,columns,orders])=>readCollection(client,name,columns,orders,pageSize)));
   const after=await readServiceState(client);
-  if(before.revision!==after.revision||JSON.stringify(before.capabilities)!==JSON.stringify(after.capabilities))continue;
+  const capacityState=state=>[state.rm_release05_first_install,state.revisable_reservations,state.promised_reservations];
+  if(before.revision!==after.revision||JSON.stringify(before.capabilities)!==JSON.stringify(after.capabilities)
+    ||JSON.stringify(capacityState(before))!==JSON.stringify(capacityState(after)))continue;
   const [reservations,assignments,rooms,tables,holds,fusionLinks,hours]=rows;
   if(hours.length!==1)throw Object.assign(Error('Configuration du service indisponible.'),{code:'SYNC_CONTRACT'});
   return {revision:after.revision,serverTime:after.server_time,capabilities:after.capabilities,
+   capacityFirstInstall:after.rm_release05_first_install===true,
+   revisableReservations:after.revisable_reservations,promisedReservations:after.promised_reservations,
    reservations,assignments,rooms,tables,holds,fusionLinks,hours:hours[0]};
  }
  throw Object.assign(Error('Des modifications sont en cours. Nouvelle synchronisation nécessaire.'),{code:'SYNC_BUSY'});

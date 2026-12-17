@@ -610,7 +610,7 @@ document.addEventListener('keydown',e=>{if(modal.hidden)return;if(e.key==='Escap
 
 const active=r=>ReservationEngine.isBlocking(r);
 const priority={seated:4,arrived:2,late:2,confirmed:2,reserved:2};
-function state(table){const related=bookings.filter(r=>r.tables.includes(table.number)&&active(r));const top=related.slice().sort((a,b)=>(priority[b.status]||0)-(priority[a.status]||0)||a.time.localeCompare(b.time))[0];if(!top)return {key:'free',label:'LIBRE',detail:'Disponible',booking:null};const key=top.status==='seated'?'present':'expected';return {key,label:{present:'PRÉSENTS',expected:'ATTENDUS'}[key],detail:key==='expected'?top.time:top.guests+' personne'+(top.guests>1?'s':''),booking:top}}
+function state(table){const related=bookings.filter(r=>r.tables.includes(table.number)&&active(r));const top=related.slice().sort((a,b)=>(priority[b.status]||0)-(priority[a.status]||0)||a.time.localeCompare(b.time))[0];if(!top)return {key:'free',label:'LIBRE',detail:'Disponible',booking:null};if(top.capacityRevisable)return {key:'expected',label:'CAPACITÉ RÉSERVÉE',detail:top.time,booking:null};const key=top.status==='seated'?'present':'expected';return {key,label:{present:'PRÉSENTS',expected:'ATTENDUS'}[key],detail:key==='expected'?top.time:top.guests+' personne'+(top.guests>1?'s':''),booking:top}}
 function node(tag,className,content){const e=document.createElement(tag);if(className)e.className=className;if(content!==undefined)e.textContent=String(content);return e}
 function serviceDisplayReady(){
  if(!$('integrationGate'))return true;
@@ -636,7 +636,7 @@ function serviceDisplayReady(){
  return false;
 }
 function render(){if(!serviceDisplayReady())return;const visible=plan.tables.filter(t=>t.roomId===$('roomFilter').value);const states=visible.map(t=>({t,s:state(t)}));const shown=states.filter(x=>filter==='all'||x.s.key===filter);const order={present:0,expected:1,free:2};shown.sort((a,b)=>{switch(tableSort.value){case 'number-desc':return b.t.number-a.t.number;case 'capacity-asc':return a.t.capacity-b.t.capacity||a.t.number-b.t.number;case 'capacity-desc':return b.t.capacity-a.t.capacity||a.t.number-b.t.number;case 'status':return (order[a.s.key]??9)-(order[b.s.key]??9)||a.t.number-b.t.number;default:return a.t.number-b.t.number}});const seen=new Set();const cards=[];for(const {t,s} of shown){const r=s.booking;const fused=r&&r.tables.length>1;if(fused){if(seen.has(r.id))continue;seen.add(r.id)}const numbers=fused?r.tables:[t.number];const total=fused?numbers.reduce((sum,n)=>sum+(plan.tables.find(x=>x.number===n)?.capacity||0),0):t.capacity;const b=node('button','tableCard '+s.key+(fused?' groupedFusionCard':''));b.type='button';const statusBadge=node('span','status');const statusIcon=node('i','rmTableStateIcon');statusIcon.dataset.lucide=s.key==='free'?'check-circle-2':s.key==='expected'?'calendar-clock':'armchair';statusIcon.setAttribute('aria-hidden','true');statusBadge.append(statusIcon,document.createTextNode(s.label));b.append(node('span','num',fused?'Tables '+numbers.join(' + '):'Table '+t.number),statusBadge,node('span','info',fused?r.time+' · '+r.guests+' couvert(s)':s.detail),node('span','capacity',fused?total+' places réunies':(t.capacityMin||1)+' – '+t.capacity+' places'));if(fused&&total>r.guests)b.append(node('span','fusionCoverHint','Retirer '+(total-r.guests)+' couvert(s)'));b.addEventListener('click',()=>openTable(t,s,b));cards.push(b)}$('tableGrid').replaceChildren(...cards);window.lucide?.createIcons?.({nodes:[$('tableGrid')]});if(!cards.length)$('tableGrid').append(node('p','muted',visible.length?'Aucune table pour ce filtre.':'Aucune table active dans cette salle.'));
-const all=plan.tables.map(t=>({t,s:state(t)}));const seated=bookings.filter(r=>r.status==='seated');const waiting=bookings.filter(r=>['reserved','confirmed','late','arrived'].includes(r.status));const occupiedNumbers=new Set(seated.flatMap(r=>r.tables));const free=all.filter(x=>!occupiedNumbers.has(x.t.number)).reduce((n,x)=>n+(x.t.capacity||0),0);window.RestoRush?.dashboard(date,bookings);const kpis=[['Clients installés',seated.reduce((n,r)=>n+r.guests,0),'users'],['Clients attendus',waiting.reduce((n,r)=>n+r.guests,0),'calendar-clock'],['Tables occupées',occupiedNumbers.size,'armchair'],['Places sur tables libres',free,'layout-grid']];const reservationLine=r=>(r.time||'—')+' · '+(r.client||'Client')+' · '+Number(r.guests||0)+' couvert(s)'+(r.tables?.length?' · Table '+r.tables.join(' + '):'')+(r.status==='confirmed'?' · Confirmé, non installé':'');
+const all=plan.tables.map(t=>({t,s:state(t)}));const seated=bookings.filter(r=>r.status==='seated');const waiting=bookings.filter(r=>['reserved','confirmed','late','arrived'].includes(r.status));const occupiedNumbers=new Set(seated.flatMap(r=>r.tables));const free=all.filter(x=>!occupiedNumbers.has(x.t.number)).reduce((n,x)=>n+(x.t.capacity||0),0);window.RestoRush?.dashboard(date,bookings);const kpis=[['Clients installés',seated.reduce((n,r)=>n+r.guests,0),'users'],['Clients attendus',waiting.reduce((n,r)=>n+r.guests,0),'calendar-clock'],['Tables occupées',occupiedNumbers.size,'armchair'],['Places sur tables libres',free,'layout-grid']];const reservationLine=r=>(r.time||'—')+' · '+(r.client||'Client')+' · '+Number(r.guests||0)+' couvert(s)'+(!r.capacityRevisable&&r.tables?.length?' · Table '+r.tables.join(' + '):'')+(r.status==='confirmed'?' · Confirmé, non installé':'');
 const kpiLists=[
  seated.map(reservationLine),
  waiting.map(reservationLine),
@@ -707,7 +707,7 @@ window.lucide?.createIcons?.({nodes:[occupancy]});
 
 $('upcoming').replaceChildren(...waiting.sort((a,b)=>a.time.localeCompare(b.time)).slice(0,8).map(r=>{
  const c=node('div','arrival rmArrivalShortcutRow'),words=node('div','rmArrivalShortcutWords');
- words.append(node('b','',r.time+' · '+r.client),node('small','',r.guests+' pers. · Table'+(r.tables.length>1?'s ':' ')+r.tables.join(' + ')));
+ words.append(node('b','',r.time+' · '+r.client),node('small','',r.guests+' pers. · '+(r.capacityRevisable?'Table à attribuer':'Table'+(r.tables.length>1?'s ':' ')+r.tables.join(' + '))));
  const button=node('button','rmArrivalShortcut');button.type='button';button.dataset.rmArrivalId=String(r.id);
  button.setAttribute('aria-label','Ouvrir la réservation de '+(r.client||'ce client')+' à '+r.time);
  const ico=node('i');ico.dataset.lucide='chevron-right';ico.setAttribute('aria-hidden','true');button.append(ico);
@@ -734,13 +734,13 @@ function detail(t,s){modal.querySelectorAll('.tableCompactMoreOverlay').forEach(
 // The table popup is for live service actions only; archived or cancelled
 // bookings belong to the reservation history, not the table's quick view.
 const activeTableStatuses=new Set(['reserved','confirmed','late','arrived','seated']);
-const list=bookings.filter(r=>r.tables.includes(t.number)&&activeTableStatuses.has(r.status))
+const list=bookings.filter(r=>!r.capacityRevisable&&r.tables.includes(t.number)&&activeTableStatuses.has(r.status))
  .sort((a,b)=>(a.status==='seated'?0:1)-(b.status==='seated'?0:1)||a.time.localeCompare(b.time));
 if(isReception){
  const note=node('p','muted',s.key==='present'?'Consultation uniquement · Client(s) installé(s)':'Consultation uniquement · Réservations à venir');
  box.append(note);
 }
-if(!list.length){box.append(node('p','muted','Aucun client attendu ou installé sur cette table pour ce service.'))}
+if(!list.length){box.append(node('p','muted',s.key==='expected'?'Capacité réservée sur ce créneau.':'Aucun client attendu ou installé sur cette table pour ce service.'))}
 const actions=node('div','tableDetailActions');
 function shortcut(label,id,tableId){
  const button=node('button','tableDetailAction',label);button.type='button';button.addEventListener('click',async()=>{
@@ -968,7 +968,7 @@ function showBookingSuccess(reservation){
  dismiss.addEventListener('click',()=>close());
  const mark=document.createElement('div');mark.className='bookingSuccessIcon';mark.innerHTML='<i data-lucide="check"></i>';
  const heading=document.createElement('h2');heading.id='bookingSuccessTitle';heading.textContent='Réservation enregistrée !';
- const summary=document.createElement('p');summary.textContent=reservation.client+' · '+reservation.guests+' couvert(s) · '+reservation.time+' · '+(reservation.tables.length>1?'Tables ':'Table ')+reservation.tables.join(' + ');
+ const summary=document.createElement('p');summary.textContent=reservation.client+' · '+reservation.guests+' couvert(s) · '+reservation.time+' · '+(reservation.capacityRevisable?'Table à attribuer':(reservation.tables.length>1?'Tables ':'Table ')+reservation.tables.join(' + '));
  const note=document.createElement('p');note.className='bookingSuccessSub';note.textContent='La réservation a bien été ajoutée au service.';if(reservation.allergies||reservation.notes){const extra=document.createElement('p');extra.className='bookingSuccessSub';extra.textContent=(reservation.allergies?'⚠ Allergies : '+reservation.allergies+'  ':'')+(reservation.notes?'Notes : '+reservation.notes:'');dialog.append(extra)}
  const actions=document.createElement('div');actions.className='bookingSuccessActions';
  const view=document.createElement('button');view.type='button';view.textContent='Voir la réservation';

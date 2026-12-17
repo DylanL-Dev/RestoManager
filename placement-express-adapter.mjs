@@ -4,7 +4,7 @@
 // par le service réel sans changer ses gestes ni ses écrans.
 // Aucune écriture hors RestoPlacement.seat / walkIn (aperçu recalculé, idempotence, STALE).
 
-import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const EVENTS=['restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
 
@@ -30,7 +30,8 @@ export function placementOptions(tables,row,preview,roomId=null){
   table,plan:table.active===false?{ok:false,code:'INACTIVE',message:table.inactiveReason||'Table ou salle désactivée'}:preview(table)
  }));
  const home=tables.find(table=>row.tables.includes(table.number))?.roomId;
- const rank=entry=>entry.table.numbers?.length>1||row.tables.includes(entry.table.number)?0:
+ const rank=entry=>row.capacityRevisable?entry.table.numbers.length:
+  entry.table.numbers?.length>1||row.tables.includes(entry.table.number)?0:
   entry.plan.kind==='direct'?1:entry.plan.changes.some(move=>move.roomChange)?4:entry.plan.kind==='swap'?2:3;
  const primary=entries.filter(entry=>entry.plan.ok&&!(entry.plan.mode==='reassign'&&row.tables.includes(entry.table.number)))
   .sort((a,b)=>rank(a)-rank(b)||Number(b.table.roomId===home)-Number(a.table.roomId===home)||
@@ -88,6 +89,14 @@ export function createLiveAdapter({read,placement=globalThis.RestoPlacement,sour
   // Même forme que suggestions(snapshot,row) : {primary:[{table,plan}], entries:[{table,plan}]}.
   suggestions(snapshot,row,roomId=null,options={}){
    const tables=snapshot.tables||[];
+   if(row.capacityRevisable){
+    const groups=globalThis.RestoSmartPlacement.fusionGroups(tables,snapshot.fusionLinks,row.guests)
+     .filter(group=>group.numbers.length<=3);
+    const candidates=groups.map(group=>({...group,number:group.numbers[0]}));
+    const {primary}=placementOptions(candidates,{...row,tables:[]},
+     table=>forDisplay(placement.preview(String(row.id),table.numbers,options)),roomId);
+    return {primary,entries:[]};
+   }
    if(placement.capabilities().operations){
     const members=row.tables.map(number=>tables.find(t=>t.number===number));
     const candidates=[...tables,...(snapshot.catalogInactive??[])];

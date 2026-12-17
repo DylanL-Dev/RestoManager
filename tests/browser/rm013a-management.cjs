@@ -6,6 +6,9 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..'),out=process.env.BROWSER_ARTIFACTS||path.join(root,'test-results/rm013a');
 const baseline=process.env.RM013_BASE_REF||'473b7f423eb06579ab889b40c2d1ebea25e0c657';
 const baselineOnly=process.argv.includes('--baseline');
+const capacityCacheUpgrade=process.argv.includes('--rm05-cache-upgrade');
+const previousCapacityRelease='a99fbc7bed6380dd3c3da289de361cab762ecf87';
+let previousCapacityAssets=false, failCapacityImport=false;
 const widths=[360,390,430,768,1024,1440,1920];
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const days=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
@@ -60,10 +63,15 @@ export async function subscribeSharedService(onSnapshot,onError,onConnection){co
 function query(table){const spec={table,mode:'select',filters:[],single:false};const q={select(){return q},eq(k,v){spec.filters.push([k,v]);return q},update(v){spec.mode='update';spec.values=v;return q},insert(v){spec.mode='insert';spec.values=v;return q},single(){spec.single=true;return q},maybeSingle(){spec.single=true;return q},then(yes,no){return window.__rmQuery(spec).then(yes,no)}};q.in=(k,v)=>{spec.filters.push([k,v,'in']);return q};q.is=(k,v)=>{spec.filters.push([k,v,'is']);return q};for(const n of ['order','limit','range','gte','lte','neq'])q[n]=()=>q;return q}
 export const supabase={storage:{from:bucket=>({getPublicUrl:name=>({data:{publicUrl:location.origin+'/storage/v1/object/public/'+bucket+'/'+name}}),upload:async(name,file,options)=>window.__rmStorage('upload',{bucket,name,bytes:Array.from(new Uint8Array(await file.arrayBuffer())),options}),remove:names=>window.__rmStorage('remove',{bucket,names})})},from:query,rpc:(name,args)=>window.__rmRpc(name,args),auth:{getUser:async()=>({data:{user:{id:window.__rmUserId||'fictional-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const server=http.createServer((req,res)=>{
- const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(process.argv.includes('--pwa-fixture')?/^\/(?:RestoManager\/)?/:/^\//,'');
+ const url=new URL(req.url,'http://localhost');
+ const file=decodeURIComponent(url.pathname).replace(process.argv.includes('--pwa-fixture')?/^\/(?:RestoManager\/)?/:/^\//,'');
  if(file.split('/').some(p=>p==='..'||p.startsWith('.'))){res.writeHead(404).end();return}
+ if(capacityCacheUpgrade&&failCapacityImport&&file==='service-v3-express.mjs'&&url.searchParams.get('v')?.endsWith('-rm05c1')){req.socket.destroy();return;}
  // Worker fetches can bypass Playwright page routing, including when precaching this module.
- let data;try{data=file==='supabase-service-bridge.js'?bridge:process.argv.includes('--pwa-fixture')&&file==='sw.js'?fs.readFileSync(path.join(root,file),'utf8').replace(/const CACHE='restomanager-shell-[^']+';/, "const CACHE='restomanager-shell-rm-fixture"+workerRevision+"';"):baselineOnly?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):fs.readFileSync(path.join(root,file));}catch{res.writeHead(404).end();return}
+ let data;try{data=file==='supabase-service-bridge.js'?bridge:
+  capacityCacheUpgrade&&previousCapacityAssets
+   ?execFileSync('git',['show',previousCapacityRelease+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):
+  !capacityCacheUpgrade&&process.argv.includes('--pwa-fixture')&&file==='sw.js'?fs.readFileSync(path.join(root,file),'utf8').replace(/const CACHE='restomanager-shell-[^']+';/, "const CACHE='restomanager-shell-rm-fixture"+workerRevision+"';"):baselineOnly?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):fs.readFileSync(path.join(root,file));}catch{res.writeHead(404).end();return}
  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream');res.end(data);
 });
 async function open(browser,origin,width,role,options={}){
@@ -266,4 +274,4 @@ if(require.main===module)(async()=>{let browser;try{
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({baseline,passed:results.length,failed:0,backend:'In-memory service boundary; real frontend and auth guard; external HTTP and WebSocket blocked',results},null,2));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(e=>{console.error(e);process.exitCode=1});
 
-module.exports={open,server,failReports:value=>{reportsFailed=value},getReportRequests:()=>structuredClone(reportRequests),configure:fn=>fn(state),getCalls:()=>structuredClone(calls),failNotifications:value=>{notificationsFailed=value},getNotificationQueries:()=>structuredClone(notificationQueries),bumpWorker:()=>{workerRevision++}};
+module.exports={open,server,failReports:value=>{reportsFailed=value},getReportRequests:()=>structuredClone(reportRequests),configure:fn=>fn(state),getCalls:()=>structuredClone(calls),failNotifications:value=>{notificationsFailed=value},getNotificationQueries:()=>structuredClone(notificationQueries),servePreviousCapacityAssets:value=>{previousCapacityAssets=value},interruptCapacityImport:value=>{failCapacityImport=value},bumpWorker:()=>{workerRevision++}};

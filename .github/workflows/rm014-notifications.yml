@@ -33,6 +33,9 @@ jobs:
         run: npm run test:notifications:dismiss
       - name: Real service worker, two tabs, waiting activation and offline shell
         run: npm run test:notifications:pwa
+      - name: RM-RELEASE-05 exact cache upgrade with interrupted fetch
+        if: ${{ github.head_ref == 'codex/rm-release-05-confirmations' }}
+        run: npm run test:notifications:pwa -- --rm05-cache-upgrade
       - uses: actions/upload-artifact@v4
         if: always()
         with:

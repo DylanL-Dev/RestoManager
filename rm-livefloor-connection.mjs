@@ -1,12 +1,12 @@
-import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
-import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1';
+import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1';
+import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1';
 import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
  const identity = {p_restaurant:restaurant,p_user:user};
  const result = async run => {
-  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012');
+  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1');
   if (!canManageLiveFloor(window) || liveFloorScope(window)!==scope) throw Object.assign(Error(),{code:'42501'});
   const {data,error} = await run(supabase);
   if (error) throw error;

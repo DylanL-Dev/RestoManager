@@ -7,6 +7,7 @@ const rush=read('service-v3.js');
 const auth=read('v3-connected-auth.js');
 const bridge=read('supabase-service-bridge.js');
 const html=read('v3-connected.html');
+const sw=read('sw.js');
 test('RM-010 connected change is not shown as saved until Supabase confirms',()=>{
  assert.match(rush,/await window\.RestoSaveSharedArrivalLimit\(percent\)/);
  assert.match(rush,/confirmed!==percent\|\|settings\(\)\.percent!==percent/);
@@ -28,7 +29,10 @@ test('RM-010 Recéption receives missed updates via visible-tab reconciliation',
 });
 test('RM-010 JS asset refresh invalidates old code across browser and PWA',()=>{
  assert.match(html,/service-v3\.js\?v=20261116-rm013a1/);
- assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027.4-minuit3-lf3"><\/script>/);
- assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027.4-minuit3-lf3">/);
- assert.match(auth,/supabase-service-bridge\.js\?v=20261117-rm012/);
+ assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-rm05c1"><\/script>/);
+ assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-rm05c1">/);
+ assert.match(auth,/supabase-service-bridge\.js\?v=20261117-rm012-rm05c1['"]/);
+ for(const asset of ['v3-connected-auth.js?v=2027.4-minuit3-lf3-rm05c1','supabase-service-bridge.js?v=20261117-rm012-rm05c1']) {
+  assert.ok(sw.includes(JSON.stringify(asset)),`Exact import missing from PWA precache: ${asset}`);
+ }
 });
