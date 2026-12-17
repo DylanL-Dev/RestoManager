@@ -37,7 +37,7 @@ window.__rmempEvents = state.events;
 const fakeServerVerify = async pin => { state.events.push('verify'); await new Promise(r => setTimeout(r, 30)); return pin === '2468' ? {ok: true} : {ok: false, message: 'Code incorrect. Réessayez.'}; };
 
 function panel() {
-  if (state.sel) return ui.renderAccompanyPanel({arrival: state.arrivals.find(a => a.id === state.sel), rights: state.rights, choice: state.choice});
+  if (state.sel) return ui.renderAccompanyPanel({arrival: state.arrivals.find(a => a.id === state.sel), rights: state.rights, scope: state.scope, choice: state.choice});
   return ui.renderArrivalsPanel({arrivals: state.arrivals, rights: state.rights, scope: state.scope});
 }
 function render() {

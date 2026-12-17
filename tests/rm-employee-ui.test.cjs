@@ -20,10 +20,10 @@ test('les droits sont lus tels que fournis par le serveur, sans en fabriquer', a
   const loose = readServerRights({scopes: ['all'], can: {accompany: 'true', install: 1, editLayout: {}}});
   assert.equal(loose.canAccompany, false); assert.equal(loose.canInstall, false); assert.equal(loose.canEditLayout, false);
   assert.equal(loose.readOnly, true);
-  // Aucune charge utile : consultation, Tout seulement.
-  for (const empty of [null, undefined, 'x', 42, {}]) {
+  // Aucun périmètre valide : aucun dossier ni action.
+  for (const empty of [null, undefined, 'x', 42, {}, {scopes:['mine'],can:{install:true}}]) {
     const r = readServerRights(empty);
-    assert.deepEqual([...r.scopes], ['all']); assert.equal(r.readOnly, true);
+    assert.deepEqual([...r.scopes], []); assert.equal(r.defaultScope,null); assert.equal(r.readOnly,true); assert.equal(r.canInstall,false);
   }
   // `mine` annoncé sans rang : ignoré. Le nom de rôle n'accorde rien.
   const noRank = readServerRights({roleLabel: 'Responsable de salle', scopes: ['mine', 'all'], defaultScope: 'mine'});
@@ -37,13 +37,13 @@ test('filtre Mon rang / Tout selon les droits fournis', async () => {
   const lea = readServerRights(rights.server);
   assert.deepEqual(scopeOptions(lea).map(o => o.label), ['Mon rang', 'Tout']);
   const mine = filterArrivals(arrivals, 'mine', lea);
-  assert.deepEqual(mine.visible.map(a => a.id), ['a1', 'a2', 'a5']);
-  assert.equal(mine.hiddenCount, 2);
+  assert.deepEqual(mine.visible.map(a => a.id), ['a1', 'a2']);
+  assert.equal(mine.hiddenCount, 3);
   assert.equal(filterArrivals(arrivals, 'all', lea).visible.length, 5);
   const resp = readServerRights(rights.manager);
   assert.deepEqual(scopeOptions(resp).map(o => o.id), ['all']);
-  // Demander `mine` sans ce droit ne filtre rien.
-  assert.equal(filterArrivals(arrivals, 'mine', resp).visible.length, 5);
+  // Un périmètre non accordé ne fournit aucune donnée.
+  assert.deepEqual(filterArrivals(arrivals, 'mine', resp), {visible:[],hiddenCount:0});
   assert.equal(filterArrivals(null, 'mine', lea).visible.length, 0);
 });
 
@@ -101,7 +101,7 @@ test('rendu : profils, arrivées, accompagnement et coquille Service', async () 
   assert.doesNotMatch(m.renderArrivalCard({id: 'x', name: '<img onerror=1>', pax: 2, time: '20:00'}, lea), /<img/);
 
   const list = m.renderArrivalsPanel({arrivals, rights: lea, scope: 'mine'});
-  assert.match(list, /3 à installer/); assert.match(list, /2 autres arrivées hors de votre rang · voir Tout/);
+  assert.match(list, /2 à installer/); assert.match(list, /3 autres arrivées hors de votre rang · voir Tout/);
   assert.match(list, /Passage sans réservation/);
   const ro = m.renderArrivalsPanel({arrivals, rights: rec, scope: 'all'});
   assert.match(ro, /Consultation · Réception hôtel/);
@@ -111,7 +111,7 @@ test('rendu : profils, arrivées, accompagnement et coquille Service', async () 
   const acc = m.renderAccompanyPanel({arrival: arrivals[0], rights: lea});
   assert.match(acc, /Installer à T9/); assert.match(acc, /role="radiogroup"/);
   assert.match(m.renderAccompanyPanel({arrival: arrivals[0], rights: lea, choice: 't14'}), /Installer à T14/);
-  const none = m.renderAccompanyPanel({arrival: arrivals[4], rights: lea});
+  const none = m.renderAccompanyPanel({arrival: arrivals[4], rights: lea, scope:'all'});
   assert.doesNotMatch(none, /Installer à/); assert.match(none, /Aucune table compatible libre/); assert.match(none, /T10 \+ T11 vers 21:10/);
   assert.doesNotMatch(m.renderAccompanyPanel({arrival: arrivals[0], rights: m.readServerRights({...rights.server, can: {accompany: true}})}), /Installer à/);
   const conflict = m.renderAccompanyPanel({arrival: arrivals[0], rights: lea, error: {title: 'T9 vient d’être prise', text: 'Rien n’a été modifié.'}});
@@ -124,4 +124,84 @@ test('rendu : profils, arrivées, accompagnement et coquille Service', async () 
   }
   assert.match(m.renderServiceShell({layout: 'phone', rights: lea, scope: 'mine'}), /data-scope="mine" aria-pressed="true"/);
   assert.match(m.renderScopeFilter(resp, 'all'), /Tout le service/);
+});
+
+test('un serveur Mon rang seul ne voit ni autres rangs, ni dossiers non classés, ni leur nombre', async () => {
+  const m = await ui; const {rights, arrivals} = await fx;
+  const mine = m.readServerRights({...rights.server, scopes: ['mine']});
+  assert.deepEqual(m.filterArrivals(arrivals, 'all', mine), {visible: [], hiddenCount: 0});
+  assert.deepEqual(m.filterArrivals(arrivals, 'mine', mine), {visible: arrivals.slice(0, 2), hiddenCount: 0});
+  assert.doesNotMatch(m.renderArrivalsPanel({arrivals, rights: mine, scope: 'mine'}), /voir Tout|hors de votre rang|Groupe Fictif|Client démo/);
+  const none = m.readServerRights();
+  assert.doesNotMatch(m.renderArrivalsPanel({arrivals, rights: none, scope: 'all'}), /Famille Exemple|Groupe Fictif|Passage sans réservation/);
+  assert.doesNotMatch(m.renderAccompanyPanel({arrival: arrivals[2], rights: mine}), /Client démo|data-rmemp-action="(choose|install|pick-on-plan|keep-waiting)"/);
+  assert.doesNotMatch(m.renderAccompanyPanel({arrival: arrivals[2], rights: m.readServerRights(rights.server)}), /Client démo/);
+  assert.doesNotMatch(m.renderServiceShell({rights: none, scope: 'all', planHtml: 'PLAN-FICTIF', panelHtml: 'PANNEAU-FICTIF'}), /PLAN-FICTIF|PANNEAU-FICTIF/);
+});
+
+function pinHost() {
+  const hostEvents = new Map(), docEvents = new Map(), windowEvents = new Map();
+  const events = map => ({addEventListener: (key, fn) => map.set(key, fn), removeEventListener: key => map.delete(key)});
+  const doc = {...events(docEvents), defaultView: events(windowEvents), visibilityState: 'visible'};
+  return {host: {...events(hostEvents), ownerDocument: doc, contains: () => false, querySelector: () => null},
+    hostEvents, docEvents, windowEvents, doc};
+}
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('PIN : Annuler, page masquée, page quittée et destroy invalident la réponse en cours', async () => {
+  const {mountPinPad} = await ui;
+  for (const action of ['cancel', 'hidden', 'pagehide', 'destroy']) {
+    const {host, hostEvents, docEvents, windowEvents, doc} = pinHost();
+    let settle, successes = 0, cancels = 0, verifies = 0;
+    const widget = mountPinPad(host, {
+      verify: () => { verifies++; return new Promise(resolve => { settle = resolve; }); },
+      onSuccess: () => successes++, onCancel: () => cancels++
+    });
+    for (const digit of '2486') widget.entry.press(digit);
+    if (action === 'cancel') hostEvents.get('keydown')({key: 'Escape'});
+    if (action === 'hidden') { doc.visibilityState = 'hidden'; docEvents.get('visibilitychange')(); }
+    if (action === 'pagehide') windowEvents.get('pagehide')();
+    if (action === 'destroy') widget.destroy();
+    assert.equal(widget.entry.snapshot().filled, 0, action);
+    assert.equal(widget.entry.press('1'), false, action);
+    assert.equal(verifies, 1, action);
+    settle({ok: true}); await tick();
+    assert.equal(successes, 0, action);
+    assert.equal(cancels, action === 'cancel' ? 1 : 0, action);
+    widget.destroy();
+  }
+});
+
+test('PIN : un refus reste générique et une tentative indépendante reste possible', async () => {
+  const {mountPinPad} = await ui;
+  const {host} = pinHost();
+  let calls = 0, successful = 0;
+  const widget = mountPinPad(host, {verify: async () => {
+    if (++calls === 1) throw new Error('DÉTAIL-SENSIBLE-FICTIF');
+    if (calls === 2) return {ok:false, message:'DÉTAIL-SENSIBLE-FICTIF'};
+    return {ok:true};
+  }, onSuccess: () => successful++});
+  for (const digit of '2486') widget.entry.press(digit);
+  await tick();
+  assert.match(host.innerHTML, /Vérification indisponible/);
+  assert.doesNotMatch(host.innerHTML, /DÉTAIL-SENSIBLE-FICTIF/);
+  assert.equal(widget.entry.snapshot().busy, false);
+  for (const digit of '6248') widget.entry.press(digit);
+  await tick();
+  assert.match(host.innerHTML, /Code incorrect/);
+  assert.doesNotMatch(host.innerHTML, /DÉTAIL-SENSIBLE-FICTIF/);
+  for (const digit of '4268') widget.entry.press(digit);
+  await tick();
+  assert.equal(successful, 1);
+});
+
+test('Passage sans place : horaire indicatif uniquement, aucun ajout en attente', async () => {
+  const m = await ui;
+  const arrival = {id: 'passage-test', name: 'Fictif', walkIn: true, rankIds: ['rank-test'], proposals: [], next: '21:10'};
+  const staff = m.readServerRights({scopes: ['all'], can: {accompany: true, install: true, walkIn: true}});
+  const readOnly = m.readServerRights({scopes: ['all']});
+  const html = m.renderAccompanyPanel({arrival, rights: staff});
+  assert.match(html, /21:10 \(indicatif\)/);
+  assert.doesNotMatch(html, /Ajouter en attente|data-rmemp-action="(keep-waiting|install)"/);
+  assert.doesNotMatch(m.renderAccompanyPanel({arrival, rights: readOnly}), /data-rmemp-action="(keep-waiting|install|pick-on-plan)"/);
 });

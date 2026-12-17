@@ -79,7 +79,7 @@
   transition: background-color var(--rmemp-fast) ease; }
 .rmemp-key:active { background: var(--rmemp-line); }
 .rmemp-key-alt { font-size: 14px; font-weight: 700; background: none; border-color: transparent; color: var(--rmemp-ink-2); }
-.rmemp-pin[data-busy="true"] .rmemp-keys { opacity: .5; pointer-events: none; }
+.rmemp-pin[data-busy="true"] .rmemp-key:not([data-rmemp-action="pin-cancel"]) { opacity: .5; pointer-events: none; }
 
 /* ——— Filtre Mon rang / Tout ——— */
 .rmemp-scope { display: flex; background: var(--rmemp-panel-2); border: 1px solid var(--rmemp-line); border-radius: 14px; padding: 3px; gap: 3px; }

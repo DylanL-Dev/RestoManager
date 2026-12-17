@@ -55,7 +55,7 @@ const VIEWPORTS = [[390, 844, 'phone'], [768, 1024, 'tablet-portrait'], [834, 11
       await page.goto(`${origin}/tests/browser/fixtures/rm-employee-ui.html?role=server&theme=${theme}`);
       await page.waitForSelector('html[data-ready="true"]', {state: 'attached'});
       assert.equal(await page.getAttribute('[data-scope="mine"][aria-pressed]', 'aria-pressed'), 'true');
-      assert.equal(await page.locator('.rmemp-arr').count(), 3);
+      assert.equal(await page.locator('.rmemp-arr').count(), 2);
       await tap('.rmemp-more');
       assert.equal(await page.locator('.rmemp-arr').count(), 5);
       await tap('[data-rmemp-action="scope"][data-scope="mine"]');
@@ -68,7 +68,7 @@ const VIEWPORTS = [[390, 844, 'phone'], [768, 1024, 'tablet-portrait'], [834, 11
       await page.waitForSelector('text=Installer à T9');
       await tap('[data-rmemp-action="install"]');
       assert.deepEqual(await page.evaluate(() => window.__rmempEvents), ['install:a1:t9']);
-      assert.equal(await page.locator('.rmemp-arr').count(), 2);
+      assert.equal(await page.locator('.rmemp-arr').count(), 1);
 
       // 3. Changer d'utilisateur : profil puis PIN au toucher ; rien n'est persisté.
       await tap('[data-rmemp-action="switch-user"]');

@@ -18,11 +18,11 @@ Modules isolés, **non raccordés** : aucune page ne les charge encore. Source v
 - **Arrivées** — `renderArrivalsPanel()`, `renderArrivalCard()` : états *Arrivé · non installé*, *Attendu*, *En attente*, origine Hôtel/Extérieur, allergies, verrou « X l'accompagne », bouton *Passage sans réservation*, bandeau *Consultation* si lecture seule.
 - **Je l'accompagne** — `renderAccompanyPanel({arrival, rights, choice, error})` : deux propositions en groupe radio (flèches), *Autre table sur le plan*, bouton nommé *Installer à T…*, cas *aucun choix* (pas d'installation forcée), conflit (`role="alert"`).
 - **Plein écran Service** — `renderServiceShell({layout, rights, scope, planHtml, panelHtml})` et `watchLayout(window, cb)` : `phone` (< 600 px), `tablet-portrait`, `tablet-landscape` (≥ 1024 px paysage), `desktop` (≥ 1280 px). Bouton *Disposition* seulement en tablette paysage et ordinateur **et** si le serveur fournit `can.editLayout === true` (même requête `DISPOSITION_LAYOUT_QUERY` que `rm-livefloor.js`).
-- `bindEmployeeUI(root, handlers)` : actions `data-rmemp-action` (`scope`, `accompany`, `accompany-cancel`, `choose`, `pick-on-plan`, `install`, `keep-waiting`, `walk-in`, `switch-user`, `disposition`, `exit-fullscreen`, `pick-profile`).
+- `bindEmployeeUI(root, handlers)` : actions `data-rmemp-action` (`scope`, `accompany`, `accompany-cancel`, `choose`, `pick-on-plan`, `install`, `walk-in`, `switch-user`, `disposition`, `exit-fullscreen`, `pick-profile`).
 
 ## Droits : affichés, jamais décidés
 
-`readServerRights(payload)` ne fait que **lire** la réponse du serveur : seul `true` vaut oui ; charge absente ou invalide ⇒ consultation, *Tout* uniquement ; `mine` exige un rang fourni ; le libellé de rôle n'accorde rien. Masquer un bouton n'est pas un contrôle : chaque action doit être revérifiée par le serveur (RLS / RPC) au moment de l'exécution. Aucun droit réel n'est modifié par ce lot.
+`readServerRights(payload)` ne fait que **lire** la réponse du serveur : seul `true` vaut oui ; charge absente ou invalide ⇒ aucune donnée de service affichée, aucune action ; `mine` exige un rang fourni ; le libellé de rôle n'accorde rien. Masquer un bouton n'est pas un contrôle : chaque action doit être revérifiée par le serveur (RLS / RPC) au moment de l'exécution. Aucun droit réel n'est modifié par ce lot.
 
 ### Contrat attendu (proposition, à valider avec RM-OPS-02.1/02.2)
 
@@ -35,11 +35,11 @@ Modules isolés, **non raccordés** : aucune page ne les charge encore. Source v
 //             walkIn?, allergy?, note?, rankIds: [...], claimedBy?, claimPost?, proposals: [{tableId, label, detail}], next? }
 ```
 
-`rankIds` = rangs des propositions calculées par le serveur ; une arrivée sans proposition reste visible dans *Mon rang* (règle de la maquette, à confirmer).
+`rankIds` = rangs des propositions calculées par le serveur ; une arrivée sans rang compatible est exclue de *Mon rang* ; elle n’apparaît que dans *Tout* si le poste dispose expressément de cet accès.
 
 ## PIN sans persistance locale
 
-Aucun `<input>` (rien pour l'autocomplétion ni le gestionnaire de mots de passe), aucun stockage (`localStorage`, `sessionStorage`, IndexedDB, cookies, Cache), aucun chiffre dans le DOM (seulement « n chiffres saisis sur 4 »). Les chiffres vivent dans une fermeture, sont effacés dès l'envoi, sur Annuler/Échap, `pagehide` et page masquée. Le module ne connaît ni le code attendu ni le nombre d'essais : `verify(pin)` est fourni par l'appelant et doit appeler le serveur (limitation d'essais, journal, verrouillage côté serveur). La fixture de test simule une réponse serveur ; ce n'est pas un contrôle.
+Aucun `<input>` (rien pour l'autocomplétion ni le gestionnaire de mots de passe), aucun stockage (`localStorage`, `sessionStorage`, IndexedDB, cookies, Cache), aucun chiffre dans le DOM (seulement « n chiffres saisis sur 4 »). Les chiffres vivent dans une fermeture, sont effacés dès l'envoi, sur Annuler/Échap, `pagehide` et page masquée. Une annulation invalide tout retour tardif et le composant n'affiche jamais le détail d'une erreur serveur. Le serveur doit délivrer des autorisations à durée et portée limitées ; aucun droit serveur ne découle d'un retour ignoré. Le module ne connaît ni le code attendu ni le nombre d'essais : `verify(pin)` est fourni par l'appelant et doit appeler le serveur (limitation d'essais, journal, verrouillage côté serveur). La fixture de test simule une réponse serveur ; ce n'est pas un contrôle.
 
 ## Raccordement (lot suivant, hors de cette PR)
 

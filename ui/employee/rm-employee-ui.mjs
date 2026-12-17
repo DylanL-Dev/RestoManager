@@ -62,10 +62,9 @@ export function readServerRights(payload) {
   const rank = p.rank && typeof p.rank === 'object' ? p.rank : null;
   const rankId = rank && typeof rank.id === 'string' && rank.id ? rank.id : null;
   const declared = Array.isArray(p.scopes) ? p.scopes : [];
-  let scopes = ['mine', 'all'].filter(s => declared.includes(s) && (s !== 'mine' || rankId));
-  if (!scopes.length) scopes = ['all'];
-  const defaultScope = scopes.includes(p.defaultScope) ? p.defaultScope : scopes[0];
-  const flag = key => Boolean(p.can && typeof p.can === 'object' && p.can[key] === true);
+  const scopes = ['mine', 'all'].filter(s => declared.includes(s) && (s !== 'mine' || rankId));
+  const defaultScope = scopes.includes(p.defaultScope) ? p.defaultScope : (scopes[0] ?? null);
+  const flag = key => Boolean(scopes.length && p.can && typeof p.can === 'object' && p.can[key] === true);
   const rights = {
     employeeId: typeof p.employeeId === 'string' ? p.employeeId : null,
     displayName: String(p.displayName || ''),
@@ -88,16 +87,20 @@ export const scopeOptions = rights => rights.scopes.map(id => ({id, label: SCOPE
 export const dispositionAvailable = (layout, rights) =>
   (layout === 'tablet-landscape' || layout === 'desktop') && rights.canEditLayout === true;
 
-/* Mon rang : arrivées dont une proposition (serveur) est dans le rang de l'employé, plus celles
- * sans proposition (règle de la maquette #346, à confirmer : une arrivée n'a pas encore de rang). */
+/* Le serveur doit aussi filtrer la réponse ; le rendu n'est pas un contrôle d'accès. */
+function allowedScope(rights, requested = rights?.defaultScope) {
+  return rights?.scopes?.includes(requested) &&
+    (requested === 'all' || (requested === 'mine' && rights.rankId)) ? requested : null;
+}
+const matchesRank = (arrival, rights) => Array.isArray(arrival?.rankIds) && arrival.rankIds.includes(rights.rankId);
+
 export function filterArrivals(arrivals, scope, rights) {
   const list = Array.isArray(arrivals) ? arrivals : [];
-  if (scope !== 'mine' || !rights.scopes.includes('mine')) return {visible: list.slice(), hiddenCount: 0};
-  const visible = list.filter(a => {
-    const ranks = Array.isArray(a.rankIds) ? a.rankIds : [];
-    return !ranks.length || ranks.includes(rights.rankId);
-  });
-  return {visible, hiddenCount: list.length - visible.length};
+  const allowed = allowedScope(rights, scope);
+  if (!allowed) return {visible: [], hiddenCount: 0};
+  if (allowed === 'all') return {visible: list.slice(), hiddenCount: 0};
+  const visible = list.filter(a => matchesRank(a, rights));
+  return {visible, hiddenCount: rights.scopes.includes('all') ? list.length - visible.length : 0};
 }
 
 /* ——— Profils employés ——— */
@@ -128,6 +131,7 @@ export function createPinEntry({length = 4, onSubmit, onChange} = {}) {
   const size = Math.min(8, Math.max(4, Number(length) || 4));
   let digits = [];
   let busy = false;
+  let generation = 0;
   const wipe = () => { digits.fill(0); digits = []; };
   const emit = () => { if (typeof onChange === 'function') onChange(api.snapshot()); };
   const api = {
@@ -140,13 +144,15 @@ export function createPinEntry({length = 4, onSubmit, onChange} = {}) {
       return true;
     },
     erase() { if (busy || !digits.length) return false; digits.pop(); emit(); return true; },
-    clear() { wipe(); busy = false; emit(); },
+    clear() { generation++; wipe(); emit(); },
     async submit() {
       if (busy || digits.length !== size) return false;
-      const pin = digits.join('');
+      const attempt = ++generation;
+      let pin = digits.join('');
       wipe(); busy = true; emit();
-      try { return typeof onSubmit === 'function' ? await onSubmit(pin) : false; }
-      finally { busy = false; emit(); }
+      try { return typeof onSubmit === 'function' ? await onSubmit(pin, () => generation === attempt) : false; }
+      catch { return false; }
+      finally { pin = null; busy = false; emit(); }
     }
   };
   return api;
@@ -177,12 +183,18 @@ export function mountPinPad(host, {profile, length = 4, verify, onCancel, onSucc
   const entry = createPinEntry({
     length,
     onChange: s => paint(s),
-    onSubmit: async pin => {
+    onSubmit: async (pin, isCurrent) => {
       error = '';
-      const result = typeof verify === 'function' ? await verify(pin) : {ok: false};
-      pin = null;
-      if (result && result.ok) { teardown(); if (onSuccess) onSuccess(result); return true; }
-      error = (result && result.message) || 'Code incorrect. Réessayez.';
+      let result;
+      try {
+        result = typeof verify === 'function' ? await verify(pin) : {ok: false};
+      } catch {
+        if (alive && isCurrent()) error = 'Vérification indisponible. Réessayez.';
+        return false;
+      } finally { pin = null; }
+      if (!alive || !isCurrent()) return false;
+      if (result?.ok === true) { teardown(); if (onSuccess) onSuccess(result); return true; }
+      error = 'Code incorrect. Réessayez.';
       return false;
     }
   });
@@ -227,6 +239,7 @@ export function mountPinPad(host, {profile, length = 4, verify, onCancel, onSucc
 /* ——— Filtre Mon rang / Tout ——— */
 export function renderScopeFilter(rights, current) {
   const opts = scopeOptions(rights);
+  if (!opts.length) return '';
   if (opts.length < 2) {
     const only = opts[0] && opts[0].id === 'mine' ? `Rang ${esc(rights.rankName)}` : 'Tout le service';
     return `<span class="rmemp-scope-static">${only}</span>`;
@@ -257,6 +270,7 @@ export function renderArrivalCard(a, rights, {selected = false} = {}) {
 }
 
 export function renderArrivalsPanel({arrivals = [], rights, scope, selectedId = null} = {}) {
+  if (!allowedScope(rights, scope)) return '<p class="rmemp-empty" role="status">Arrivées indisponibles pour ce poste.</p>';
   const {visible, hiddenCount} = filterArrivals(arrivals, scope, rights);
   let body = '';
   if (rights.canWalkIn) body += `<button type="button" class="rmemp-walkin" data-rmemp-action="walk-in">${icon('walk')}<span>Passage sans réservation<small>Client qui n’a pas réservé : trouver une table maintenant</small></span></button>`;
@@ -271,7 +285,13 @@ export function renderArrivalsPanel({arrivals = [], rights, scope, selectedId = 
 }
 
 /* Je l'accompagne : client, verrou d'accompagnement, deux propositions (radiogroup), Installer. */
-export function renderAccompanyPanel({arrival, rights, choice = null, error = null} = {}) {
+export function renderAccompanyPanel({arrival, rights, scope, choice = null, error = null} = {}) {
+  // Le serveur reste responsable du rang des propositions renvoyées.
+  const allowed = allowedScope(rights, scope);
+  if (!allowed || (allowed === 'mine' && !matchesRank(arrival, rights)) ||
+    !(arrival?.walkIn ? rights.canWalkIn : rights.canAccompany)) {
+    return '<p class="rmemp-empty" role="status">Accompagnement indisponible pour ce poste.</p>';
+  }
   const a = arrival || {};
   const recs = Array.isArray(a.proposals) ? a.proposals.slice(0, 2) : [];
   const chosen = choice || (recs[0] && recs[0].tableId) || null;
@@ -281,8 +301,7 @@ export function renderAccompanyPanel({arrival, rights, choice = null, error = nu
   if (error) body += `<div class="rmemp-alert e" role="alert">${icon('alert')}<div><b>${esc(error.title)}</b>${esc(error.text)}</div></div>`;
   if (!recs.length) {
     body += `<p class="rmemp-empty">${icon('map')}<b>Aucune table compatible libre</b><span>Aucune installation forcée.</span></p>
-      ${a.next ? `<div class="rmemp-alert w">${icon('clock')}<div><b>Prochaine possibilité</b>${esc(a.next)} (indicatif)</div></div>` : ''}
-      <button type="button" class="rmemp-btn" data-rmemp-action="keep-waiting">${icon('clock')}${a.walkIn ? 'Ajouter en attente' : 'Garder en attente'}</button>`;
+      ${a.next ? `<div class="rmemp-alert w">${icon('clock')}<div><b>Prochaine possibilité</b>${esc(a.next)} (indicatif)</div></div>` : ''}`;
   } else {
     body += `<h3 class="rmemp-h3" id="rmemp-recs-t">Propositions</h3><div class="rmemp-recs" role="radiogroup" aria-labelledby="rmemp-recs-t">${recs.map((r, i) =>
       `<button type="button" role="radio" class="rmemp-rec" data-rmemp-action="choose" data-table-id="${esc(r.tableId)}" aria-checked="${r.tableId === chosen}" tabindex="${r.tableId === chosen ? 0 : -1}"><i aria-hidden="true">${i + 1}</i><span><b>${esc(r.label || r.tableId)}</b><small>${esc(r.detail || '')}</small></span>${icon('check')}</button>`).join('')}</div>
@@ -302,7 +321,8 @@ export function renderAccompanyPanel({arrival, rights, choice = null, error = nu
  * (Live Floor) est injecté par l'appelant dans `.rmemp-plan` ; la coquille ne change ni les
  * menus ni les règles de Passage, Live Floor et Coup de feu. */
 export function renderServiceShell({layout = 'desktop', rights, scope, serviceLabel = 'Service', serviceTime = '', panelHtml = '', planHtml = ''} = {}) {
-  const dispo = dispositionAvailable(layout, rights);
+  const allowed = allowedScope(rights, scope);
+  const dispo = allowed && dispositionAvailable(layout, rights);
   return `<section class="rmemp rmemp-service" data-layout="${esc(layout)}" aria-label="Service plein écran">
     <header class="rmemp-top">
       <div class="rmemp-svc"><small>${esc(serviceTime)}</small><strong>${esc(serviceLabel)}</strong></div>
@@ -315,8 +335,8 @@ export function renderServiceShell({layout = 'desktop', rights, scope, serviceLa
       <button type="button" class="rmemp-btn" data-rmemp-action="exit-fullscreen" aria-label="Quitter le plein écran">${icon('min')}<span class="rmemp-hide-s">Quitter</span></button>
     </header>
     <div class="rmemp-body">
-      <div class="rmemp-plan" role="region" aria-label="Plan de salle">${planHtml}</div>
-      <aside class="rmemp-side" aria-label="Arrivées">${panelHtml}</aside>
+      <div class="rmemp-plan" role="region" aria-label="Plan de salle">${allowed ? planHtml : ''}</div>
+      <aside class="rmemp-side" aria-label="Arrivées">${allowed ? panelHtml : ''}</aside>
     </div>
   </section>`;
 }
