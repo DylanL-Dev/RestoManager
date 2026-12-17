@@ -1,0 +1,28 @@
+name: RM05 Passage login readiness (synthetic only)
+on:
+  push:
+    branches: [alfred/rm05-passage-login-fixture]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm05-passage-login-fixture'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          git diff --exit-code 1bb4ed7eb118233b0cbcc6ddb63aea4b74c95349 HEAD -- . ':!.github/workflows/rm05-passage-login-fixture.yml' ':!tests/browser/rm-passage-hosted-dev.cjs' ':!tests/browser/rm-passage-login-readiness-fixture.cjs'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: |
+          set -euo pipefail
+          node tests/browser/rm-passage-hosted-dev.cjs --self-test
+          node tests/browser/rm-passage-login-readiness-fixture.cjs

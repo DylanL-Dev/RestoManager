@@ -40,6 +40,22 @@ async function profileFor(page,email){
     return {id:user.id,role:profile.role,active:profile.active,lab:profile.restaurant_id,expectedEmail:user.email===email};
   },{email,backend:BACKEND,origin:ORIGIN});
 }
+function probeLoginBinding(){
+  // Record only whether the existing app registered its submit handler, never form values.
+  const key='__rmPassageQaFormReady';
+  const original=EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener=function(type,...args){
+    const value=Reflect.apply(original,this,[type,...args]);
+    if(type==='submit'&&this instanceof HTMLFormElement&&this.id==='login'){
+      Object.defineProperty(window,key,{value:true,configurable:true});
+      EventTarget.prototype.addEventListener=original;
+    }
+    return value;
+  };
+}
+async function waitLoginBinding(page,timeout=10000){
+  await page.waitForFunction(()=>window.__rmPassageQaFormReady===true,null,{timeout});
+}
 async function open(browser,[role,email,passwordKey],denied){
   const context=await browser.newContext({viewport:{width:1440,height:1000},
     timezoneId:'Europe/Paris',serviceWorkers:'block',acceptDownloads:false});
@@ -54,6 +70,7 @@ async function open(browser,[role,email,passwordKey],denied){
   await context.routeWebSocket('**/*',socket=>{
     if(allowedWs(socket.url())) socket.connectToServer(); else void socket.close();
   });
+  await context.addInitScript(probeLoginBinding);
   const page=await context.newPage();
   const actor=(role==='fb_admin'?'Restaurant':'Réception');
   let phase='navigation vers le formulaire';
@@ -73,6 +90,7 @@ async function open(browser,[role,email,passwordKey],denied){
         return e.name==='DEV'&&e.url===expected;
       },BACKEND),'Le formulaire ne cible pas le projet Supabase DEV attendu');
     });
+    await step('initialisation du formulaire',()=>waitLoginBinding(page));
     await step('authentification',async()=>{
       await page.locator('#username').fill(email);
       await page.locator('#password').fill(process.env[passwordKey]);
@@ -92,7 +110,9 @@ async function open(browser,[role,email,passwordKey],denied){
         status=await auth;
       } finally { page.off('request',observe); }
       if(status===null) throw new NoAuthResponse(attempted?
-        'Requête DEV partie, aucune réponse reçue':'Aucune requête d’authentification DEV observée');
+        'Requête DEV partie, aucune réponse reçue':(await page.locator('#message').textContent().catch(()=>''))?.includes('Connexion interrompue')?
+        'Gestionnaire actif, mais la connexion a expiré avant une requête DEV observable':
+        'Gestionnaire actif, aucune requête d’authentification DEV observée');
       check(status>=200&&status<300,'Authentification DEV refusée (HTTP '+status+')');
     });
     await step('navigation après authentification',async()=>{
@@ -193,11 +213,19 @@ async function main(){
   const browser=await chromium.launch();
   const denied=[];
   try{
-    const [a,r]=await Promise.all(ROLES.map(role=>open(browser,role,denied)));
+    const actors=[];
+    for(const role of ROLES){
+      try{actors.push({value:await open(browser,role,denied)});}
+      catch(error){actors.push({error});}
+    }
+    for(const result of actors)if(result.error)say(result.error instanceof SafeFailure?result.error.message:'Initialisation QA non validée.');
+    check(actors.every(result=>result.value),'Les deux profils QA doivent être vérifiés avant le scénario.');
+    const [a,r]=actors.map(result=>result.value);
     check(a.user!==r.user&&a.context!==r.context,'Profils QA non indépendants');
     await recipe(a,r);
     check(!denied.length,'Une requête hors garde-fou a été bloquée');
   }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e instanceof SafeFailure?e.message:'Échec technique de la recette QA, détails masqués');process.exitCode=1;});
+
 
