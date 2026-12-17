@@ -192,3 +192,5 @@ html body #rmExpress[data-cf27] button.rmExpressUnavailable:disabled {
 #rmExpress [data-passage-details] { margin: .55rem 0; }
 #rmExpress [data-passage-details] summary { cursor:pointer; padding:.75rem; }
 #rmExpress [data-placement-summary], #rmExpress [data-passage-availability] { overflow-wrap:anywhere; }
+
+#passages #walkinForm[hidden],#passages .actionPanelBody > [hidden]{display:none!important}

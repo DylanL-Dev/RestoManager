@@ -1171,6 +1171,16 @@ async function testPassageFirstSlot(){
    await panel.getByText('Premier créneau compatible : 20:45', {exact:false}).waitFor();
    assert.equal(await panel.getByRole('button',{name:/Installer/}).count(),0);
   }
+  const regular=await newPage(contexts[1],'fb_admin',tenantA,'ops051','#passages');
+  await regular.evaluate(()=>{window.__trackPassage=true;});
+  const opening=regular.locator('[data-screen=passages]').getByRole('button',{name:'Passage sans réservation',exact:true});
+  await opening.waitFor({timeout:5000});
+  assert.equal(await regular.locator('#walkinForm').isVisible(),false,'l’ancien formulaire ne doit pas proposer un autre moteur');
+  await opening.click({timeout:5000});
+  const regularPanel=express(regular).getByRole('region',{name:'Passage express'});
+  await regularPanel.getByLabel('Couverts',{exact:true}).fill('4');
+  await regularPanel.getByText('Premier créneau compatible : 20:45',{exact:false}).waitFor();
+  assert.equal(await regularPanel.getByRole('button',{name:/Installer/}).count(),0);
   assert.equal(await reception.evaluate(()=>window.RestoExpressFloor.ready()),false);
   assert.equal(await reception.locator('#rmLiveFloor').getByRole('button',{name:/^Passage/}).count(),0);
   assert.deepEqual(ops05Calls,[]);

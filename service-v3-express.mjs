@@ -195,7 +195,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{
   styled=true;update();window.dispatchEvent(new Event('restomanager:express-ready'));
@@ -207,6 +207,25 @@ export function mountExpress(main,readPlan){
  document.getElementById('mobileAccountRefresh')?.before(mobileLaunch);
  document.querySelector('.sidebarSession')?.before(launch);
  main.append(root);
+ const legacyWalkin=document.getElementById('walkinForm');
+ const legacyInstructions=legacyWalkin?.previousElementSibling;
+ const sharedPassage=button('Passage sans réservation','open-service-passage');
+ sharedPassage.className='rmExpressPrimary';
+ sharedPassage.setAttribute('aria-controls','rmExpress');
+ sharedPassage.hidden=true;
+ legacyWalkin?.before(sharedPassage);
+ sharedPassage.addEventListener('click',()=>{
+  if(!styled||!canOpen()||!window.RestoPlacement||open||busy)return;
+  // This route always opens the connected service, never a previous simulation.
+  demo?.close();demo=demoRelease=null;
+  resetView();
+  setOpen(true,sharedPassage);
+  if(!open)return;
+  passage=true;
+  passageInitial=sheetValues('[data-passage]');
+  update();
+  $('[data-passage] h2').focus();
+ });
  $('[data-floor]').open=window.matchMedia('(min-width: 720px)').matches;
  symbols();
 
@@ -249,6 +268,13 @@ export function mountExpress(main,readPlan){
   }
   launch.hidden=!canOpen()||!styled;
   mobileLaunch.hidden=launch.hidden;
+  if(legacyWalkin){
+   const useShared=styled&&canOpen()&&Boolean(window.RestoPlacement)&&
+    !window.RestoScreens?.hasUnsavedChanges?.();
+   sharedPassage.hidden=!useShared;
+   legacyWalkin.hidden=useShared;
+   if(legacyInstructions?.matches('p.muted'))legacyInstructions.hidden=useShared;
+  }
   if(!canOpen()&&open)setOpen(false);
   if(open||changed)draw(snapshot());
  }
