@@ -2,6 +2,45 @@
 begin;
 set local lock_timeout = '3s';
 
+-- Configured hours describe arrivals. An accepted seating interval may carry
+-- past the last arrival, capped by the configured meal duration and next service.
+create function private.rm_release05_same_service_v1(
+  p_restaurant uuid, p_start timestamptz, p_end timestamptz, p_now timestamptz
+) returns boolean language sql stable security invoker set search_path = ''
+as $service$
+ with dates as (
+   select distinct day from unnest(array[
+     (p_start at time zone 'Europe/Paris')::date-1, (p_start at time zone 'Europe/Paris')::date,
+     (p_now at time zone 'Europe/Paris')::date-1, (p_now at time zone 'Europe/Paris')::date
+   ]) day
+ ), hours as (
+   select day, part.key, h.duration, (part.value->>'start')::time as opens, (part.value->>'end')::time as closes
+   from dates join public.restaurant_hours h on h.restaurant_id=p_restaurant
+   cross join lateral jsonb_each(h.weekly_schedule->
+     (array['monday','tuesday','wednesday','thursday','friday','saturday','sunday'])[extract(isodow from day)::int]) part
+   where part.key in ('lunch','dinner') and (part.value->>'enabled')::boolean
+     and not exists(select 1 from public.service_closures c
+                    where c.restaurant_id=p_restaurant and c.service_date=day)
+ ), services as (
+   select day, key, duration,
+     (day+opens) at time zone 'Europe/Paris' as starts,
+     (day+closes+case when closes<opens then interval '1 day' else interval '0' end)
+       at time zone 'Europe/Paris' as ends
+   from hours
+ )
+ select exists (
+   select 1 from services s
+   where p_start between s.starts and s.ends
+     and p_now between s.starts and greatest(s.ends,least(p_end,s.ends+make_interval(mins=>s.duration)))
+     and not exists(select 1 from services next
+                    where next.starts>s.starts and next.starts<=p_now)
+ )
+$service$;
+
+revoke all on function private.rm_release05_same_service_v1(uuid,timestamptz,timestamptz,timestamptz)
+  from public,anon,authenticated,service_role;
+grant execute on function private.rm_release05_same_service_v1(uuid,timestamptz,timestamptz,timestamptz) to resto_service_writer;
+
 create function public.rm_release05_install_v1(
   p_revision text, p_reservation_id uuid, p_version uuid, p_tables uuid[]
 ) returns jsonb
@@ -33,9 +72,8 @@ begin
       where reservation_id=target.id and kind='revisable') then
     raise exception 'La proposition a changé. Actualisez le service.' using errcode='40001',detail='STALE_VERSION';
   end if;
-  stamp := clock_timestamp();
-  if (target.starts_at at time zone 'Europe/Paris')::date<>(stamp at time zone 'Europe/Paris')::date
-    or abs(extract(epoch from (target.starts_at-stamp)))>21600 then
+  stamp := private.rm012_now();
+  if not private.rm_release05_same_service_v1(venue,target.starts_at,target.ends_at,stamp) then
     raise exception 'Dossier hors du service.' using errcode='22023',detail='OUTSIDE_SERVICE';
   end if;
   if p_tables is null or cardinality(p_tables) not between 1 and 3
@@ -84,7 +122,7 @@ create function private.rm_release05_keep_promise_v1() returns trigger
 language plpgsql security definer set search_path = ''
 as $promise$
 begin
-  if current_setting('restomanager.rm_release05_capacity',true) = 'on' and exists (
+  if exists (
     select 1 from public.reservations r
     join private.rm_release05_capacity_commitments c on c.reservation_id=r.id and c.kind='promised'
     where r.restaurant_id=(select private.staff_restaurant())
@@ -115,9 +153,8 @@ as $guard$
 declare
   commitment private.rm_release05_capacity_commitments%rowtype;
 begin
-  if current_setting('restomanager.rm_release05_capacity',true) is distinct from 'on' then return new; end if;
   select * into commitment from private.rm_release05_capacity_commitments where reservation_id=old.id;
-  if commitment.kind='revisable' and not exists(
+  if commitment.kind='revisable' and current_setting('restomanager.rm_release05_capacity',true) = 'on' and not exists(
     select 1 from public.placement_events e
     where e.restaurant_id=old.restaurant_id and e.reservation_id=old.id
       and e.actor_id=auth.uid() and e.action='seat' and e.created_at=new.seated_at

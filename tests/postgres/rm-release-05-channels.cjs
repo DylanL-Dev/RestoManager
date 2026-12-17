@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
 const {start}=require('./rm015-hotel-support.cjs');
-const {rid,lit}=require('./rm012-support.cjs');
+const {rid,uid,lit}=require('./rm012-support.cjs');
 
 const proposal=path.join(__dirname,'../../supabase/proposals/rm-release-05-capacity');
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -47,10 +47,11 @@ async function run(){
    'tables',(select count(*) from public.reservation_tables a where a.reservation_id=r.id))), '[]')
    from public.reservations r left join private.rm_release05_capacity_commitments c on c.reservation_id=r.id
    where r.restaurant_id=${venue}`);
- const book=async(who,{on=true,name='Client fictif capacité',room=null,party=4,table=null}={})=>{
+ const book=async(who,{on=true,name='Client fictif capacité',room=null,party=4,table=null,promise=false,start=stamp,finish=end}={})=>{
   const key=lit(randomUUID());
-  await sqlStaff(who,`select public.booking_draft_v3(${key},'hold',${stamp},${end},${party},${table?'array['+lit(table)+']::uuid[]':'null'})`,on);
-  const confirm=()=>sqlStaff(who,`select public.booking_draft_v3(${key},'confirm',p_name=>${lit(name)},p_room=>${lit(room)},
+  const selection=table?'array['+[].concat(table).map(lit).join(',')+']::uuid[]':'null';
+  await sqlStaff(who,`select public.booking_draft_v3(${key},'hold',${start},${finish},${party},${selection})`,on);
+  const confirm=()=>sqlStaff(who,`select public.booking_draft_v3(${key},${lit(promise?'confirm_promised':'confirm')},p_tables=>${promise?selection:'null'},p_name=>${lit(name)},p_room=>${lit(room)},
     p_notes=>${lit(room?'[RESTOMANAGER:HOTEL]':'[RESTOMANAGER:EXTERIEUR]')})`,on);
   const booking=await confirm();
   assert.equal((await confirm()).booking,booking.booking);
@@ -141,6 +142,8 @@ async function run(){
    day,{lunch:{enabled:false,start:'12:00',end:'14:30'},dinner:{enabled:true,start:'00:00',end:'23:59'}}
   ]));
   await db.ok(`update public.restaurant_hours set weekly_schedule=${lit(JSON.stringify(openAllDay))}::jsonb;
+    create or replace function private.rm012_now() returns timestamptz language sql volatile
+    security invoker set search_path='' as $$select clock_timestamp()$$;
     update public.reservations set starts_at=clock_timestamp(),ends_at=clock_timestamp()+interval '90 minutes' where id in (${lit(id)},${lit(other)});
     update public.restaurant_tables set seats=2 where id in (${table(5)},${table(6)});`);
   const proposalFor=async(tables,who=1,bookingId=id)=> {
@@ -180,28 +183,72 @@ async function run(){
   await reject(2,await proposalFor(fusion,2,other),/40001/);
   console.log('PASS fusion autorisée à la première installation, proposition périmée, droits et deux postes');
 
-  const promise=await book(1,{name:'Client fictif avec promesse',table:tableId(8)});
-  await db.ok(`update private.rm_release05_capacity_commitments
-    set kind='promised',promised_tables=array[${table(8)}]::uuid[] where reservation_id=${lit(promise)};`);
-  const version=await db.ok(`select edit_version from public.reservations where id=${lit(promise)}`);
-  await reject(1,`select public.update_reservation_v4(${lit(promise)},${lit(version)},
-     'Client fictif avec promesse',null,4,${stamp},${end},array[${table(4)}]::uuid[],'[RESTOMANAGER:EXTERIEUR]')`,/PROMISED_TABLE/);
-  assert.equal(await db.ok(`select table_id from public.reservation_tables where reservation_id=${lit(promise)}`),tableId(8));
-  console.log('PASS la modification classique conserve la table promise');
-
   const otherTable=await db.ok(`select table_id from public.reservation_tables where reservation_id=${lit(other)}`);
   await sqlStaff(2,await proposalFor([lit(otherTable)],2,other));
   assert.equal(await db.ok(`select status from public.reservations where id=${lit(other)}`),'seated');
   console.log('PASS première installation sur une table seule');
 
+  const lateSchedule=Object.fromEntries(Object.keys(openAllDay).map(day=>[day,{
+   lunch:{enabled:true,start:'12:00',end:'14:00'},
+   dinner:{enabled:true,start:'19:00',end:'23:55'}
+  }]));
+  await db.ok(`update public.restaurant_hours set weekly_schedule=${lit(JSON.stringify(lateSchedule))}::jsonb,
+    lunch_enabled=true,lunch_start='12:00',lunch_end='14:00',dinner_enabled=true,dinner_start='19:00',dinner_end='23:55';`);
+  const paris=value=>`(${lit(value)}::timestamp at time zone 'Europe/Paris')`;
+  const lateStart=paris('2032-11-08 23:45'),lateEnd=paris('2032-11-09 01:15');
+  const late=await book(1,{start:lateStart,finish:lateEnd,table:tableId(7)});
+  const lunch=await book(1,{start:paris('2032-11-08 13:15'),finish:paris('2032-11-08 14:45'),table:tableId(7)});
+  const clock=value=>db.ok(`create or replace function private.rm012_now() returns timestamptz language sql volatile
+   security invoker set search_path='' as $$select ${paris(value)}$$;`);
+  await clock('2032-11-09 02:00');
+  await reject(1,await proposalFor([table(7)],1,late),/OUTSIDE_SERVICE/);
+  await clock('2032-11-09 00:05');
+  await reject(1,await proposalFor([table(7)],1,lunch),/OUTSIDE_SERVICE/);
+  await db.ok(`insert into public.service_closures(restaurant_id,service_date,closed_by,close_mode,
+    served_covers,served_groups,walkin_covers,hotel_covers,no_show_groups,cancelled_groups)
+    values(${venue},'2032-11-08',${lit(uid(1))},'manual',0,0,0,0,0,0)`);
+  await reject(1,await proposalFor([table(7)],1,late),/OUTSIDE_SERVICE/);
+  await db.ok(`delete from public.service_closures where restaurant_id=${venue} and service_date='2032-11-08'`);
+  await sqlStaff(1,await proposalFor([table(7)],1,late));
+  assert.equal(await db.ok(`select to_char(seated_at at time zone 'Europe/Paris','HH24:MI')
+    from public.reservations where id=${lit(late)}`),'00:05');
+  console.log('PASS même dîner Paris à minuit, déjeuner distinct, clôture et fin de service dépassée refusés');
+
+  const promise=await book(1,{name:'Client fictif avec promesse',table:tableId(8),promise:true});
+  assert.deepEqual((await snapshot()).find(row=>row.id===promise),{...expected(promise),kind:'promised'});
+  const version=await db.ok(`select edit_version from public.reservations where id=${lit(promise)}`);
+  await reject(1,`select public.update_reservation_v4(${lit(promise)},${lit(version)},
+     'Client fictif avec promesse',null,4,${stamp},${end},array[${table(4)}]::uuid[],'[RESTOMANAGER:EXTERIEUR]')`,/PROMISED_TABLE/);
+  assert.equal(await db.ok(`select table_id from public.reservation_tables where reservation_id=${lit(promise)}`),tableId(8));
+  const forbiddenKey=lit(randomUUID());
+  await sqlStaff(3,`select public.booking_draft_v3(${forbiddenKey},'hold',${stamp},${end},2)`);
+  await reject(3,`select public.booking_draft_v3(${forbiddenKey},'confirm_promised',
+    p_tables=>array[${table(4)}]::uuid[],p_name=>'Client fictif')`,/42501/);
+  await sqlStaff(3,`select public.booking_draft_v3(${forbiddenKey},'release')`);
+  await db.ok(`update public.restaurant_tables set seats=2 where id in (${table(3)},${table(4)});`);
+  await sqlStaff(1,`select to_json(public.change_fusion_link_v3(null,array[${table(3)},${table(4)}]::uuid[]))`);
+  const promisedFusion=await book(1,{name:'Client fictif fusion promise',table:[tableId(3),tableId(4)],promise:true});
+  assert.deepEqual((await snapshot()).find(row=>row.id===promisedFusion),{...expected(promisedFusion),kind:'promised',tables:2});
+  console.log('PASS table et fusion promises depuis le brouillon Restaurant, refus Réception et protection en édition');
+
+  const old=await book(3,{on:false,start:stamp,finish:end});
+  assert.equal((await snapshot()).find(row=>row.id===old).status,'reserved');
+  const blockedReallocation=await db.sql(db.ctx(1,`select public.update_reservation_v4(${lit(promise)},${lit(version)},
+     'Client fictif avec promesse',null,4,${stamp},${end},array[${table(1)}]::uuid[],'[RESTOMANAGER:EXTERIEUR]')`));
+  assert.match(blockedReallocation.stderr,/PROMISED_TABLE/);
+  assert.equal(await db.ok(`select sum(party_size) from public.reservations where id=${lit(promise)}`),'4');
+  const rollback=fs.readFileSync(path.join(proposal,'first-installation-v1.ROLLBACK.sql'),'utf8');
+  assert.match((await db.sql(rollback)).stderr,/repli par désactivation/);
+  assert.equal(await db.ok(`select kind from private.rm_release05_capacity_commitments where reservation_id=${lit(promise)}`),'promised');
+  console.log('PASS repli fonctionnel : promesse conservée, création historique et couverts uniques');
+
+  // A clean uninstall can be verified after discarding fixture bookings.
+  await reset();
   await apply('first-installation-v1.ROLLBACK.sql');
   await apply('channels-v1.ROLLBACK.sql');
   await apply('capacity-v1.ROLLBACK.sql');
   assert.equal(await definitions(),before);
-  assert.equal(await db.ok(`select status from public.reservations where id=${lit(id)}`),'seated');
-  assert.equal(await db.ok(`select count(*) from public.reservation_tables where reservation_id=${lit(id)}`),'2');
-  assert.equal(await db.ok(`select status from public.reservations where id=${lit(promise)}`),'confirmed');
-  console.log('PASS réinstallation du chemin historique et conservation du dossier et de sa fusion');
+  console.log('PASS désinstallation sur base jetable vide et restitution exacte des fonctions');
  }finally{
   await db.stop();
  }

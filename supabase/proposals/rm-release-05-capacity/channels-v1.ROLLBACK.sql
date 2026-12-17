@@ -16,6 +16,15 @@ begin
       or cardinality(string_to_array(definition,'/* RM_RELEASE05_CHANNELS_END */')) <> 2 then
       raise exception 'RM-RELEASE-05: marqueurs de repli inattendus pour %.', target;
     end if;
+    if target='public.booking_draft_v3(uuid,text,timestamptz,timestamptz,integer,uuid[],text,text,text)'::regprocedure then
+      if cardinality(string_to_array(definition,'/* RM_RELEASE05_PROMISE_BEGIN */')) <> 2
+        or cardinality(string_to_array(definition,'/* RM_RELEASE05_PROMISE_END */')) <> 2 then
+        raise exception 'RM-RELEASE-05: marqueurs de repli de la promesse inattendus.';
+      end if;
+      definition := replace(split_part(definition,'/* RM_RELEASE05_PROMISE_BEGIN */',1),
+        E'elsif p_action in (''confirm'',''confirm_promised'') then\n  ', 'elsif p_action=''confirm'' then')
+        ||split_part(definition,'/* RM_RELEASE05_PROMISE_END */',2);
+    end if;
     execute split_part(definition,'/* RM_RELEASE05_CHANNELS_BEGIN */',1)
       ||ltrim(split_part(definition,'/* RM_RELEASE05_CHANNELS_END */',2), E' \t\n\r');
   end loop;

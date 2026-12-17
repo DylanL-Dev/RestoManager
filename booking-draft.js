@@ -8,6 +8,10 @@ export function setupBookingDraft(supabase, parisDateTime){
  const extend=el('draftExtend');
  const abandon=el('draftAbandon');
  const submit=form.querySelector('[type=submit]');
+ const promiseLabel=el('bookingPromiseLabel');
+ const promise=el('bookingPromise');
+ const promiseAvailable=()=>Boolean(promise)&&window.RestoServiceCapabilities?.rm_release05_first_install===1
+  &&window.RestoNotificationContext?.role==='fb_admin'&&!window.RestoReception;
  let draft=null, active=false, debounce, queue=Promise.resolve(), submitting=false;
  let nextExpiry=Infinity,holdGeneration=0,holding=false;
  const recoveryStorage='restomanager_pending_booking_v1';
@@ -113,7 +117,11 @@ export function setupBookingDraft(supabase, parisDateTime){
   if(!draft?.numbers)return;
   const seconds=remaining();
   extend.textContent=seconds?'Prolonger':'Revérifier';
-  const tables=window.RestoServiceCapabilities?.rm_release05_first_install===1?'Capacité provisoire':
+  if(promiseLabel){
+   promiseLabel.hidden=!seconds||!promiseAvailable();
+   if(promiseLabel.hidden)promise.checked=false;
+  }
+  const tables=window.RestoServiceCapabilities?.rm_release05_first_install===1?(promiseAvailable()?'Maintien provisoire · '+draft.numbers.join(' + '):'Capacité provisoire'):
    (draft.numbers.length===1?'Table ':'Tables ')+draft.numbers.join(' + ');
   show(seconds?tables+' · Maintien pour vous · '+Math.floor(seconds/60)+' min '+String(seconds%60).padStart(2,'0')+' s':
    'Le maintien a expiré. Revérifiez la disponibilité avant de valider.',true);
@@ -173,6 +181,7 @@ export function setupBookingDraft(supabase, parisDateTime){
   if(draft?.signature===f.signature&&draft.numbers&&!force){tick();throw safe('Le maintien a expiré. Appuyez sur Revérifier.')}
   await release();
   const key=crypto.randomUUID();
+  if(promise)promise.checked=false;
   draft={key,signature:f.signature,start:f.start,guests:f.guests,until:0};
   if(active)show('Vérification de la disponibilité…');
   const sent=Date.now();
@@ -338,7 +347,10 @@ export function setupBookingDraft(supabase, parisDateTime){
      if(String(candidate.notes||'').length>1000||String(candidate.allergies||'').length>500)throw safe('Les notes ou allergies dépassent la longueur autorisée. Raccourcissez votre saisie.');
      const notes=encodeBookingDetails(candidate);
      try{persistRecovery({key:current.key,phase:'confirming'})}catch{throw safe('La confirmation ne peut pas être sécurisée sur ce navigateur. Vérifiez le stockage de session.')}
-     try{await rpc(current.key,'confirm',{p_name:name,p_room:room,p_notes:notes})}
+     const promised=promiseAvailable()&&promise.checked;
+     try{await rpc(current.key,promised?'confirm_promised':'confirm',{
+      p_name:name,p_room:room,p_notes:notes,...(promised?{p_tables:fields().ids}:{})
+     })}
      catch(error){
       window.RestoErrors?.diagnostic('booking-confirm',error);
       // Never issue a new operation key until the original result is known.
@@ -347,6 +359,8 @@ export function setupBookingDraft(supabase, parisDateTime){
      }
      persistRecovery(null);committedRecovered=false;abandon.textContent='Abandonner';
      candidate.tables=current.numbers;
+     if(window.RestoServiceCapabilities?.rm_release05_first_install===1)candidate.capacityRevisable=!promised;
+     if(promise)promise.checked=false;
      retire(current.holdIds,current.until);
      draft=null;active=false;panel.hidden=true;
     });

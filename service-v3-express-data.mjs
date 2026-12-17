@@ -27,9 +27,8 @@ function addDay(date, days) {
  return new Date(Date.parse(date + 'T12:00Z') + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function serviceFrame(engine, stamp, shiftsFor = date => engine.getShiftsForDate(date)) {
- const {date} = parisTime(stamp);
- const windows = [-1, 0].flatMap(offset => {
+function configuredWindows(engine,date,shiftsFor) {
+ return [-1, 0].flatMap(offset => {
   const day = addDay(date, offset);
   return Object.entries(shiftsFor(day) ?? {}).filter(([, shift]) => shift.enabled && shift.start && shift.end)
    .map(([key, shift]) => {
@@ -38,6 +37,11 @@ export function serviceFrame(engine, stamp, shiftsFor = date => engine.getShifts
     return {day, key, start, end};
    }).filter(({start,end}) => Number.isFinite(start) && end >= start);
  }).sort((a,b) => a.start - b.start);
+}
+
+export function serviceFrame(engine, stamp, shiftsFor = date => engine.getShiftsForDate(date)) {
+ const {date} = parisTime(stamp);
+ const windows = configuredWindows(engine,date,shiftsFor);
  const chosen = windows.find(({start,end}) => start <= stamp && stamp <= end) ??
   windows.find(({day,start}) => day === date && stamp < start);
  const day = chosen?.day ?? date;
@@ -60,6 +64,14 @@ export function passageService(engine,stamp,shiftsFor=date=>engine.getShiftsForD
 }
 
 export function belongsToService(snapshot,row){
+ if(row.capacityRevisable&&snapshot.capacityService!==undefined){
+  const window=snapshot.capacityService;
+  if(!window)return false;
+  const {start,end,stamp,duration,engine}=window;
+  const scheduled=engine.scheduledStart(row);
+  return scheduled>=start&&scheduled<=end
+   && stamp<=Math.max(end,scheduled+Math.min(row.duration,duration)*MINUTE);
+ }
  return Boolean(row.date===snapshot.now.date&&snapshot.service&&row.time>=snapshot.service.start&&row.time<=snapshot.service.end);
 }
 
@@ -167,8 +179,14 @@ export function liveSnapshot(source,readPlan,stamp=Date.now()){
  const inactiveTables=loaded?(source.RestoInactiveRestaurantTables??[])
   .map(table=>({roomId:roomKeys.get(table.room_id)})):[];
  const service=loaded?currentService(source.ReservationEngine?.getShiftsForDate(now.date),now):null;
+ const engine=source.ReservationEngine;
+ const duration=Number(source.RestoSharedHours?.duration)||90;
+ const capacityService=loaded&&engine&&source.RestoServiceCapabilities?.rm_release05_first_install===1
+  ?configuredWindows(engine,now.date,date=>engine.getShiftsForDate(date))
+   .filter(window=>window.start<=stamp).at(-1)??null:undefined;
+ if(capacityService)Object.assign(capacityService,{stamp,duration,engine});
  const charge=fresh&&service&&tables.length?source.RestoRush?.evaluate({date:now.date,time:now.time,guests:0},reservations):null;
- return {now,service,reservations,tables,rooms,inactiveTables,loaded,fresh,updatedAt:loaded?source.RestoLastSyncAt??null:null,
+ return {now,service,capacityService,reservations,tables,rooms,inactiveTables,loaded,fresh,updatedAt:loaded?source.RestoLastSyncAt??null:null,
   catalogInactive:loaded?source.RestoUnavailablePlacementTables??[]:[],fusionLinks:loaded?source.RestoFusionLinks??[]:[],
   revision:loaded?source.RestoServiceRevision??null:null,
   scope:loaded?JSON.stringify([context.restaurantId,context.userId]):null,

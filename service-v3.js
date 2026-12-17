@@ -1061,7 +1061,6 @@ $('bookingForm').addEventListener('submit',async event=>{
   if(typeof window.RestoCreateSharedBooking!=='function')throw (window.RestoErrors?.business||Error)('Connexion en cours. Réessayez dans un instant.');
   feedback.textContent='Enregistrement en cours…';
   await window.RestoCreateSharedBooking(candidate);
-  if(window.RestoServiceCapabilities?.rm_release05_first_install===1)candidate.capacityRevisable=true;
   feedback.textContent='✓ Réservation enregistrée · '+candidate.client+' · '+candidate.time+'.';
   try{if(typeof window.RestoRefreshSharedService==='function')await window.RestoRefreshSharedService();}
   catch(syncError){feedback.textContent+=' Actualisation des réservations en attente.';window.RestoErrors?.diagnostic('booking-refresh',syncError);}

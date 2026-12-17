@@ -1,6 +1,12 @@
 -- Run before channels-v1.ROLLBACK.sql. Keep all existing service rows and events.
 begin;
 set local lock_timeout = '3s';
+do $$
+begin
+  if exists(select 1 from private.rm_release05_capacity_commitments where kind='promised') then
+    raise exception 'Conservez les protections SQL et utilisez le repli par désactivation du garde-fou.';
+  end if;
+end $$;
 do $unpatch$
 declare
   definition text := pg_get_functiondef('private.rm012_sync_api()'::regprocedure);
@@ -18,5 +24,6 @@ drop function private.rm_release05_guard_install_v1();
 drop trigger rm_release05_keep_promise on public.reservation_tables;
 drop function private.rm_release05_keep_promise_v1();
 drop function public.rm_release05_install_v1(text,uuid,uuid,uuid[]);
+drop function private.rm_release05_same_service_v1(uuid,timestamptz,timestamptz,timestamptz);
 notify pgrst,'reload schema';
 commit;
