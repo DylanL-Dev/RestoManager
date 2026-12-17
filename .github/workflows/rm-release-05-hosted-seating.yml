@@ -1,0 +1,54 @@
+name: RM05 - installation et synchronisation Restaurant Réception
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): exécuter la recette authentifiée RM05')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          node --test tests/rm-release-05-{candidate,fixture-gate,fixture-lifecycle,auth-seating}.test.cjs
+          node tests/browser/rm-release-05-hosted-seating.cjs --self-test
+  hosted:
+    name: Recette authentifiée sur le seul laboratoire Supabase DEV
+    needs: checks
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 013896dcb096430dd4804e6af5d9c191a65862b4
+          path: rm05-candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Installation protégée et constat Réception
+        env:
+          RM05_APPROVED_HOSTED: '1'
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node tests/browser/rm-release-05-hosted-seating.cjs rm05-candidate
