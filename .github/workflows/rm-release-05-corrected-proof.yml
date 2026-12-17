@@ -1,0 +1,41 @@
+name: RM-RELEASE-05 corrected confirmations proof (fixtures)
+on:
+  push:
+    branches: [alfred/rm-release-05-corrected-proof]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-05-corrected-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        proof: [channels, realtime, browser]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "4d673e5f3206c2a498cbad97ffce6c028a55c51a" HEAD
+          git diff --exit-code "4d673e5f3206c2a498cbad97ffce6c028a55c51a" HEAD -- . ':!.github/workflows/rm-release-05-corrected-proof.yml'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - if: matrix.proof != 'channels'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.proof == 'channels'
+        run: node tests/postgres/rm-release-05-channels.cjs
+      - if: matrix.proof == 'realtime'
+        run: node tests/supabase/mission3.cjs --rm05-capacity-realtime
+      - if: matrix.proof == 'browser'
+        run: npx --no-install playwright install --with-deps chromium
+      - if: matrix.proof == 'browser'
+        run: |
+          set -euo pipefail
+          node tests/browser/rm-ops-express.cjs --rm05-capacity
+          node tests/browser/rm-ops-express.cjs --rm05-capacity-midnight
+          node tests/browser/rm014-pwa.cjs --rm05-cache-upgrade
