@@ -3,7 +3,7 @@
 // in-memory harness even for worker-originated fetches; no external data access.
 process.argv.push('--pwa-fixture');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
-const {open,server,bumpWorker,servePreviousCapacityAssets,getCalls}=require('./rm013a-management.cjs');
+const {open,server,bumpWorker,servePreviousCapacityAssets,interruptCapacityImport,getCalls}=require('./rm013a-management.cjs');
 const out=process.env.BROWSER_ARTIFACTS||path.resolve('test-results/rm014-pwa'),results=[];
 const capacityCacheUpgrade=process.argv.includes('--rm05-cache-upgrade');
 const pass=name=>{results.push(name);console.log('PASS '+name)};
@@ -17,7 +17,14 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
   const v=await open(browser,origin,390,'fb_admin',{serviceWorkers:'allow',basePath}),{context,page}=v;
   await page.evaluate(()=>window.RestoScreens.show('tables'));
   await waitAsync(page,async()=>{const r=await navigator.serviceWorker.getRegistration('./');return Boolean(r?.active)});
-  if(capacityCacheUpgrade)assert.equal(await page.locator('#bookingPromise').count(),0);
+  if(capacityCacheUpgrade){
+   assert.equal(await page.locator('#bookingPromise').count(),0);
+   const old=await page.evaluate(async()=>{
+    const response=await fetch('./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1');
+    return response.ok;
+   });
+   assert.ok(old,'previous Express version is warmed');
+  }
   const cache=await page.evaluate(async capacityUpgrade=>{const r=await navigator.serviceWorker.getRegistration('./');const names=await caches.keys();const name=names.find(n=>n.includes(capacityUpgrade?'restomanager-shell-':'-rm-fixture'));const urls=(await (await caches.open(name)).keys()).map(req=>new URL(req.url).pathname);return {scope:new URL(r.scope).pathname,urls,name}},capacityCacheUpgrade);
   assert.equal(cache.scope,basePath+'/');assert.ok(cache.urls.includes(basePath+'/v3-connected.html'));assert.ok(cache.urls.includes(basePath+'/service-v3-notification-model.js'));assert.ok(!cache.urls.includes(basePath+'/app-release.json'));pass('PWA shell + safe manifest bypass, scope '+(basePath||'/'));
   const expressAssets=['placement-gateway.js','placement-express-adapter.mjs','service-v3-express.mjs','service-v3-express-data.mjs','service-v3-express-simulation.mjs','service-v3-express.css'];
@@ -46,8 +53,18 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
    assert.equal(await page.locator('#bookingPromise').count(),1);
    const names=await page.evaluate(()=>caches.keys());
    assert.ok(names.includes(cache.name),'an existing tab retains its previous cache');
-   assert.ok(names.some(name=>name.endsWith('-rm-release-05-boot27v1')));
-   pass('Migration du cache DEV de 2dbdbd9 vers le shell RM-RELEASE-05 '+(basePath||'/'));
+   assert.ok(names.some(name=>name.endsWith('-rm-release-05-cache1-boot27v1')));
+   const exact='./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-rm05c1';
+   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+   interruptCapacityImport(true);
+   try{
+    const delivered=await page.evaluate(async url=>{
+     const response=await fetch(url,{cache:'no-store'});
+     return response.ok?response.text():null;
+    },exact);
+    assert.equal(delivered,fs.readFileSync(path.resolve('service-v3-express.mjs'),'utf8'),'interrupted fetch serves only the new exact Express module');
+   }finally{interruptCapacityImport(false);}
+   pass('Migration cache #354 → #349, module exact après interruption '+(basePath||'/'));
   }
   // A controlled page can reload its shell offline; latest publication cannot be asserted offline.
   await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>Boolean(window.RestoNotifications));

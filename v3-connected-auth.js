@@ -1,8 +1,8 @@
-import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012';
+import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1';
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
 import {installTutorial} from './service-v3-tutorial.js?v=20261117-rm016';
-import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3';
-import {canWrite} from './service-sync.js?v=20261108-tables-display';
+import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1';
+import {canWrite} from './service-sync.js?v=20261108-tables-display-rm05c1';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 function setNotificationContext(context){
  const mount=document.getElementById('liveFloorMount');

@@ -1,5 +1,5 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1';
+import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
 const symbols=()=>window.lucide?.createIcons();
@@ -802,7 +802,7 @@ export function mountExpress(main,readPlan){
    const requestedScope=scope;
    simulationToggle.disabled=true;
    try{
-    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1');
+    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1-rm05c1');
     if(requestedScope!==currentScope()||!open||floorSession)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}

@@ -1,6 +1,6 @@
-import {MINUTE,allowsExpressSimulation,isWaiting,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+import {MINUTE,allowsExpressSimulation,isWaiting,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
-export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 export function liveFloorScope(source) {
  const profile = source.RestoNotificationContext;

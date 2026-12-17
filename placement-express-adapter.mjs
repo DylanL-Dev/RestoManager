@@ -4,7 +4,7 @@
 // par le service réel sans changer ses gestes ni ses écrans.
 // Aucune écriture hors RestoPlacement.seat / walkIn (aperçu recalculé, idempotence, STALE).
 
-import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const EVENTS=['restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
 
