@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Composants employés — fixture</title>
+<!-- RM-RELEASE-05-EMPLOYEE-UX · page de test uniquement (tests/browser/rm-employee-ui.cjs).
+     Données fictives, aucun réseau. La vérification du PIN est un serveur SIMULÉ propre à cette
+     fixture : le module ne connaît aucun code et n'accorde aucun droit. -->
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/employee/rm-employee-ui.css">
+<style>
+  html, body { margin: 0; background: var(--rmds-canvas); color: var(--rmds-text); }
+  .fx-wrap { padding: 16px; display: grid; gap: 16px; }
+  .fx-plan { width: 100%; height: 100%; display: grid; place-items: center; font: 600 13px var(--rmds-font); color: var(--rmds-text-muted); text-align: center; padding: 12px; }
+  .fx-dialog { position: fixed; inset: 0; z-index: var(--rmds-z-modal); display: grid; place-items: center; padding: 16px; background: #0009; overflow: auto; }
+  .fx-dialog > div { width: min(100%, 720px); display: grid; gap: 14px; }
+  .fx-dialog .rmemp-picker { background: var(--rmds-surface); border-radius: 22px; padding: 16px; }
+</style>
+</head>
+<body>
+<main id="app" class="fx-wrap"></main>
+<p id="live" class="rmemp" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></p>
+<script type="module">
+import * as ui from '/ui/employee/rm-employee-ui.mjs';
+import * as fx from '/tests/fixtures/rm-employee-ui.fixtures.mjs';
+
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+const app = document.getElementById('app'), live = document.getElementById('live');
+const say = t => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 20); };
+const state = {rights: ui.readServerRights(fx.rights[q.get('role') || 'server']), arrivals: structuredClone(fx.arrivals), layout: 'desktop', sel: null, choice: null, events: []};
+state.scope = state.rights.defaultScope;
+window.__rmempEvents = state.events;
+
+/* Serveur simulé (fixture) : 2468 accepté, sinon refus. Le module ne voit que la réponse. */
+const fakeServerVerify = async pin => { state.events.push('verify'); await new Promise(r => setTimeout(r, 30)); return pin === '2468' ? {ok: true} : {ok: false, message: 'Code incorrect. Réessayez.'}; };
+
+function panel() {
+  if (state.sel) return ui.renderAccompanyPanel({arrival: state.arrivals.find(a => a.id === state.sel), rights: state.rights, scope: state.scope, choice: state.choice});
+  return ui.renderArrivalsPanel({arrivals: state.arrivals, rights: state.rights, scope: state.scope});
+}
+function render() {
+  app.className = '';
+  app.innerHTML = ui.renderServiceShell({layout: state.layout, rights: state.rights, scope: state.scope, serviceLabel: 'Dîner', serviceTime: 'Jeudi · 19:00–22:30',
+    planHtml: '<div class="fx-plan">Plan Live Floor<br>(injecté par l’application)</div>', panelHtml: panel()});
+}
+function openSwitch() {
+  const dlg = document.createElement('div');
+  dlg.className = 'fx-dialog rmemp'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Changer d’utilisateur');
+  dlg.innerHTML = `<div>${ui.renderProfilePicker({profiles: fx.profiles})}<div id="pinHost"></div></div>`;
+  document.body.append(dlg);
+  dlg.querySelector('.rmemp-profile').focus();
+  dlg.addEventListener('click', e => {
+    const b = e.target.closest('[data-rmemp-action="pick-profile"]');
+    if (!b) return;
+    const profile = fx.profiles.find(p => p.id === b.dataset.profileId);
+    dlg.querySelector('.rmemp-picker').hidden = true;
+    ui.mountPinPad(dlg.querySelector('#pinHost'), {profile, length: 4, verify: fakeServerVerify,
+      onCancel: () => { dlg.remove(); say('Changement annulé'); },
+      onSuccess: () => { dlg.remove(); state.events.push('switched:' + profile.id); say(profile.displayName + ' a pris le poste'); }});
+  });
+}
+ui.bindEmployeeUI(app, {
+  scope: el => { state.scope = el.dataset.scope; render(); say(state.scope === 'mine' ? 'Mon rang' : 'Tout le service'); },
+  accompany: el => { state.sel = el.dataset.arrivalId; state.choice = null; render(); app.querySelector('.rmemp-rec[aria-checked="true"], .rmemp-panel-b button')?.focus(); },
+  'accompany-cancel': () => { state.sel = null; render(); },
+  choose: el => { state.choice = el.dataset.tableId; render(); app.querySelector(`[data-table-id="${el.dataset.tableId}"][role="radio"]`)?.focus(); },
+  install: el => { state.events.push('install:' + state.sel + ':' + el.dataset.tableId); state.arrivals = state.arrivals.filter(a => a.id !== state.sel); state.sel = null; render(); say('Installé à ' + el.dataset.tableId); },
+  'switch-user': openSwitch,
+  disposition: () => state.events.push('disposition'),
+  'exit-fullscreen': () => state.events.push('exit')
+});
+ui.watchLayout(window, layout => { if (layout !== state.layout) { state.layout = layout; render(); } });
+render();
+if (q.get('view') === 'switch') openSwitch();
+document.documentElement.dataset.ready = 'true';
+</script>
+</body>
+</html>
