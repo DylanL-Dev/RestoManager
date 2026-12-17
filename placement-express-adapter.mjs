@@ -4,6 +4,8 @@
 // par le service réel sans changer ses gestes ni ses écrans.
 // Aucune écriture hors RestoPlacement.seat / walkIn (aperçu recalculé, idempotence, STALE).
 
+import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
+
 const EVENTS=['restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
 
 export function guardConnectedPlacement(placement,enabled=()=>false){
@@ -48,6 +50,23 @@ export function walkInOptions(snapshot,guests,preview,groups,roomId=null){
    a.plan.changes.filter(move=>move.roomChange).length-b.plan.changes.filter(move=>move.roomChange).length||
    a.plan.targetTables.length-b.plan.targetTables.length||a.table.capacity-b.table.capacity||a.table.number-b.table.number).slice(0,2);
  return {primary,entries};
+}
+
+export function findPassageAvailability(snapshot,guests,groupsAt){
+ if(!snapshot.fresh)return {status:'unavailable'};
+ if(!snapshot.passageService)return {status:'closed'};
+ if(!Number.isInteger(guests)||guests<1)return {status:'invalid'};
+ const {clock,passageService:{end}}=snapshot;
+ const current=groupsAt(clock);
+ if(current===undefined)return {status:'unavailable'};
+ if(current===null)return {status:'uncertain'};
+ if(current.length)return {status:'now'};
+ for(let at=(Math.floor(clock/MINUTE)+1)*MINUTE;at<=end;at+=MINUTE){
+  const groups=groupsAt(at);
+  if(groups===null)return {status:'uncertain'};
+  if(groups.length)return {status:'later',...parisTime(at)};
+ }
+ return {status:'none'};
 }
 
 export function createLiveAdapter({read,placement=globalThis.RestoPlacement,source=globalThis}={}){
@@ -106,16 +125,14 @@ export function createLiveAdapter({read,placement=globalThis.RestoPlacement,sour
   },
   walkOptions(snapshot,guests,roomId){
    if(!Number.isInteger(guests)||guests<1)return {primary:[],entries:[]};
-   const advanced=placement.capabilities().operations;
    const groups=placement.capabilities().version===2?globalThis.RestoSmartPlacement.fusionGroups(snapshot.tables,snapshot.fusionLinks,guests):[];
-   return walkInOptions(snapshot,guests,numbers=>{
-    const plan=placement.preview(null,numbers,{mode:'walk-in',guests,allowRoomChange:advanced});
-    if(plan.ok&&plan.changes.length&&!advanced)return {ok:false,code:'NO_SAFE_PLAN',message:'Réservation prévue sur ce créneau'};
-    return forDisplay(plan);
-   },groups,roomId);
+   return walkInOptions(snapshot,guests,numbers=>forDisplay(placement.preview(null,numbers,{mode:'walk-in',guests,directOnly:true})),groups,roomId);
   },
   previewWalk(snapshot,guests,numbers){
-   return placement.preview(null,numbers,{mode:'walk-in',guests,allowRoomChange:placement.capabilities().operations});
+   return placement.preview(null,numbers,{mode:'walk-in',guests,directOnly:true});
+  },
+  walkAvailability(snapshot,guests){
+   return findPassageAvailability(snapshot,guests,placement.passageGroups(guests));
   },
   // Même forme que suggestWalkIn(snapshot,guests) : les objets table de l'instantané affiché.
   suggestWalkIn(snapshot,guests){

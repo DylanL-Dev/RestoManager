@@ -1,7 +1,6 @@
-import {allowsExpressSimulation, isWaiting, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
+import {MINUTE,allowsExpressSimulation,isWaiting,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
 
-export const MINUTE = 60_000;
-export {PRESENCE_MINUTES} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3';
+export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1';
 
 export function liveFloorScope(source) {
  const profile = source.RestoNotificationContext;
@@ -29,32 +28,6 @@ export function readFloorSnapshot(source, plan) {
  }));
  return {scope, rooms, tables, reservations, links:source.RestoFusionLinks ?? [], revision:source.RestoServiceRevision,
   fresh:source.navigator.onLine !== false && ['ok','readonly'].includes(source.RestoSyncState)};
-}
-
-function addDay(date, days) {
- return new Date(Date.parse(date + 'T12:00Z') + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-export function serviceFrame(engine, stamp, shiftsFor = date => engine.getShiftsForDate(date)) {
- const {date} = parisTime(stamp);
- const windows = [-1, 0].flatMap(offset => {
-  const day = addDay(date, offset);
-  return Object.entries(shiftsFor(day) ?? {}).filter(([, shift]) => shift.enabled && shift.start && shift.end)
-   .map(([key, shift]) => {
-    const start = engine.parisInstant(day, shift.start);
-    const end = engine.parisInstant(shift.end < shift.start ? addDay(day, 1) : day, shift.end);
-    return {day, key, start, end};
-   }).filter(({start,end}) => Number.isFinite(start) && end >= start);
- }).sort((a,b) => a.start - b.start);
- const chosen = windows.find(({start,end}) => start <= stamp && stamp <= end) ??
-  windows.find(({day,start}) => day === date && stamp < start);
- const day = chosen?.day ?? date;
- const origin = engine.parisInstant(day, '00:00');
- const now = Math.floor((stamp - origin) / MINUTE);
- const s = chosen ? (chosen.start - origin) / MINUTE : now;
- const e = chosen ? (chosen.end - origin) / MINUTE : now;
- return {day, key:chosen?.key ?? null, origin, now, s, e, min:s - 30, max:e + 90,
-  name:chosen?.key === 'lunch' ? 'Déjeuner' : chosen?.key === 'dinner' ? 'Dîner' : 'Hors service'};
 }
 
 export function floorReservations(rows, frame, engine, fallbackDuration) {

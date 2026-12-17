@@ -42,7 +42,8 @@ async function audit(){
   const operational=activeTable?engine.preview({...input,mode:'walk-in',targetTables:[n],allowRoomChange:true}):{ok:false,code:'INACTIVE'};
   if(activeTable){
    const simulatedPlan=previewWalk(snapshot,1,[n]);
-   assert.deepEqual([simulatedPlan.ok,simulatedPlan.code,simulatedPlan.changes],[operational.ok,operational.code,operational.changes],'Simulation T'+n);
+   assert.equal(simulatedPlan.ok,listed,'Passage direct T'+n);
+   assert.deepEqual(simulatedPlan.changes,[],'Aucun déplacement T'+n);
   }
   return {table:n,room:table.roomId,capacity:table.capacity,placement:offered.includes(n),
    simulation:simulated.includes(n),classic:classicFree,reason:reasons[n],walkInOperations:operational.ok?

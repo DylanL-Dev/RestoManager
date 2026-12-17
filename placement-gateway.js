@@ -19,6 +19,7 @@
   RPC_MISSING:'Le service doit être mis à jour par le responsable avant cette action.',
   RESULT_UNKNOWN:'Confirmation non reçue. Vérifiez la fiche avant toute nouvelle action.',
   INVALID_INPUT:'Demande invalide. Actualisez puis réessayez.',
+  OUT_OF_SERVICE:'Le service est fermé. Vérifiez les horaires du passage.',
   ROOM_CONFLICT:'Une réservation existe déjà pour cette chambre.',
   ROOM_LIMIT:'Deux occupants sont déjà enregistrés pour cette chambre sur ce créneau.',
   CAPABILITY_REQUIRED:'Le service de réservation doit être mis à jour par le responsable.',
@@ -54,7 +55,7 @@
  }
 
  function createPlacementGateway(deps){
-  const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),installWalkin,serverFeatures=()=>({}),expressOnly=false}=deps;
+  const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),passageOpen=()=>true,installWalkin,serverFeatures=()=>({}),expressOnly=false}=deps;
   const inflight=new Map();
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
@@ -78,7 +79,7 @@
   }
 
   function preview(reservationId,targetTables,opts={}){
-   const data=input({reservationId,targetTables,mode:opts.mode,allowRoomChange:!!opts.allowRoomChange,guests:opts.guests,
+   const data=input({reservationId,targetTables,mode:opts.mode,allowRoomChange:!!opts.allowRoomChange,guests:opts.guests,directOnly:opts.directOnly,
     duration:getState()?.duration??90,...(opts.budget?{budget:opts.budget}:{})});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,changes:[]};
    const result=engine.preview(data);
@@ -207,12 +208,16 @@
    return promise;
   }
   function walkInTables(guests,opts={}){
-   const data=input({guests,duration:opts.duration??getState()?.duration??90});
+   const data=input({guests,duration:opts.duration??getState()?.duration??90,protectUnassigned:opts.protectUnassigned});
    return data?engine.walkInTables(data):[];
   }
   function walkInGroups(guests){
    const data=input({guests,duration:getState()?.duration??90});
    return v2()&&data?engine.walkInGroups(data):[];
+  }
+  function passageGroups(guests){
+   const data=input({guests,duration:getState()?.duration??90,protectUnassigned:true});
+   return now=>data?engine.walkInGroups({...data,now}):undefined;
   }
   function moveInstalledGroups(id,guests){
    const data=input({guests});
@@ -235,11 +240,14 @@
    if(expressOnly)requireExpressScope(scope);
    await refresh();
    const state=expressOnly?requireExpressScope(scope):null;
-   if(expressOnly)requireWrite();
+   if(expressOnly){
+    requireWrite();
+    if(!passageOpen(now()))throw new RestoEngineError('OUT_OF_SERVICE',null,{refreshed:true});
+   }
    if(versioned){
     if(!v2()||draft.revision!==state.revision||draft.scope!==state.scope||!isOnline())
      throw new RestoEngineError('STALE',null,{refreshed:true});
-    const data=input({guests,duration:state.duration??90});
+    const data=input({guests,duration:state.duration??90,protectUnassigned:true});
     const planned=draft.plan,operation=Boolean(planned?.changes?.length);
     let fresh;
     if(operation){
@@ -271,7 +279,7 @@
     try{await refresh();verified=getState()?.scope===scope&&seatedAsRequested(receipt.reservation_id,tables);}catch(_){}
     return {ok:true,reservationId:receipt.reservation_id,tables,verified,alreadyApplied:false};
    }
-   if(!walkInTables(guests).some(t=>t.number===tables[0]))throw new RestoEngineError('STALE','Cette table ne peut plus accueillir le passage. Choisissez de nouveau.',{refreshed:true});
+   if(!walkInTables(guests,{protectUnassigned:expressOnly}).some(t=>t.number===tables[0]))throw new RestoEngineError('STALE','Cette table ne peut plus accueillir le passage. Choisissez de nouveau.',{refreshed:true});
    if(expressOnly){
     let reservationId;
     try{
@@ -350,7 +358,7 @@
   function capabilities(){
    return {version:v2()?2:1,seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
   }
-  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
+  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
  }
  const api={createPlacementGateway,RestoEngineError,classify,MESSAGES};
  root.RestoPlacementGateway=api;

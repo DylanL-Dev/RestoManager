@@ -7,7 +7,7 @@ function openService(record, tables = []) {
   if (!serviceReady() || (record && !row) || !bridge.service({
     revision:snapshot.revision, reservationId:record?.rid, status:row?.status,
     tables:tables.map(({tableId,num}) => ({id:tableId,number:num}))
-  }, {table:tables[0]?.id, record:record?.id})) {
+  }, {table:tables[0]?.id, record:record?.id, passage:!record&&!tables.length})) {
     toast('Action indisponible. Vérifiez la synchronisation et le service affiché.', null, true);
   }
 }
@@ -36,12 +36,20 @@ $('#pop').addEventListener('click', e => {
     if (row) openService(row, row.status === 'seated' || row.table?.length > 1 ? [] : [table]);
   }
 });
+function realPassageAction() {
+  return serviceReady() && SV.key && NOW >= SV.s && NOW <= SV.e
+    ? `<button class="btn" type="button" data-service-passage>${I(IC.walk)}Passage sans réservation</button>` : '';
+}
+$('#side').addEventListener('click', e => {
+  if (e.target.closest('[data-service-passage]')) openService(null);
+});
 $('#arrival').addEventListener('click', e => {
   if (place && e.target.closest('[data-service-booking]')) openService(place);
 });
 
-function focusService({table, record}) {
+function focusService({table, record, passage}) {
   const item = [...root.querySelectorAll('.tb[data-id]')].find(node => node.dataset.id === table) ??
-    [...root.querySelectorAll('[data-g]')].find(node => node.dataset.g === record);
+    [...root.querySelectorAll('[data-g]')].find(node => node.dataset.g === record) ??
+    (passage ? $('[data-service-passage]') : null);
   (item ?? (planFull ? fullExit : $(phoneMenuQuery.matches ? '#meBtn' : '#srcBtn'))).focus({preventScroll:true});
 }
