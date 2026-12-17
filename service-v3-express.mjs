@@ -198,7 +198,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2-menu1',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{
   styled=true;update();window.dispatchEvent(new Event('restomanager:express-ready'));

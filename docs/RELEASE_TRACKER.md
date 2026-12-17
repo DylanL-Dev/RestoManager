@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-05-MENU-MOBILE — Menu du compte Restaurant sur téléphone — CANDIDAT DEV (17/12/2026)
+
+- Coordination [#247](https://github.com/DylanL-Dev/RestoManager/issues/247), feuille de route [#258](https://github.com/DylanL-Dev/RestoManager/issues/258). `#mobileAccountMenu` (≤ 900 px) : cibles tactiles de 48 px espacées, Live Floor et Mode Coup de feu séparés d’Actualiser et Se déconnecter par un filet, identité et synchronisation compactées (états ok / en attente / erreur conservés), défilement sur écran court. CSS ciblé dans `service-v3-express.css` (+ versions de cache des deux imports) ; ordre DOM, liens, focus, fermeture, navigation inférieure et droits Réception inchangés. Aucun changement backend, données ou permissions. [Recette](audits/RM-RELEASE-05-MENU-MOBILE_20261217.md)
+
 ### RM-RELEASE-05-EMPLOYEE-UX — Composants employés (profils, PIN, Mon rang / Tout, plein écran Service) — CANDIDAT DEV (17/12/2026)
 
 - Modules isolés non raccordés `ui/employee/rm-employee-ui.{mjs,css}` d’après la maquette #346 : profils, saisie PIN en mémoire sans persistance locale, filtre Mon rang / Tout lu depuis les droits serveur, Arrivées / Je l’accompagne, coquille plein écran Service (téléphone, tablette portrait/paysage, PC), Disposition en tablette paysage et PC seulement. Aucun droit réel, moteur, SQL, auth, cache, workflow ou donnée modifié ; aucun fichier de #349 touché. Tests sur fixtures fictives : `node --test tests/rm-employee-ui.test.cjs`, `npm run test:employee-ui:browser`. Raccordement : [docs/ui-library/employee-ux.md](ui-library/employee-ux.md).
