@@ -1,0 +1,21 @@
+name: RM-RELEASE-05 employee access proof (fixtures)
+on:
+  push:
+    branches: [alfred/rm-release-05-employee-server-proof]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-05-employee-server-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: |
+          set -euo pipefail
+          git diff --exit-code 5b0ee5efb9b8c576bb2dd8f9fb7098c60d7422b0 HEAD -- . ':!.github/workflows/rm-release-05-employee-proof.yml'
+          npm install --prefix "$RUNNER_TEMP/rm05-pg" --no-audit --no-fund --ignore-scripts --no-save pg@8.16.3
+          NODE_PATH="$RUNNER_TEMP/rm05-pg/node_modules" node tests/postgres/rm-release-05-employee-server.cjs
