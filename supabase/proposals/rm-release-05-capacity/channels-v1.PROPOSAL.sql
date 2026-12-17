@@ -3,6 +3,54 @@
 begin;
 set local lock_timeout = '3s';
 
+-- The deployment owner designates one DEV QA venue through the private catalog.
+-- The empty catalog is the default. Neither staff nor the public gateway can write it.
+create table private.rm_release05_qa_control (
+  singleton boolean primary key default true check (singleton),
+  restaurant_id uuid not null references public.restaurants(id),
+  enabled boolean not null default false
+);
+alter table private.rm_release05_qa_control enable row level security;
+revoke all on private.rm_release05_qa_control from public,anon,authenticated,service_role,
+  resto_service_writer,rm015_public_writer;
+create trigger rm_release05_qa_signal after insert or update of enabled or delete
+on private.rm_release05_qa_control for each row execute function private.signal_restaurant_change();
+
+create function private.rm_release05_qa_enabled_v1(p_restaurant uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $qa$
+  select exists (
+    select 1 from private.rm_release05_qa_control c
+    where c.enabled and c.restaurant_id=p_restaurant and p_restaurant=private.staff_restaurant()
+  )
+$qa$;
+revoke all on function private.rm_release05_qa_enabled_v1(uuid)
+  from public,anon,authenticated,service_role;
+grant execute on function private.rm_release05_qa_enabled_v1(uuid)
+  to resto_service_writer,rm015_public_writer;
+
+-- The original foundation keeps its internal switch. Only lift it around the
+-- authorized invocation and keep the normal RLS context of the channel writer.
+create function private.rm_release05_confirm_qa_v1(
+  p_restaurant uuid,p_reservation uuid,p_tables uuid[],p_kind text
+) returns void language plpgsql security invoker set search_path = ''
+as $confirm$
+declare
+  previous text := current_setting('restomanager.rm_release05_capacity',true);
+begin
+  if not private.rm_release05_qa_enabled_v1(p_restaurant) then
+    raise exception 'Confirmation de capacité indisponible.' using errcode='55000',detail='CAPACITY_DISABLED';
+  end if;
+  perform set_config('restomanager.rm_release05_capacity','on',true);
+  perform private.rm_release05_confirm_capacity_v1(p_restaurant,p_reservation,p_tables,p_kind);
+  perform set_config('restomanager.rm_release05_capacity',coalesce(previous,''),true);
+end
+$confirm$;
+revoke all on function private.rm_release05_confirm_qa_v1(uuid,uuid,uuid[],text)
+  from public,anon,authenticated,service_role;
+grant execute on function private.rm_release05_confirm_qa_v1(uuid,uuid,uuid[],text)
+  to resto_service_writer,rm015_public_writer;
+
 grant select, insert on private.rm_release05_capacity_commitments
   to resto_service_writer, rm015_public_writer;
 create policy rm_release05_channel_scope on private.rm_release05_capacity_commitments
@@ -34,7 +82,7 @@ begin
    if staff_role is distinct from 'fb_admin' then
     raise exception 'Promesse réservée au Restaurant.' using errcode='42501',detail='FORBIDDEN';
    end if;
-   if current_setting('restomanager.rm_release05_capacity',true) is distinct from 'on' then
+   if not private.rm_release05_qa_enabled_v1(private.staff_restaurant()) then
     raise exception 'Promesse de table indisponible.' using errcode='55000',detail='CAPACITY_DISABLED';
    end if;
    if p_tables is null or d.ids is null or cardinality(p_tables)<>cardinality(d.ids)
@@ -53,8 +101,8 @@ begin
 
   anchor := 'update private.booking_drafts_v3 set booking=d.booking where key=p_key and staff=auth.uid();';
   hook := $staff$/* RM_RELEASE05_CHANNELS_BEGIN */
-   if current_setting('restomanager.rm_release05_capacity', true) = 'on' then
-    perform private.rm_release05_confirm_capacity_v1(private.staff_restaurant(),d.booking,d.ids,
+   if private.rm_release05_qa_enabled_v1(private.staff_restaurant()) then
+    perform private.rm_release05_confirm_qa_v1(private.staff_restaurant(),d.booking,d.ids,
      case when p_action='confirm_promised' then 'promised' else 'revisable' end);
    end if;
    /* RM_RELEASE05_CHANNELS_END */
@@ -68,9 +116,9 @@ begin
   original := pg_get_functiondef(target);
   anchor := 'update private.rm015_requests set reservation_id=r.id,';
   hook := $web$/* RM_RELEASE05_CHANNELS_BEGIN */
- if b.id is null and current_setting('restomanager.rm_release05_capacity', true) = 'on' then
+ if b.id is null and private.rm_release05_qa_enabled_v1(r.restaurant_id) then
   begin
-   perform private.rm_release05_confirm_capacity_v1(r.restaurant_id,r.id,ids,'revisable');
+   perform private.rm_release05_confirm_qa_v1(r.restaurant_id,r.id,ids,'revisable');
   exception when exclusion_violation then
    raise exception 'Créneau indisponible' using errcode='RM015',detail='FULL';
   end;

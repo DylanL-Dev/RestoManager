@@ -22,6 +22,7 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   assigned.get(a.reservation_id).push(a.table_id);
  }
  const revisable=new Set(snapshot.revisableReservations??[]);
+ const promised=new Set(snapshot.promisedReservations??[]);
  const reservations=snapshot.reservations.map(r=>{
   const dt=new Date(r.starts_at);
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(dt).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
@@ -29,6 +30,7 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   const details=decodeBookingDetails(r.notes,r.hotel_room);
   const tableIds=assigned.get(r.id)||[];
   return {id:r.id,client:r.guest_name||r.hotel_room||'Client',date:parts.year+'-'+parts.month+'-'+parts.day,time,guests:r.party_size,
+   ...(promised.has(r.id)?{capacityPromised:true}:{}),
    ...(revisable.has(r.id)&&['confirmed','late','arrived'].includes(r.status)?{capacityRevisable:true}:{}),
    tableIds,tables:tableIds.map(number).filter(n=>Number.isInteger(n)&&n>0),status:r.status==='departed'?'released':r.status,
    channel:r.source_channel==='web'?'web':null,guestRequestNotes:r.source_channel==='web'?String(r.guest_request_notes||''):'',walkIn:!!r.walkin_type,type:r.walkin_type||details.type,confirmedAt:r.confirmed_at,arrivedAt:r.arrived_at,seatedAt:r.seated_at,releasedAt:r.released_at,

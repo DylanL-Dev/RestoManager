@@ -24,6 +24,7 @@
   ALREADY_SEATED:'Client déjà installé : déplacement interdit dans ce parcours.',
   INVALID_INPUT:'Table inconnue, inactive ou demande invalide.',
   CAPACITY:'Capacité de la table incompatible avec le nombre de couverts.',
+  PROMISED_TABLE:'Cette réservation conserve sa table promise.',
   TARGET_HELD:'Table momentanément gardée par un autre collaborateur.',
   TARGET_OCCUPIED:'Table occupée par un client installé. Confirmez d’abord son départ.',
   FUSION_UNSUPPORTED:'Fusion de tables : réorganisation automatique non disponible, utilisez le mode complet.',
@@ -96,6 +97,7 @@
   const sameSet=wanted.length===target.tables.length&&wanted.every(n=>target.tables.includes(n));
   const capacityRevisable=!walk&&target.capacityRevisable===true;
   const firstAssignment=!walk&&(capacityRevisable||target.tables.length===0);
+  if(target.capacityPromised&&!sameSet)return fail('PROMISED_TABLE');
   if(firstAssignment&&!seat)return fail('INVALID_INPUT');
   if(!walk&&wanted.length!==1&&!sameSet&&(!capacityRevisable||!fusionLinks||wanted.length>3))return fail('FUSION_UNSUPPORTED',{reason:'target-tables'});
   if(!walk&&target.tables.length>1&&!sameSet&&!capacityRevisable)return fail('FUSION_UNSUPPORTED',{reason:'target-is-fusion'});
@@ -146,7 +148,7 @@
   const fused=displaced.find(r=>r.tables.length!==1||r.walkIn);
   if(fused)return fail('FUSION_UNSUPPORTED',{reason:'displaced-is-fusion',...blockerDetail(fused)});
   if(walk&&directOnly&&displaced.length)return fail('NO_SAFE_PLAN',blockerDetail(displaced[0]));
-  const protectedBooking=displaced.find(r=>r.capacityRevisable||!MOVABLE.has(r.status));
+  const protectedBooking=displaced.find(r=>r.capacityRevisable||r.capacityPromised||!MOVABLE.has(r.status));
   if(protectedBooking)return fail('NO_SAFE_PLAN',{reason:'protected',...blockerDetail(protectedBooking)});
   if(!displaced.length)return {...base,kind:'direct',changes:[],warnings,fingerprint:fp()};
 
@@ -188,7 +190,7 @@
      if(++steps>budget)break;
      if(holdOn(holds,t.number,spans.get(id),now))continue;
      const collide=occupantsAt(r,t.number);
-     if(collide.some(o=>o.id===target.id||o.status==='seated'||o.walkIn||o.capacityRevisable||!MOVABLE.has(o.status)||(assignment.get(o.id)||[]).length!==1||changed.has(o.id)))continue;
+     if(collide.some(o=>o.id===target.id||o.status==='seated'||o.walkIn||o.capacityRevisable||o.capacityPromised||!MOVABLE.has(o.status)||(assignment.get(o.id)||[]).length!==1||changed.has(o.id)))continue;
      if(changed.size+1+collide.length>MAX_CHANGES)continue;
      if(depth+1>=maxDepth&&collide.length)continue;
      const key=JSON.stringify([id,t.number,[...work].sort(),[...changed].sort().map(id=>[id,assignment.get(id)])]);

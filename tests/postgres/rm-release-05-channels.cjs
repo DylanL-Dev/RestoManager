@@ -24,9 +24,9 @@ async function run(){
  const definitions=()=>db.ok(`select pg_get_functiondef(name::regprocedure) from unnest(array[
    'public.booking_draft_v3(uuid,text,timestamptz,timestamptz,integer,uuid[],text,text,text)',
    'private.rm015_commit(uuid,jsonb)','private.rm012_sync_api()']) name`);
- const sqlStaff=(who,query,on=true)=>db.json(on?withGuard(db.ctx(who,query)):db.ctx(who,query));
- const web=(action,payload)=>db.json(withGuard(`begin;set local role service_role;
-   select public.rm015_gateway_v1(${lit(action)},${lit(JSON.stringify(payload))}::jsonb);commit;`));
+ const sqlStaff=(who,query)=>db.json(db.ctx(who,query));
+ const web=(action,payload)=>db.json(`begin;set local role service_role;
+   select public.rm015_gateway_v1(${lit(action)},${lit(JSON.stringify(payload))}::jsonb);commit;`);
  const reset=async()=>{
   await db.ok(`delete from private.booking_drafts_v3; delete from public.table_holds;
     delete from public.reservation_tables; delete from public.reservations;
@@ -47,12 +47,12 @@ async function run(){
    'tables',(select count(*) from public.reservation_tables a where a.reservation_id=r.id))), '[]')
    from public.reservations r left join private.rm_release05_capacity_commitments c on c.reservation_id=r.id
    where r.restaurant_id=${venue}`);
- const book=async(who,{on=true,name='Client fictif capacité',room=null,party=4,table=null,promise=false,start=stamp,finish=end}={})=>{
+ const book=async(who,{name='Client fictif capacité',room=null,party=4,table=null,promise=false,start=stamp,finish=end}={})=>{
   const key=lit(randomUUID());
   const selection=table?'array['+[].concat(table).map(lit).join(',')+']::uuid[]':'null';
-  await sqlStaff(who,`select public.booking_draft_v3(${key},'hold',${start},${finish},${party},${selection})`,on);
+  await sqlStaff(who,`select public.booking_draft_v3(${key},'hold',${start},${finish},${party},${selection})`);
   const confirm=()=>sqlStaff(who,`select public.booking_draft_v3(${key},${lit(promise?'confirm_promised':'confirm')},p_tables=>${promise?selection:'null'},p_name=>${lit(name)},p_room=>${lit(room)},
-    p_notes=>${lit(room?'[RESTOMANAGER:HOTEL]':'[RESTOMANAGER:EXTERIEUR]')})`,on);
+    p_notes=>${lit(room?'[RESTOMANAGER:HOTEL]':'[RESTOMANAGER:EXTERIEUR]')})`);
   const booking=await confirm();
   assert.equal((await confirm()).booking,booking.booking);
   return booking.booking;
@@ -72,6 +72,24 @@ async function run(){
   const before=await definitions();
   await apply('capacity-v1.PROPOSAL.sql');
   if(!process.argv.includes('--foundation-only'))await apply('channels-v1.PROPOSAL.sql');
+
+  await reset();
+  const forgedKey=lit(randomUUID());
+  await sqlStaff(1,`select public.booking_draft_v3(${forgedKey},'hold',${stamp},${end},4)`);
+  await db.ok(withGuard(db.ctx(1,`select public.booking_draft_v3(${forgedKey},'confirm',
+    p_name=>'Client fictif hors activation',p_notes=>'[RESTOMANAGER:EXTERIEUR]')`)));
+  if(process.argv.includes('--foundation-only'))assert.equal((await snapshot())[0].status,'confirmed');
+  assert.equal((await snapshot())[0].status,'reserved','un paramètre de session seul ne peut pas activer le laboratoire');
+  assert.equal((await snapshot())[0].kind,null);
+  console.log('PASS configuration serveur absente : paramètre de session sans effet');
+  await db.ok(`insert into private.rm_release05_qa_control(restaurant_id,enabled) values(${venue},true)`);
+  const unauthorized=await db.sql(db.ctx(1,'update private.rm_release05_qa_control set enabled=false'));
+  assert.notEqual(unauthorized.code,0);
+  assert.match(unauthorized.stderr,/42501/);
+  const outside=await book(4);
+  assert.equal(await db.ok(`select status from public.reservations where id=${lit(outside)}`),'reserved');
+  assert.equal(await db.ok(`select count(*) from private.rm_release05_capacity_commitments where reservation_id=${lit(outside)}`),'0');
+  console.log('PASS activation restreinte à la désignation serveur et ACL sans écriture collaborateur');
 
   for(const [who,room] of [[1,null],[3,'225']]){
    await reset();
@@ -105,7 +123,7 @@ async function run(){
   await db.ok(`insert into public.reservations(restaurant_id,guest_name,party_size,starts_at,ends_at,status)
     values(${venue},'Dossier historique sans preuve',2,${stamp},${end},'confirmed');`);
   const approve=`select public.rm015_staff_v1('approve',${lit(JSON.stringify({id:pending.id,version:pending.version}))}::jsonb)`;
-  const denied=await db.sql(withGuard(db.ctx(1,approve)));
+  const denied=await db.sql(db.ctx(1,approve));
   assert.match(denied.stderr,/DETAIL:  FULL/);
   assert.equal(await db.ok('select state from private.rm015_requests'),'pending');
   assert.equal(await db.ok('select count(*) from public.table_holds'),'1');
@@ -113,10 +131,26 @@ async function run(){
   console.log('PASS refus de capacité : demande et maintien Web conservés');
 
   await reset();
-  await book(3,{on:false});
+  await db.ok('update private.rm_release05_qa_control set enabled=false');
+  await book(3);
   assert.equal((await snapshot())[0].status,'reserved');
   assert.equal((await snapshot())[0].kind,null);
-  console.log('PASS chemin historique avec garde-fou désactivé');
+  for(const [party,contact] of [[2,guest],[4,guest],[2,{...guest,guestType:'hotel',hotelRoom:'227'}]]){
+   await reset();
+   const {data:first}=await submit(party,contact);
+   if(party===4){
+    assert.equal(first.state,'pending');
+    assert.deepEqual(await snapshot(),[]);
+    const {id,version}=(await db.rpc('rm015_staff_v1','state',{},1)).data.requests[0];
+    assert.equal((await db.rpc('rm015_staff_v1','approve',{id,version},1)).error,null);
+   }else assert.equal(first.state,'confirmed');
+   const [legacy,...duplicates]=await snapshot();
+   assert.deepEqual(duplicates,[]);
+   assert.equal(legacy.kind,null);
+   assert.equal(legacy.status,'confirmed');
+  }
+  console.log('PASS chemin historique désactivé : Réception, Web automatique, Web manuel et hôtel');
+  await db.ok('update private.rm_release05_qa_control set enabled=true');
   if(process.argv.includes('--channels-only'))return;
 
   await db.ok(fs.readFileSync(path.join(proposal,'../rm-ops-engine/20261126_rm_ops_engine_v4.PROPOSAL.sql'),'utf8'));
@@ -152,7 +186,7 @@ async function run(){
    return `select public.rm_release05_install_v1(${lit(state.revision)},${lit(bookingId)},${lit(version)},array[${tables.join(',')}]::uuid[])`;
   };
   const reject=async(who,query,want)=>{
-   const result=await db.sql(withGuard(db.ctx(who,query)));
+   const result=await db.sql(db.ctx(who,query));
    assert.notEqual(result.code,0);
    assert.match(result.stderr,want);
   };
@@ -168,11 +202,11 @@ async function run(){
   const confluent=await proposalFor(fusion,2,other);
   let notify;
   const locked=new Promise(resolve=>{notify=resolve});
-  const first=db.sql(withGuard(db.ctx(1,installation+";select 'fixture-locked';select pg_sleep(.5)")),out=>{
+  const first=db.sql(db.ctx(1,installation+";select 'fixture-locked';select pg_sleep(.5)"),out=>{
    if(out.includes('fixture-locked'))notify();
   });
   await Promise.race([locked,first.then(result=>{assert.equal(result.code,0,result.stderr)})]);
-  const [winner,loser]=await Promise.all([first,db.sql(withGuard(db.ctx(2,confluent)))]);
+  const [winner,loser]=await Promise.all([first,db.sql(db.ctx(2,confluent))]);
   assert.equal(winner.code,0,winner.stderr);
   assert.match(loser.stderr,/40001/);
   const rows=await snapshot(),row=rows.find(item=>item.id===id);
@@ -200,6 +234,8 @@ async function run(){
   const lunch=await book(1,{start:paris('2032-11-08 13:15'),finish:paris('2032-11-08 14:45'),table:tableId(7)});
   const clock=value=>db.ok(`create or replace function private.rm012_now() returns timestamptz language sql volatile
    security invoker set search_path='' as $$select ${paris(value)}$$;`);
+  await clock('2032-11-08 19:05');
+  await reject(1,await proposalFor([table(7)],1,lunch),/OUTSIDE_SERVICE/);
   await clock('2032-11-09 02:00');
   await reject(1,await proposalFor([table(7)],1,late),/OUTSIDE_SERVICE/);
   await clock('2032-11-09 00:05');
@@ -230,13 +266,21 @@ async function run(){
   const promisedFusion=await book(1,{name:'Client fictif fusion promise',table:[tableId(3),tableId(4)],promise:true});
   assert.deepEqual((await snapshot()).find(row=>row.id===promisedFusion),{...expected(promisedFusion),kind:'promised',tables:2});
   console.log('PASS table et fusion promises depuis le brouillon Restaurant, refus Réception et protection en édition');
+  await reject(1,`select public.change_reservation_status_v3(${lit(promisedFusion)},'confirmed','seated')`,/OUTSIDE_SERVICE/);
+  await clock('2032-11-08 19:30');
+  await reject(1,await proposalFor([table(1)],1,promisedFusion),/PROMISED_TABLE/);
+  await sqlStaff(1,await proposalFor([table(3),table(4)],1,promisedFusion));
+  assert.equal((await snapshot()).find(row=>row.id===promisedFusion).status,'seated');
 
-  const old=await book(3,{on:false,start:stamp,finish:end});
+  await db.ok('update private.rm_release05_qa_control set enabled=false');
+  const old=await book(3);
   assert.equal((await snapshot()).find(row=>row.id===old).status,'reserved');
   const blockedReallocation=await db.sql(db.ctx(1,`select public.update_reservation_v4(${lit(promise)},${lit(version)},
      'Client fictif avec promesse',null,4,${stamp},${end},array[${table(1)}]::uuid[],'[RESTOMANAGER:EXTERIEUR]')`));
   assert.match(blockedReallocation.stderr,/PROMISED_TABLE/);
   assert.equal(await db.ok(`select sum(party_size) from public.reservations where id=${lit(promise)}`),'4');
+  await sqlStaff(1,`select to_json(public.change_reservation_status_v3(${lit(promise)},'confirmed','seated'))`);
+  assert.equal(await db.ok(`select table_id from public.reservation_tables where reservation_id=${lit(promise)}`),tableId(8));
   const rollback=fs.readFileSync(path.join(proposal,'first-installation-v1.ROLLBACK.sql'),'utf8');
   assert.match((await db.sql(rollback)).stderr,/repli par désactivation/);
   assert.equal(await db.ok(`select kind from private.rm_release05_capacity_commitments where reservation_id=${lit(promise)}`),'promised');

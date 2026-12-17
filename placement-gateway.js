@@ -115,7 +115,8 @@
   }
   async function write(fresh,current,state){
    if(expressOnly){
-    if(fresh.firstAssignment&&current.capacityRevisable){
+    if((fresh.firstAssignment&&current.capacityRevisable)
+      ||(fresh.mode==='seat'&&current.capacityPromised&&capacityInstall())){
      if(!capacityInstall())throw new RestoEngineError('CAPABILITY_REQUIRED');
      return rpc('rm_release05_install_v1',{p_revision:state.revision,p_reservation_id:current.id,
       p_version:current.editVersion,p_tables:fresh.targetTables.map(uuid)});

@@ -49,6 +49,7 @@ as $install$
 declare
   venue uuid;
   target public.reservations%rowtype;
+  commitment private.rm_release05_capacity_commitments%rowtype;
   stamp timestamptz;
   span tstzrange;
   selected uuid[];
@@ -57,19 +58,19 @@ begin
   if auth.uid() is null or private.current_staff_role() is distinct from 'fb_admin' then
     raise exception 'Action réservée au Restaurant.' using errcode='42501',detail='FORBIDDEN';
   end if;
-  if current_setting('restomanager.rm_release05_capacity',true) is distinct from 'on' then
-    raise exception 'Première installation indisponible.' using errcode='55000',detail='CAPACITY_DISABLED';
-  end if;
   venue := private.lock_restaurant_mutation_v1();
   select * into target from public.reservations where restaurant_id=venue and id=p_reservation_id for update;
   if not found then
     raise exception 'Dossier indisponible.' using errcode='42501',detail='FORBIDDEN';
   end if;
+  if not private.rm_release05_qa_enabled_v1(venue) then
+    raise exception 'Première installation indisponible.' using errcode='55000',detail='CAPACITY_DISABLED';
+  end if;
+  select * into commitment from private.rm_release05_capacity_commitments where reservation_id=target.id;
   if p_revision is distinct from (private.rm012_sync_api()->>'revision')
     or target.edit_version is distinct from p_version or target.status not in ('confirmed','late','arrived')
     or target.walkin_type is not null or target.seated_at is not null
-    or not exists(select 1 from private.rm_release05_capacity_commitments
-      where reservation_id=target.id and kind='revisable') then
+    or commitment.reservation_id is null then
     raise exception 'La proposition a changé. Actualisez le service.' using errcode='40001',detail='STALE_VERSION';
   end if;
   stamp := private.rm012_now();
@@ -82,6 +83,9 @@ begin
     raise exception 'Table ou fusion incompatible.' using errcode='22023',detail='INVALID_INPUT';
   end if;
   select array_agg(t order by t) into selected from unnest(p_tables) t;
+  if commitment.kind='promised' and commitment.promised_tables is distinct from selected then
+    raise exception 'Cette réservation conserve sa table promise.' using errcode='23P01',detail='PROMISED_TABLE';
+  end if;
   select array_agg(a.table_id order by a.table_id) into previous
     from public.reservation_tables a where a.restaurant_id=venue and a.reservation_id=target.id;
   span := private.rm_ops_seat_span(target.starts_at,target.ends_at,stamp);
@@ -154,7 +158,7 @@ declare
   commitment private.rm_release05_capacity_commitments%rowtype;
 begin
   select * into commitment from private.rm_release05_capacity_commitments where reservation_id=old.id;
-  if commitment.kind='revisable' and current_setting('restomanager.rm_release05_capacity',true) = 'on' and not exists(
+  if commitment.kind='revisable' and private.rm_release05_qa_enabled_v1(old.restaurant_id) and not exists(
     select 1 from public.placement_events e
     where e.restaurant_id=old.restaurant_id and e.reservation_id=old.id
       and e.actor_id=auth.uid() and e.action='seat' and e.created_at=new.seated_at
@@ -168,6 +172,10 @@ begin
     where a.restaurant_id=old.restaurant_id and a.reservation_id=old.id order by a.table_id
   ) then
     raise exception 'Cette réservation conserve sa table promise.' using errcode='23P01',detail='PROMISED_TABLE';
+  end if;
+  if commitment.kind='promised' and private.rm_release05_qa_enabled_v1(old.restaurant_id)
+    and not private.rm_release05_same_service_v1(old.restaurant_id,old.starts_at,old.ends_at,private.rm012_now()) then
+    raise exception 'Dossier hors du service.' using errcode='22023',detail='OUTSIDE_SERVICE';
   end if;
   return new;
 end
@@ -201,13 +209,17 @@ declare
   definition text := pg_get_functiondef('private.rm012_sync_api()'::regprocedure);
   anchor constant text := 'return jsonb_build_object(''revision'',';
   hook constant text := $hook$/* RM_RELEASE05_SYNC_BEGIN */
- 'rm_release05_first_install', current_setting('restomanager.rm_release05_capacity',true) = 'on',
+ 'rm_release05_first_install', private.rm_release05_qa_enabled_v1(rid),
  'revisable_reservations', coalesce((
    select jsonb_agg(r.id order by r.id) from public.reservations r
    join private.rm_release05_capacity_commitments c on c.reservation_id=r.id
-   where current_setting('restomanager.rm_release05_capacity',true) = 'on'
-      and r.restaurant_id=rid and r.status in ('confirmed','late','arrived')
+   where private.rm_release05_qa_enabled_v1(rid) and r.restaurant_id=rid and r.status in ('confirmed','late','arrived')
       and r.seated_at is null and c.kind='revisable'
+ ), '[]'::jsonb),
+ 'promised_reservations', coalesce((
+   select jsonb_agg(r.id order by r.id) from public.reservations r
+   join private.rm_release05_capacity_commitments c on c.reservation_id=r.id
+   where r.restaurant_id=rid and r.status in ('confirmed','late','arrived') and r.seated_at is null and c.kind='promised'
  ), '[]'::jsonb),
  /* RM_RELEASE05_SYNC_END */ $hook$;
 begin

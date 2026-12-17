@@ -221,3 +221,11 @@ test('la passerelle transmet la fusion choisie avec la révision et la version d
  assert.deepEqual(calls,[['rm_release05_install_v1',{p_revision:'8',p_reservation_id:'1',p_version:'version-1',
   p_tables:[uuid(5),uuid(6)]}]]);
 });
+
+test('une promesse explicite interdit les autres propositions et le déplacement indirect',()=>{
+ const target={...row(1,2),status:'confirmed',capacityPromised:true};
+ const state={now,reservations:[target,row(2,2)],tablePlan:[table(1),table(2),table(3)],fusionLinks:[]};
+ assert.equal(engine.preview({...state,reservationId:'1',targetTables:[1]}).ok,true);
+ assert.equal(engine.preview({...state,reservationId:'1',targetTables:[3]}).code,'PROMISED_TABLE');
+ assert.equal(engine.preview({...state,reservationId:'2',targetTables:[1]}).ok,false);
+});

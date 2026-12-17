@@ -29,7 +29,8 @@ async function main(){
  assert.equal(pluginResult.code,0,safe(pluginResult.stderr));const plugin=pluginResult.stdout.trim();
  assert.ok(path.isAbsolute(plugin)&&fs.existsSync(plugin),'Verified local wal2json library required');
  await checked(['network','create','-o','com.docker.network.bridge.host_binding_ipv4=127.0.0.1',network]);
- await runContainer('db',{POSTGRES_PASSWORD:password},['--mount',`type=bind,src=${plugin},dst=/usr/lib/postgresql/17/lib/wal2json.so,readonly`,'--tmpfs','/var/lib/postgresql/data:rw','--health-cmd','pg_isready -U postgres','--health-interval','1s'],['postgres','-c','wal_level=logical','-c','output_plugin_libraries=wal2json']);
+ const outputPlugins=process.argv.includes('--rm05-capacity-realtime')?'wal2json,pgoutput':'wal2json';
+ await runContainer('db',{POSTGRES_PASSWORD:password},['--mount',`type=bind,src=${plugin},dst=/usr/lib/postgresql/17/lib/wal2json.so,readonly`,'--tmpfs','/var/lib/postgresql/data:rw','--health-cmd','pg_isready -U postgres','--health-interval','1s'],['postgres','-c','wal_level=logical','-c','output_plugin_libraries='+outputPlugins]);
  await waitFor(async()=>{const r=await docker(['inspect','--format','{{.State.Health.Status}}',name+'-db']);const logs=await docker(['logs',name+'-db']);return r.stdout.trim()==='healthy'&&(logs.stdout+logs.stderr).includes('PostgreSQL init process complete; ready for start up.');},'PostgreSQL');
  // Configure the real self-hosted Auth/PostgREST roles; GoTrue creates its real schema.
  await sql(`create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;
@@ -78,10 +79,15 @@ async function main(){
   for(const account of accounts)if(account.client){await account.client.removeAllChannels();await account.client.auth.signOut();}
   return;
  }
- if(process.argv.includes('--rm015')){
+ if(process.argv.includes('--rm015')||process.argv.includes('--rm05-capacity-realtime')){
   for(const file of ['mission2_reservation_edits.sql','mission3_validation_integration.sql','reception_right_size_recommendations.sql','platform_owner_foundation.sql','bug01_private_reports.sql'])await sql(fs.readFileSync(path.join(root,'supabase/scripts',file),'utf8'));
   await require('./rm015-bootstrap.cjs')(context);stage='RM015 schema ready';console.log('INFO '+stage);
   await waitFor(async()=>{const {data,error}=await accounts[0].client.rpc('service_sync_state_v1');return !error&&data?.capabilities?.public_booking===1;},'RM015 schema cache');
+  if(process.argv.includes('--rm05-capacity-realtime')){
+   await require('./rm-release-05-realtime.cjs')(context,waitFor);
+   for(const a of accounts)if(a.client){await a.client.removeAllChannels();await a.client.auth.signOut();}
+   return;
+  }
   stage='RM015 browser scenarios';const result=await require('./rm015-sync.cjs')({...context,serviceKey});assert.equal(result.passed,15);assert.equal(result.failed,0);rm015Completed=true;
   if(process.env.MISSION3_ARTIFACTS){fs.mkdirSync(process.env.MISSION3_ARTIFACTS,{recursive:true});fs.writeFileSync(path.join(process.env.MISSION3_ARTIFACTS,'rm015-sync-results.json'),JSON.stringify({status:'passed',images,...result},null,2));}
   console.log(JSON.stringify(result));for(const a of accounts)if(a.client){await a.client.removeAllChannels();await a.client.auth.signOut();}return;

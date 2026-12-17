@@ -1,4 +1,4 @@
--- Run after disabling restomanager.rm_release05_capacity in all booking sessions.
+-- Run after the QA venue is disabled and the installation proposal has been removed.
 begin;
 set local lock_timeout = '3s';
 
@@ -7,6 +7,10 @@ declare
   target regprocedure;
   definition text;
 begin
+  if to_regprocedure('public.rm_release05_install_v1(text,uuid,uuid,uuid[])') is not null
+    or exists(select 1 from private.rm_release05_capacity_commitments where kind='promised') then
+    raise exception 'Utilisez le repli fonctionnel si des promesses existent, sinon retirez d’abord la proposition d’installation.';
+  end if;
   foreach target in array array[
     'public.booking_draft_v3(uuid,text,timestamptz,timestamptz,integer,uuid[],text,text,text)'::regprocedure,
     'private.rm015_commit(uuid,jsonb)'::regprocedure
@@ -35,4 +39,7 @@ revoke execute on function private.rm_release05_confirm_capacity_v1(uuid,uuid,uu
 drop policy rm_release05_channel_scope on private.rm_release05_capacity_commitments;
 revoke select, insert on private.rm_release05_capacity_commitments
   from resto_service_writer, rm015_public_writer;
+drop function private.rm_release05_confirm_qa_v1(uuid,uuid,uuid[],text);
+drop function private.rm_release05_qa_enabled_v1(uuid);
+drop table private.rm_release05_qa_control;
 commit;

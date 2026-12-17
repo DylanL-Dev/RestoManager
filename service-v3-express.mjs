@@ -540,7 +540,7 @@ export function mountExpress(main,readPlan){
    handoff.disabled=!canAct();booking.append(handoff);
   }
   const modeButton=$('[data-action=placement-mode]');
-  modeButton.hidden=row.capacityRevisable||!advancedPlacement()||!['reserved','confirmed','late'].includes(row.status)||row.tables.length!==1;
+  modeButton.hidden=row.capacityRevisable||row.capacityPromised||!advancedPlacement()||!['reserved','confirmed','late'].includes(row.status)||row.tables.length!==1;
   modeButton.setAttribute('aria-pressed',String(placementMode==='reassign'));
   modeButton.textContent=placementMode==='reassign'?'Revenir à l’installation':'Préparer une permutation';
   const {primary,entries,message:reason}=adapter().suggestions(snapshot,row,roomId,placementOptions());

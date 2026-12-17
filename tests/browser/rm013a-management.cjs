@@ -6,6 +6,9 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..'),out=process.env.BROWSER_ARTIFACTS||path.join(root,'test-results/rm013a');
 const baseline=process.env.RM013_BASE_REF||'473b7f423eb06579ab889b40c2d1ebea25e0c657';
 const baselineOnly=process.argv.includes('--baseline');
+const capacityCacheUpgrade=process.argv.includes('--rm05-cache-upgrade');
+const previousCapacityRelease='2dbdbd9422a01c6f62b440c2568a422e03974cb0';
+let previousCapacityAssets=false;
 const widths=[360,390,430,768,1024,1440,1920];
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const days=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
@@ -63,7 +66,10 @@ const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(process.argv.includes('--pwa-fixture')?/^\/(?:RestoManager\/)?/:/^\//,'');
  if(file.split('/').some(p=>p==='..'||p.startsWith('.'))){res.writeHead(404).end();return}
  // Worker fetches can bypass Playwright page routing, including when precaching this module.
- let data;try{data=file==='supabase-service-bridge.js'?bridge:process.argv.includes('--pwa-fixture')&&file==='sw.js'?fs.readFileSync(path.join(root,file),'utf8').replace(/const CACHE='restomanager-shell-[^']+';/, "const CACHE='restomanager-shell-rm-fixture"+workerRevision+"';"):baselineOnly?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):fs.readFileSync(path.join(root,file));}catch{res.writeHead(404).end();return}
+ let data;try{data=file==='supabase-service-bridge.js'?bridge:
+  capacityCacheUpgrade&&previousCapacityAssets
+   ?execFileSync('git',['show',previousCapacityRelease+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):
+  !capacityCacheUpgrade&&process.argv.includes('--pwa-fixture')&&file==='sw.js'?fs.readFileSync(path.join(root,file),'utf8').replace(/const CACHE='restomanager-shell-[^']+';/, "const CACHE='restomanager-shell-rm-fixture"+workerRevision+"';"):baselineOnly?execFileSync('git',['show',baseline+':'+file],{cwd:root,maxBuffer:10*1024*1024,stdio:['ignore','pipe','ignore']}):fs.readFileSync(path.join(root,file));}catch{res.writeHead(404).end();return}
  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'})[path.extname(file)]||'application/octet-stream');res.end(data);
 });
 async function open(browser,origin,width,role,options={}){
@@ -266,4 +272,4 @@ if(require.main===module)(async()=>{let browser;try{
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({baseline,passed:results.length,failed:0,backend:'In-memory service boundary; real frontend and auth guard; external HTTP and WebSocket blocked',results},null,2));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(e=>{console.error(e);process.exitCode=1});
 
-module.exports={open,server,failReports:value=>{reportsFailed=value},getReportRequests:()=>structuredClone(reportRequests),configure:fn=>fn(state),getCalls:()=>structuredClone(calls),failNotifications:value=>{notificationsFailed=value},getNotificationQueries:()=>structuredClone(notificationQueries),bumpWorker:()=>{workerRevision++}};
+module.exports={open,server,failReports:value=>{reportsFailed=value},getReportRequests:()=>structuredClone(reportRequests),configure:fn=>fn(state),getCalls:()=>structuredClone(calls),failNotifications:value=>{notificationsFailed=value},getNotificationQueries:()=>structuredClone(notificationQueries),servePreviousCapacityAssets:value=>{previousCapacityAssets=value},bumpWorker:()=>{workerRevision++}};

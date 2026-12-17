@@ -64,7 +64,7 @@ export function passageService(engine,stamp,shiftsFor=date=>engine.getShiftsForD
 }
 
 export function belongsToService(snapshot,row){
- if(row.capacityRevisable&&snapshot.capacityService!==undefined){
+ if((row.capacityRevisable||row.capacityPromised)&&snapshot.capacityService!==undefined){
   const window=snapshot.capacityService;
   if(!window)return false;
   const {start,end,stamp,duration,engine}=window;
