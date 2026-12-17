@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - run: |
           set -euo pipefail
           git diff --exit-code 5b0ee5efb9b8c576bb2dd8f9fb7098c60d7422b0 HEAD -- . ':!.github/workflows/rm-release-05-employee-proof.yml'
