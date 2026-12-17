@@ -23,7 +23,7 @@ module.exports=async function verifyCapacityRealtime(context,waitFor){
   const {client}=peer.account;
   peer.channel=client.channel('rm05-fixture-'+randomUUID()).on('postgres_changes',
    {event:'*',schema:'public',table:'reservations'},change=>peer.observed.push(change.new)
-  ).subscribe(status=>{peer.status=status});
+  ).subscribe(status=>{peer.status=status;console.log('fixture peer '+(peers.indexOf(peer)+1)+' status: '+(['SUBSCRIBED','TIMED_OUT','CLOSED','CHANNEL_ERROR'].includes(status)?status:'unknown'));});
  }
  try{
   await waitFor(()=>peers.every(peer=>peer.status==='SUBSCRIBED'),'RM-RELEASE-05 three authenticated fixture subscriptions');
@@ -74,6 +74,9 @@ module.exports=async function verifyCapacityRealtime(context,waitFor){
    assert.deepEqual(state.revisableReservations,i<2?[id]:[]);
   }
   console.log('PASS Auth réel et Realtime local : Restaurant et Réception reçoivent le dossier, même révision et quatre couverts, établissement témoin isolé');
+ }catch(error){
+  console.log('fixture callback states: '+peers.map(p=>p.status??'none').join(','));
+  throw error;
  }finally{
   await Promise.all(peers.map(({account,channel})=>account.client.removeChannel(channel)));
  }

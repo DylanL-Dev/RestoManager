@@ -1,8 +1,13 @@
 -- Run before channels-v1.ROLLBACK.sql. Keep all existing service rows and events.
 begin;
 set local lock_timeout = '3s';
+lock table private.rm_release05_qa_control in share row exclusive mode nowait;
+lock table private.rm_release05_capacity_commitments in share row exclusive mode nowait;
 do $$
 begin
+  if exists(select 1 from private.rm_release05_qa_control where enabled) then
+    raise exception 'Désactivez d’abord le laboratoire QA avant la désinstallation.';
+  end if;
   if exists(select 1 from private.rm_release05_capacity_commitments where kind='promised') then
     raise exception 'Conservez les protections SQL et utilisez le repli par désactivation du garde-fou.';
   end if;

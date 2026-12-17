@@ -344,7 +344,15 @@ async function startDocker(){
    await ok(fs.readFileSync(path.join(proposal,'capacity-v1.PROPOSAL.sql'),'utf8'));
    await require('./rm-release-05-capacity.cjs')({test,sql,ok,ctx,user,table,res,lit,restaurant:A});
    const beforeRollback=await record(12);
-   await ok(fs.readFileSync(path.join(proposal,'capacity-v1.ROLLBACK.sql'),'utf8'));
+   const rollback=fs.readFileSync(path.join(proposal,'capacity-v1.ROLLBACK.sql'),'utf8');
+   const blocked=await sql(rollback);
+   assert.notEqual(blocked.code,0,blocked.stdout);
+   assert.match(blocked.stderr,/Conservez le registre des promesses/);
+   assert.deepEqual(await record(12),beforeRollback);
+   assert.equal(await ok(`select kind from private.rm_release05_capacity_commitments where reservation_id=${lit(res(12))}`),'promised');
+   // Remove only the artificial marker on this disposable fixture, not the booking.
+   await ok(`delete from private.rm_release05_capacity_commitments where reservation_id=${lit(res(12))} and kind='promised'`);
+   await ok(rollback);
    assert.deepEqual(await record(12),beforeRollback);
    assert.equal(await ok("select to_regclass('private.rm_release05_capacity_commitments') is null"),'t');
    assert.equal(await ok("select to_regprocedure('private.rm_release05_confirm_capacity_v1(uuid,uuid,uuid[],text)') is null"),'t');
