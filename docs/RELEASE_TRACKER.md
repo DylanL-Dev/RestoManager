@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-05-EMPLOYEE-ISOLATION-01 — Contrat privé des postes employés — PROPOSITION (17/12/2026)
+
+- La proposition part de la PR #351 au commit vérifié `5b0ee5efb9b8c576bb2dd8f9fb7098c60d7422b0`. Justificatif de poste distinct du JWT Responsable, session liée au profil et au service, et décision d’autorisation calculée sur le rang et ses tables. Module désactivé par défaut. [Contrat et recette PostgreSQL jetable](audits/RM-RELEASE-05-EMPLOYEE-ISOLATION-01_20261217.md).
+
 ### RM-RELEASE-05-EMPLOYEE-UX — Composants employés (profils, PIN, Mon rang / Tout, plein écran Service) — CANDIDAT DEV (17/12/2026)
 
 - Modules isolés non raccordés `ui/employee/rm-employee-ui.{mjs,css}` d’après la maquette #346 : profils, saisie PIN en mémoire sans persistance locale, filtre Mon rang / Tout lu depuis les droits serveur, Arrivées / Je l’accompagne, coquille plein écran Service (téléphone, tablette portrait/paysage, PC), Disposition en tablette paysage et PC seulement. Aucun droit réel, moteur, SQL, auth, cache, workflow ou donnée modifié ; aucun fichier de #349 touché. Tests sur fixtures fictives : `node --test tests/rm-employee-ui.test.cjs`, `npm run test:employee-ui:browser`. Raccordement : [docs/ui-library/employee-ux.md](ui-library/employee-ux.md).
