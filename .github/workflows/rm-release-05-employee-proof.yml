@@ -1,0 +1,27 @@
+name: RM-RELEASE-05 employee UI fixture verification
+on:
+  push:
+    branches: [alfred/rm-release-05-employee-proof]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'DylanL-Dev/RestoManager' && github.ref == 'refs/heads/alfred/rm-release-05-employee-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "ec5d63d08c63f24944d0d22b0e114898a33dc587" HEAD
+          git diff --exit-code "ec5d63d08c63f24944d0d22b0e114898a33dc587" HEAD -- . ':!.github/workflows/rm-release-05-employee-proof.yml'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/rm-employee-ui.test.cjs
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:employee-ui:browser
