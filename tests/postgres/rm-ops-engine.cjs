@@ -339,6 +339,17 @@ async function startDocker(){
     assert.equal(await ok(`select count(*) from public.placement_events where reservation_id=${lit(res(1))}`),'1');
    });
   }
+  if(process.argv.includes('--with-proposals')){
+   const proposal=path.join(root,'supabase/proposals/rm-release-05-capacity');
+   await ok(fs.readFileSync(path.join(proposal,'capacity-v1.PROPOSAL.sql'),'utf8'));
+   await require('./rm-release-05-capacity.cjs')({test,sql,ok,ctx,user,table,res,lit,restaurant:A});
+   const beforeRollback=await record(12);
+   await ok(fs.readFileSync(path.join(proposal,'capacity-v1.ROLLBACK.sql'),'utf8'));
+   assert.deepEqual(await record(12),beforeRollback);
+   assert.equal(await ok("select to_regclass('private.rm_release05_capacity_commitments') is null"),'t');
+   assert.equal(await ok("select to_regprocedure('private.rm_release05_confirm_capacity_v1(uuid,uuid,uuid[],text)') is null"),'t');
+   console.log('PASS RELEASE-05 repli du socle sans annuler une réservation');
+  }
   console.log('\n'+count+' cas PostgreSQL réussis.');
   if(findings.length)console.log('CONSTATS\n- '+findings.join('\n- '));
  }catch(error){
