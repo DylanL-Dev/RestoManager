@@ -1,4 +1,4 @@
-name: RM-RELEASE-05 realtime diagnostic (fixtures only)
+name: RM-RELEASE-05 authenticated Chromium realtime proof (fixtures only)
 on:
   push:
     branches: [alfred/rm-release-05-corrected-proof]
@@ -21,7 +21,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
       - run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/rm05-ws" --no-audit --no-fund --ignore-scripts --no-save ws@8.18.3
-          NODE_PATH="$RUNNER_TEMP/rm05-ws/node_modules" node tests/supabase/mission3.cjs --rm05-capacity-realtime
+          node tests/supabase/mission3.cjs --rm05-capacity-realtime | tee "$RUNNER_TEMP/rm05-browser-realtime.log"
+          grep -q '^PASS_RM05_CHROMIUM_REALTIME:' "$RUNNER_TEMP/rm05-browser-realtime.log"

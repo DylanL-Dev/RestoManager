@@ -18,15 +18,11 @@ module.exports=async function verifyCapacityRealtime(context,waitFor){
 
  const module=fs.readFileSync(path.join(root,'service-sync.js'),'utf8');
  const {readRevisionSnapshot}=await import('data:text/javascript;base64,'+Buffer.from(module).toString('base64'));
- const peers=[restaurant,reception,otherVenue].map(account=>({account,observed:[],status:null}));
- for(const peer of peers){
-  const {client}=peer.account;
-  peer.channel=client.channel('rm05-fixture-'+randomUUID()).on('postgres_changes',
-   {event:'*',schema:'public',table:'reservations'},change=>peer.observed.push(change.new)
-  ).subscribe(status=>{peer.status=status;console.log('fixture peer '+(peers.indexOf(peer)+1)+' status: '+(['SUBSCRIBED','TIMED_OUT','CLOSED','CHANNEL_ERROR'].includes(status)?status:'unknown'));});
- }
- try{
-  await waitFor(()=>peers.every(peer=>peer.status==='SUBSCRIBED'),'RM-RELEASE-05 three authenticated fixture subscriptions');
+ return require('./browser-tests.cjs')({...context,webSync:async({open})=>{
+ const peers=await Promise.all([restaurant,reception,otherVenue].map(async account=>({account,view:await open(account,false,1024)})));
+ const eventFor=(peer,id)=>peer.view.realtimeEvents.some(event=>event.type==='INSERT'&&event.id===id);
+ const displayed=(peer,id)=>peer.view.page.evaluate(value=>Array.isArray(window.RestoSharedReservations)&&window.RestoSharedReservations.some(row=>row.id===value),id);
+ await waitFor(()=>peers.every(peer=>peer.view.realtimeSubscriptions.length>0),'RM-RELEASE-05 three Chromium authenticated fixture subscriptions');
   await waitFor(async()=>Number(await sql(
    "select count(*) from realtime.subscription where entity='public.reservations'::regclass"
   ))>=peers.length,'RM-RELEASE-05 database subscription registrations');
@@ -54,14 +50,14 @@ module.exports=async function verifyCapacityRealtime(context,waitFor){
 
   const id=await book(restaurant,'Client fictif capacité');
   const foreign=await book(otherVenue,'Client fictif témoin');
-  try{
-   await waitFor(()=>peers.slice(0,2).every(peer=>peer.observed.some(row=>row?.id===id))
-    &&peers[2].observed.some(row=>row?.id===foreign),'RM-RELEASE-05 Realtime changes at both roles and foreign control');
-  }catch(error){
-   throw Error(error.message+' (deliveries per account: '+peers.map(peer=>peer.observed.length).join(', ')+')');
-  }
-  assert.ok(peers[2].observed.every(row=>row?.id!==id),'foreign subscription never receives the lab booking');
-  assert.ok(peers.slice(0,2).every(peer=>peer.observed.every(row=>row?.id!==foreign)),'lab subscriptions never receive foreign bookings');
+  await waitFor(()=>peers.slice(0,2).every(peer=>eventFor(peer,id))&&eventFor(peers[2],foreign),'RM-RELEASE-05 authenticated Chromium realtime insert events');
+  await waitFor(async()=>{
+   const p=await Promise.all(peers.map((peer,i)=>displayed(peer,i===2?foreign:id)));
+   return p.every(Boolean);
+  },'RM-RELEASE-05 both Restaurant and Reception screens updated without reload');
+  assert.equal(eventFor(peers[2],id),false);
+  assert.equal(await displayed(peers[2],id),false);
+  for(const peer of peers.slice(0,2)){assert.equal(eventFor(peer,foreign),false);assert.equal(await displayed(peer,foreign),false);}
 
   const after=await Promise.all(peers.map(({account})=>readRevisionSnapshot(account.client)));
   assert.equal(after[0].revision,after[1].revision);
@@ -73,11 +69,7 @@ module.exports=async function verifyCapacityRealtime(context,waitFor){
    assert.equal(own[0].status,i<2?'confirmed':'reserved');
    assert.deepEqual(state.revisableReservations,i<2?[id]:[]);
   }
-  console.log('PASS Auth réel et Realtime local : Restaurant et Réception reçoivent le dossier, même révision et quatre couverts, établissement témoin isolé');
- }catch(error){
-  console.log('fixture callback states: '+peers.map(p=>p.status??'none').join(','));
-  throw error;
- }finally{
-  await Promise.all(peers.map(({account,channel})=>account.client.removeChannel(channel)));
- }
+  console.log('PASS_RM05_CHROMIUM_REALTIME: Restaurant and Reception synchronized without reload and foreign establishment isolated');
+  return true;
+ }});
 };
