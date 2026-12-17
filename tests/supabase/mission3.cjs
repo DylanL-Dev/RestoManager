@@ -69,7 +69,7 @@ async function main(){
  let seed=fs.readFileSync(path.join(root,'tests/postgres/seed.sql'),'utf8').replace('truncate public.restaurants,auth.users cascade;','truncate public.restaurants cascade;').replace(/insert into auth\.users\(id\) select[^;]+;/,'');
  accounts.forEach((a,i)=>seed=seed.replaceAll('20000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),a.userId));await sql(seed);
  const bReception=accounts[5];await sql(`insert into public.staff_profiles(user_id,role,display_name,restaurant_id,active) values('${bReception.userId}','reception','Réception fictive B','${bReception.restaurantId}',true);`);
- for(const account of accounts.filter((a,i)=>i!==4)){account.client=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});const {error}=await account.client.auth.signInWithPassword({email:account.email,password:account.password});assert.ifError(error);}
+ for(const account of accounts.filter((a,i)=>i!==4)){account.client=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false},...(process.argv.includes('--rm05-capacity-realtime')?{realtime:{transport:require('ws')}}:{})});const {error}=await account.client.auth.signInWithPassword({email:account.email,password:account.password});assert.ifError(error);}
  await sql('create publication supabase_realtime;alter publication supabase_realtime add table public.reservations,public.reservation_tables,public.restaurant_rooms,public.restaurant_tables,public.table_holds,public.table_fusion_links,public.restaurant_hours,public.restaurant_service_changes;');
  const day=await sql("select ((now() at time zone 'Europe/Paris')::date+1)::text;");
  const devSnapshot=process.argv.includes('--dev-snapshot');

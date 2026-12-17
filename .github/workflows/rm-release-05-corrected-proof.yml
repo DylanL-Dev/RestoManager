@@ -21,4 +21,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node tests/supabase/mission3.cjs --rm05-capacity-realtime
+      - run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/rm05-ws" --no-audit --no-fund --ignore-scripts --no-save ws@8.18.3
+          NODE_PATH="$RUNNER_TEMP/rm05-ws/node_modules" node tests/supabase/mission3.cjs --rm05-capacity-realtime
