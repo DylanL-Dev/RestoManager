@@ -102,7 +102,13 @@ module.exports=async function verify(context,waitFor){
   await waitFor(()=>b.realtimeEvents.filter(event=>event.id===booking(2)&&event.type==='UPDATE').length>=2,'Realtime installed edit');
   await view.getByRole('searchbox').fill('elodie');
   await view.locator('[data-arrivals]').getByRole('button',{name:/Élodie Fictive.*Installé/}).click();
-  assert.ok(await view.getByRole('button',{name:'Libérer la table'}).isEnabled());
+  const releaseGroup=view.getByRole('button',{name:'Libérer T2 + T4',exact:true});
+  assert.ok(await releaseGroup.isEnabled());
+  await releaseGroup.click();
+  const confirmReleaseGroup=a.page.getByRole('alertdialog',{name:'Libérer T2 + T4 ?',exact:true});
+  await confirmReleaseGroup.getByRole('button',{name:'Annuler',exact:true}).click();
+  await confirmReleaseGroup.waitFor({state:'hidden'});
+  assert.equal(await a.page.evaluate(id=>window.RestoSharedReservations.find(row=>row.id===id)?.status,booking(2)),'seated');
   assert.equal(await c.page.evaluate(()=>window.RestoSharedReservations.some(row=>row.client==='Élodie Fictive')),false);
   assert.ok(!c.realtimeEvents.some(event=>event.id===booking(2)));
   const ops051=name=>sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-ops-05.1','placement-v3.'+name+'.sql'),'utf8'));
