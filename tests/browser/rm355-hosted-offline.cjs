@@ -122,6 +122,10 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     console.log('PASS : pas d’interface employé sur échec répété ou refus explicite.');
   }else if(process.argv.includes('--once')){
     assert.equal(report.result,'passed',JSON.stringify(report));
+    // The native details toggle queues an event; network sync can finish before its list read.
+    // Wait for the editable UI that only renders after the expansion refresh, not a sleep.
+    await page.locator('#manageEmployees').getByRole('button',{name:'Créer et définir le PIN',exact:true})
+      .waitFor({state:'visible',timeout:6000});
     assert.equal(report.reads[EDGE],3); // Initial failure, mount retry, then the normal expansion refresh.
     assert.equal(report.app.sync,'ok');
     console.log('PASS : le menu s’ouvre après un seul nouvel appel de lecture, sans relâcher la synchronisation.');
