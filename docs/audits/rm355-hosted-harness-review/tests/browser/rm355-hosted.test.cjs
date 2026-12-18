@@ -1,0 +1,146 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {randomUUID} = require('node:crypto');
+const {MANAGER,STATION,DEV,EMAIL,EDGE,LAB,SHELL,decide,fixtures,identityOK,pinnedAssets,files} =
+  require('./rm355-hosted-policy.cjs');
+const {runtime,assertScope} = require('./rm355-hosted.cjs');
+
+const actor = {email:EMAIL,userId:randomUUID(),role:'fb_admin',active:true,restaurant:LAB};
+const rank = id => {
+  const reservation = randomUUID();
+  return {id,reservations:[reservation],seated:0,reservationsWithNotifications:[reservation]};
+};
+const valid = {restaurant:LAB,service:{day:'2040-01-01',key:'dinner'},
+  ranks:[rank('rang-a'),rank('rang-b')],posts:[1,2].map(i=>({id:randomUUID(),name:'RM355-QA-Poste-'+i}))};
+function get(url) {return {url,method:'GET'};}
+function post(body,url = DEV+EDGE) {return {url,method:'POST',body};}
+
+test('the bundle reads static blobs from the pinned commit and denies alternate revisions',()=>{
+  assert.throws(()=>pinnedAssets('/'));
+  if (process.env.RM355_CANDIDATE) {
+    const assets = pinnedAssets(process.env.RM355_CANDIDATE);
+    assert.deepEqual([...assets.keys()],files);
+    assert.ok(assets.get('/ui/employee/rm-employee-manager.mjs').includes(Buffer.from('Équipe et accès')));
+    assert.ok(assets.get(SHELL).includes(Buffer.from(DEV)));
+  }
+});
+test('auth and mutations fail closed unless the strict Restaurant A identity and one body match',()=>{
+  assert.ok(identityOK(actor));
+  const body = {operation:'revoke-post',id:valid.posts[0].id};
+  const state = {actor,armed:{body,used:false}};
+  assert.equal(decide(post(body),MANAGER,state),'once');
+  for (const wrong of [{...actor,restaurant:randomUUID()},{...actor,email:'other.invalid'},
+    {...actor,role:'reception'},{...actor,active:false},null]) {
+    assert.equal(decide(post(body),MANAGER,{...state,actor:wrong}),'deny');
+    assert.equal(decide(post({operation:'list'}),MANAGER,{actor:wrong}),'deny');
+  }
+  assert.equal(decide(post({...body,id:randomUUID()}),MANAGER,state),'deny');
+  assert.equal(decide(post({...body,extra:true}),MANAGER,state),'deny');
+  assert.equal(decide(post(body),MANAGER,{actor,armed:{body,used:true}}),'deny');
+  assert.equal(decide({...post(body),redirect:true},MANAGER,state),'deny');
+  assert.equal(decide({...post(body),origin:STATION},MANAGER,state),'deny');
+  assert.equal(decide(post(body,'https://other.invalid'+EDGE),MANAGER,state),'deny');
+  assert.equal(decide(post({},DEV+'/rest/v1/rpc/other'),MANAGER,{actor}),'deny');
+  assert.equal(decide(get(DEV+'/rest/v1/reservations?select=*'),MANAGER,{}),'deny');
+  assert.equal(decide(get(DEV+'/rest/v1/reservations?select=*'),MANAGER,{actor}),'pass');
+});
+test('the station may pair, open and read its own session but cannot write business data',()=>{
+  const credential = 'a'.repeat(64), token = 'b'.repeat(64), code = 'c'.repeat(64);
+  const state = {post:credential,pairCode:code,tokens:new Set([token])};
+  assert.equal(decide(post({operation:'pair',code}),STATION,state),'pass');
+  assert.equal(decide(post({operation:'pair',code:credential}),STATION,state),'deny');
+  assert.equal(decide(post({operation:'snapshot',post:credential,session:token}),STATION,state),'pass');
+  assert.equal(decide(post({operation:'snapshot',post:code,session:token}),STATION,state),'deny');
+  assert.equal(decide(post({operation:'snapshot',post:credential,session:code}),STATION,state),'deny');
+  assert.equal(decide(post({operation:'action',post:credential,session:token}),STATION,state),'deny');
+  assert.equal(decide(get(MANAGER+SHELL),STATION,state),'deny');
+});
+test('the override is limited to listed GET assets on Responsable and blocks workers',()=>{
+  assert.equal(decide(get(MANAGER+SHELL),MANAGER),'asset');
+  assert.equal(decide(get(MANAGER+'/ui/employee/rm-employee-manager.mjs?v=emp2'),MANAGER),'asset');
+  assert.equal(decide(post({},MANAGER+SHELL),MANAGER),'deny');
+  assert.equal(decide(get(MANAGER+'/login.html'),MANAGER),'pass');
+  assert.equal(decide(get(STATION+'/employee-station.html'),STATION),'pass');
+  assert.equal(decide(get(MANAGER+'/sw.js'),MANAGER),'deny');
+});
+test('the fixture contract rejects unknown lab, missing alerts, duplicates and non-QA posts',()=>{
+  assert.deepEqual(fixtures(JSON.stringify(valid)),valid);
+  for (const changed of [{...valid,restaurant:randomUUID()},{...valid,posts:[valid.posts[0],valid.posts[0]]},
+    {...valid,ranks:[valid.ranks[0],valid.ranks[0]]},
+    {...valid,ranks:[{...valid.ranks[0],reservationsWithNotifications:[]},valid.ranks[1]]}]) {
+    assert.throws(()=>fixtures(JSON.stringify(changed)));
+  }
+});
+test('a scope proof needs positive expected notifications, cards and exact counters',()=>{
+  const [r] = valid.ranks;
+  const [id] = r.reservations;
+  const value = {rights:{rank:{id:r.id}},counts:{waiting:1,seated:0},
+    reservations:[{id}],notifications:[{reservationId:id}]};
+  assert.doesNotThrow(()=>assertScope({status:200,value},r,[id]));
+  for (const changed of [{...value,counts:{waiting:2,seated:0}},
+    {...value,notifications:[]},{...value,reservations:[{id:randomUUID()}]}])
+    assert.throws(()=>assertScope({status:200,value:changed},r,[id]));
+});
+test('review workflow preserves protected activation, secrets scope and workflow permissions',()=>{
+  const workflow = readFileSync(new URL('../../.github/workflows/rm355-hosted-employees.yml',
+    'file://' + __filename),'utf8');
+  const [preflight,hosted] = workflow.split('  hosted:\n');
+  assert.match(preflight,/branches: \[alfred\/rm-release-04-hosted-dev\]/);
+  assert.match(preflight,/github\.event_name == 'push'/);
+  assert.match(preflight,/permissions:\s+contents: read/);
+  assert.doesNotMatch(preflight,/secrets\.|environment:|workflow_dispatch|pull_request/);
+  assert.match(hosted,/needs: preflight/);
+  assert.match(hosted,/environment: rm-qa-render-dev/);
+  assert.match(hosted,/secrets\.RM_QA_RESTAURANT_PASSWORD/);
+  assert.doesNotMatch(workflow,/upload-artifact|storageState|pull_request_target|write-all|contents: write/);
+  assert.throws(()=>runtime('.',{}),/réservée/);
+});
+
+test('cleanup recovers a lost reply and never revokes unknown or renamed fixtures',async()=>{
+  const {cleanupOwned} = require('./rm355-hosted.cjs');
+  const [post] = valid.posts;
+  const ownedProfile = {id:randomUUID(),name:'exact-owned'};
+  const foreignProfile = {id:randomUUID(),name:'unrelated'};
+  const owned = {posts:new Map([[post.id,post]]),profileNames:new Set([ownedProfile.name])};
+  let inventory = {posts:[{...post,name:'renamed'}],profiles:[ownedProfile,foreignProfile]};
+  const operations = [];
+  const read = async () => inventory;
+  const revoke = async operation => {
+    operations.push(operation);
+    inventory = {...inventory,profiles:[foreignProfile]};
+    throw Error('reply lost');
+  };
+  await assert.rejects(cleanupOwned(owned,read,revoke),/ambiguës/);
+  assert.deepEqual(operations,[{operation:'revoke-profile',id:ownedProfile.id}]);
+  inventory = {posts:[],profiles:[ownedProfile,foreignProfile]};
+  await assert.doesNotReject(cleanupOwned(owned,read,revoke));
+  assert.deepEqual(inventory.profiles,[foreignProfile]);
+});
+
+test('Chromium serves the pinned override on the exact origin and stops foreign traffic', {
+  skip:!process.env.RM355_OFFLINE_CHROMIUM,
+}, async () => {
+  const {installRoutes} = require('./rm355-hosted.cjs');
+  const {createRequire} = require('node:module');
+  const {resolve} = require('node:path');
+  const candidate = resolve(process.env.RM355_CANDIDATE);
+  const {chromium} = createRequire(candidate+'/package.json')('playwright');
+  const browser = await chromium.launch({executablePath:process.env.RM355_OFFLINE_CHROMIUM,
+    args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
+  try {
+    const ctx = await browser.newContext({serviceWorkers:'block'});
+    const assets = pinnedAssets(candidate);
+    await installRoutes(ctx,MANAGER,{},assets,{
+      'content-security-policy':"default-src 'none'; connect-src https://denied.invalid",
+    });
+    const page = await ctx.newPage();
+    const response = await page.goto(MANAGER+SHELL,{waitUntil:'domcontentloaded',timeout:8500});
+    assert.equal(page.url(),MANAGER+SHELL);
+    assert.equal(response.status(),200);
+    assert.equal(response.headers()['cache-control'],'no-store');
+    assert.deepEqual(await response.body(),assets.get(SHELL));
+    assert.equal(await page.evaluate(()=>fetch('https://denied.invalid/').then(()=>false,()=>true)),true);
+  } finally {await browser.close();}
+});
