@@ -8,7 +8,19 @@ const actor={email:EMAIL,userId:'00000000-0000-4000-8000-000000000003',role:'fb_
 const mockUser={id:actor.userId,email:EMAIL,role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
 const mockJwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:actor.userId,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.c3ludGhldGlj';
 const room={id:'mock-main',active:true,name:'Salle fictive',restaurant_id:LAB};
+const managerMode=process.argv.includes('--manager-snapshot')||process.argv.includes('--manager-missing');
+const managerMissing=process.argv.includes('--manager-missing');
+const expectedManager={
+  service:{day:'2026-12-18',key:'dinner'},
+  ranks:[{id:'RM355-QA-A',reservations:['6a753550-0000-4000-8000-000000000101']},
+         {id:'RM355-QA-B',reservations:['6a753550-0000-4000-8000-000000000102']}],
+  posts:[{id:'00000000-0000-4000-8000-000000000111',name:'RM355-QA-Poste-1'},
+         {id:'00000000-0000-4000-8000-000000000112',name:'RM355-QA-Poste-2'}]
+};
 const rows={
+  reservations: managerMode ? expectedManager.ranks.slice(0,managerMissing?1:2).map((rank,index)=>({
+    id:rank.reservations[0],restaurant_id:LAB,guest_name:'Fictif '+(index+1),status:'confirmed',party_size:2,
+    starts_at:'2026-12-18T19:00:00Z',ends_at:'2026-12-18T20:30:00Z'})) : [],
   restaurant_rooms:[room],
   restaurant_tables:[{id:'mock-table',label:'1',seats:2,active:true,room_id:room.id,restaurant_id:LAB}],
   restaurant_hours:[{restaurant_id:LAB,lunch_start:'12:00:00',lunch_end:'14:30:00',lunch_enabled:true,dinner_start:'19:00:00',dinner_end:'23:59:00',dinner_enabled:true,duration:90}],
@@ -86,7 +98,8 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
       p==='/auth/v1/user'?mockUser:
       p==='/rest/v1/staff_profiles'?{role:'fb_admin',active:true,restaurant_id:LAB,display_name:'Responsable fictif'}:
       p==='/rest/v1/restaurants'?{name:'Laboratoire fictif'}:
-      p===EDGE?{ok:true,profiles:[],posts:[],ranks:[],service:{day:'2026-12-18',key:'dinner'}}:
+      p===EDGE?{ok:true,profiles:[],posts:managerMode?expectedManager.posts.map(p=>({...p,state:'pending'})):[],
+        ranks:managerMode?expectedManager.ranks.map(r=>({id:r.id,name:r.id})):[],service:{day:'2026-12-18',key:'dinner'}}:
       p.endsWith('/rpc/service_sync_state_v1')?readState:rows[name]??[];
     return route.fulfill({status:200,json:res,headers:{...cors,...(Array.isArray(res)?{'content-range':res.length?'0-'+(res.length-1)+'/'+res.length:'*/0'}:{})}});
   });
@@ -129,6 +142,20 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     assert.equal(report.reads[EDGE],3); // Initial failure, mount retry, then the normal expansion refresh.
     assert.equal(report.app.sync,'ok');
     console.log('PASS : le menu s’ouvre après un seul nouvel appel de lecture, sans relâcher la synchronisation.');
+  }else if(managerMode){
+    assert.equal(report.result,'passed',JSON.stringify(report));
+    const {verifyManagerFixtures}=require('./rm355-hosted.cjs');
+    const run=verifyManagerFixtures(page,state,expectedManager,p=>phases.push(p));
+    if(managerMissing){
+      await assert.rejects(run,/Réservations fictives manquantes/);
+      assert.equal(phases.at(-1),'deux réservations fictives visibles dans le second instantané');
+    }else{
+      const data=await run;
+      assert.equal(data.reservationIds.length,2);
+      assert.equal(phases.at(-1),'aucune requête interdite (filtre)');
+    }
+    assert.equal(report.reads['/rest/v1/rpc/service_sync_state_v1'],4);
+    console.log(managerMissing?'PASS : la recette refuse une réservation fictive absente':'PASS : les deux réservations sont vérifiées dans un nouvel instantané Responsable');
   }else if(socketMode==='closed'){
     assert.equal(report.result,'failed');
     assert.equal(report.app.shared,false);
