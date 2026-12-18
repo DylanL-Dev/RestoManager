@@ -120,13 +120,19 @@ function callManager(page, fields) {
   }, fields);
 }
 
-async function openEmployeeManagement(page) {
-  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
-  await page.locator('.sidebar a[href="#administration"]').click();
+async function openEmployeeManagement(page, stage, {scope, syncTimeout=25_000}) {
+  stage('navigation Gestion');
+  await page.locator('.sidebar a[href="#administration"]').click({timeout:15_000});
+  stage('ouverture Mon établissement');
   const toggle = page.locator('#manageEstablishmentToggle');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  stage('affichage Équipe et accès après lecture de la passerelle');
   const management = page.locator('#manageEstablishmentPanel > #manageEmployees');
-  await management.locator('summary').click();
+  await management.locator('summary').click({timeout:15_000});
+  stage('premier instantané synchronisé du Responsable du laboratoire');
+  await page.waitForFunction(expectedScope => window.RestoSharedDataLoaded===true &&
+    window.RestoLiveFloorSnapshotScope===expectedScope &&
+    ['ok','readonly'].includes(window.RestoSyncState), scope, {timeout:syncTimeout});
   return management;
 }
 
@@ -157,7 +163,7 @@ async function typePin(page, digits) {
 }
 
 async function station(browser, credentials, viewport) {
-  const context = await browser.newContext({viewport, httpCredentials:{...credentials, origin:STATION},
+  const context = await browser.newContext({viewport, hasTouch:viewport.width<1000, isMobile:viewport.width<600, httpCredentials:{...credentials, origin:STATION},
     serviceWorkers:'block', acceptDownloads:false, timezoneId:'Europe/Paris'});
   const state = {tokens:new Set()};
   await installRoutes(context, STATION, state);
@@ -227,6 +233,86 @@ async function snapshot(post, token = post.state.token) {
       body:JSON.stringify({operation:'snapshot',post:credential,session:token})});
     return {status:response.status,value:await response.json()};
   }, {backend:edge,credential:post.state.post,token});
+}
+
+async function firstStationRecord(post,rank,service,fixtureIds) {
+  const result = await snapshot(post);
+  assertScope(result,rank,fixtureIds);
+  check(rank.reservations.length===1 && rank.seated===0 &&
+    result.value.service?.day===service.day && result.value.service?.key===service.key,
+    'Fin de service ou réservation de recette ambiguë.');
+  const row = result.value.reservations[0];
+  check(uuid.test(row.version) && row.table_ids?.length===1 && uuid.test(row.table_ids[0]) &&
+    String(row.guest_name).startsWith('RM355-QA-FICTIF-'),
+    'Dossier fictif ou table de recette non confirmé.');
+  return row;
+}
+
+async function actOnFixture(post,reservation,operation,service,click) {
+  const {state} = post;
+  const before = await snapshot(post);
+  const row = before.value?.reservations?.find(r => r.id===reservation);
+  check(before.status===200 && before.value.service?.day===service.day &&
+    before.value.service?.key===service.key && row && uuid.test(row.version) &&
+    String(row.guest_name).startsWith('RM355-QA-FICTIF-') &&
+    ['accompany','install','release'].includes(operation) &&
+    !state.blocked && !state.armed && state.actionReservation===reservation,
+    'Action limitée au dossier fictif du service confirmé.');
+  const armed = {body:{operation:'action',post:state.post,session:state.token,
+    action:operation,reservation,version:row.version},used:false};
+  state.armed = armed;
+  try {
+    await observe(post,'action',body=>check(body.ok,'Action fictive refusée par le serveur.'),click);
+    check(armed.used && !state.blocked,'Action hors contrat.');
+  } finally {state.armed=null;}
+}
+
+async function waitFixtureState(post, service, reservation, status) {
+  for (let attempt=0;attempt<7;attempt++) {
+    const {status:code,value}=await snapshot(post);
+    check(code===200 && value.service?.day===service.day && value.service?.key===service.key,
+      'Suivi du dossier fictif interrompu.');
+    const row=value.reservations?.find(record=>record.id===reservation);
+    if ((status==='released' && !row && value.counts?.seated===0 && value.counts?.waiting===0) ||
+        (row?.status===status && (status!=='seated' || value.counts?.seated===1))) return;
+    await new Promise(resolve=>setTimeout(resolve,450));
+  }
+  throw Error('Nouvel état du dossier fictif absent.');
+}
+
+async function exerciseFixture(post, rank, service, fixtureIds, mode, other) {
+  const row = await firstStationRecord(post,rank,service,fixtureIds);
+  const {page,state}=post;
+  const action=(operation,click)=>actOnFixture(post,row.id,operation,service,click);
+  state.actionReservation=row.id;
+  try {
+    await page.getByRole('button',{name:mode,exact:true}).click();
+    if(mode==='Live Floor'){
+      await page.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).click();
+      const plan=page.locator('#rmLiveFloor');
+      await plan.locator('[data-id="t-'+row.table_ids[0]+'"]').first().click();
+      await action('accompany',()=>plan.getByRole('button',{name:'Placer la réservation',exact:true}).click());
+    }else{
+      const rush=page.locator('#rmExpress');
+      await rush.waitFor({state:'visible'});
+      await rush.getByRole('button',{name:row.guest_name,exact:false}).first().click();
+      await action('accompany',()=>rush.getByRole('button',{name:'Je l’accompagne',exact:true}).click());
+    }
+    await waitFixtureState(post,service,row.id,'arrived');
+    await action('install',()=>page.getByRole('button',{name:/^Installer à /}).click());
+    await waitFixtureState(post,service,row.id,'seated');
+    if(other) {
+      await waitFixtureState(other,service,row.id,'seated');
+      await other.page.locator('#employeeRoot').getByText(/^0 à installer · [1-9]\d* notifications?$/).waitFor();
+    }
+    await page.locator('#employeeRoot').getByRole('button',{name:'Libérer',exact:true}).click();
+    await action('release',()=>page.locator('#employeeRoot').getByRole('button',{name:'Confirmer le départ',exact:true}).click());
+    await waitFixtureState(post,service,row.id,'released');
+    if(other) {
+      await waitFixtureState(other,service,row.id,'released');
+      await other.page.locator('#employeeRoot').getByText('0 à installer · 0 notifications',{exact:true}).waitFor();
+    }
+  } finally {state.actionReservation=null;}
 }
 
 function assertScope(result, rank, fixtureIds) {
@@ -333,10 +419,12 @@ async function exercise(candidate, config) {
       await new Promise(resolve => setTimeout(resolve,3500));
     }
     proof('Inventaire de la passerelle DEV accessible au Responsable du laboratoire');
-    phase = 'navigation Gestion vers Équipe et accès';
+    phase = 'chargement du candidat sur le shell Responsable';
     await manager.goto(MANAGER + SHELL,{waitUntil:'domcontentloaded'});
     check(manager.url() === MANAGER + SHELL, 'Origine Responsable incorrecte.');
-    const management = await openEmployeeManagement(manager);
+    const management = await openEmployeeManagement(manager, next => {phase = next;},
+      {scope:JSON.stringify([LAB,state.actor.userId])});
+    proof('Équipe et accès affiché et premier instantané authentifié synchronisé dans le laboratoire');
     phase = 'inventaire des deux rangs et fixtures du Responsable';
     const before = await readList(manager);
     const expected = config.fixture;
@@ -393,11 +481,14 @@ async function exercise(candidate, config) {
     await checkStation(stationA,expected.ranks[0],reservationIds);
     await checkStation(stationB,expected.ranks[1],reservationIds);
     for (const post of [stationA,stationB]) {
-      for (const [label,heading] of [['Live Floor','Ouvrir le plan Live Floor'],['Coup de feu','Ouvrir Coup de feu'],['Passage',null]]) {
-        await post.page.getByRole('button',{name:label,exact:true}).click();
-        if (heading) await post.page.getByRole('button',{name:heading,exact:true}).waitFor();
-        else await post.page.waitForFunction(()=>location.hash==='#passage');
-      }
+      await post.page.getByRole('button',{name:'Live Floor',exact:true}).click();
+      await post.page.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).waitFor();
+      await post.page.getByRole('button',{name:'Coup de feu',exact:true}).click();
+      const rush = post.page.locator('#rmExpress');
+      await rush.waitFor({state:'visible'});
+      await rush.getByRole('button',{name:'Retour au poste',exact:true}).click();
+      await post.page.getByRole('button',{name:'Passage',exact:true}).click();
+      await post.page.waitForFunction(()=>location.hash==='#passage');
     }
     const old = stationA.state.token;
     await stationA.page.getByRole('button',{name:/Changer d’utilisateur/}).click();
@@ -410,6 +501,15 @@ async function exercise(candidate, config) {
       !stationB.state.blocked && !state.blocked, 'Ancienne session ou filtrage du harnais non confirmé.');
     proof('Deux postes, rangs et compteurs isolés, notifications projetées, A → B après actualisation et session A refusée');
     proof('Navigation Live Floor, Coup de feu et Passage sur les deux postes');
+    phase = 'Coup de feu : accompagner, installer et libérer B sur deux postes';
+    await exerciseFixture(stationA,expected.ranks[1],expected.service,reservationIds,'Coup de feu',stationB);
+    proof('Coup de feu : installation et libération du dossier fictif B observées sur deux postes');
+    phase = 'passation vers le rang A pour vérifier Live Floor';
+    await stationA.page.getByRole('button',{name:/Changer d’utilisateur/}).click();
+    await open(stationA,profiles[0],profiles[0].digits);
+    phase = 'Live Floor : accompagner, installer et libérer A';
+    await exerciseFixture(stationA,expected.ranks[0],expected.service,reservationIds,'Live Floor');
+    proof('Live Floor : installation et libération du dossier fictif A');
   } catch {
     error = true;
     console.error('Échec de la recette à l’étape « '+phase+' ». Détails sensibles masqués.');
@@ -455,5 +555,5 @@ if (require.main === module) main().catch(() => {
   console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
   process.exitCode = 1;
 });
-module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, openEmployeeManagement};
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, openEmployeeManagement, exerciseFixture};
 

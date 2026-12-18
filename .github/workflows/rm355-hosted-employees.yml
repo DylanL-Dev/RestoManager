@@ -30,10 +30,21 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: rm355-candidate
+      - run: npx --no-install playwright install --with-deps chromium
+        working-directory: rm355-candidate
       - name: Vérifications hors ligne du harnais
+        env:
+          RM355_CANDIDATE: rm355-candidate
         run: |
           node --check tests/browser/rm355-hosted.cjs
-          RM355_CANDIDATE=rm355-candidate node --test tests/browser/rm355-hosted.test.cjs
+          export RM355_OFFLINE_CHROMIUM="$(node -p "require('./rm355-candidate/node_modules/playwright').chromium.executablePath()")"
+          node --test tests/browser/rm355-hosted.test.cjs
+          node tests/browser/rm355-hosted-offline.cjs
+          node tests/browser/rm355-hosted-offline.cjs --late
+          node tests/browser/rm355-hosted-offline.cjs --no-realtime
+          node tests/browser/rm355-hosted-station-offline.cjs
   hosted:
     name: Parcours employés du seul laboratoire Supabase DEV
     needs: preflight

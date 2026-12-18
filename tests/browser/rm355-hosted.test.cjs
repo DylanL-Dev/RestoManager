@@ -183,7 +183,25 @@ test('Gestion opens the authorized establishment panel using the current navigat
       if(selector==='#manageEstablishmentPanel > #manageEmployees')return management;
       throw new Error('Legacy or overly broad selector');
     }};
-    assert.strictEqual(await openEmployeeManagement(page),management);
-    assert.deepEqual(calls,['ready','management',...(expanded==='true'?[]:['toggle']),'employees']);
+    assert.strictEqual(await openEmployeeManagement(page,()=>{},{scope:'synthetic-scope'}),management);
+    assert.deepEqual(calls,['management',...(expanded==='true'?[]:['toggle']),'employees','ready']);
   }
+});
+
+test('one armed employee action requires the exact owned reservation, version, session, and post',()=>{
+  const credential='d'.repeat(64), token='e'.repeat(64);
+  const reservation=valid.ranks[0].reservations[0], version=randomUUID();
+  const body={operation:'action',post:credential,session:token,action:'install',reservation,version};
+  const state={post:credential,token,tokens:new Set([token]),actionReservation:reservation,armed:{body,used:false}};
+  assert.equal(decide({...post(body),origin:STATION},STATION,state),'once');
+  for(const changed of [{...body,reservation:valid.ranks[1].reservations[0]},
+    {...body,version:randomUUID()},{...body,action:'release'},{...body,session:'f'.repeat(64)},
+    {...body,post:'a'.repeat(64)},{...body,extra:true}]) {
+    assert.equal(decide(post(changed),STATION,state),'deny');
+  }
+  assert.equal(decide(post(body),STATION,{...state,armed:null}),'deny');
+  assert.equal(decide(post(body),STATION,{...state,actionReservation:valid.ranks[1].reservations[0]}),'deny');
+  assert.equal(decide(post(body),STATION,{...state,token:'a'.repeat(64)}),'deny');
+  assert.equal(decide(post(body),STATION,{...state,armed:{body,used:true}}),'deny');
+  assert.equal(decide({...post(body),origin:MANAGER},STATION,state),'deny');
 });

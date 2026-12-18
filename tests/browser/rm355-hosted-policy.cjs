@@ -90,6 +90,14 @@ function decide({url, method, body, origin, redirect = false}, side, state = {})
       if (body?.operation === 'profiles') return equal(body, expected) ? 'pass' : 'deny';
       if (body?.operation === 'open')
         return state.open && equal(body, {...expected, ...state.open}) ? 'pass' : 'deny';
+      if (body?.operation === 'action') {
+        if (body.session !== state.token || !state.tokens?.has(body.session) ||
+            body.reservation !== state.actionReservation || !uuid.test(body.reservation) ||
+            !uuid.test(body.version) || !['accompany','install','release'].includes(body.action)) return 'deny';
+        return state.armed && !state.armed.used && equal(body, state.armed.body) &&
+          equal(body, {...expected, session:state.token, action:body.action,
+            reservation:state.actionReservation, version:body.version}) ? 'once' : 'deny';
+      }
       if (['close', 'snapshot'].includes(body?.operation) && state.tokens?.has(body.session))
         return equal(body, {...expected, session:body.session}) ? 'pass' : 'deny';
       return 'deny';
