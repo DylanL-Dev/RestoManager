@@ -294,7 +294,7 @@ const emptyRush = ()=>({
 
 async function openRush() {
   const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-emp1-rm05c1');
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'rush') return;
   rush ??= mountExpress(document.body,null,{employee:{
     empty:emptyRush,

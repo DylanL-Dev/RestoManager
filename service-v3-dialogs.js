@@ -8,7 +8,8 @@
   const run=()=>new Promise(resolve=>{
    const previous=document.activeElement,scroll={x:window.scrollX,y:window.scrollY},overflow=document.body.style.overflow;
    const overlay=document.createElement('div');overlay.className='rmNoticeOverlay';
-   const card=document.createElement('section');card.className='rmNoticeCard';card.setAttribute('role','alertdialog');card.setAttribute('aria-modal','true');
+   const card=document.createElement('section');card.className='rmNoticeCard';
+   if(options.variant==='express')card.classList.add('rmNoticeExpress');card.setAttribute('role','alertdialog');card.setAttribute('aria-modal','true');
    const id='restoNotice-'+(++sequence);card.setAttribute('aria-labelledby',id+'-title');card.setAttribute('aria-describedby',id+'-message');
    const symbol=document.createElement('div');symbol.className='rmNoticeIcon';
    const icon=document.createElement('i');icon.setAttribute('data-lucide',options.danger?'alert-triangle':options.confirm?'circle-help':'info');symbol.append(icon);
@@ -21,6 +22,18 @@
    let finished=false;
    const done=value=>{if(finished)return;finished=true;document.removeEventListener('keydown',keys,true);overlay.remove();document.body.style.overflow=overflow;previous?.focus?.({preventScroll:true});window.scrollTo(scroll.x,scroll.y);resolve(value)};
    cancel.addEventListener('click',()=>done(false));accept.addEventListener('click',()=>done(true));
+   if(options.variant==='express'){
+    const handle=document.createElement('div');handle.className='rmNoticeExpressHandle';handle.setAttribute('aria-hidden','true');
+    let touch=null;
+    handle.addEventListener('pointerdown',event=>{
+     if(event.pointerType!=='touch')return;
+     touch=event.clientY;handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointerup',event=>{if(touch!==null&&event.clientY-touch>80)done(false);touch=null;});
+    handle.addEventListener('pointercancel',()=>{touch=null;});
+    overlay.addEventListener('click',event=>{if(event.target===overlay)done(false);});
+    card.append(handle);
+   }
    actions.append(cancel);if(options.confirm)actions.append(accept);
    card.append(symbol,eyebrow,title,desc,actions);overlay.append(card);document.body.append(overlay);document.body.style.overflow='hidden';
    if(window.lucide?.createIcons)window.lucide.createIcons({nodes:[symbol]});

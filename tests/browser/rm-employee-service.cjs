@@ -12,7 +12,7 @@ const endpoint = '/functions/v1/rm-employee';
 const types = {'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css',
   '.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
 const bridge = `
-export async function requireStaff(){return {user:{id:window.testUser},profile:{role:'fb_admin',active:true,display_name:'Responsable synthétique',restaurant_id:window.testVenue}}}
+export async function requireStaff(){return {user:{id:window.testUser},profile:{role:window.testRole,active:true,display_name:'Responsable synthétique',restaurant_id:window.testVenue}}}
 export async function loadSharedService(){return window.readManagerSnapshot()}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){onConnection(true);await onSnapshot(await loadSharedService());return ()=>{};}
 function query(table){const q={then:(yes,no)=>Promise.resolve({data:table==='restaurants'?{name:'Restaurant synthétique A'}:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q;}
@@ -133,19 +133,83 @@ async function withSurfaceChecks(page,width,height) {
     const [adminContext,phone,tablet] = await Promise.all([
       context({width:1440,height:950},false),context({width:390,height:844},true,true),context({width:834,height:1112},true)
     ]);
-    const pc = await adminContext.newPage();
-    await pc.addInitScript(({user,restaurant,accessToken})=>{
-      window.testUser=user; window.testVenue=restaurant; window.testJwt=accessToken;
-    },{user:manager,restaurant:venue,accessToken:managerJwt});
-    await pc.exposeFunction('readManagerSnapshot',async()=>({
-      ...await db.snapshot(39),restaurantId:venue,capabilities:{snapshot:1,reservation_edits:4,booking_recovery:1},
-      serviceClosures:[],syncSequence:1
-    }));
+    async function managerPage(role='fb_admin',channel='dev') {
+      const page = await adminContext.newPage();
+      const user = role==='reception' ? receiver : manager;
+      await page.addInitScript(({user,restaurant,accessToken,role})=>{
+        window.testUser=user; window.testVenue=restaurant; window.testJwt=accessToken; window.testRole=role;
+      },{user,restaurant:venue,accessToken:role==='reception' ? receiverJwt : managerJwt,role});
+      if (channel==='main') await page.route('**/v3-connected.html',async route=>{
+        const response=await route.fetch();
+        await route.fulfill({response,body:(await response.text()).replace('name="restomanager-channel" content="dev"','name="restomanager-channel" content="main"')});
+      });
+      await page.exposeFunction('readManagerSnapshot',async()=>({
+        ...await db.snapshot(role==='reception' ? 38 : 39),restaurantId:venue,
+        capabilities:{snapshot:1,reservation_edits:4,booking_recovery:1},serviceClosures:[],syncSequence:1
+      }));
+      page.setDefaultTimeout(10000);
+      return page;
+    }
+    async function openEstablishment(page) {
+      await page.goto(managerSite.origin+'/v3-connected.html');
+      await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
+      await page.locator('.sidebar a[href="#administration"]').click();
+      const toggle=page.locator('#manageEstablishmentToggle');
+      if (await toggle.getAttribute('aria-expanded')!=='true') await toggle.click();
+    }
+    for (const [role,channel] of [['reception','dev'],['fb_admin','main'],['fb_admin','dev']]) {
+      const deniedPage=await managerPage(role,channel);
+      const probes=[];
+      deniedPage.on('request',req=>{if(new URL(req.url()).pathname===endpoint)probes.push(req.method());});
+      if(role==='fb_admin'&&channel==='dev') {
+        await deniedPage.route('**'+endpoint,route=>route.fulfill({status:403,json:{ok:false,code:'denied'}}));
+        const denial=deniedPage.waitForResponse(res=>new URL(res.url()).pathname===endpoint&&res.status()===403);
+        await openEstablishment(deniedPage);
+        await denial;
+        assert.deepEqual(probes,['POST']);
+      } else {
+        await openEstablishment(deniedPage);
+        assert.deepEqual(probes,[]);
+      }
+      assert.equal(await deniedPage.locator('#manageEmployees').count(),0);
+      await deniedPage.close();
+    }
+    pass('Gestion ne présente pas Équipe et accès en Réception, hors canal DEV ou après refus du serveur');
+
+    const pc = await managerPage();
     pc.on('pageerror',error=>console.error('Erreur application Responsable : '+error.message));
-    pc.setDefaultTimeout(7500);
-    await pc.goto(managerSite.origin+'/v3-connected.html#administration');
-    const management=pc.locator('#manageEmployees');
-    await management.locator('summary').click();
+    await openEstablishment(pc);
+    const establishment = pc.locator('#manageEstablishmentToggle');
+    const management=pc.locator('#manageEstablishmentPanel > #manageEmployees');
+    const entry=management.getByText('Équipe et accès',{exact:true});
+    await entry.waitFor();
+    assert.equal(await pc.locator('#manageEmployees').count(),1);
+    assert.equal(await pc.locator('#manageEmployeesToggle').count(),0);
+    assert.equal(await management.getByText('Rangs du service',{exact:true}).count(),0);
+    await entry.press('Enter');
+    const formLabel=management.getByText('Nom du serveur',{exact:true});
+    await formLabel.waitFor();
+    for (const theme of ['dark','light']) {
+      await pc.evaluate(value=>{document.documentElement.dataset.theme=value;},theme);
+      for(const label of [entry,formLabel]) {
+        const contrast=await label.evaluate(node=>{
+          const luminance=color=>color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255)
+            .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+          let surface=node, background;
+          do { background=getComputedStyle(surface).backgroundColor; surface=surface.parentElement; }
+          while(surface && (background==='transparent'||background==='rgba(0, 0, 0, 0)'));
+          const a=luminance(getComputedStyle(node).color),b=luminance(background);
+          return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        });
+        assert.ok(contrast>=4.5,'Contraste Équipe et accès : '+theme+' '+contrast);
+      }
+    }
+    await establishment.click();
+    await management.locator('summary').waitFor({state:'hidden'});
+    await establishment.click();
+    assert.equal(await formLabel.isVisible(),false,'Le sous-panneau se referme avec Mon établissement');
+    await entry.click();
+    pass('Gestion → Mon établissement → Équipe et accès, clavier, clair/sombre et fermeture du parent');
     const [pinA,pinB,wrongPin] = acquirePins();
     for (const [name,value] of [['Serveur Alpha',pinA],['Serveur Bravo',pinB]]) {
       await management.getByLabel('Nom du serveur').fill(name);

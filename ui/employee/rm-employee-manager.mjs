@@ -1,21 +1,21 @@
 import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs';
 import {employeeRequest} from './rm-employee-api.mjs';
 
-export async function mountEmployeeManagement(management,supabase,userId) {
+export async function mountEmployeeManagement(establishmentBody,supabase,userId) {
   const request = employeeRequest(location,async () => {
     const {data} = await supabase.auth.getSession();
     return data.session?.user.id === userId ? data.session.access_token : null;
   });
   const first = await request('list');
-  if (!first?.ok || !management.isConnected) return;
+  if (!first?.ok || !establishmentBody.isConnected) return;
 
-  const doc = management.ownerDocument;
+  const doc = establishmentBody.ownerDocument;
   const details = doc.createElement('details');
   details.className = 'managementGroup';
   details.id = 'manageEmployees';
   const summary = doc.createElement('summary');
   summary.className = 'managementGroupHead';
-  summary.textContent = 'Profils employés et postes';
+  summary.textContent = 'Équipe et accès';
   const body = doc.createElement('div');
   body.className = 'managementGroupBody rmemp employee-manager';
   const message = doc.createElement('p');
@@ -25,7 +25,11 @@ export async function mountEmployeeManagement(management,supabase,userId) {
   const credential = doc.createElement('div');
   details.append(summary,body);
   body.append(message,credential,data,pin);
-  management.append(details);
+  establishmentBody.append(details);
+  const establishment = establishmentBody.closest('#manageEstablishment');
+  establishment?.addEventListener('toggle',()=>{
+    if (!establishment.open) details.open = false;
+  });
   for (const style of ['ui/tokens.css','ui/employee/rm-employee-ui.css','ui/employee/rm-employee-station.css']) {
     const href = new URL(style,location.href).href;
     if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===href)) continue;

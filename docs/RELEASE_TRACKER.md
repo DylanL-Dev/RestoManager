@@ -2,7 +2,7 @@
 
 ### RM-RELEASE-05-EMPLOYEE-SERVICE — Profils employés et service par rang — CANDIDAT DEV (18/12/2026)
 
-- Base DEV `63d391f`, suite de [#351](https://github.com/DylanL-Dev/RestoManager/pull/351) et réutilisation #350. Enrôlement à usage unique, PIN individuel, vue du rang en Live Floor et Coup de feu, flux borné côté serveur, Passage en suivi pour le poste et parcours Responsable conservé. Activation fermée. [Contrat, recette et repli](audits/RM-RELEASE-05_EMPLOYEE_SERVICE_20261218.md).
+- Base DEV `63d391f`, suite de [#351](https://github.com/DylanL-Dev/RestoManager/pull/351) et réutilisation #350. Enrôlement à usage unique, PIN individuel, vue du rang en Live Floor et Coup de feu, flux borné côté serveur, Passage en suivi pour le poste et parcours Responsable conservé. Activation fermée. Après intégration de DEV `10901735` (#357 et #358), gestion des profils et postes sous Mon établissement → Équipe et accès. [Contrat, recette et repli](audits/RM-RELEASE-05_EMPLOYEE_SERVICE_20261218.md).
 
 
 ### RM-RELEASE-05-MENU-MOBILE — Menu du compte Restaurant sur téléphone — CANDIDAT DEV (17/12/2026)
