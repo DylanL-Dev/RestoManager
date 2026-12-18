@@ -50,6 +50,8 @@ jobs:
           node tests/browser/rm355-hosted-offline.cjs --once
           node tests/browser/rm355-hosted-offline.cjs --denied
           node tests/browser/rm355-hosted-offline.cjs --unavailable
+          node tests/browser/rm355-hosted-offline.cjs --manager-snapshot
+          node tests/browser/rm355-hosted-offline.cjs --manager-missing
           node tests/browser/rm355-hosted-station-offline.cjs
   hosted:
     name: Parcours employés du seul laboratoire Supabase DEV
