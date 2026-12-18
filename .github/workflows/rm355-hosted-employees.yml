@@ -43,6 +43,9 @@ jobs:
           node --test tests/browser/rm355-hosted.test.cjs
           node tests/browser/rm355-hosted-offline.cjs
           node tests/browser/rm355-hosted-offline.cjs --late
+          node tests/browser/rm355-hosted-offline.cjs --late-asset
+          node tests/browser/rm355-hosted-offline.cjs --bad-shell
+          node tests/browser/rm355-hosted-offline.cjs --redirect-shell
           node tests/browser/rm355-hosted-offline.cjs --no-realtime
           node tests/browser/rm355-hosted-station-offline.cjs
   hosted:

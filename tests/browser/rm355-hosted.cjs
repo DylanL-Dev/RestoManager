@@ -120,6 +120,16 @@ function callManager(page, fields) {
   }, fields);
 }
 
+async function loadManagerShell(manager, stage) {
+  const expected = MANAGER + SHELL;
+  stage('chargement du document et des scripts Responsable');
+  const response = await manager.goto(expected,{waitUntil:'domcontentloaded',timeout:25_000});
+  stage('vérification de la réponse du shell Responsable');
+  check(response?.ok() && response.url() === expected &&
+    !response.request().redirectedFrom() && manager.url() === expected,
+    'Réponse du shell Responsable incorrecte.');
+}
+
 async function openEmployeeManagement(page, stage, {scope, syncTimeout=25_000}) {
   stage('navigation Gestion');
   await page.locator('.sidebar a[href="#administration"]').click({timeout:15_000});
@@ -420,8 +430,7 @@ async function exercise(candidate, config) {
     }
     proof('Inventaire de la passerelle DEV accessible au Responsable du laboratoire');
     phase = 'chargement du candidat sur le shell Responsable';
-    await manager.goto(MANAGER + SHELL,{waitUntil:'domcontentloaded'});
-    check(manager.url() === MANAGER + SHELL, 'Origine Responsable incorrecte.');
+    await loadManagerShell(manager, next => {phase = next;});
     const management = await openEmployeeManagement(manager, next => {phase = next;},
       {scope:JSON.stringify([LAB,state.actor.userId])});
     proof('Équipe et accès affiché et premier instantané authentifié synchronisé dans le laboratoire');
@@ -555,5 +564,5 @@ if (require.main === module) main().catch(() => {
   console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
   process.exitCode = 1;
 });
-module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, openEmployeeManagement, exerciseFixture};
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, loadManagerShell, openEmployeeManagement, exerciseFixture};
 

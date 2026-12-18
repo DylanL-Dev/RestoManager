@@ -24,6 +24,10 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
   const socketMode=process.argv.includes('--no-realtime')?'closed':'ready';
   const page=await context.newPage();
   const late=process.argv.includes('--late');
+  const lateAsset=process.argv.includes('--late-asset');
+  const redirectShell=process.argv.includes('--redirect-shell');
+  const badShell=process.argv.includes('--bad-shell');
+  let delaying=false, assetLoaded=false;
   const phases=[]; let finished=false;
   page.setDefaultTimeout(8500);
   page.on('pageerror',err=>report.errors.push(err.name+': '+err.message.slice(0,125)));
@@ -48,7 +52,16 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     const d=decide({url:u.href,method,body,redirect:!!req.redirectedFrom(),origin:(await req.allHeaders()).origin},MANAGER,state);
     if(u.origin===MANAGER && d!=='deny'){
       try{
+        if(u.pathname===SHELL && redirectShell)
+          return await route.fulfill({status:302,headers:{location:MANAGER+'/login.html'}});
+        if(u.pathname===SHELL && badShell)
+          return await route.fulfill({status:503,body:'QA unavailable',contentType:'text/html'});
         const file=path.resolve(candidate,'.'+u.pathname);
+        if(lateAsset && u.pathname==='/rm-boot.js' && !delaying){
+          delaying=true;
+          await new Promise(resolve=>setTimeout(resolve,9500));
+          assetLoaded=true;
+        }
         if(!file.startsWith(candidate+path.sep))throw Error();
         return await route.fulfill({body:await fs.readFile(file), contentType:extensions[path.extname(file)]??'application/octet-stream'});
       }catch{return route.fulfill({status:404});}
@@ -80,7 +93,15 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     const {error}=await c.auth.signInWithPassword({email,password});if(error)throw Error('Synthetic login failed: '+error.code);
   },{email:EMAIL,password:state.password});
   state.actor=actor;
-  await page.goto(MANAGER+SHELL,{waitUntil:'domcontentloaded'});
+  const {loadManagerShell}=require('./rm355-hosted.cjs');
+  if(redirectShell||badShell){
+    await assert.rejects(loadManagerShell(page,p=>phases.push(p)));
+    assert.equal(report.reads['/rest/v1/rpc/service_sync_state_v1'],undefined);
+    console.log('PASS : le shell inattendu est refusé avant la recette.');
+    return;
+  }
+  await loadManagerShell(page,p=>phases.push(p));
+  if(lateAsset) assert.equal(assetLoaded,true);
   try {
     await require('./rm355-hosted.cjs').openEmployeeManagement(page, p=>phases.push(p), {scope:JSON.stringify([LAB,actor.userId]),syncTimeout:process.argv.includes('--no-realtime')?2000:25000});
     assert.equal(await page.locator('#manageEmployees').getAttribute('open'),'');
@@ -100,7 +121,7 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     assert.equal(report.result,'passed',JSON.stringify(report));
     assert.equal(report.app.sync,'ok');
     assert.equal(report.reads['/rest/v1/rpc/service_sync_state_v1'],2);
-    console.log(late?'PASS : retard Realtime de 9,5 s absorbé sans sauter le contrôle':'PASS : ouverture normale et instantané attendu');
+    console.log(lateAsset?'PASS : retard du script bloquant de 9,5 s absorbé avant le contrôle synchronisé':late?'PASS : retard Realtime de 9,5 s absorbé sans sauter le contrôle':'PASS : ouverture normale et instantané attendu');
   }
   } finally {finished=true; await browser.close();}
 })().catch(err=>{console.error(err.message);process.exitCode=2;});
