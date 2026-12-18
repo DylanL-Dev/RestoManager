@@ -22,7 +22,7 @@ function topEnv(){
  return e;
 }
 const WFENV=topEnv();
-const HIST=stepScript('Historique (doublons, 429, plafond, session active)');
+const HIST=stepScript('Historique (doublons, 429, session active)');
 const MISSION_CHECK=stepScript('Contrôle de la mission');
 
 // ---- faux gh + fixtures -------------------------------------------------------------------
@@ -120,10 +120,10 @@ test('doublons : même empreinte ou même identifiant refusés, y compris après
  ko(execHistory(r,{previous:'VERIFIE-RM-A',missionId:'RM-A'}),/déjà utilisé/);
 });
 
-test('plafond de 4 appels sur 24 h',()=>{
+test('quatre appels en 24 h ne bloquent pas une nouvelle mission si le dernier verrou est levé',()=>{
  const r=[1,2,3,4].map(i=>run(i,'RM-'+i,i*H,'confirmed',String(i).repeat(12)));
- ko(execHistory(r,{previous:'RM-1'}),/plafond/);
- ok(execHistory(r.slice(0,3),{previous:'RM-1'}));
+ ko(execHistory(r,{previous:'RM-2'}),/verrou actif/);
+ ok(execHistory(r,{previous:'RM-1'}));
 });
 
 test('refuse previous_mission_done mal formé',()=>{
