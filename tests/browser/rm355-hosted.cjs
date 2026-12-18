@@ -1,0 +1,427 @@
+'use strict';
+const {createHash, randomBytes, randomInt, randomUUID} = require('node:crypto');
+const {createRequire} = require('node:module');
+const {resolve,join} = require('node:path');
+const {SHA, LAB, MANAGER, STATION, DEV, EMAIL, EDGE, SHELL, uuid, hex,
+  pinnedAssets, identityOK, fixtures, decide} = require('./rm355-hosted-policy.cjs');
+
+const check = (condition, message) => {if (!condition) throw Error(message);};
+const proof = message => console.log('PASS ' + message);
+const pin = () => String(randomInt(10000)).padStart(4, '0');
+const entry = STATION + '/employee-station.html';
+const edge = DEV + EDGE;
+
+async function safeFetch(url, options = {}) {
+  return fetch(url, {redirect:'error', signal:AbortSignal.timeout(7000), ...options});
+}
+
+async function assetsHeaders() {
+  const shell = await safeFetch(MANAGER + SHELL);
+  check(shell.ok, 'Shell Responsable hébergé indisponible.');
+  const headers = {};
+  for (const name of ['content-security-policy','content-security-policy-report-only',
+    'x-frame-options','x-content-type-options','referrer-policy','permissions-policy',
+    'strict-transport-security','cross-origin-opener-policy',
+    'cross-origin-embedder-policy','cross-origin-resource-policy']) {
+    if (shell.headers.has(name)) headers[name] = shell.headers.get(name);
+  }
+  await shell.body.cancel();
+  return headers;
+}
+
+async function installRoutes(context, side, state, assets, securityHeaders) {
+  await context.route('**/*', async route => {
+    try {
+      const request = route.request();
+      const url = new URL(request.url());
+      let body;
+      // Parse only guarded endpoint payloads. Never print them.
+      if (url.origin === DEV && request.method() === 'POST') {
+        try {body = request.postDataJSON();} catch {}
+      }
+      if (side === STATION && url.href === edge && ['profiles','snapshot','close'].includes(body?.operation))
+        await state.pendingResponse;
+      const decision = decide({url:url.href, method:request.method(), body,
+        redirect:!!request.redirectedFrom(), origin:(await request.allHeaders()).origin}, side, state);
+      if (decision === 'asset') {
+        const contentType = url.pathname.endsWith('.html') ? 'text/html' :
+          url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript';
+        return await route.fulfill({status:200, body:assets.get(url.pathname),
+          headers:{...securityHeaders, 'content-type':contentType, 'cache-control':'no-store'}});
+      }
+      if (decision === 'once') state.armed.used = true;
+      if (decision === 'login') state.loginUsed = true;
+      if (decision === 'logout') state.logoutUsed = true;
+      if (decision !== 'deny') return await route.continue();
+      if (url.href === edge || (url.origin === DEV && request.method() === 'POST')) state.blocked = true;
+    } catch {state.blocked = true;}
+    await route.abort().catch(()=>{});
+  });
+  await context.routeWebSocket('**/*', socket => {
+    const url = new URL(socket.url());
+    if (side === MANAGER && identityOK(state.actor) &&
+        url.origin === DEV.replace('https:', 'wss:') && url.pathname === '/realtime/v1/websocket') {
+      socket.connectToServer();
+    } else socket.close();
+  });
+}
+
+async function authenticate(page, state) {
+  await page.goto(MANAGER + '/login.html');
+  check(page.url() === MANAGER + '/login.html', 'Origine de connexion Responsable inattendue.');
+  // The normal browser client persists a session only inside this disposable context.
+  state.actor = await page.evaluate(async ({email,password,backend}) => {
+    const {supabaseEnvironment} = await import('/restomanager-env.js?v=20261109-twins1');
+    if (supabaseEnvironment.name !== 'DEV' || supabaseEnvironment.url !== backend) return null;
+    const {createClient} = await import('/vendor/supabase-js.mjs?v=20261125-rmsec03');
+    const client = createClient(backend,supabaseEnvironment.publishableKey,{
+      global:{fetch:(input,options) => fetch(input,{...options,redirect:'error'})},
+    });
+    const {error,data} = await client.auth.signInWithPassword({email,password});
+    if (error || data.user?.email !== email) return null;
+    const result = await client.from('staff_profiles').select('role,active,restaurant_id')
+      .eq('user_id',data.user.id).single();
+    if (result.error || !result.data) return null;
+    return {email:data.user.email,userId:data.user.id,role:result.data.role,active:result.data.active,
+      restaurant:result.data.restaurant_id};
+  }, {email:EMAIL,password:state.password,backend:DEV});
+  state.password = null;
+  check(identityOK(state.actor) && state.loginUsed && !state.blocked,
+    'Identité Restaurant A, établissement ou projet refusé.');
+}
+
+function callManager(page, fields) {
+  return page.evaluate(async fields => {
+    const {supabase} = await import('/supabase-service-bridge.js?v=20261117-rm012-rm05c1');
+    const {employeeRequest} = await import('/ui/employee/rm-employee-api.mjs');
+    const request = employeeRequest(location,async () =>
+      (await supabase.auth.getSession()).data.session?.access_token);
+    const {operation,...parameters} = fields;
+    return request(operation,parameters);
+  }, fields);
+}
+
+async function readList(manager) {
+  const list = await callManager(manager,{operation:'list'});
+  check(list.ok && Array.isArray(list.profiles) && Array.isArray(list.posts) &&
+    Array.isArray(list.ranks), 'Inventaire du laboratoire non confirmé.');
+  return list;
+}
+
+async function mutate(manager, state, body, perform = () => callManager(manager,body), cleanup = false) {
+  check(identityOK(state.actor) && !state.armed && (cleanup || !state.blocked), 'Mutation non autorisée.');
+  const lease = {body,used:false};
+  state.armed = lease;
+  try {
+    const value = await perform();
+    check(lease.used && (cleanup || !state.blocked), 'Mutation hors contrat.');
+    return value;
+  } finally {state.armed = null;}
+}
+
+async function typePin(page, digits) {
+  await page.locator('.rmemp-keys [data-rmemp-action="pin-digit"]').first().waitFor();
+  await page.evaluate(value => {
+    for (const digit of value) document.querySelector('.rmemp-keys [data-rmemp-action="pin-digit"]')
+      .dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:digit}));
+  }, digits);
+}
+
+async function station(browser, credentials, viewport) {
+  const context = await browser.newContext({viewport, httpCredentials:{...credentials, origin:STATION},
+    serviceWorkers:'block', acceptDownloads:false, timezoneId:'Europe/Paris'});
+  const state = {tokens:new Set()};
+  await installRoutes(context, STATION, state);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8500);
+  const response = await page.goto(entry);
+  const headers = response?.headers() ?? {};
+  check(response?.ok() && page.url() === entry &&
+    /(?:^|,)\s*no-store(?:\s*,|$)/i.test(headers['cache-control'] ?? '') &&
+    /(?:^|;)\s*frame-ancestors\s+'none'\s*(?:;|$)/i.test(headers['content-security-policy'] ?? ''),
+    'Origine ou protections HTTP du poste inattendues.');
+  await page.locator('#employeePair').waitFor();
+  return {context,page,state};
+}
+
+async function observe(post, operation, record, action) {
+  const {page,state} = post;
+  const response = page.waitForResponse(r => {
+    if (r.url() !== edge || r.request().method() !== 'POST') return false;
+    try {return r.request().postDataJSON()?.operation === operation;} catch {return false;}
+  });
+  state.pendingResponse = response.then(async r => {
+    check(r.ok(), 'Réponse du poste refusée.');
+    record(await r.json());
+  });
+  // Attach a rejection handler before running the click/evaluation.
+  state.pendingResponse.catch(()=>{});
+  try {await action(); await state.pendingResponse;}
+  finally {state.pendingResponse = null;}
+}
+
+async function pair(post, code) {
+  check(hex.test(code), 'Code éphémère invalide.');
+  post.state.pairCode = code;
+  // pair is the only request allowed without a known post credential.
+  try {
+    await observe(post,'pair',body => {
+      check(hex.test(body.credential), 'Association non confirmée.');
+      post.state.post = body.credential;
+    }, () => post.page.evaluate(value => {
+      const form = document.getElementById('employeePair');
+      form.elements.credential.value = value;
+      form.requestSubmit();
+    }, code));
+  } finally {post.state.pairCode = null;}
+}
+
+async function open(post, profile, digits) {
+  post.state.open = {employee:profile.id,pin:digits};
+  try {
+    await observe(post,'open',body => {
+      check(hex.test(body.session?.token), 'Session du poste non confirmée.');
+      post.state.token = body.session.token;
+      post.state.tokens.add(body.session.token);
+    }, async () => {
+      await post.page.getByRole('button',{name:profile.name,exact:false}).first().click();
+      await typePin(post.page,digits);
+    });
+    await post.page.getByRole('button',{name:'Changer d’utilisateur · '+profile.name,exact:true}).waitFor();
+  } finally {post.state.open = null;}
+}
+
+async function snapshot(post, token = post.state.token) {
+  return post.page.evaluate(async ({backend,credential,token}) => {
+    const response = await fetch(backend,{method:'POST',redirect:'error',credentials:'omit',
+      cache:'no-store',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
+      body:JSON.stringify({operation:'snapshot',post:credential,session:token})});
+    return {status:response.status,value:await response.json()};
+  }, {backend:edge,credential:post.state.post,token});
+}
+
+function assertScope(result, rank, fixtureIds) {
+  const {value} = result;
+  check(result.status === 200 && value.rights?.rank?.id === rank.id &&
+    value.reservations?.length === rank.reservations.length &&
+    rank.reservations.every(id => value.reservations.some(r => r.id === id)) &&
+    Array.isArray(value.notifications) && value.notifications.every(n => rank.reservations.includes(n.reservationId)) &&
+    Object.values(value.counts ?? {}).every(Number.isInteger) &&
+    value.counts?.waiting === rank.reservations.length - rank.seated && value.counts?.seated === rank.seated &&
+    rank.reservationsWithNotifications.every(id => value.notifications.some(n => n.reservationId === id)) &&
+    value.reservations.every(r => fixtureIds.includes(r.id)), 'Périmètre du rang différent des fixtures.');
+}
+
+async function checkStation(post, rank, reservationIds) {
+  const result = await snapshot(post);
+  assertScope(result,rank,reservationIds);
+  const {counts,notifications} = result.value;
+  const label = notifications.length === 1 ? 'notification' : 'notifications';
+  await post.page.locator('#employeeRoot').getByText(
+    counts.waiting+' à installer · '+notifications.length+' '+label, {exact:true}).waitFor();
+}
+
+async function cleanupOwned(owned, read, revoke) {
+  const inventory = await read();
+  const pending = [];
+  let ambiguous = false;
+  for (const post of owned.posts.values()) {
+    const found = inventory.posts.filter(item => item.id === post.id);
+    if (found.length > 1 || (found.length === 1 && found[0].name !== post.name)) ambiguous = true;
+    else if (found.length === 1) pending.push({operation:'revoke-post',id:post.id});
+  }
+  for (const name of owned.profileNames) {
+    const matches = inventory.profiles.filter(item => item.name === name);
+    if (matches.length > 1 || matches.some(item => !uuid.test(item.id))) ambiguous = true;
+    else if (matches.length === 1) pending.push({operation:'revoke-profile',id:matches[0].id});
+  }
+  for (const operation of pending) {
+    // A committed operation may lose its reply. Verify by re-reading the server.
+    try {await revoke(operation);} catch {}
+  }
+  const after = await read();
+  check(!ambiguous && after.posts.every(item => !owned.posts.has(item.id)) &&
+    after.profiles.every(item => !owned.profileNames.has(item.name)), 'Fixtures encore actives ou ambiguës.');
+}
+
+function runtime(candidate, secretEnv) {
+  check(process.env.RM355_APPROVED_HOSTED === '1' &&
+    process.env.GITHUB_ACTIONS === 'true' &&
+    process.env.GITHUB_REPOSITORY === 'DylanL-Dev/RestoManager' &&
+    process.env.GITHUB_REF === 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+    process.env.GITHUB_EVENT_NAME === 'push', 'Exécution réservée au job protégé.');
+  check(!['DEBUG','PWDEBUG','DEBUG_FILE','NODE_DEBUG','NODE_OPTIONS','SSLKEYLOGFILE']
+    .some(name => process.env[name]), 'Instrumentation de diagnostic active.');
+  const {password,rawFixtures} = secretEnv;
+  check(password, 'Accès dédié manquant.');
+  return {assets:pinnedAssets(candidate), fixture:fixtures(rawFixtures), password};
+}
+
+function stationAccess() {
+  const credential = {username:'qa',password:randomBytes(32).toString('hex')};
+  const verifier = createHash('sha256').update(credential.username+':'+credential.password).digest('hex');
+  return {credential,verifier};
+}
+
+async function exercise(candidate, config) {
+  let phase = 'préflight HTTPS';
+  const owned = {posts:new Map(),profileNames:new Set()};
+  let prefix;
+  const state = {password:config.password};
+  config.password = null;
+  let browser, manager, error = false, cleanupError = false;
+  try {
+    const assetPolicy = await assetsHeaders();
+    const {chromium} = createRequire(join(candidate,'package.json'))('playwright');
+    browser = await chromium.launch();
+    const ctx = await browser.newContext({serviceWorkers:'block',acceptDownloads:false,
+      timezoneId:'Europe/Paris',viewport:{width:1440,height:950}});
+    await installRoutes(ctx,MANAGER,state,config.assets,assetPolicy);
+    manager = await ctx.newPage();
+    manager.setDefaultTimeout(8500);
+    phase = 'authentification et périmètre';
+    await authenticate(manager,state);
+    phase = 'fenêtre opérateur DEV';
+    proof('Identité Restaurant A vérifiée ; attente bornée de la fenêtre QA');
+    const {credential,verifier} = stationAccess();
+    // This is a one-way digest of 256 random bits, never the Basic credential.
+    // It is used only to set the verifier on the existing isolated station host.
+    console.log('RM355_STATION_VERIFIER '+verifier);
+    const deadline = Date.now() + 420_000;
+    while (true) {
+      const challenge = await safeFetch(entry);
+      const ready = challenge.status === 401 &&
+        /^basic\b/i.test(challenge.headers.get('www-authenticate') ?? '');
+      await challenge.body.cancel();
+      check(ready || challenge.status === 503, 'Le poste doit être fermé ou protégé par Basic.');
+      const inventory = ready ? await callManager(manager,{operation:'list'}) : {code:'unavailable'};
+      if (ready && inventory.ok) break;
+      check(!state.blocked && ['unavailable','disabled','denied'].includes(inventory.code) &&
+        Date.now() < deadline, 'Fenêtre opérateur absente, expirée ou inattendue.');
+      await new Promise(resolve => setTimeout(resolve,3500));
+    }
+    await manager.goto(MANAGER + SHELL);
+    check(manager.url() === MANAGER + SHELL, 'Origine Responsable incorrecte.');
+    await manager.locator('.sidebar a[href="#administration"]').click();
+    const establishment = manager.locator('#manageEstablishment');
+    if (!await establishment.evaluate(node => node.open)) await establishment.locator('summary').first().click();
+    const management = establishment.locator('#manageEmployees');
+    await management.locator('summary').click();
+    const before = await readList(manager);
+    const expected = config.fixture;
+    const address = expected.service.day + ':' + expected.service.key;
+    const reservationIds = expected.ranks.flatMap(rank => rank.reservations);
+    check(before.service?.day === expected.service.day && before.service?.key === expected.service.key &&
+      expected.ranks.every(rank => before.ranks.some(r => r.id === rank.id)) &&
+      expected.posts.every(post => before.posts.some(p => p.id === post.id && p.name === post.name && p.state === 'pending')),
+      'Le service, les rangs ou les deux postes jetables du laboratoire ne correspondent pas.');
+    const visible = await manager.evaluate(async ids => {
+      const {requireStaff,loadSharedService} = await import('/supabase-service-bridge.js?v=20261117-rm012-rm05c1');
+      const {profile} = await requireStaff();
+      const {reservations} = await loadSharedService();
+      return {restaurant:profile.restaurant_id,
+        ids:reservations.filter(r => ids.includes(r.id) && r.restaurant_id === profile.restaurant_id).map(r => r.id)};
+    }, reservationIds);
+    check(visible.restaurant === LAB && reservationIds.every(id => visible.ids.includes(id)) && !state.blocked,
+      'Le Responsable ne voit pas les deux ensembles de fixtures du laboratoire.');
+    proof('Restaurant A authentifié dans le laboratoire et vue Responsable des deux rangs');
+
+    phase = 'profils et postes jetables';
+    const stationA = await station(browser,credential,{width:390,height:844});
+    const stationB = await station(browser,credential,{width:834,height:1112});
+    prefix = 'RM355-QA-' + randomUUID().slice(0,18);
+    const profiles = [];
+    for (const [index,rank] of expected.ranks.entries()) {
+      const name = prefix + (index ? '-B' : '-A');
+      let digits = pin();
+      while (profiles.some(profile => profile.digits === digits)) digits = pin();
+      check(!before.profiles.some(row => row.name === name), 'Marqueur de profil déjà présent.');
+      owned.profileNames.add(name);
+      await mutate(manager,state,{operation:'create-profile',name,pin:digits}, async () => {
+        await management.getByLabel('Nom du serveur').fill(name);
+        await management.getByRole('button',{name:'Créer et définir le PIN'}).click();
+        await typePin(manager,digits);
+        await management.locator('input[name="name"][value="'+name+'"]').waitFor();
+      });
+      const created = (await readList(manager)).profiles.filter(row => row.name === name);
+      check(created.length === 1 && uuid.test(created[0].id), 'Profil de recette non confirmé.');
+      const {id} = created[0];
+      const body = {operation:'assign-rank',id,rank:rank.id,address};
+      check((await mutate(manager,state,body)).ok, 'Affectation au rang non confirmée.');
+      profiles.push({id,name,digits});
+    }
+    for (const [index,post] of expected.posts.entries()) {
+      owned.posts.set(post.id,post);
+      const result = await mutate(manager,state,{operation:'rotate-post',id:post.id});
+      check(result.ok && hex.test(result.pairCode), 'Rotation du poste de recette non confirmée.');
+      await pair(index === 0 ? stationA : stationB,result.pairCode);
+      delete result.pairCode;
+    }
+    phase = 'périmètre et passation';
+    await Promise.all([open(stationA,profiles[0],profiles[0].digits),open(stationB,profiles[1],profiles[1].digits)]);
+    await checkStation(stationA,expected.ranks[0],reservationIds);
+    await checkStation(stationB,expected.ranks[1],reservationIds);
+    for (const post of [stationA,stationB]) {
+      for (const [label,heading] of [['Live Floor','Ouvrir le plan Live Floor'],['Coup de feu','Ouvrir Coup de feu'],['Passage',null]]) {
+        await post.page.getByRole('button',{name:label,exact:true}).click();
+        if (heading) await post.page.getByRole('button',{name:heading,exact:true}).waitFor();
+        else await post.page.waitForFunction(()=>location.hash==='#passage');
+      }
+    }
+    const old = stationA.state.token;
+    await stationA.page.getByRole('button',{name:/Changer d’utilisateur/}).click();
+    await open(stationA,profiles[1],profiles[1].digits);
+    await stationA.page.reload();
+    await stationA.page.getByRole('button',{name:'Changer d’utilisateur · '+profiles[1].name,exact:true}).waitFor();
+    await stationA.page.getByRole('button',{name:'Live Floor',exact:true}).click();
+    await checkStation(stationA,expected.ranks[1],reservationIds);
+    check((await snapshot(stationA,old)).status === 403 && !stationA.state.blocked &&
+      !stationB.state.blocked && !state.blocked, 'Ancienne session ou filtrage du harnais non confirmé.');
+    proof('Deux postes, rangs et compteurs isolés, notifications projetées, A → B après actualisation et session A refusée');
+    proof('Navigation Live Floor, Coup de feu et Passage sur les deux postes');
+  } catch {
+    error = true;
+    console.error('Échec de la recette à l’étape « '+phase+' ». Détails sensibles masqués.');
+  } finally {
+    if (owned.posts.size || owned.profileNames.size) {
+      try {
+        await cleanupOwned(owned, () => readList(manager),
+          operation => mutate(manager,state,operation,undefined,true));
+        proof('Le serveur confirme la révocation des seules fixtures touchées');
+      } catch {
+        cleanupError = true;
+        console.error('Nettoyage incomplet. Refermer la fenêtre DEV et vérifier les deux postes QA désignés et les profils '+prefix+'.');
+      }
+    }
+    if (identityOK(state.actor) && manager) {
+      state.logout = true;
+      try {
+        const closed = await manager.evaluate(async () => {
+          const {supabase} = await import('/supabase-service-bridge.js?v=20261117-rm012-rm05c1');
+          const {error} = await supabase.auth.signOut({scope:'local'});
+          return !error && !(await supabase.auth.getSession()).data.session;
+        });
+        check(closed && state.logoutUsed, 'Déconnexion Responsable non confirmée.');
+      } catch {
+        cleanupError = true;
+        console.error('Déconnexion du Responsable QA non confirmée.');
+      }
+    }
+    await browser?.close().catch(()=>{});
+  }
+  if (error || cleanupError) process.exitCode = 1;
+}
+
+async function main() {
+  const candidate = resolve(process.argv[2] ?? '');
+  const names = ['RM_QA_RESTAURANT_PASSWORD','RM355_QA_FIXTURES_JSON'];
+  const [password,rawFixtures] = names.map(name => process.env[name]);
+  for (const name of names) delete process.env[name];
+  await exercise(candidate,runtime(candidate,{password,rawFixtures}));
+}
+
+if (require.main === module) main().catch(() => {
+  console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
+  process.exitCode = 1;
+});
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess};

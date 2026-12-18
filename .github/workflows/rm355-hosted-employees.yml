@@ -1,0 +1,65 @@
+name: RM355 - recette hébergée des postes employés
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): exécuter la recette authentifiée RM355')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 0ff6967ffe0e1fa89753882cb3f43a6a4d441562
+          path: rm355-candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Vérifications hors ligne du harnais
+        run: |
+          node --check tests/browser/rm355-hosted.cjs
+          RM355_CANDIDATE=rm355-candidate node --test tests/browser/rm355-hosted.test.cjs
+  hosted:
+    name: Parcours employés du seul laboratoire Supabase DEV
+    needs: preflight
+    if: ${{ needs.preflight.result == 'success' }}
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 0ff6967ffe0e1fa89753882cb3f43a6a4d441562
+          path: rm355-candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: rm355-candidate
+      - run: npx --no-install playwright install --with-deps chromium
+        working-directory: rm355-candidate
+      - name: Vérifier la recette et fermer les fixtures
+        env:
+          RM355_APPROVED_HOSTED: '1'
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM355_QA_FIXTURES_JSON: ${{ vars.RM355_QA_FIXTURES_JSON }}
+        run: node tests/browser/rm355-hosted.cjs rm355-candidate
