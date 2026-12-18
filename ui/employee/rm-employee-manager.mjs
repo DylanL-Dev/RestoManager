@@ -6,7 +6,14 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     const {data} = await supabase.auth.getSession();
     return data.session?.user.id === userId ? data.session.access_token : null;
   });
-  const first = await request('list');
+  let first = await request('list');
+  // A transient gateway failure must not permanently hide this panel.
+  // Retry only the initial read, never a write or an explicit denial.
+  if (!first?.ok && first?.code === 'unavailable' && establishmentBody.isConnected) {
+    await new Promise(resolve => setTimeout(resolve,300));
+    if (!establishmentBody.isConnected) return;
+    first = await request('list');
+  }
   if (!first?.ok || !establishmentBody.isConnected) return;
 
   const doc = establishmentBody.ownerDocument;
