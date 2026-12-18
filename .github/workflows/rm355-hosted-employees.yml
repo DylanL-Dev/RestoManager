@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 0ff6967ffe0e1fa89753882cb3f43a6a4d441562
+          ref: 14c91e1847ad776f6a8bae4ec13f8a2ee218269c
           path: rm355-candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -47,6 +47,9 @@ jobs:
           node tests/browser/rm355-hosted-offline.cjs --bad-shell
           node tests/browser/rm355-hosted-offline.cjs --redirect-shell
           node tests/browser/rm355-hosted-offline.cjs --no-realtime
+          node tests/browser/rm355-hosted-offline.cjs --once
+          node tests/browser/rm355-hosted-offline.cjs --denied
+          node tests/browser/rm355-hosted-offline.cjs --unavailable
           node tests/browser/rm355-hosted-station-offline.cjs
   hosted:
     name: Parcours employés du seul laboratoire Supabase DEV
@@ -65,7 +68,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 0ff6967ffe0e1fa89753882cb3f43a6a4d441562
+          ref: 14c91e1847ad776f6a8bae4ec13f8a2ee218269c
           path: rm355-candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

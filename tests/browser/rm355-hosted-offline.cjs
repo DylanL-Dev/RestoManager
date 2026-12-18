@@ -77,6 +77,11 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     if(method==='OPTIONS')return route.fulfill({status:204,headers:cors});
     report.reads[p]=(report.reads[p]??0)+1;
     const name=p.split('/').pop();
+    const mode=process.argv.at(-1);
+    if(p===EDGE && (mode==='--unavailable' || (mode==='--once' && report.reads[p]===1)))
+      return route.fulfill({status:503,json:{ok:false,code:'unavailable'},headers:cors});
+    if(p===EDGE && mode==='--denied')
+      return route.fulfill({status:403,json:{ok:false,code:'denied'},headers:cors});
     const res=p==='/auth/v1/token'?{access_token:mockJwt,refresh_token:'mock-refresh-token',token_type:'bearer',expires_in:3600,user:mockUser}:
       p==='/auth/v1/user'?mockUser:
       p==='/rest/v1/staff_profiles'?{role:'fb_admin',active:true,restaurant_id:LAB,display_name:'Responsable fictif'}:
@@ -110,7 +115,17 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
   report.app=await page.evaluate(()=>({path:location.pathname,shared:window.RestoSharedDataLoaded??null,sync:window.RestoSyncState??null,
       boot:!!document.querySelector('#manageEstablishmentToggle'),panel:!!document.querySelector('#manageEstablishmentPanel'),
       employees:!!document.querySelector('#manageEmployees'),navigation:!!document.querySelector('.sidebar a[href="#administration"]')}));
-  if(socketMode==='closed'){
+  if(process.argv.includes('--unavailable') || process.argv.includes('--denied')){
+    assert.equal(report.result,'failed');
+    assert.equal(report.reads[EDGE],process.argv.includes('--denied')?1:2);
+    assert.equal(report.app.employees,false);
+    console.log('PASS : pas d’interface employé sur échec répété ou refus explicite.');
+  }else if(process.argv.includes('--once')){
+    assert.equal(report.result,'passed',JSON.stringify(report));
+    assert.equal(report.reads[EDGE],3); // Initial failure, mount retry, then the normal expansion refresh.
+    assert.equal(report.app.sync,'ok');
+    console.log('PASS : le menu s’ouvre après un seul nouvel appel de lecture, sans relâcher la synchronisation.');
+  }else if(socketMode==='closed'){
     assert.equal(report.result,'failed');
     assert.equal(report.app.shared,false);
     assert.equal(report.app.employees,true);
