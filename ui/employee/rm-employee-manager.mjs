@@ -51,6 +51,7 @@ export async function mountEmployeeManagement(management,supabase,userId) {
     data.hidden = false;
   }
   function render() {
+    if (!details.open) return;
     const ranks = (state.ranks ?? []);
     const rankOptions = current => '<option value="">Aucun rang</option>' + ranks.map(r =>
       `<option value="${esc(r.id)}" ${r.id === current ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
@@ -144,9 +145,11 @@ export async function mountEmployeeManagement(management,supabase,userId) {
     if (window.confirm(label)) void change(operation,{id});
   }
   details.addEventListener('toggle',()=>{
-    if (details.open) void reload();
-    else {
-      revision++;
+    revision++;
+    if (details.open) {
+      // Read the current service before exposing any editable fields.
+      void reload();
+    } else {
       clearCredential();
       clearPin();
       data.replaceChildren();
@@ -180,7 +183,6 @@ export async function mountEmployeeManagement(management,supabase,userId) {
     'rotate-post':el=>confirmRevoke('rotate-post',el.dataset.id,'Fermer la session et générer un nouveau code d’enrôlement ?'),
     'revoke-post':el=>confirmRevoke('revoke-post',el.dataset.id,'Révoquer le poste et fermer sa session ?')
   });
-  render();
 }
 
 function requiresPad(operation) {

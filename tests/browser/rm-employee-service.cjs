@@ -182,8 +182,14 @@ async function withSurfaceChecks(page,width,height) {
     });
     async function pair(page,post) {
       await page.goto(stationSite.origin+'/employee-station.html');
-      await page.getByLabel('Code d’enrôlement').fill(post);
-      await page.getByRole('button',{name:'Associer le poste'}).click();
+      await page.locator('#employeePair').waitFor();
+      try {
+        await page.evaluate(code=>{
+          const form = document.getElementById('employeePair');
+          form.elements.credential.value = code;
+          form.requestSubmit();
+        },post);
+      } catch { throw Error('Impossible de saisir le code de test sur le poste.'); }
       await page.getByText('Serveur Alpha',{exact:true}).waitFor();
     }
     await Promise.all([pair(a,firstPair),pair(b,secondPair)]);

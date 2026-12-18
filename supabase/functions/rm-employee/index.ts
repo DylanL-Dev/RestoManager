@@ -33,7 +33,7 @@ const query = async (call: (tx:postgres.TransactionSql) => PromiseLike<postgres.
 
 Deno.serve(employeeHandler({
   config:sql ? config : null,
-  managerId:async authorization => {
+  managerId:async (authorization:string) => {
     const result = await fetch(config!.project+'/auth/v1/user',{
       headers:{apikey:authKey!,Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(4000)
     });
@@ -42,12 +42,29 @@ Deno.serve(employeeHandler({
     return user.is_anonymous === true ? null : user.id;
   },
   database:{
-    pair:proof=>query(tx=>tx`select employee_isolation_private.redeem_post(decode(${proof},'hex')) as result`),
-    profiles:post=>query(tx=>tx`select employee_isolation_private.list_profiles(decode(${post},'hex')) as result`),
-    open:(post,id,proof)=>query(tx=>tx`select employee_isolation_private.open_session(decode(${post},'hex'),${id}::uuid,decode(${proof},'hex')) as result`),
-    close:(post,token)=>query(tx=>tx`select employee_isolation_private.close_session(decode(${post},'hex'),decode(${token},'hex')) as result`),
-    snapshot:(post,token)=>query(tx=>tx`select employee_isolation_private.snapshot(decode(${post},'hex'),decode(${token},'hex')) as result`),
-    action:(post,token,action,id,version)=>query(tx=>tx`select employee_isolation_private.act(decode(${post},'hex'),decode(${token},'hex'),${action},${id}::uuid,${version}::uuid) as result`),
-    manage:(actor,operation,id,name,rank,address,proof)=>query(tx=>tx`select employee_isolation_private.manage(${actor}::uuid,${operation},${id}::uuid,${name},${rank},${address},decode(${proof},'hex')) as result`)
+    pair(proof:string) {
+      return query(tx=>tx`select employee_isolation_private.redeem_post(decode(${proof},'hex')) as result`);
+    },
+    profiles(post:string) {
+      return query(tx=>tx`select employee_isolation_private.list_profiles(decode(${post},'hex')) as result`);
+    },
+    open(post:string,id:string,proof:string) {
+      return query(tx=>tx`select employee_isolation_private.open_session(
+        decode(${post},'hex'),${id}::uuid,decode(${proof},'hex')) as result`);
+    },
+    close(post:string,token:string) {
+      return query(tx=>tx`select employee_isolation_private.close_session(decode(${post},'hex'),decode(${token},'hex')) as result`);
+    },
+    snapshot(post:string,token:string) {
+      return query(tx=>tx`select employee_isolation_private.snapshot(decode(${post},'hex'),decode(${token},'hex')) as result`);
+    },
+    action(post:string,token:string,action:string,id:string,version:string) {
+      return query(tx=>tx`select employee_isolation_private.act(
+        decode(${post},'hex'),decode(${token},'hex'),${action},${id}::uuid,${version}::uuid) as result`);
+    },
+    manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null) {
+      return query(tx=>tx`select employee_isolation_private.manage(
+        ${actor}::uuid,${operation},${id}::uuid,${name},${rank},${address},decode(${proof},'hex')) as result`);
+    }
   }
 }));
