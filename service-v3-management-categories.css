@@ -173,3 +173,91 @@ html[data-theme="dark"] .rmManagementSettings .durationSelectTrigger{background:
 .roomManager .roomManagerActions button{box-sizing:border-box;min-height:46px;min-width:44px;flex-shrink:0;transform:none}
 /* RM-DESIGN-01 (A11Y-1) — respecte la préférence « réduire les animations ». */
 @media (prefers-reduced-motion:reduce){.rmFusionTechnical>summary svg{transition:none!important}}
+
+/* These Gestion components predate the shared dark palette. Keep their light
+   styles intact and apply the same surfaces and semantic accents in dark mode. */
+html[data-theme="dark"] :is(#manageReports,#manageHours,#manageFusions){
+ --rm-gestion-accent:#92dfba;
+ --rm-gestion-field:#142b23;
+ --rm-gestion-accent-bg:#204638;
+ --rm-gestion-danger:#ffc2b9;
+ --rm-gestion-danger-bg:#402b28;
+}
+html[data-theme="dark"] #historyStats .historyHeading h2,
+html[data-theme="dark"] #historyStats .historyControls label{
+ color:var(--dark-text)!important;
+}
+html[data-theme="dark"] #historyStats .historyHeading .muted{color:var(--dark-muted)!important}
+html[data-theme="dark"] #historyStats :is(.historyControls,.historyEntry){
+ background:var(--dark-card);border-color:var(--dark-line);
+}
+html[data-theme="dark"] #historyStats .historyControls :is(input,select){
+ background:var(--rm-gestion-field)!important;color:var(--dark-text)!important;border-color:var(--dark-line)!important;
+}
+html[data-theme="dark"] #historyStats .historyControls #historyPdf{
+ background:var(--rm-gestion-accent-bg)!important;color:var(--rm-gestion-accent)!important;border-color:var(--dark-line)!important;
+}
+html[data-theme="dark"] #historyStats .historyControls #historyPdf:hover{background:#285544!important}
+
+html[data-theme="dark"] #manageHours :is(.rmWeeklySchedule,.rmWeeklyRow,.rmWeeklyService){
+ background:var(--dark-card);color:var(--dark-text);border-color:var(--dark-line);
+}
+html[data-theme="dark"] #manageHours :is(.rmWeeklyRow[open],.rmWeeklyLegend span,.rmWeeklyService){
+ background:var(--dark-subtle);
+}
+html[data-theme="dark"] #manageHours .rmWeeklyHeader h3{color:var(--dark-text)}
+html[data-theme="dark"] #manageHours :is(.rmWeeklyHeader p,.rmWeeklyDayStatus,.rmWeeklyTimeField span,.rmWeeklyFooter p){
+ color:var(--dark-muted);
+}
+html[data-theme="dark"] #manageHours :is(.rmWeeklyEyebrow,.rmWeeklyServiceStatus){color:var(--rm-gestion-accent)}
+html[data-theme="dark"] #manageHours .rmWeeklyClosed{background:var(--rm-gestion-danger-bg);border-color:#815751}
+html[data-theme="dark"] #manageHours .rmWeeklyClosed .rmWeeklyServiceStatus{color:var(--rm-gestion-danger)}
+html[data-theme="dark"] #manageHours :is(.rmWeeklyTimeField input,.rmWeeklyCopyTarget){
+ background:var(--rm-gestion-field)!important;color:var(--dark-text)!important;border-color:var(--dark-line)!important;
+}
+html[data-theme="dark"] #manageHours :is(.rmWeeklyCopy,.rmWeeklyCopyAll){
+ background:var(--rm-gestion-accent-bg)!important;color:var(--rm-gestion-accent)!important;border-color:var(--dark-line)!important;
+}
+html[data-theme="dark"] #manageHours .rmWeeklyToggle input:not(:checked){background:#566d61}
+html[data-theme="dark"] #manageHours .rmWeeklyToggle input:checked{background:#087e5b}
+
+html[data-theme="dark"] #manageFusions :is(.rmFusionPageTitle,.rmFusionBuilderHeader>strong,.rmFusionPreviewTitle,.rmFusionPreviewCaption strong,.rmFusionGroupsHeading,.rmFusionGroupName strong,.rmFusionTechnical>summary,.rmFusionLinkInfo){
+ color:var(--dark-text);
+}
+html[data-theme="dark"] #manageFusions :is(.fusionAdmin>p,.rmFusionBuilderHeader>span:not(.rmFusionStepNumber),.rmFusionLegend,.rmFusionPreviewLinks,.rmFusionCheckRow span,.rmFusionGroupCell,.rmFusionAuthorized>h4,.rmFusionNoGroups,.rmFusionTechnical>p,.rmFusionLinkDetails){
+ color:var(--dark-muted);
+}
+html[data-theme="dark"] #manageFusions :is(.fusionSelected,.rmFusionRoomFilter,.rmFusionCheckRow strong,.rmFusionIllustratedTable,.rmFusionJoin,.rmFusionStepNumber,.rmFusionGroupStatus){
+ color:var(--rm-gestion-accent);
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionRoomFilter,.rmFusionChecklist,.rmFusionCheckRow,.rmFusionGroupRow,.rmFusionTechnical){
+ border-color:var(--dark-line);
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionPreview,.rmFusionTechnical,.rmFusionAuthorized .rmFusionTable,.rmFusionChecklist,.rmFusionGroupRow){
+ background:var(--dark-card);
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionTableHead,.rmFusionStep,.rmFusionStepNumber,.rmFusionGroupRow:nth-child(even)){
+ background:var(--dark-subtle);color:var(--dark-text);border-color:var(--dark-line);
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionStep:first-child,.rmFusionPreviewNumbers,.rmFusionGroupStatus,.rmFusionGroupCount,.rmFusionBuilder .rmFusionSafety,#fusionMessage:not(:empty)){
+ background:var(--rm-gestion-accent-bg);color:var(--rm-gestion-accent);border-color:var(--dark-line);
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionStep:first-child,.rmFusionPreviewCaption,.rmFusionBuilderHeader) .rmFusionStepNumber{
+ background:#087452;color:#fff;border-color:#087452;
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionPageTitle,.rmFusionGroupCell,.rmFusionTechnical>summary,.rmFusionCheckRow) svg{
+ color:var(--rm-gestion-accent);
+}
+html[data-theme="dark"] #manageFusions .rmFusionBuilder .rmFusionTableCard.isSelected{
+ background:var(--rm-gestion-accent-bg)!important;color:var(--dark-text)!important;border-color:var(--rm-gestion-accent)!important;
+}
+html[data-theme="dark"] #manageFusions .rmFusionBuilder .rmFusionTableCard :is(span:not(.rmFusionCardCheck),svg){
+ color:var(--rm-gestion-accent)!important;
+}
+html[data-theme="dark"] #manageFusions :is(.rmFusionGroupFilter:not(.active),.rmFusionManageLinks,.fusionRowActions>button){
+ background:var(--rm-gestion-accent-bg)!important;color:var(--rm-gestion-accent)!important;border-color:var(--dark-line)!important;
+}
+html[data-theme="dark"] #manageFusions .rmFusionGroupFilter.active{background:#087452!important;border-color:#087452!important}
+html[data-theme="dark"] #manageFusions .fusionRowActions>button:last-child{
+ background:var(--rm-gestion-danger-bg)!important;color:var(--rm-gestion-danger)!important;border-color:#815751!important;
+}

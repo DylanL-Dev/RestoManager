@@ -228,6 +228,33 @@ async function exerciseRestaurant(page,width){
  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
  if(width<=900){const rect=await page.locator('#restoTourHelpPanel .rmLearnPrimary').boundingBox(),nav=await page.locator('.mobileBottomNav').boundingBox();assert.ok(rect.y+rect.height<=nav.y,'Last control clears fixed navigation')}
 }
+// Use computed colors on the real Gestion page: matching tokens alone does not catch cascade regressions.
+async function managementThemeContrast(page){
+ const sections=[
+  ['manageReports',['#historyStats h2','#historyStats .historyHeading .muted','#historyPeriod','#historyPdf','.historyEmpty'],['#historyStats .historyControls','#historyPeriod']],
+  ['manageHours',['.rmWeeklyHeader h3','.rmWeeklyHeader p','.rmWeeklyDayHead strong','.rmWeeklyTimeField span','.rmWeeklyTimeField input:not(:disabled)'],['.rmWeeklySchedule','.rmWeeklyRow','.rmWeeklyService']],
+  ['manageFusions',['.rmFusionPageTitle','.rmFusionBuilderHeader>strong','.rmFusionLegend','.rmFusionPreviewCaption strong','.rmFusionCheckRow span','.rmFusionCheckRow strong','.rmFusionGroupName strong','.rmFusionGroupStatus','.rmFusionManageLinks'],['.rmFusionPreview','.rmFusionGroupRow','.rmFusionChecklist']]
+ ];
+ for(const theme of ['dark','light']){
+  await page.evaluate(theme=>{const picker=document.getElementById('themeMode');picker.value=theme;picker.dispatchEvent(new Event('change'))},theme);
+  for(const [id,labels,surfaces] of sections){
+   await openCategory(page,id);
+   const failures=await page.evaluate(({labels,surfaces,theme})=>{
+    const rgb=value=>value.match(/[\d.]+/g).map(Number);
+    const light=([r,g,b])=>[r,g,b].map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const bg=el=>{for(let node=el;node;node=node.parentElement){const color=rgb(getComputedStyle(node).backgroundColor);if(color.length===3||color[3]===1)return color}return [255,255,255]};
+    return [...labels,...surfaces].flatMap(sel=>{
+     const el=[...document.querySelectorAll(sel)].find(n=>n.getClientRects().length);
+     if(!el)return [sel+' missing'];
+     const l=light(bg(el)),f=light(rgb(getComputedStyle(el).color));
+     const ratio=(Math.max(l,f)+.05)/(Math.min(l,f)+.05);
+     return labels.includes(sel)?(theme==='dark'&&ratio<4.5?[sel+' contrast '+ratio.toFixed(2)]:[]):(theme==='dark'?l>.22:l<.7)?[sel+' wrong surface '+l.toFixed(2)]:[];
+    });
+   },{labels,surfaces,theme});
+   assert.deepEqual(failures,[],id+' '+theme+' at '+page.viewportSize().width+'px');
+  }
+ }
+}
 if(require.main===module)(async()=>{let browser;try{
  fs.mkdirSync(out,{recursive:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true});
@@ -252,6 +279,7 @@ if(require.main===module)(async()=>{let browser;try{
    assert.equal(await page.locator('#manageRoomsPanel').isVisible(),false);
    assert.equal(await page.locator('#tableAdminList .tableAdminItem').count(),22);
    if([390,768,1440].includes(width))await capture(page,'after-tables-'+width);
+   if([390,768,1440].includes(width))await managementThemeContrast(page);
    await exerciseRestaurant(page,width);
   }else{
    assert.equal(await page.locator('[data-category="manageRooms"]').isVisible(),false);
