@@ -24,8 +24,8 @@ function button(label,action,value){
  return node;
 }
 
-export function mountExpress(main,readPlan){
- const simulationAllowed=allowsExpressSimulation(window);
+export function mountExpress(main,readPlan,{employee}={}){
+ const simulationAllowed=!employee&&allowsExpressSimulation(window);
  const launch=button('','open');launch.className='rmExpressLaunch';launch.hidden=true;
  launch.innerHTML=`${icon('zap')}<span>Mode Coup de feu</span>`;
  launch.title='Ouvrir le Mode Coup de feu';
@@ -126,14 +126,16 @@ export function mountExpress(main,readPlan){
  const handoffs=new Set();
  const collapsedArrivals=new Set(['upcoming','seated']);
  const canOpen=()=>{
+  if(employee)return Boolean(employee.read().scope);
   const context=window.RestoNotificationContext;
   return Boolean(context?.role==='fb_admin'&&context.restaurantId&&context.userId&&!window.RestoReception);
  };
  const sharedPassageEnabled=()=>simulationAllowed&&canOpen()&&
   window.RestoServiceCapabilities?.express_service===1&&window.RestoServiceCapabilities?.express_service_v2===1&&
   window.RestoNotificationContext.restaurantId===window.RestoExpressSnapshotRestaurantId&&Boolean(window.RestoPlacement);
- const currentScope=()=>canOpen()?JSON.stringify([window.RestoNotificationContext.userId,window.RestoNotificationContext.restaurantId]):null;
+ const currentScope=()=>employee?employee.read().scope:canOpen()?JSON.stringify([window.RestoNotificationContext.userId,window.RestoNotificationContext.restaurantId]):null;
  const readLive=()=>{
+  if(employee)return employee.read();
   const clock=Date.now(),state=liveSnapshot(window,readPlan,clock);
   return {...state,clock,passageService:state.loaded?passageService(window.ReservationEngine,clock):null};
  };
@@ -190,7 +192,7 @@ export function mountExpress(main,readPlan){
    catch(error){if(scope===last.scope&&scope===currentScope())message(error.message);return {ok:false,message:error.message};}
   }
  });
- Object.defineProperty(window,'RestoExpressRelease',{
+ if(!employee)Object.defineProperty(window,'RestoExpressRelease',{
   configurable:true,
   get(){
    if(!open||!scope||scope!==currentScope())return undefined;
@@ -200,8 +202,8 @@ export function mountExpress(main,readPlan){
 
  const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2-menu1-arr1',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
- let styled=false;style.addEventListener('load',()=>{
-  styled=true;update();window.dispatchEvent(new Event('restomanager:express-ready'));
+ let styled=false,openAfterStyle=false;style.addEventListener('load',()=>{
+  styled=true;update();if(openAfterStyle)setOpen(true);window.dispatchEvent(new Event('restomanager:express-ready'));
  });
  document.head.append(style);
  const mobileLaunch=launch.cloneNode(true);
@@ -234,11 +236,14 @@ export function mountExpress(main,readPlan){
 
  function message(value){if(value!==lastNotice){lastNotice=value;feedback.textContent=value;}}
  function setOpen(value,returnFocus=document.activeElement){
-  if(value&&(!canOpen()||!styled))return;
+  if(value&&!canOpen())return;
+  if(value&&!styled){if(employee)openAfterStyle=true;return;}
+  openAfterStyle=false;
   if(value===open)return;
   open=value;
   if(open){previousFocus=returnFocus;previousScroll=window.scrollY;}
   root.hidden=!open;document.documentElement.classList.toggle('rmExpressActive',open);
+  employee?.visibility(open);
   launch.setAttribute('aria-expanded',String(open));
   mobileLaunch.setAttribute('aria-expanded',String(open));
   if(open){update();$('#rmExpressTitle').focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
@@ -266,7 +271,7 @@ export function mountExpress(main,readPlan){
    resetView();
    if(floorSession)setOpen(false);
   }
-  if(open&&scope&&!live&&window.RestoPlacement){
+  if(!employee&&open&&scope&&!live&&window.RestoPlacement){
    live=createLiveAdapter({read:readLive});live.subscribe(update);
   }
   launch.hidden=!canOpen()||!styled;
@@ -300,7 +305,8 @@ export function mountExpress(main,readPlan){
   root.toggleAttribute('data-rm-live',!demo);
   $('[data-access]').textContent=demo?'Simulation · données fictives':
    writesAvailable('seat')||window.RestoQuickRelease?.supportsUndo()?'Service partagé':'Service partagé · consultation Express';
-  $('[data-action=close]').textContent=floorSession?'Retour au plan':'Mode complet';
+  if(employee)$('[data-access]').textContent='Mon rang';
+  $('[data-action=close]').textContent=employee?'Retour au poste':floorSession?'Retour au plan':'Mode complet';
   $('[data-action=close]').disabled=Boolean(floorSession&&busy);
   if(simulationToggle){
    simulationToggle.hidden=Boolean(floorSession);
@@ -325,7 +331,13 @@ export function mountExpress(main,readPlan){
   $('[data-check-metric]').textContent=snapshot.loaded?`${indicators.toCheck} à vérifier`:'Vérifications en attente';
   const checks=$('.cf-flag[data-k=verif]');
   if(checks&&indicators.toCheck)checks.setAttribute('aria-label',`${indicators.toCheck} à vérifier · voir les tables`);
+  if(employee){
+   $('[data-charge-metric]').textContent=`${snapshot.counts?.waiting??0} à installer · ${snapshot.notifications?.length??0} notification(s)`;
+   const alerts=snapshot.notifications?.map(item=>snapshot.reservations.find(row=>row.id===item.reservationId)?.client).filter(Boolean)??[];
+   if(alerts.length&&freshness){priority.textContent='Notifications · '+alerts.join(', ');priority.hidden=false;}
+  }
   const passageButton=$('[data-action=passage]');
+  passageButton.hidden=Boolean(employee);
   passageButton.disabled=demo?!canAct():!canPreviewPassage(snapshot);
   passageButton.title=writesAvailable('walkIn')?'':'Consulter un aperçu du passage';
   passageButton.querySelector('span').textContent=writesAvailable('walkIn')?'Passage':'Aperçu passage';
@@ -384,7 +396,7 @@ export function mountExpress(main,readPlan){
 
  function drawArrivals(snapshot){
   const query=search.value.trim();
-  const other=$('[data-action=other-dates]');other.hidden=!query;other.setAttribute('aria-pressed',String(otherDates));
+  const other=$('[data-action=other-dates]');other.hidden=Boolean(employee)||!query;other.setAttribute('aria-pressed',String(otherDates));
   $('[data-list-title]').textContent=query?'Résultats':'Arrivées du service';
   const results=query?findServiceRecords(snapshot,query,otherDates).map(({row,table})=>{
    if(table)return tableButton(snapshot,table,`Fiche de table · ${tableStatus(snapshot,table.number).label}`,'inspect-table');
@@ -508,6 +520,18 @@ export function mountExpress(main,readPlan){
   booking.append(heading,element('p',`${row.time} · ${covers(row.guests)}`,'rmExpressMuted'));
   if(row.allergies)booking.append(element('p',`Allergie : ${row.allergies}`,'rmExpressAllergy'));
   if(row.notes)booking.append(element('p',row.notes,'rmExpressNote'));
+  if(employee){
+   const tables=tableLabel(row.tables);
+   booking.append(element('p',row.status==='seated'?`Installé · ${tables}`:`Affectation prévue · ${tables}`));
+   if(row.claimed&&!row.own_claim){
+    booking.append(element('p','Un autre poste accompagne ce dossier.','rmExpressMuted'));
+   }else{
+    const control=button(row.status==='seated'?'Libérer la table':'Je l’accompagne','employee-record',row.id);
+    control.disabled=!snapshot.fresh;
+    booking.append(control);
+   }
+   return;
+  }
   if(!isWaiting(row)){
    booking.append(element('p',row.status==='seated'?`Installation déclarée · ${tableLabel(row.tables)}${Number.isFinite(Date.parse(row.seatedAt))?` · Installé à ${parisTime(Date.parse(row.seatedAt)).time}`:''}`:'Réservation terminée.'));
    if(row.status==='seated'&&!belongsToService(snapshot,row)&&!(floorSession&&carriedFloorSeat(snapshot,row)))
@@ -918,7 +942,7 @@ export function mountExpress(main,readPlan){
   if(passage)$('[data-passage] h2').focus();
   return true;
  }
- window.RestoExpressFloor=Object.freeze({ready:floorReady,open:openFromFloor});
+ if(!employee)window.RestoExpressFloor=Object.freeze({ready:floorReady,open:openFromFloor});
  root.addEventListener('restomanager:express-table',event=>{
   const row=snapshot().reservations.find(item=>item.status==='seated'&&item.tables.includes(Number(event.detail)));
   if(row)selectRecord(row.id,null);
@@ -927,6 +951,11 @@ export function mountExpress(main,readPlan){
   const target=event.target.closest('button[data-action]');if(!target||target.disabled)return;
   const {action,value}=target.dataset;
   if(action==='close'){setOpen(false);return;}
+  if(employee&&action==='employee-record'){
+   const row=snapshot().reservations.find(item=>item.id===value);
+   if(row&&snapshot().fresh){setOpen(false);employee.openReservation(row.id);}
+   return;
+  }
   if(action==='simulation'){void switchSource();return;}
   if(action==='dismiss-sheet'){void dismissSheet();return;}
   if(action==='room'||action==='all-rooms'){
@@ -1050,8 +1079,9 @@ export function mountExpress(main,readPlan){
  });
 
  for(const event of ['restomanager:notification-context','restomanager:placement-ready'])window.addEventListener(event,update);
- for(const event of ['restomanager:supabase-snapshot','restomanager:connection-state','online','offline'])window.addEventListener(event,()=>{if(!live)update();});
+ for(const event of ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:employee-snapshot','online','offline'])window.addEventListener(event,()=>{if(!live)update();});
  window.addEventListener('restomanager:screen',()=>{if(open)setOpen(false);});
  window.setInterval(()=>{if(open&&!demo)update();},30000);
  update();
+ if(employee)return {open:()=>setOpen(true),close:()=>{setOpen(false);resetView();draw(employee.empty());}};
 }

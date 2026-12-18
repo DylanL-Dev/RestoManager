@@ -54,7 +54,7 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
    const names=await page.evaluate(()=>caches.keys());
    assert.ok(names.includes(cache.name),'an existing tab retains its previous cache');
    assert.ok(names.some(name=>name.endsWith('-rm-release-05-cache1-boot27v1')));
-   const exact='./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-rm05c1';
+   const exact='./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-emp1-rm05c1';
    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
    interruptCapacityImport(true);
    try{
