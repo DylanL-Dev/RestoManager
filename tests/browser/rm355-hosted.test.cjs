@@ -170,3 +170,20 @@ test('cold Render station can time out before proving Basic, and always fails cl
   }
   await assert.rejects(()=>probeStationChallenge(async()=>{throw new TypeError('mock redirect')}));
 });
+
+test('Gestion opens the authorized establishment panel using the current navigation contract',async()=>{
+  const {openEmployeeManagement}=require('./rm355-hosted.cjs');
+  for(const expanded of ['true','false']) {
+    const calls=[];
+    const toggle={getAttribute:async name=>{assert.equal(name,'aria-expanded');return expanded;},click:async()=>calls.push('toggle')};
+    const management={locator:selector=>{assert.equal(selector,'summary');return {click:async()=>calls.push('employees')};}};
+    const page={waitForFunction:async()=>calls.push('ready'),locator:selector=>{
+      if(selector==='.sidebar a[href="#administration"]')return {click:async()=>calls.push('management')};
+      if(selector==='#manageEstablishmentToggle')return toggle;
+      if(selector==='#manageEstablishmentPanel > #manageEmployees')return management;
+      throw new Error('Legacy or overly broad selector');
+    }};
+    assert.strictEqual(await openEmployeeManagement(page),management);
+    assert.deepEqual(calls,['ready','management',...(expanded==='true'?[]:['toggle']),'employees']);
+  }
+});

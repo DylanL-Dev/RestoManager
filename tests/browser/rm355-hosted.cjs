@@ -120,6 +120,16 @@ function callManager(page, fields) {
   }, fields);
 }
 
+async function openEmployeeManagement(page) {
+  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
+  await page.locator('.sidebar a[href="#administration"]').click();
+  const toggle = page.locator('#manageEstablishmentToggle');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  const management = page.locator('#manageEstablishmentPanel > #manageEmployees');
+  await management.locator('summary').click();
+  return management;
+}
+
 async function readList(manager) {
   const list = await callManager(manager,{operation:'list'});
   check(list.ok && Array.isArray(list.profiles) && Array.isArray(list.posts) &&
@@ -322,13 +332,12 @@ async function exercise(candidate, config) {
         'Fenêtre opérateur absente ou inattendue.');
       await new Promise(resolve => setTimeout(resolve,3500));
     }
-    await manager.goto(MANAGER + SHELL);
+    proof('Inventaire de la passerelle DEV accessible au Responsable du laboratoire');
+    phase = 'navigation Gestion vers Équipe et accès';
+    await manager.goto(MANAGER + SHELL,{waitUntil:'domcontentloaded'});
     check(manager.url() === MANAGER + SHELL, 'Origine Responsable incorrecte.');
-    await manager.locator('.sidebar a[href="#administration"]').click();
-    const establishment = manager.locator('#manageEstablishment');
-    if (!await establishment.evaluate(node => node.open)) await establishment.locator('summary').first().click();
-    const management = establishment.locator('#manageEmployees');
-    await management.locator('summary').click();
+    const management = await openEmployeeManagement(manager);
+    phase = 'inventaire des deux rangs et fixtures du Responsable';
     const before = await readList(manager);
     const expected = config.fixture;
     const address = expected.service.day + ':' + expected.service.key;
@@ -446,5 +455,5 @@ if (require.main === module) main().catch(() => {
   console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
   process.exitCode = 1;
 });
-module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge};
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, openEmployeeManagement};
 
