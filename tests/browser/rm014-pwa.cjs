@@ -53,7 +53,9 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
    assert.equal(await page.locator('#bookingPromise').count(),1);
    const names=await page.evaluate(()=>caches.keys());
    assert.ok(names.includes(cache.name),'an existing tab retains its previous cache');
-   assert.ok(names.some(name=>name.endsWith('-rm-release-05-cache1-boot27v1')));
+   const candidateCache=fs.readFileSync(path.resolve('sw.js'),'utf8').match(/^const CACHE='([^']+)';$/m)?.[1];
+   assert.ok(candidateCache && candidateCache!==cache.name,'the candidate uses a distinct cache');
+   assert.ok(names.includes(candidateCache),'only the exact candidate cache counts as the new active version');
    const exact='./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-rm05c1';
    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
    interruptCapacityImport(true);
@@ -64,7 +66,7 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
     },exact);
     assert.equal(delivered,fs.readFileSync(path.resolve('service-v3-express.mjs'),'utf8'),'interrupted fetch serves only the new exact Express module');
    }finally{interruptCapacityImport(false);}
-   pass('Migration cache #354 → #349, module exact après interruption '+(basePath||'/'));
+   pass('Migration cache DEV, module exact après interruption '+(basePath||'/'));
   }
   // A controlled page can reload its shell offline; latest publication cannot be asserted offline.
   await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>Boolean(window.RestoNotifications));
