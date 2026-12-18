@@ -183,7 +183,7 @@ test('Gestion opens the authorized establishment panel using the current navigat
       if(selector==='#manageEstablishmentPanel > #manageEmployees')return management;
       throw new Error('Legacy or overly broad selector');
     }};
-    assert.strictEqual(await openEmployeeManagement(page),management);
-    assert.deepEqual(calls,['ready','management',...(expanded==='true'?[]:['toggle']),'employees']);
+    assert.strictEqual(await openEmployeeManagement(page,()=>{},{scope:'synthetic-scope'}),management);
+    assert.deepEqual(calls,['management',...(expanded==='true'?[]:['toggle']),'employees','ready']);
   }
 });

@@ -120,13 +120,19 @@ function callManager(page, fields) {
   }, fields);
 }
 
-async function openEmployeeManagement(page) {
-  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
-  await page.locator('.sidebar a[href="#administration"]').click();
+async function openEmployeeManagement(page, stage, {scope, syncTimeout=25_000}) {
+  stage('navigation Gestion');
+  await page.locator('.sidebar a[href="#administration"]').click({timeout:15_000});
+  stage('ouverture Mon établissement');
   const toggle = page.locator('#manageEstablishmentToggle');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  stage('affichage Équipe et accès après lecture de la passerelle');
   const management = page.locator('#manageEstablishmentPanel > #manageEmployees');
-  await management.locator('summary').click();
+  await management.locator('summary').click({timeout:15_000});
+  stage('premier instantané synchronisé du Responsable du laboratoire');
+  await page.waitForFunction(expectedScope => window.RestoSharedDataLoaded===true &&
+    window.RestoLiveFloorSnapshotScope===expectedScope &&
+    ['ok','readonly'].includes(window.RestoSyncState), scope, {timeout:syncTimeout});
   return management;
 }
 
@@ -333,10 +339,12 @@ async function exercise(candidate, config) {
       await new Promise(resolve => setTimeout(resolve,3500));
     }
     proof('Inventaire de la passerelle DEV accessible au Responsable du laboratoire');
-    phase = 'navigation Gestion vers Équipe et accès';
+    phase = 'chargement du candidat sur le shell Responsable';
     await manager.goto(MANAGER + SHELL,{waitUntil:'domcontentloaded'});
     check(manager.url() === MANAGER + SHELL, 'Origine Responsable incorrecte.');
-    const management = await openEmployeeManagement(manager);
+    const management = await openEmployeeManagement(manager, next => {phase = next;},
+      {scope:JSON.stringify([LAB,state.actor.userId])});
+    proof('Équipe et accès affiché et premier instantané authentifié synchronisé dans le laboratoire');
     phase = 'inventaire des deux rangs et fixtures du Responsable';
     const before = await readList(manager);
     const expected = config.fixture;
