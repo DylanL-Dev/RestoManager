@@ -1,0 +1,161 @@
+diff --git a/tests/browser/rm355-hosted-offline.cjs b/tests/browser/rm355-hosted-offline.cjs
+index bcd29dc586cf33bb16fa132136fa1b356468e383..e67e4e905406b5618965b086a0714bf743d8f0be 100644
+--- a/tests/browser/rm355-hosted-offline.cjs
++++ b/tests/browser/rm355-hosted-offline.cjs
+@@ -2,13 +2,15 @@
+ const fs=require('node:fs/promises'), path=require('node:path');
+ const assert=require('node:assert/strict');
+ const {createRequire}=require('node:module');
+-const {MANAGER,DEV,LAB,EMAIL,SHELL,EDGE,decide}=require('./rm355-hosted-policy.cjs');
++const {MANAGER,DEV,LAB,EMAIL,SHELL,EDGE,decide,recordBlocked}=require('./rm355-hosted-policy.cjs');
+ const candidate=path.resolve(process.env.RM355_CANDIDATE??'candidate');
+ const actor={email:EMAIL,userId:'00000000-0000-4000-8000-000000000003',role:'fb_admin',active:true,restaurant:LAB};
+ const mockUser={id:actor.userId,email:EMAIL,role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
+ const mockJwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:actor.userId,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.c3ludGhldGlj';
+ const room={id:'mock-main',active:true,name:'Salle fictive',restaurant_id:LAB};
+-const managerMode=process.argv.includes('--manager-snapshot')||process.argv.includes('--manager-missing');
++const closeout = process.argv.includes('--manager-closeout');
++const portal = process.argv.includes('--manager-portal');
++const managerMode=closeout||portal||process.argv.includes('--manager-snapshot')||process.argv.includes('--manager-missing');
+ const managerMissing=process.argv.includes('--manager-missing');
+ const expectedManager={
+   service:{day:'2026-12-18',key:'dinner'},
+@@ -25,7 +27,8 @@ const rows={
+   restaurant_tables:[{id:'mock-table',label:'1',seats:2,active:true,room_id:room.id,restaurant_id:LAB}],
+   restaurant_hours:[{restaurant_id:LAB,lunch_start:'12:00:00',lunch_end:'14:30:00',lunch_enabled:true,dinner_start:'19:00:00',dinner_end:'23:59:00',dinner_enabled:true,duration:90}],
+ };
+-const readState={revision:'1',server_time:'2026-12-18T19:00:00Z',capabilities:{snapshot:1,reservation_edits:4,booking_recovery:1}};
++const readState={revision:'1',server_time:'2026-12-18T19:00:00Z',capabilities:{snapshot:1,reservation_edits:4,booking_recovery:1,
++  ...(closeout?{service_regularization:1}:{}),...(portal?{public_booking:1}:{})}};
+ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
+ (async()=>{
+   const {chromium}=createRequire(path.join(candidate,'package.json'))('playwright');
+@@ -79,7 +82,14 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
+       }catch{return route.fulfill({status:404});}
+     }
+     if(u.origin!==DEV || d==='deny'){
+-      if(u.origin===DEV) report.denials.push([method,u.pathname]);
++      if(u.origin===DEV){
++        recordBlocked(state,u,method,body);
++        if(method==='POST' && u.pathname==='/rest/v1/rpc/rm012_services_v1')
++          report.closeoutRead = body?.p_date===null && body?.p_before===null && body?.p_limit===30;
++        if(method==='POST' && u.pathname==='/rest/v1/rpc/rm015_staff_v1')
++          report.portalState = body?.p_action==='state' && Object.keys(body?.p_payload??{missing:true}).length===0;
++        report.denials.push([method,u.pathname]);
++      }
+       return route.abort();
+     }
+     const p=u.pathname;
+@@ -149,13 +159,24 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
+     if(managerMissing){
+       await assert.rejects(run,/Réservations fictives manquantes/);
+       assert.equal(phases.at(-1),'deux réservations fictives visibles dans le second instantané');
++    }else if(closeout||portal){
++      const kinds=[];
++      if(closeout)kinds.push('RM012 · lecture des services à régulariser');
++      if(portal)kinds.push('RM015 · état des réservations en ligne');
++      await assert.rejects(run,/Requête bloquée/);
++      assert.ok(kinds.includes(state.blockedKind));
++      assert.equal(phases.at(-1),'aucune requête interdite ('+state.blockedKind+')');
++      if(closeout)assert.equal(report.closeoutRead,true);
++      if(portal)assert.equal(report.portalState,true);
++      console.log('PASS : '+kinds.join(' et ')+' émises par le shell réel et refusées par le harnais. Premier refus : '+state.blockedKind+'.');
+     }else{
+       const data=await run;
+       assert.equal(data.reservationIds.length,2);
+       assert.equal(phases.at(-1),'aucune requête interdite (filtre)');
+     }
+     assert.equal(report.reads['/rest/v1/rpc/service_sync_state_v1'],4);
+-    console.log(managerMissing?'PASS : la recette refuse une réservation fictive absente':'PASS : les deux réservations sont vérifiées dans un nouvel instantané Responsable');
++    if(managerMissing)console.log('PASS : la recette refuse une réservation fictive absente');
++    else if(!closeout&&!portal)console.log('PASS : les deux réservations sont vérifiées dans un nouvel instantané Responsable');
+   }else if(socketMode==='closed'){
+     assert.equal(report.result,'failed');
+     assert.equal(report.app.shared,false);
+diff --git a/tests/browser/rm355-hosted-policy.cjs b/tests/browser/rm355-hosted-policy.cjs
+index c5ed1191e95b5505bc8bcbc381558a52eb1240b9..dfce506f753ee63dbf6a9f8c80b31312e8b63b83 100644
+--- a/tests/browser/rm355-hosted-policy.cjs
++++ b/tests/browser/rm355-hosted-policy.cjs
+@@ -135,5 +135,29 @@ function decide({url, method, body, origin, redirect = false}, side, state = {})
+   return 'deny';
+ }
+ 
++// Called only after a denial. The report retains no URL, headers or request contents.
++function recordBlocked(state, url, method, body) {
++  const edge = url.href === DEV + EDGE;
++  if (!edge && (url.origin !== DEV || method !== 'POST')) return;
++  state.blocked = true;
++  if (state.blockedKind) return;
++  if (edge) state.blockedKind = 'passerelle employé';
++  else if (url.pathname === '/rest/v1/rpc/service_sync_state_v1')
++    state.blockedKind = 'contrat de synchronisation';
++  else if (url.pathname === '/rest/v1/rpc/rm012_services_v1')
++    state.blockedKind = 'RM012 · lecture des services à régulariser';
++  else if (url.pathname === '/rest/v1/rpc/rm015_staff_v1')
++    state.blockedKind = body?.p_action === 'state'
++      ? 'RM015 · état des réservations en ligne'
++      : 'RM015 · autre opération du portail';
++  else if (url.pathname === '/auth/v1/token')
++    state.blockedKind = url.searchParams.get('grant_type') === 'refresh_token'
++      ? 'Auth · renouvellement de session'
++      : 'Auth · autre demande de jeton';
++  else if (url.pathname === '/auth/v1/logout') state.blockedKind = 'Auth · déconnexion';
++  else if (url.pathname.startsWith('/rest/v1/rpc/')) state.blockedKind = 'RPC DEV non identifié';
++  else state.blockedKind = 'requête DEV non autorisée';
++}
++
+ module.exports = {SHA, LAB, MANAGER, STATION, DEV, EMAIL, EDGE, SHELL, uuid, hex, files,
+-  pinnedAssets, identityOK, equal, fixtures, decide};
++  pinnedAssets, identityOK, equal, fixtures, decide, recordBlocked};
+diff --git a/tests/browser/rm355-hosted.cjs b/tests/browser/rm355-hosted.cjs
+index 8d333636856c1107e7a1e052761c86034d402880..6bc9e906ae6d9cd923b38bcd8f911643d9bd4273 100644
+--- a/tests/browser/rm355-hosted.cjs
++++ b/tests/browser/rm355-hosted.cjs
+@@ -3,7 +3,7 @@ const {createHash, randomBytes, randomInt, randomUUID} = require('node:crypto');
+ const {createRequire} = require('node:module');
+ const {resolve,join} = require('node:path');
+ const {SHA, LAB, MANAGER, STATION, DEV, EMAIL, EDGE, SHELL, uuid, hex,
+-  pinnedAssets, identityOK, fixtures, decide} = require('./rm355-hosted-policy.cjs');
++  pinnedAssets, identityOK, fixtures, decide, recordBlocked} = require('./rm355-hosted-policy.cjs');
+ 
+ const check = (condition, message) => {if (!condition) throw Error(message);};
+ const proof = message => console.log('PASS ' + message);
+@@ -72,12 +72,7 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
+       if (decision === 'login') state.loginUsed = true;
+       if (decision === 'logout') state.logoutUsed = true;
+       if (decision !== 'deny') return await route.continue();
+-      if (url.href === edge || (url.origin === DEV && request.method() === 'POST')) {
+-        state.blocked = true;
+-        state.blockedKind ??= url.href === edge ? 'passerelle employé'
+-          : url.pathname === '/rest/v1/rpc/service_sync_state_v1' ? 'contrat de synchronisation'
+-          : 'requête DEV non autorisée';
+-      }
++      recordBlocked(state, url, request.method(), body);
+     } catch {state.blocked = true; state.blockedKind ??= 'erreur du filtre';}
+     await route.abort().catch(()=>{});
+   });
+diff --git a/tests/browser/rm355-hosted.test.cjs b/tests/browser/rm355-hosted.test.cjs
+index 40489c1576d92644972336d1a032410585f96f41..0dd0ac94688845bda909262b4f8401dbadbe4d38 100644
+--- a/tests/browser/rm355-hosted.test.cjs
++++ b/tests/browser/rm355-hosted.test.cjs
+@@ -205,3 +205,20 @@ test('one armed employee action requires the exact owned reservation, version, s
+   assert.equal(decide(post(body),STATION,{...state,armed:{body,used:true}}),'deny');
+   assert.equal(decide({...post(body),origin:MANAGER},STATION,state),'deny');
+ });
++
++test('blocked diagnostics only emit fixed categories and preserve the first denial',()=>{
++  const {recordBlocked} = require('./rm355-hosted-policy.cjs');
++  const cases = [
++    ['/rest/v1/rpc/rm012_services_v1?private=marker', {}, 'RM012 · lecture des services à régulariser'],
++    ['/rest/v1/rpc/rm015_staff_v1', {p_action:'state',p_payload:{private:'marker'}}, 'RM015 · état des réservations en ligne'],
++    ['/rest/v1/rpc/rm015_staff_v1', {p_action:'unknown-marker'}, 'RM015 · autre opération du portail'],
++    ['/auth/v1/token?grant_type=refresh_token&private=marker', {private:'marker'}, 'Auth · renouvellement de session'],
++    ['/rest/v1/rpc/unknown-marker', {}, 'RPC DEV non identifié'],
++  ];
++  for(const [path,body,kind] of cases){
++    const state = {};
++    recordBlocked(state,new URL(DEV+path),'POST',body);
++    recordBlocked(state,new URL(DEV+'/auth/v1/logout'),'POST',{});
++    assert.deepEqual(state,{blocked:true,blockedKind:kind});
++  }
++});
