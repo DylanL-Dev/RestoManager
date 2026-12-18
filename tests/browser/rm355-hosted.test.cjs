@@ -153,3 +153,20 @@ test('station credential is generated once per run and the published value is on
   assert.notEqual(first.credential.password,first.verifier);
   assert.equal(first.verifier,createHash('sha256').update('qa:'+first.credential.password).digest('hex'));
 });
+
+
+test('cold Render station can time out before proving Basic, and always fails closed',async()=>{
+  const {probeStationChallenge}=require('./rm355-hosted.cjs');
+  const response=(status,scheme='')=>new Response(null,{status,headers: scheme ? {'WWW-Authenticate':scheme} : {}});
+  for (const status of [502,503,504]) {
+    assert.equal(await probeStationChallenge(async()=>response(status)),'waiting');
+  }
+  for(const name of ['TimeoutError','AbortError']) {
+    assert.equal(await probeStationChallenge(async()=>{throw new DOMException('mock',name)}),'waiting');
+  }
+  assert.equal(await probeStationChallenge(async()=>response(401,'Basic realm="QA"')),'protected');
+  for(const [status,scheme] of [[200,''],[302,''],[403,''],[404,''],[401,'Bearer realm="QA"']]) {
+    await assert.rejects(()=>probeStationChallenge(async()=>response(status,scheme)));
+  }
+  await assert.rejects(()=>probeStationChallenge(async()=>{throw new TypeError('mock redirect')}));
+});

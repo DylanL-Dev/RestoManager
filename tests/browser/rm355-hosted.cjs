@@ -15,6 +15,25 @@ async function safeFetch(url, options = {}) {
   return fetch(url, {redirect:'error', signal:AbortSignal.timeout(7000), ...options});
 }
 
+async function probeStationChallenge(fetchChallenge = () => safeFetch(entry)) {
+  let response;
+  try {
+    response = await fetchChallenge();
+  } catch (error) {
+    // A cold Render instance can exceed the per-request deadline.
+    // Retry only explicit timeouts, never redirects or other fetch failures.
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'waiting';
+    throw error;
+  }
+  const status = response.status;
+  const protectedStation = status === 401 &&
+    /^basic\b/i.test(response.headers.get('www-authenticate') ?? '');
+  await response.body?.cancel();
+  if (protectedStation) return 'protected';
+  if ([502,503,504].includes(status)) return 'waiting';
+  throw Error('Réponse inattendue du poste QA; aucun accès autorisé.');
+}
+
 async function assetsHeaders() {
   const shell = await safeFetch(MANAGER + SHELL);
   check(shell.ok, 'Shell Responsable hébergé indisponible.');
@@ -287,17 +306,20 @@ async function exercise(candidate, config) {
     // This is a one-way digest of 256 random bits, never the Basic credential.
     // It is used only to set the verifier on the existing isolated station host.
     console.log('RM355_STATION_VERIFIER '+verifier);
-    const deadline = Date.now() + 420_000;
+    const deadline = Date.now() + 720_000;
+    let lastProbe;
     while (true) {
-      const challenge = await safeFetch(entry);
-      const ready = challenge.status === 401 &&
-        /^basic\b/i.test(challenge.headers.get('www-authenticate') ?? '');
-      await challenge.body.cancel();
-      check(ready || challenge.status === 503, 'Le poste doit être fermé ou protégé par Basic.');
+      check(Date.now() < deadline, 'Fenêtre opérateur expirée.');
+      const probe = await probeStationChallenge();
+      const ready = probe === 'protected';
+      if (probe !== lastProbe) {
+        console.log(ready ? 'QA: protection Basic vérifiée' : 'QA: poste fermé ou indisponible; attente bornée');
+        lastProbe = probe;
+      }
       const inventory = ready ? await callManager(manager,{operation:'list'}) : {code:'unavailable'};
       if (ready && inventory.ok) break;
-      check(!state.blocked && ['unavailable','disabled','denied'].includes(inventory.code) &&
-        Date.now() < deadline, 'Fenêtre opérateur absente, expirée ou inattendue.');
+      check(!state.blocked && ['unavailable','disabled','denied'].includes(inventory.code),
+        'Fenêtre opérateur absente ou inattendue.');
       await new Promise(resolve => setTimeout(resolve,3500));
     }
     await manager.goto(MANAGER + SHELL);
@@ -424,4 +446,5 @@ if (require.main === module) main().catch(() => {
   console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
   process.exitCode = 1;
 });
-module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess};
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge};
+
