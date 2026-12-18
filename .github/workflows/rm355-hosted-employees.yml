@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rm-release-04-hosted-dev
+  group: rm355-hosted-employees-preflight
   cancel-in-progress: false
 
 jobs:
@@ -39,6 +39,9 @@ jobs:
     needs: preflight
     if: ${{ needs.preflight.result == 'success' }}
     environment: rm-qa-render-dev
+    concurrency:
+      group: rm-release-04-hosted-dev
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
