@@ -72,8 +72,13 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
       if (decision === 'login') state.loginUsed = true;
       if (decision === 'logout') state.logoutUsed = true;
       if (decision !== 'deny') return await route.continue();
-      if (url.href === edge || (url.origin === DEV && request.method() === 'POST')) state.blocked = true;
-    } catch {state.blocked = true;}
+      if (url.href === edge || (url.origin === DEV && request.method() === 'POST')) {
+        state.blocked = true;
+        state.blockedKind ??= url.href === edge ? 'passerelle employé'
+          : url.pathname === '/rest/v1/rpc/service_sync_state_v1' ? 'contrat de synchronisation'
+          : 'requête DEV non autorisée';
+      }
+    } catch {state.blocked = true; state.blockedKind ??= 'erreur du filtre';}
     await route.abort().catch(()=>{});
   });
   await context.routeWebSocket('**/*', socket => {
@@ -151,6 +156,35 @@ async function readList(manager) {
   check(list.ok && Array.isArray(list.profiles) && Array.isArray(list.posts) &&
     Array.isArray(list.ranks), 'Inventaire du laboratoire non confirmé.');
   return list;
+}
+
+async function verifyManagerFixtures(manager, state, expected, stage) {
+  stage('lecture de la liste des rangs et postes');
+  const before = await readList(manager);
+  const reservationIds = expected.ranks.flatMap(rank => rank.reservations);
+  stage('service métier attendu du laboratoire');
+  check(before.service?.day === expected.service.day && before.service?.key === expected.service.key,
+    'Service métier inattendu.');
+  stage('présence des deux rangs');
+  check(expected.ranks.every(rank => before.ranks.some(r => r.id === rank.id)), 'Rangs manquants.');
+  stage('deux postes jetables du laboratoire en attente');
+  check(expected.posts.every(post => before.posts.some(p => p.id === post.id && p.name === post.name && p.state === 'pending')),
+    'Postes jetables inattendus.');
+  stage('lecture du second instantané Responsable');
+  const visible = await manager.evaluate(async ids => {
+    const {requireStaff,loadSharedService} = await import('/supabase-service-bridge.js?v=20261117-rm012-rm05c1');
+    const {profile} = await requireStaff();
+    const {reservations} = await loadSharedService();
+    return {restaurant:profile.restaurant_id,
+      ids:reservations.filter(r => ids.includes(r.id) && r.restaurant_id === profile.restaurant_id).map(r => r.id)};
+  }, reservationIds);
+  stage('établissement exact du second instantané');
+  check(visible.restaurant === LAB, 'Établissement inattendu.');
+  stage('deux réservations fictives visibles dans le second instantané');
+  check(reservationIds.every(id => visible.ids.includes(id)), 'Réservations fictives manquantes.');
+  stage('aucune requête interdite (' + (state.blockedKind ?? 'filtre') + ')');
+  check(!state.blocked, 'Requête bloquée.');
+  return {before,reservationIds};
 }
 
 async function mutate(manager, state, body, perform = () => callManager(manager,body), cleanup = false) {
@@ -434,24 +468,9 @@ async function exercise(candidate, config) {
     const management = await openEmployeeManagement(manager, next => {phase = next;},
       {scope:JSON.stringify([LAB,state.actor.userId])});
     proof('Équipe et accès affiché et premier instantané authentifié synchronisé dans le laboratoire');
-    phase = 'inventaire des deux rangs et fixtures du Responsable';
-    const before = await readList(manager);
     const expected = config.fixture;
     const address = expected.service.day + ':' + expected.service.key;
-    const reservationIds = expected.ranks.flatMap(rank => rank.reservations);
-    check(before.service?.day === expected.service.day && before.service?.key === expected.service.key &&
-      expected.ranks.every(rank => before.ranks.some(r => r.id === rank.id)) &&
-      expected.posts.every(post => before.posts.some(p => p.id === post.id && p.name === post.name && p.state === 'pending')),
-      'Le service, les rangs ou les deux postes jetables du laboratoire ne correspondent pas.');
-    const visible = await manager.evaluate(async ids => {
-      const {requireStaff,loadSharedService} = await import('/supabase-service-bridge.js?v=20261117-rm012-rm05c1');
-      const {profile} = await requireStaff();
-      const {reservations} = await loadSharedService();
-      return {restaurant:profile.restaurant_id,
-        ids:reservations.filter(r => ids.includes(r.id) && r.restaurant_id === profile.restaurant_id).map(r => r.id)};
-    }, reservationIds);
-    check(visible.restaurant === LAB && reservationIds.every(id => visible.ids.includes(id)) && !state.blocked,
-      'Le Responsable ne voit pas les deux ensembles de fixtures du laboratoire.');
+    const {before,reservationIds} = await verifyManagerFixtures(manager,state,expected,next=>{phase=next;});
     proof('Restaurant A authentifié dans le laboratoire et vue Responsable des deux rangs');
 
     phase = 'profils et postes jetables';
@@ -564,5 +583,5 @@ if (require.main === module) main().catch(() => {
   console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
   process.exitCode = 1;
 });
-module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, loadManagerShell, openEmployeeManagement, exerciseFixture};
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, loadManagerShell, openEmployeeManagement, exerciseFixture, verifyManagerFixtures};
 
