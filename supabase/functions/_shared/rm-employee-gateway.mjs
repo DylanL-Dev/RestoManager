@@ -1,8 +1,12 @@
 const keyPattern = /^[a-f0-9]{64}$/;
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const management = new Set(['list','enroll','rotate-post','revoke-post','create-profile','rename-profile','reset-pin','revoke-profile','assign-rank']);
+const management = new Set(['list','enroll','rotate-post','revoke-post','create-profile','rename-profile','reset-pin','revoke-profile','assign-rank',
+  'set-role','unlock-profile']);
 const actions = new Set(['accompany','install','release','cancel-claim']);
-const requiresId = new Set(['rotate-post','revoke-post','rename-profile','reset-pin','revoke-profile','assign-rank']);
+const requiresId = new Set(['rotate-post','revoke-post','rename-profile','reset-pin','revoke-profile','assign-rank','set-role','unlock-profile']);
+// Rôle d'un profil employé : Serveur (son rang) ou Accueil Restaurant (tout l'établissement).
+const requiresRole = new Set(['create-profile','set-role']);
+const roles = new Set(['server','host']);
 const requiresName = new Set(['enroll','create-profile','rename-profile']);
 const requiresPin = new Set(['create-profile','reset-pin']);
 const encoder = new TextEncoder();
@@ -86,6 +90,7 @@ export function employeeHandler({config, managerId, database}) {
         if (!management.has(data.operation) || (requiresId.has(data.operation) && !uuidPattern.test(data.id ?? '')) ||
             (requiresName.has(data.operation) && (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 40)) ||
             (data.rank != null && (typeof data.rank !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(data.rank)))) return respond(400,denied);
+        if (requiresRole.has(data.operation) && !roles.has(data.role)) return respond(400,denied);
         if (data.operation === 'assign-rank' &&
             (typeof data.address !== 'string' || !/^\d{4}-\d{2}-\d{2}:(lunch|dinner)$/.test(data.address))) return respond(400,denied);
         const authorization = request.headers.get('Authorization');
@@ -96,7 +101,9 @@ export function employeeHandler({config, managerId, database}) {
         if (requiresPin.has(data.operation) && !proof) return respond(400,denied);
         const result = await database.manage(actor,data.operation,requiresId.has(data.operation) ? data.id : null,
           requiresName.has(data.operation) ? data.name : null,data.operation === 'assign-rank' ? data.rank ?? null : null,
-          data.operation === 'assign-rank' ? data.address : null,proof);
+          data.operation === 'assign-rank' ? data.address : null,proof,requiresRole.has(data.operation) ? data.role : null);
+        // The manager page needs the protected station address to pair a device.
+        if (data.operation === 'list' && result?.ok) result.station = config.stationOrigin + '/employee-station.html';
         return respond(result?.ok ? 200 : result?.code === 'no_station' ? 409 : 403,result ?? denied);
       }
       if (request.headers.has('Authorization')) return respond(403,denied);

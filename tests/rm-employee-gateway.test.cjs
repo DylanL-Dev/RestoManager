@@ -94,3 +94,37 @@ test('employés : le transport hébergé épingle la région et conserve la rout
   assert.deepEqual(await employeeRequest(new URL('https://example.github.io'))('list'),{ok:false,code:'denied'});
   assert.equal(sent.length,2);
 });
+
+test('employés : rôle Serveur / Accueil, déblocage et adresse du poste pour le Responsable',async()=>{
+  const {employeeHandler} = await gateway;
+  const managerOrigin = 'https://restomanager-v3-supabase-integration.onrender.com';
+  const stationOrigin = 'https://employee-station.example.test';
+  const endpoint = 'https://employee.example.test/functions/v1/rm-employee';
+  const actor = '20000000-0000-4000-8000-000000000039';
+  const id = '20000000-0000-4000-8000-000000000001';
+  const calls = [];
+  const handler = employeeHandler({
+    config:{managerOrigin,stationOrigin,pepper:randomBytes(32).toString('hex')},
+    managerId:async()=>actor,
+    database:{manage:async(...args)=>{calls.push(args);return {ok:true};}}
+  });
+  const send = body=>handler(new Request(endpoint,{method:'POST',headers:{Origin:managerOrigin,'Content-Type':'application/json',
+    Authorization:'Bearer a.b.c'},body:JSON.stringify(body)}));
+  const list = await send({operation:'list'});
+  assert.equal(list.status,200);
+  assert.equal((await list.json()).station,stationOrigin+'/employee-station.html');
+  assert.equal((await send({operation:'create-profile',name:'Accueil',pin:'1234',role:'host'})).status,200);
+  assert.equal(calls.at(-1)[7],'host');
+  assert.match(calls.at(-1)[6],/^[a-f0-9]{64}$/,'PIN remplacé par sa preuve HMAC');
+  assert.equal((await send({operation:'create-profile',name:'Sans rôle',pin:'1234'})).status,400);
+  assert.equal((await send({operation:'set-role',id,role:'fb_admin'})).status,400);
+  assert.equal((await send({operation:'set-role',id,role:'server'})).status,200);
+  assert.deepEqual(calls.at(-1).slice(1,3),['set-role',id]);
+  assert.equal((await send({operation:'unlock-profile',id})).status,200);
+  assert.equal(calls.at(-1)[7],null,'aucun rôle transmis hors création ou changement de rôle');
+  assert.equal((await send({operation:'unlock-profile'})).status,400);
+  assert.equal((await send({operation:'create-profile',name:'PIN long',pin:'12345',role:'server'})).status,400);
+  const station = await handler(new Request(endpoint,{method:'POST',headers:{Origin:stationOrigin,'Content-Type':'application/json'},
+    body:JSON.stringify({operation:'set-role',id,role:'host'})}));
+  assert.equal(station.status,403,'le poste ne gère jamais les profils');
+});
