@@ -109,6 +109,7 @@ async function employeeDatabase() {
       open:(p,id,proof)=>run('open_session',[hex(p),lit(id),hex(proof)]),
       close:(p,t)=>run('close_session',[hex(p),hex(t)],true),
       snapshot:(p,t)=>run('snapshot',[hex(p),hex(t)]),
+      reassignment:(p,t,id,version,destination)=>run('reassignment',[hex(p),hex(t),lit(id),lit(version),lit(destination)]),
       action:(p,t,operation,id,version)=>run('act',[hex(p),hex(t),lit(operation),lit(id),lit(version)]),
       manage:(actor,operation,id,name,rank,address,proof)=>run('manage',[lit(actor),lit(operation),lit(id),lit(name),lit(rank),lit(address),hex(proof)])
     };
