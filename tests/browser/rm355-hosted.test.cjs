@@ -266,3 +266,36 @@ test('the real route interceptor aborts acknowledged background requests and sti
   assert.equal(state.blocked,true);
   assert.deepEqual([aborted,forwarded],[2,0]);
 });
+
+test('reading the station roster never waits for the PIN response it enables',async()=>{
+  const {installRoutes} = require('./rm355-hosted.cjs');
+  let intercept;
+  const post='a'.repeat(64);
+  const known='b'.repeat(64);
+  const next='c'.repeat(64);
+  const state={post,open:{employee:randomUUID()},tokens:new Set([known])};
+  let publishToken;
+  state.pendingResponse=new Promise(resolve=>{
+    publishToken=()=>{state.tokens.add(next);resolve();};
+  });
+  const context={route:async (_pattern,callback)=>{intercept=callback;},routeWebSocket:async()=>{}};
+  await installRoutes(context,STATION,state);
+  const observed=[];
+  const request = body => intercept({
+    request:()=>({
+      url:()=>DEV+EDGE,method:()=>'POST',redirectedFrom:()=>null,
+      postDataJSON:()=>({post,...body}),allHeaders:async()=>({origin:STATION}),
+    }),
+    continue:async()=>{observed.push(body.operation);},
+    abort:async()=>assert.fail('expected request was blocked'),
+  });
+  const roster=request({operation:'profiles'});
+  const oldSnapshot=request({operation:'snapshot',session:known});
+  const newSnapshot=request({operation:'snapshot',session:next});
+  try {
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(observed.sort(),['profiles','snapshot']);
+  } finally {publishToken();}
+  await Promise.all([roster,oldSnapshot,newSnapshot]);
+  assert.equal(observed.length,3);
+});

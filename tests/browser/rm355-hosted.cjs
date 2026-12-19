@@ -48,6 +48,15 @@ async function assetsHeaders() {
   return headers;
 }
 
+function stationResponseNeeded(state, body) {
+  // A profile read is what makes the PIN form reachable. It can wait for
+  // pairing, but never for the later PIN response.
+  if (body?.operation === 'profiles') return !state.post && Boolean(state.pairCode);
+  // A just-issued session can race Playwright's response observer.
+  return ['snapshot','close'].includes(body?.operation) && Boolean(state.open) &&
+    !state.tokens?.has(body.session);
+}
+
 async function installRoutes(context, side, state, assets, securityHeaders) {
   await context.route('**/*', async route => {
     try {
@@ -58,7 +67,7 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
       if (url.origin === DEV && request.method() === 'POST') {
         try {body = request.postDataJSON();} catch {}
       }
-      if (side === STATION && url.href === edge && ['profiles','snapshot','close'].includes(body?.operation))
+      if (side === STATION && url.href === edge && stationResponseNeeded(state,body))
         await state.pendingResponse;
       const evidence = {url:url.href, method:request.method(), body,
         redirect:!!request.redirectedFrom(), origin:(await request.allHeaders()).origin};
@@ -383,6 +392,46 @@ async function checkStation(post, rank, reservationIds) {
     counts.waiting+' à installer · '+notifications.length+' '+label, {exact:true}).waitFor();
 }
 
+async function exerciseStationNavigation(post) {
+  await post.page.getByRole('button',{name:'Live Floor',exact:true}).click();
+  await post.page.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).waitFor();
+  await post.page.getByRole('button',{name:'Coup de feu',exact:true}).click();
+  const rush = post.page.locator('#rmExpress');
+  await rush.waitFor({state:'visible'});
+  await rush.getByRole('button',{name:'Retour au poste',exact:true}).click();
+  await post.page.getByRole('button',{name:'Passage',exact:true}).click();
+  await post.page.waitForFunction(()=>location.hash==='#passage');
+}
+
+async function exerciseStationHandoff(stationA, stationB, profiles, ranks, reservationIds, stage, managerState) {
+  stage('ouverture PIN sur les deux postes');
+  const openings = await Promise.allSettled([
+    open(stationA,profiles[0],profiles[0].digits), open(stationB,profiles[1],profiles[1].digits),
+  ]);
+  const rejected = openings.find(result=>result.status==='rejected');
+  if (rejected) throw rejected.reason;
+  stage('cartes, compteurs et notifications du rang A');
+  await checkStation(stationA,ranks[0],reservationIds);
+  stage('cartes, compteurs et notifications du rang B');
+  await checkStation(stationB,ranks[1],reservationIds);
+  stage('navigation Live Floor, Coup de feu et Passage sur le premier poste');
+  await exerciseStationNavigation(stationA);
+  stage('navigation Live Floor, Coup de feu et Passage sur le second poste');
+  await exerciseStationNavigation(stationB);
+  const old = stationA.state.token;
+  stage('changement A vers B sur le poste partagé');
+  await stationA.page.getByRole('button',{name:/Changer d’utilisateur/}).click();
+  await open(stationA,profiles[1],profiles[1].digits);
+  stage('rechargement du poste partagé et contrôle du rang B');
+  await stationA.page.reload();
+  await stationA.page.getByRole('button',{name:'Changer d’utilisateur · '+profiles[1].name,exact:true}).waitFor();
+  await stationA.page.getByRole('button',{name:'Live Floor',exact:true}).click();
+  await checkStation(stationA,ranks[1],reservationIds);
+  stage('refus de l’ancienne session A et contrôle du filtre');
+  check((await snapshot(stationA,old)).status === 403 && !stationA.state.blocked &&
+    !stationB.state.blocked && !managerState.blocked, 'Ancienne session ou filtrage du harnais non confirmé.');
+}
+
 async function cleanupOwned(owned, read, revoke) {
   const inventory = await read();
   const pending = [];
@@ -506,29 +555,8 @@ async function exercise(candidate, config) {
       await pair(index === 0 ? stationA : stationB,result.pairCode);
       delete result.pairCode;
     }
-    phase = 'périmètre et passation';
-    await Promise.all([open(stationA,profiles[0],profiles[0].digits),open(stationB,profiles[1],profiles[1].digits)]);
-    await checkStation(stationA,expected.ranks[0],reservationIds);
-    await checkStation(stationB,expected.ranks[1],reservationIds);
-    for (const post of [stationA,stationB]) {
-      await post.page.getByRole('button',{name:'Live Floor',exact:true}).click();
-      await post.page.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).waitFor();
-      await post.page.getByRole('button',{name:'Coup de feu',exact:true}).click();
-      const rush = post.page.locator('#rmExpress');
-      await rush.waitFor({state:'visible'});
-      await rush.getByRole('button',{name:'Retour au poste',exact:true}).click();
-      await post.page.getByRole('button',{name:'Passage',exact:true}).click();
-      await post.page.waitForFunction(()=>location.hash==='#passage');
-    }
-    const old = stationA.state.token;
-    await stationA.page.getByRole('button',{name:/Changer d’utilisateur/}).click();
-    await open(stationA,profiles[1],profiles[1].digits);
-    await stationA.page.reload();
-    await stationA.page.getByRole('button',{name:'Changer d’utilisateur · '+profiles[1].name,exact:true}).waitFor();
-    await stationA.page.getByRole('button',{name:'Live Floor',exact:true}).click();
-    await checkStation(stationA,expected.ranks[1],reservationIds);
-    check((await snapshot(stationA,old)).status === 403 && !stationA.state.blocked &&
-      !stationB.state.blocked && !state.blocked, 'Ancienne session ou filtrage du harnais non confirmé.');
+    await exerciseStationHandoff(stationA,stationB,profiles,expected.ranks,reservationIds,
+      next=>{phase=next;},state);
     proof('Deux postes, rangs et compteurs isolés, notifications projetées, A → B après actualisation et session A refusée');
     proof('Navigation Live Floor, Coup de feu et Passage sur les deux postes');
     phase = 'Coup de feu : accompagner, installer et libérer B sur deux postes';
@@ -585,5 +613,5 @@ if (require.main === module) main().catch(() => {
   console.error('Préflight bloqué. Aucun accès hébergé autorisé.');
   process.exitCode = 1;
 });
-module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, loadManagerShell, openEmployeeManagement, exerciseFixture, verifyManagerFixtures};
+module.exports = {runtime, assertScope, cleanupOwned, installRoutes, stationAccess, probeStationChallenge, loadManagerShell, openEmployeeManagement, exerciseFixture, verifyManagerFixtures, exerciseStationHandoff, stationResponseNeeded};
 
