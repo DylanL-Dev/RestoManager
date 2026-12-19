@@ -1,5 +1,5 @@
 import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs';
-import {employeeRequest} from './rm-employee-api.mjs';
+import {employeeRequest} from './rm-employee-api.mjs?v=dev-region1';
 
 export async function mountEmployeeManagement(establishmentBody,supabase,userId) {
   const request = employeeRequest(location,async () => {

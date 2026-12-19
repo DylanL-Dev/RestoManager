@@ -74,7 +74,7 @@ export function employeeHandler({config, managerId, database}) {
     headers['Access-Control-Allow-Origin'] = origin;
     if (request.method === 'OPTIONS') {
       headers['Access-Control-Allow-Methods'] = 'POST';
-      headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+      headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, X-Region';
       return respond(204,null);
     }
     if (request.method !== 'POST' || request.headers.get('Content-Type')?.split(';')[0] !== 'application/json' ||
