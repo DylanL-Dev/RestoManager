@@ -12,7 +12,7 @@ function toEditorLayout(doc,{published=false,addedRooms=false}={}) {
 }
 function publishedLayout() {
   stalePublication=false;
-  const doc=persistence?.state.published;
+  const doc=persistence?.state.published ?? bridge.published?.();
   if (!doc || !snapshot) return null;
   try {
     const byId=new Map(snapshot.tables.map(t=>['t-'+t.id,t]));

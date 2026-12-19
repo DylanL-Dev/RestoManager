@@ -4,3 +4,6 @@ project_id = "restomanager-rm015-isolated"
 verify_jwt = false
 [functions.rm015-mail]
 verify_jwt = false
+
+[functions.rm-employee]
+verify_jwt = false

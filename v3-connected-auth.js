@@ -231,6 +231,13 @@ try{
  const lastSync=document.createElement('p');lastSync.className='muted';lastSync.textContent='Dernière synchronisation : en attente';content.append(description,banner,lastSync);network.append(summary,content);management.append(network);
  installFeedback({supabase,profile,management});
  installTutorial({user:authUser,profile,management});
+ const employeeChannel=document.querySelector('meta[name="restomanager-channel"]')?.content;
+ if(profile.role==='fb_admin'&&employeeChannel==='dev'&&
+    ['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)){
+  void import('./ui/employee/rm-employee-manager.mjs?v=emp2').then(({mountEmployeeManagement})=>
+   mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
+ }
+
 
  // Compact staff profile menu for touch devices. Uses the very same auth and realtime state.
  const accountToggle=document.getElementById('mobileAccountToggle');
@@ -347,8 +354,9 @@ try{
   const permittedRoomRename=!window.RestoReception&&form?.classList.contains('roomManagerRenameForm');
   const permittedCloseout=!window.RestoReception&&window.RestoServiceCapabilities?.service_regularization===1&&form?.id==='rm012ConfirmationForm';
   const permittedWeb=!window.RestoReception&&window.RestoServiceCapabilities?.public_booking===1&&form?.id==='rm015WebSettings';
-  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb);
-  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
+  const permittedEmployees=!window.RestoReception&&form?.dataset?.employeeOperation&&form.closest('#manageEmployees');
+  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees);
+  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
   if(e.type==='click'){
    const btn=target.closest?.('button');
    if(!btn||btn===logout||btn.id==='reportIssueSubmit')return;

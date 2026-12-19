@@ -187,7 +187,7 @@ export function mountPinPad(host, {profile, length = 4, verify, onCancel, onSucc
       error = '';
       let result;
       try {
-        result = typeof verify === 'function' ? await verify(pin) : {ok: false};
+        result = typeof verify === 'function' ? await verify(pin, isCurrent) : {ok: false};
       } catch {
         if (alive && isCurrent()) error = 'Vérification indisponible. Réessayez.';
         return false;
@@ -264,7 +264,7 @@ export function renderArrivalCard(a, rights, {selected = false} = {}) {
   else if (rights.canAccompany) action = `<button type="button" class="rmemp-btn p" data-rmemp-action="accompany" data-arrival-id="${esc(a.id)}">${icon('walk')}${a.state === 'expected' ? 'Il est là · Je l’accompagne' : 'Je l’accompagne'}</button>`;
   return `<article class="rmemp-arr" aria-current="${selected}" aria-label="${esc(a.name)}, ${Number(a.pax) || 0} personnes, ${esc(a.time)}">
     <div class="rmemp-l1"><span class="rmemp-nm">${esc(a.name)}</span><span class="rmemp-t">${esc(a.time)}</span></div>
-    <div class="rmemp-meta"><span class="rmemp-chip ${cls}">${icon(ic)}${label}</span>${a.walkIn ? `<span class="rmemp-chip w">${icon('walk')}Passage · sans réservation</span>` : `<span class="rmemp-chip c">Confirmée · table à attribuer</span>`}</div>
+    <div class="rmemp-meta"><span class="rmemp-chip ${cls}">${icon(ic)}${label}</span>${a.walkIn ? `<span class="rmemp-chip w">${icon('walk')}Passage · sans réservation</span>` : a.assignedOnly ? '' : `<span class="rmemp-chip c">Confirmée · table à attribuer</span>`}</div>
     <div class="rmemp-meta"><span>${icon('users')}${Number(a.pax) || 0} pers.</span>${origin}${a.allergy ? `<span class="rmemp-chip al">${icon('alert')}${esc(a.allergy)}</span>` : ''}${a.note ? `<span>${esc(a.note)}</span>` : ''}</div>
     ${action}</article>`;
 }
@@ -305,7 +305,7 @@ export function renderAccompanyPanel({arrival, rights, scope, choice = null, err
   } else {
     body += `<h3 class="rmemp-h3" id="rmemp-recs-t">Propositions</h3><div class="rmemp-recs" role="radiogroup" aria-labelledby="rmemp-recs-t">${recs.map((r, i) =>
       `<button type="button" role="radio" class="rmemp-rec" data-rmemp-action="choose" data-table-id="${esc(r.tableId)}" aria-checked="${r.tableId === chosen}" tabindex="${r.tableId === chosen ? 0 : -1}"><i aria-hidden="true">${i + 1}</i><span><b>${esc(r.label || r.tableId)}</b><small>${esc(r.detail || '')}</small></span>${icon('check')}</button>`).join('')}</div>
-      <button type="button" class="rmemp-btn ghost" data-rmemp-action="pick-on-plan">${icon('map')}Autre table sur le plan</button>`;
+      ${a.assignedOnly ? '' : `<button type="button" class="rmemp-btn ghost" data-rmemp-action="pick-on-plan">${icon('map')}Autre table sur le plan</button>`}`;
     const label = (recs.find(r => r.tableId === chosen) || {label: chosen}).label || chosen;
     body += rights.canInstall
       ? `<button type="button" class="rmemp-btn p big" data-rmemp-action="install" data-table-id="${esc(chosen)}">${icon('check')}Installer à ${esc(label)}</button>`
@@ -320,7 +320,7 @@ export function renderAccompanyPanel({arrival, rights, scope, choice = null, err
  * Coquille commune téléphone / tablette portrait / tablette paysage / ordinateur. Le plan
  * (Live Floor) est injecté par l'appelant dans `.rmemp-plan` ; la coquille ne change ni les
  * menus ni les règles de Passage, Live Floor et Coup de feu. */
-export function renderServiceShell({layout = 'desktop', rights, scope, serviceLabel = 'Service', serviceTime = '', panelHtml = '', planHtml = ''} = {}) {
+export function renderServiceShell({layout = 'desktop', rights, scope, serviceLabel = 'Service', serviceTime = '', panelHtml = '', planHtml = '', navigationHtml = '', allowExit = true} = {}) {
   const allowed = allowedScope(rights, scope);
   const dispo = allowed && dispositionAvailable(layout, rights);
   return `<section class="rmemp rmemp-service" data-layout="${esc(layout)}" aria-label="Service plein écran">
@@ -330,9 +330,9 @@ export function renderServiceShell({layout = 'desktop', rights, scope, serviceLa
         <span class="rmemp-avatar" style="--rmemp-rank:${rights.rankColor || '#e9b872'}" aria-hidden="true">${esc(initials(rights.displayName))}</span>
         <span class="rmemp-who-t"><b>${esc(rights.displayName)}</b><small>${esc(rights.roleLabel)}</small></span>${icon('switch')}</button>
       ${renderScopeFilter(rights, scope)}
-      <span class="rmemp-sp"></span>
+      ${navigationHtml}<span class="rmemp-sp"></span>
       ${dispo ? `<button type="button" class="rmemp-btn" data-rmemp-action="disposition">${icon('layout')}Disposition</button>` : ''}
-      <button type="button" class="rmemp-btn" data-rmemp-action="exit-fullscreen" aria-label="Quitter le plein écran">${icon('min')}<span class="rmemp-hide-s">Quitter</span></button>
+      ${allowExit ? `<button type="button" class="rmemp-btn" data-rmemp-action="exit-fullscreen" aria-label="Quitter le plein écran">${icon('min')}<span class="rmemp-hide-s">Quitter</span></button>` : ''}
     </header>
     <div class="rmemp-body">
       <div class="rmemp-plan" role="region" aria-label="Plan de salle">${allowed ? planHtml : ''}</div>

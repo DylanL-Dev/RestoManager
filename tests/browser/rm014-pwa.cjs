@@ -56,7 +56,7 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
    const candidateCache=fs.readFileSync(path.resolve('sw.js'),'utf8').match(/^const CACHE='([^']+)';$/m)?.[1];
    assert.ok(candidateCache && candidateCache!==cache.name,'the candidate uses a distinct cache');
    assert.ok(names.includes(candidateCache),'only the exact candidate cache counts as the new active version');
-   const exact='./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-rm05c1';
+   const exact='./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1';
    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
    interruptCapacityImport(true);
    try{

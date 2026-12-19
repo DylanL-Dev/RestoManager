@@ -1,4 +1,4 @@
-const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','online','offline'];
+const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','restomanager:employee-snapshot','online','offline'];
 let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
 const clock = () => {
@@ -19,7 +19,7 @@ function srcUI() {
   const b = $('#srcBtn'), label = sourceStatus(), mobile = $('#mobileSourceState');
   b.dataset.real = REAL;
   b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(label) + '</span>';
-  b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : 'Consultation Réception';
+  b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : (bridge.employee ? 'Poste employé' : 'Consultation Réception');
   b.setAttribute('aria-disabled',String(!bridge.restaurant()));
   host.setAttribute('aria-busy', String(REAL && !snapshot));
   mobile.hidden = REAL && Boolean(snapshot?.fresh) && !stalePublication;
@@ -92,6 +92,7 @@ function refresh(event) {
     if (geometryKey(previous) !== geometryKey(snapshot)) LAYOUTP = loadLayout();
     else for (const room of LAYOUTP.rooms) room.name = snapshot.rooms.find(item => item.id === room.id)?.name ?? room.name;
   }
+  if (bridge.employee && JSON.stringify(previous?.plan) !== JSON.stringify(snapshot?.plan)) LAYOUTP = loadLayout();
   assemble();
   if (carry) E={...E,rooms:carry.rooms,sections:carry.sections,items:buildItems(carry,carry.sections),merges:S.merges};
   if (mode === 'edit' && (!snapshot || SV.day !== oldFrame.day || SV.key !== oldFrame.key || catalogChanged && !carry)) {

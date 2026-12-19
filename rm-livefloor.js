@@ -497,7 +497,7 @@ function serviceTableActions(table, status) {
   }
   const booking = status.r && status.r.inService
     ? '<button class="btn main" type="button" data-service="record">Placer la réservation</button>' : '';
-  const passage = ['free','booked','late'].includes(status.k) && SV.key && NOW >= SV.s && NOW <= SV.e
+  const passage = !bridge.employee && ['free','booked','late'].includes(status.k) && SV.key && NOW >= SV.s && NOW <= SV.e
     ? '<button class="btn" type="button" data-service="passage">Passage</button>' : '';
   return booking || passage ? `<div class="acts">${booking}${passage}</div>` : '';
 }
@@ -515,7 +515,7 @@ $('#pop').addEventListener('click', e => {
   }
 });
 function realPassageAction() {
-  return serviceReady() && SV.key && NOW >= SV.s && NOW <= SV.e
+  return !bridge.employee && serviceReady() && SV.key && NOW >= SV.s && NOW <= SV.e
     ? `<button class="btn" type="button" data-service-passage>${I(IC.walk)}Passage sans réservation</button>` : '';
 }
 $('#side').addEventListener('click', e => {
@@ -1033,7 +1033,7 @@ function toEditorLayout(doc,{published=false,addedRooms=false}={}) {
 }
 function publishedLayout() {
   stalePublication=false;
-  const doc=persistence?.state.published;
+  const doc=persistence?.state.published ?? bridge.published?.();
   if (!doc || !snapshot) return null;
   try {
     const byId=new Map(snapshot.tables.map(t=>['t-'+t.id,t]));
@@ -1650,7 +1650,7 @@ root.querySelector('.rail').addEventListener('click', e => {
 });
 function menuRender() {
   if (!bridge.restaurant()) {
-    $('#menu').innerHTML = '<button data-sp="quit">Mode complet</button>';
+    $('#menu').innerHTML = bridge.employee ? '<button data-sp="quit">Retour au poste</button>' : '<button data-sp="quit">Mode complet</button>';
     return;
   }
   const me = ['resp', 'Restaurant · vous', canEdit() ? 'Tout le service et la gestion du plan' : 'Tout le service', 'var(--brass)', 'RM'];
@@ -1718,7 +1718,7 @@ $('#menu').addEventListener('click', e => {
 });
 function roleUI() {
   const w = W_(S.role);
-  $('#meI').textContent = w ? w.name[0] : 'RM'; $('#meI').style.background = w ? w.color : ''; $('#meT').textContent = w ? `${w.name} · serveur` : bridge.restaurant() ? 'Restaurant' : 'Réception';
+  $('#meI').textContent = w ? w.name[0] : 'RM'; $('#meI').style.background = w ? w.color : ''; $('#meT').textContent = w ? `${w.name} · serveur` : bridge.restaurant() ? 'Restaurant' : bridge.employee ? 'Serveur' : 'Réception';
   $('[data-nav=rush]').hidden = !bridge.restaurant();
   $('#navEdit').style.display = w || !canEdit() ? 'none' : ''; focusW = w ? w.id : null; side = w ? 'mine' : 'arr';
   ACT.length = 0; const others = S.waiters.filter(x => x.id !== S.role); ACT.push(...(others.length ? others : [{name:'Julie', color:'#a78bfa'}, {name:'Martin', color:'#f472b6'}]).slice(0, 2).map((x, i) => ({n:x.name, d:i ? 'téléphone' : 'tablette', c:x.color})));
@@ -1849,7 +1849,7 @@ function layoutUI() {
   fullExit.hidden = !planFull;
   const badge = $('#fullContext');
   badge.hidden = !cinema || REAL && bridge.restaurant();
-  const label = !REAL ? 'Simulation' : 'Consultation · Réception';
+  const label = !REAL ? 'Simulation' : bridge.employee ? 'Service · Mon rang' : 'Consultation · Réception';
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
@@ -2116,7 +2116,7 @@ rankDialog.addEventListener('click', async event => {
   drawRankEditor(state);
 });
 
-const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','online','offline'];
+const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','restomanager:employee-snapshot','online','offline'];
 let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
 const clock = () => {
@@ -2137,7 +2137,7 @@ function srcUI() {
   const b = $('#srcBtn'), label = sourceStatus(), mobile = $('#mobileSourceState');
   b.dataset.real = REAL;
   b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(label) + '</span>';
-  b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : 'Consultation Réception';
+  b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : (bridge.employee ? 'Poste employé' : 'Consultation Réception');
   b.setAttribute('aria-disabled',String(!bridge.restaurant()));
   host.setAttribute('aria-busy', String(REAL && !snapshot));
   mobile.hidden = REAL && Boolean(snapshot?.fresh) && !stalePublication;
@@ -2210,6 +2210,7 @@ function refresh(event) {
     if (geometryKey(previous) !== geometryKey(snapshot)) LAYOUTP = loadLayout();
     else for (const room of LAYOUTP.rooms) room.name = snapshot.rooms.find(item => item.id === room.id)?.name ?? room.name;
   }
+  if (bridge.employee && JSON.stringify(previous?.plan) !== JSON.stringify(snapshot?.plan)) LAYOUTP = loadLayout();
   assemble();
   if (carry) E={...E,rooms:carry.rooms,sections:carry.sections,items:buildItems(carry,carry.sections),merges:S.merges};
   if (mode === 'edit' && (!snapshot || SV.day !== oldFrame.day || SV.key !== oldFrame.key || catalogChanged && !carry)) {

@@ -19,7 +19,7 @@ function serviceTableActions(table, status) {
   }
   const booking = status.r && status.r.inService
     ? '<button class="btn main" type="button" data-service="record">Placer la réservation</button>' : '';
-  const passage = ['free','booked','late'].includes(status.k) && SV.key && NOW >= SV.s && NOW <= SV.e
+  const passage = !bridge.employee && ['free','booked','late'].includes(status.k) && SV.key && NOW >= SV.s && NOW <= SV.e
     ? '<button class="btn" type="button" data-service="passage">Passage</button>' : '';
   return booking || passage ? `<div class="acts">${booking}${passage}</div>` : '';
 }
@@ -37,7 +37,7 @@ $('#pop').addEventListener('click', e => {
   }
 });
 function realPassageAction() {
-  return serviceReady() && SV.key && NOW >= SV.s && NOW <= SV.e
+  return !bridge.employee && serviceReady() && SV.key && NOW >= SV.s && NOW <= SV.e
     ? `<button class="btn" type="button" data-service-passage>${I(IC.walk)}Passage sans réservation</button>` : '';
 }
 $('#side').addEventListener('click', e => {
