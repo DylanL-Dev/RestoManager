@@ -43,7 +43,7 @@ Passerelle : opérations `set-role`, `unlock-profile`, champ `role` (`server`|`h
 | `bash tests/postgres/rm-release-05-employee-isolation.sh` | OK |
 | `npm run test:employee-ui:browser` | ok |
 | `npm run test:notifications:pwa` | 6 PASS |
-| `npm run test:live-floor:browser` | voir la PR |
+| `npm run test:live-floor:browser` | 30 lignes PASS, aucune ligne en échec |
 
 Nouveaux parcours navigateur : écran d’ouverture au clavier et accès protégés ; verrouillage `Alt+V` et bouton (jeton refusé en base après verrouillage, reprise par PIN) ; Accueil Restaurant sur les trois tables et deux salles, en liste et dans le plan ; cinq PIN erronés → profil verrouillé sur le poste et dans Gestion → déblocage → connexion ; verrouillage automatique après inactivité ; association d’un téléphone neuf via l’accès Responsable, code retiré de l’adresse. axe-core : aucune violation grave ou critique sur l’ouverture (clair et sombre), le poste verrouillé, le service téléphone et le panneau Équipe et accès.
 
