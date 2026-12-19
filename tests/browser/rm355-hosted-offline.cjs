@@ -2,13 +2,16 @@
 const fs=require('node:fs/promises'), path=require('node:path');
 const assert=require('node:assert/strict');
 const {createRequire}=require('node:module');
-const {MANAGER,DEV,LAB,EMAIL,SHELL,EDGE,decide}=require('./rm355-hosted-policy.cjs');
+const {MANAGER,DEV,LAB,EMAIL,SHELL,EDGE,decide,recordBlocked,excludedManagerBackground}=require('./rm355-hosted-policy.cjs');
 const candidate=path.resolve(process.env.RM355_CANDIDATE??'candidate');
 const actor={email:EMAIL,userId:'00000000-0000-4000-8000-000000000003',role:'fb_admin',active:true,restaurant:LAB};
 const mockUser={id:actor.userId,email:EMAIL,role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
 const mockJwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+Buffer.from(JSON.stringify({sub:actor.userId,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.c3ludGhldGlj';
 const room={id:'mock-main',active:true,name:'Salle fictive',restaurant_id:LAB};
-const managerMode=process.argv.includes('--manager-snapshot')||process.argv.includes('--manager-missing');
+const both = process.argv.includes('--manager-snapshot');
+const closeout = both || process.argv.includes('--manager-closeout');
+const portal = both || process.argv.includes('--manager-portal');
+const managerMode=closeout||portal||process.argv.includes('--manager-snapshot')||process.argv.includes('--manager-missing');
 const managerMissing=process.argv.includes('--manager-missing');
 const expectedManager={
   service:{day:'2026-12-18',key:'dinner'},
@@ -25,7 +28,8 @@ const rows={
   restaurant_tables:[{id:'mock-table',label:'1',seats:2,active:true,room_id:room.id,restaurant_id:LAB}],
   restaurant_hours:[{restaurant_id:LAB,lunch_start:'12:00:00',lunch_end:'14:30:00',lunch_enabled:true,dinner_start:'19:00:00',dinner_end:'23:59:00',dinner_enabled:true,duration:90}],
 };
-const readState={revision:'1',server_time:'2026-12-18T19:00:00Z',capabilities:{snapshot:1,reservation_edits:4,booking_recovery:1}};
+const readState={revision:'1',server_time:'2026-12-18T19:00:00Z',capabilities:{snapshot:1,reservation_edits:4,booking_recovery:1,
+  ...(closeout?{service_regularization:1}:{}),...(portal?{public_booking:1}:{})}};
 const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
 (async()=>{
   const {chromium}=createRequire(path.join(candidate,'package.json'))('playwright');
@@ -61,7 +65,8 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
     const req=route.request(),u=new URL(req.url()), method=req.method();
     let body;
     if(u.origin===DEV&&method==='POST')try { body=req.postDataJSON() }catch{}
-    const d=decide({url:u.href,method,body,redirect:!!req.redirectedFrom(),origin:(await req.allHeaders()).origin},MANAGER,state);
+    const evidence={url:u.href,method,body,redirect:!!req.redirectedFrom(),origin:(await req.allHeaders()).origin};
+    const d=decide(evidence,MANAGER,state);
     if(u.origin===MANAGER && d!=='deny'){
       try{
         if(u.pathname===SHELL && redirectShell)
@@ -79,7 +84,14 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
       }catch{return route.fulfill({status:404});}
     }
     if(u.origin!==DEV || d==='deny'){
-      if(u.origin===DEV) report.denials.push([method,u.pathname]);
+      if(u.origin===DEV){
+        if(!excludedManagerBackground(evidence,MANAGER,state))recordBlocked(state,u,method,body);
+        if(method==='POST' && u.pathname==='/rest/v1/rpc/rm012_services_v1')
+          report.closeoutRead = body?.p_date===null && body?.p_before===null && body?.p_limit===30;
+        if(method==='POST' && u.pathname==='/rest/v1/rpc/rm015_staff_v1')
+          report.portalState = body?.p_action==='state' && Object.keys(body?.p_payload??{missing:true}).length===0;
+        report.denials.push([method,u.pathname]);
+      }
       return route.abort();
     }
     const p=u.pathname;
@@ -155,7 +167,12 @@ const extensions={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/
       assert.equal(phases.at(-1),'aucune requête interdite (filtre)');
     }
     assert.equal(report.reads['/rest/v1/rpc/service_sync_state_v1'],4);
-    console.log(managerMissing?'PASS : la recette refuse une réservation fictive absente':'PASS : les deux réservations sont vérifiées dans un nouvel instantané Responsable');
+    if(managerMissing)console.log('PASS : la recette refuse une réservation fictive absente');
+    else{
+      if(closeout)assert.equal(report.closeoutRead,true);
+      if(portal)assert.equal(report.portalState,true);
+      console.log('PASS : second instantané vérifié ; les POST hors scénario ont été bloqués sans transmission.');
+    }
   }else if(socketMode==='closed'){
     assert.equal(report.result,'failed');
     assert.equal(report.app.shared,false);

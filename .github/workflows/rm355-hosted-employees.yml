@@ -83,5 +83,6 @@ jobs:
         env:
           RM355_APPROVED_HOSTED: '1'
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
           RM355_QA_FIXTURES_JSON: ${{ vars.RM355_QA_FIXTURES_JSON }}
         run: node tests/browser/rm355-hosted.cjs rm355-candidate

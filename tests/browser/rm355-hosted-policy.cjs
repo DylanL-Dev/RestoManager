@@ -135,5 +135,47 @@ function decide({url, method, body, origin, redirect = false}, side, state = {})
   return 'deny';
 }
 
+// These two background calls are outside the employee scenario. The caller must
+// abort them; a match is never a network permission.
+function excludedManagerBackground({url,method,body,origin,redirect}, side, state) {
+  const u = new URL(url);
+  if (side !== MANAGER || origin !== MANAGER || !identityOK(state.actor) ||
+      method !== 'POST' || redirect || u.origin !== DEV || u.search || u.username || u.password)
+    return null;
+  if (u.pathname === '/rest/v1/rpc/rm012_services_v1' &&
+      equal(body,{p_date:null,p_before:null,p_limit:30}))
+    return 'RM012 · services à régulariser';
+  if (u.pathname === '/rest/v1/rpc/rm015_staff_v1' &&
+      equal(body,{p_action:'state',p_payload:body?.p_payload}) &&
+      body.p_payload && !Array.isArray(body.p_payload) &&
+      typeof body.p_payload === 'object' && equal(body.p_payload,{}))
+    return 'RM015 · réservations en ligne';
+  return null;
+}
+
+// Called only after a denial. The report retains no URL, headers or request contents.
+function recordBlocked(state, url, method, body) {
+  const edge = url.href === DEV + EDGE;
+  if (!edge && (url.origin !== DEV || method !== 'POST')) return;
+  state.blocked = true;
+  if (state.blockedKind) return;
+  if (edge) state.blockedKind = 'passerelle employé';
+  else if (url.pathname === '/rest/v1/rpc/service_sync_state_v1')
+    state.blockedKind = 'contrat de synchronisation';
+  else if (url.pathname === '/rest/v1/rpc/rm012_services_v1')
+    state.blockedKind = 'RM012 · lecture des services à régulariser';
+  else if (url.pathname === '/rest/v1/rpc/rm015_staff_v1')
+    state.blockedKind = body?.p_action === 'state'
+      ? 'RM015 · état des réservations en ligne'
+      : 'RM015 · autre opération du portail';
+  else if (url.pathname === '/auth/v1/token')
+    state.blockedKind = url.searchParams.get('grant_type') === 'refresh_token'
+      ? 'Auth · renouvellement de session'
+      : 'Auth · autre demande de jeton';
+  else if (url.pathname === '/auth/v1/logout') state.blockedKind = 'Auth · déconnexion';
+  else if (url.pathname.startsWith('/rest/v1/rpc/')) state.blockedKind = 'RPC DEV non identifié';
+  else state.blockedKind = 'requête DEV non autorisée';
+}
+
 module.exports = {SHA, LAB, MANAGER, STATION, DEV, EMAIL, EDGE, SHELL, uuid, hex, files,
-  pinnedAssets, identityOK, equal, fixtures, decide};
+  pinnedAssets, identityOK, equal, fixtures, decide, recordBlocked, excludedManagerBackground};

@@ -2,7 +2,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
-const {createHash,randomUUID} = require('node:crypto');
+const {randomUUID} = require('node:crypto');
 const {MANAGER,STATION,DEV,EMAIL,EDGE,LAB,SHELL,decide,fixtures,identityOK,pinnedAssets,files} =
   require('./rm355-hosted-policy.cjs');
 const {runtime,assertScope} = require('./rm355-hosted.cjs');
@@ -145,15 +145,13 @@ test('Chromium serves the pinned override on the exact origin and stops foreign 
   } finally {await browser.close();}
 });
 
-test('station credential is generated once per run and the published value is only its verifier',()=> {
+test('station access requires an existing Basic QA credential without generating one',()=>{
   const {stationAccess} = require('./rm355-hosted.cjs');
-  const first = stationAccess(), second = stationAccess();
-  assert.match(first.credential.password,/^[a-f0-9]{64}$/);
-  assert.notEqual(first.credential.password,second.credential.password);
-  assert.notEqual(first.credential.password,first.verifier);
-  assert.equal(first.verifier,createHash('sha256').update('qa:'+first.credential.password).digest('hex'));
+  const mock = 'a'.repeat(64);
+  assert.deepEqual(stationAccess('qa:'+mock),{username:'qa',password:mock});
+  for (const invalid of [undefined,'','other:'+mock,'qa:'+mock+'\n','qa:invalid'])
+    assert.throws(()=>stationAccess(invalid),/existant manquant ou invalide/);
 });
-
 
 test('cold Render station can time out before proving Basic, and always fails closed',async()=>{
   const {probeStationChallenge}=require('./rm355-hosted.cjs');
@@ -204,4 +202,67 @@ test('one armed employee action requires the exact owned reservation, version, s
   assert.equal(decide(post(body),STATION,{...state,token:'a'.repeat(64)}),'deny');
   assert.equal(decide(post(body),STATION,{...state,armed:{body,used:true}}),'deny');
   assert.equal(decide({...post(body),origin:MANAGER},STATION,state),'deny');
+});
+
+test('blocked diagnostics only emit fixed categories and preserve the first denial',()=>{
+  const {recordBlocked} = require('./rm355-hosted-policy.cjs');
+  const cases = [
+    ['/rest/v1/rpc/rm012_services_v1?private=marker', {}, 'RM012 · lecture des services à régulariser'],
+    ['/rest/v1/rpc/rm015_staff_v1', {p_action:'state',p_payload:{private:'marker'}}, 'RM015 · état des réservations en ligne'],
+    ['/rest/v1/rpc/rm015_staff_v1', {p_action:'unknown-marker'}, 'RM015 · autre opération du portail'],
+    ['/auth/v1/token?grant_type=refresh_token&private=marker', {private:'marker'}, 'Auth · renouvellement de session'],
+    ['/rest/v1/rpc/unknown-marker', {}, 'RPC DEV non identifié'],
+  ];
+  for(const [path,body,kind] of cases){
+    const state = {};
+    recordBlocked(state,new URL(DEV+path),'POST',body);
+    recordBlocked(state,new URL(DEV+'/auth/v1/logout'),'POST',{});
+    assert.deepEqual(state,{blocked:true,blockedKind:kind});
+  }
+});
+
+test('the two explicit background reads remain denied, and only exact requests are nonfatal',()=>{
+  const {excludedManagerBackground} = require('./rm355-hosted-policy.cjs');
+  const body = {p_action:'state',p_payload:{}};
+  const request = {url:DEV+'/rest/v1/rpc/rm015_staff_v1',method:'POST',origin:MANAGER,body};
+  const state = {actor};
+  assert.equal(decide(request,MANAGER,state),'deny');
+  assert.match(excludedManagerBackground(request,MANAGER,state),/^RM015/);
+  const closeout = {...request,url:DEV+'/rest/v1/rpc/rm012_services_v1',
+    body:{p_date:null,p_before:null,p_limit:30}};
+  assert.equal(decide(closeout,MANAGER,state),'deny');
+  assert.match(excludedManagerBackground(closeout,MANAGER,state),/^RM012/);
+  for (const invalid of [{...request,origin:STATION},{...request,redirect:true},
+    {...request,url:request.url+'?x=1'},{...request,body:{...body,p_action:'configure'}},
+    {...request,body:{...body,p_payload:{another:true}}},{...request,body:{...body,p_payload:[]}},
+    {...closeout,body:{...closeout.body,p_date:'2040-01-01'}}]) {
+    assert.equal(decide(invalid,MANAGER,state),'deny');
+    assert.equal(excludedManagerBackground(invalid,MANAGER,state),null);
+  }
+  assert.equal(excludedManagerBackground(request,MANAGER,{}),null);
+  assert.equal(excludedManagerBackground(request,STATION,state),null);
+});
+
+test('the real route interceptor aborts acknowledged background requests and still flags variants',async()=>{
+  const {installRoutes} = require('./rm355-hosted.cjs');
+  let intercept;
+  const state = {actor,excludedBackground:new Set(['RM015 · réservations en ligne'])};
+  const context = {route:async (_pattern,callback)=>{intercept=callback;},routeWebSocket:async()=>{}};
+  await installRoutes(context,MANAGER,state);
+  let aborted=0, forwarded=0;
+  async function send(body) {
+    await intercept({
+      request:()=>({
+        url:()=>DEV+'/rest/v1/rpc/rm015_staff_v1',method:()=>'POST',
+        redirectedFrom:()=>null,postDataJSON:()=>body,allHeaders:async()=>({origin:MANAGER}),
+      }),
+      continue:async()=>{forwarded++;},
+      abort:async()=>{aborted++;},
+    });
+  }
+  await send({p_action:'state',p_payload:{}});
+  assert.equal(state.blocked,undefined);
+  await send({p_action:'configure',p_payload:{}});
+  assert.equal(state.blocked,true);
+  assert.deepEqual([aborted,forwarded],[2,0]);
 });

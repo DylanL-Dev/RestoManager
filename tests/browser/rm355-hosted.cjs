@@ -1,9 +1,9 @@
 'use strict';
-const {createHash, randomBytes, randomInt, randomUUID} = require('node:crypto');
+const {randomInt, randomUUID} = require('node:crypto');
 const {createRequire} = require('node:module');
 const {resolve,join} = require('node:path');
 const {SHA, LAB, MANAGER, STATION, DEV, EMAIL, EDGE, SHELL, uuid, hex,
-  pinnedAssets, identityOK, fixtures, decide} = require('./rm355-hosted-policy.cjs');
+  pinnedAssets, identityOK, fixtures, decide, recordBlocked, excludedManagerBackground} = require('./rm355-hosted-policy.cjs');
 
 const check = (condition, message) => {if (!condition) throw Error(message);};
 const proof = message => console.log('PASS ' + message);
@@ -60,8 +60,9 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
       }
       if (side === STATION && url.href === edge && ['profiles','snapshot','close'].includes(body?.operation))
         await state.pendingResponse;
-      const decision = decide({url:url.href, method:request.method(), body,
-        redirect:!!request.redirectedFrom(), origin:(await request.allHeaders()).origin}, side, state);
+      const evidence = {url:url.href, method:request.method(), body,
+        redirect:!!request.redirectedFrom(), origin:(await request.allHeaders()).origin};
+      const decision = decide(evidence, side, state);
       if (decision === 'asset') {
         const contentType = url.pathname.endsWith('.html') ? 'text/html' :
           url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript';
@@ -72,12 +73,14 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
       if (decision === 'login') state.loginUsed = true;
       if (decision === 'logout') state.logoutUsed = true;
       if (decision !== 'deny') return await route.continue();
-      if (url.href === edge || (url.origin === DEV && request.method() === 'POST')) {
-        state.blocked = true;
-        state.blockedKind ??= url.href === edge ? 'passerelle employé'
-          : url.pathname === '/rest/v1/rpc/service_sync_state_v1' ? 'contrat de synchronisation'
-          : 'requête DEV non autorisée';
-      }
+      const excluded = excludedManagerBackground(evidence, side, state);
+      if (excluded) {
+        state.excludedBackground ??= new Set();
+        if (!state.excludedBackground.has(excluded)) {
+          state.excludedBackground.add(excluded);
+          console.log('QA: POST hors scénario bloqué avant le réseau · '+excluded);
+        }
+      } else recordBlocked(state, url, request.method(), body);
     } catch {state.blocked = true; state.blockedKind ??= 'erreur du filtre';}
     await route.abort().catch(()=>{});
   });
@@ -411,15 +414,16 @@ function runtime(candidate, secretEnv) {
     process.env.GITHUB_EVENT_NAME === 'push', 'Exécution réservée au job protégé.');
   check(!['DEBUG','PWDEBUG','DEBUG_FILE','NODE_DEBUG','NODE_OPTIONS','SSLKEYLOGFILE']
     .some(name => process.env[name]), 'Instrumentation de diagnostic active.');
-  const {password,rawFixtures} = secretEnv;
+  const {password,rawFixtures,stationBasic} = secretEnv;
   check(password, 'Accès dédié manquant.');
-  return {assets:pinnedAssets(candidate), fixture:fixtures(rawFixtures), password};
+  const credential = stationAccess(stationBasic);
+  return {assets:pinnedAssets(candidate), fixture:fixtures(rawFixtures), password, credential};
 }
 
-function stationAccess() {
-  const credential = {username:'qa',password:randomBytes(32).toString('hex')};
-  const verifier = createHash('sha256').update(credential.username+':'+credential.password).digest('hex');
-  return {credential,verifier};
+function stationAccess(existing) {
+  check(typeof existing === 'string' && /^qa:[a-f0-9]{64}$/.test(existing),
+    'Accès Basic QA existant manquant ou invalide.');
+  return {username:'qa',password:existing.slice(3)};
 }
 
 async function exercise(candidate, config) {
@@ -442,10 +446,8 @@ async function exercise(candidate, config) {
     await authenticate(manager,state);
     phase = 'fenêtre opérateur DEV';
     proof('Identité Restaurant A vérifiée ; attente bornée de la fenêtre QA');
-    const {credential,verifier} = stationAccess();
-    // This is a one-way digest of 256 random bits, never the Basic credential.
-    // It is used only to set the verifier on the existing isolated station host.
-    console.log('RM355_STATION_VERIFIER '+verifier);
+    const {credential} = config;
+    config.credential = null;
     const deadline = Date.now() + 720_000;
     let lastProbe;
     while (true) {
@@ -573,10 +575,10 @@ async function exercise(candidate, config) {
 
 async function main() {
   const candidate = resolve(process.argv[2] ?? '');
-  const names = ['RM_QA_RESTAURANT_PASSWORD','RM355_QA_FIXTURES_JSON'];
-  const [password,rawFixtures] = names.map(name => process.env[name]);
+  const names = ['RM_QA_RESTAURANT_PASSWORD','RM355_QA_FIXTURES_JSON','RM355_QA_STATION_BASIC'];
+  const [password,rawFixtures,stationBasic] = names.map(name => process.env[name]);
   for (const name of names) delete process.env[name];
-  await exercise(candidate,runtime(candidate,{password,rawFixtures}));
+  await exercise(candidate,runtime(candidate,{password,rawFixtures,stationBasic}));
 }
 
 if (require.main === module) main().catch(() => {
