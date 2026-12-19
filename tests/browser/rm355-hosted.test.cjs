@@ -299,3 +299,28 @@ test('reading the station roster never waits for the PIN response it enables',as
   await Promise.all([roster,oldSnapshot,newSnapshot]);
   assert.equal(observed.length,3);
 });
+
+test('regional routing applies only to allowed Edge POSTs and preserves Origin',async()=>{
+  const {installRoutes} = require('./rm355-hosted.cjs');
+  let intercept;
+  const state={actor};
+  const context={route:async (_pattern,callback)=>{intercept=callback;},routeWebSocket:async()=>{}};
+  await installRoutes(context,MANAGER,state);
+  const original={origin:MANAGER,'content-type':'application/json'};
+  const observed=[];
+  async function send(url,method,body) {
+    await intercept({
+      request:()=>({
+        url:()=>url,method:()=>method,redirectedFrom:()=>null,
+        postDataJSON:()=>body,allHeaders:async()=>original,
+      }),
+      continue:async options=>{observed.push(options);},
+      abort:async()=>{observed.push('blocked');},
+    });
+  }
+  await send(DEV+EDGE,'POST',{operation:'list'});
+  await send(DEV+EDGE,'OPTIONS');
+  await send(DEV+'/rest/v1/rpc/service_sync_state_v1','POST',{});
+  await send(DEV+EDGE,'POST',{operation:'enroll',name:'synthetic'});
+  assert.deepEqual(observed,[{headers:{...original,'x-region':'us-east-1'}},undefined,undefined,'blocked']);
+});

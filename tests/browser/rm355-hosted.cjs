@@ -10,6 +10,8 @@ const proof = message => console.log('PASS ' + message);
 const pin = () => String(randomInt(10000)).padStart(4, '0');
 const entry = STATION + '/employee-station.html';
 const edge = DEV + EDGE;
+// Keep the protected run on the Edge region verified by the previous 200s.
+const qaEdgeRegion = 'us-east-1';
 
 async function safeFetch(url, options = {}) {
   return fetch(url, {redirect:'error', signal:AbortSignal.timeout(7000), ...options});
@@ -69,8 +71,9 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
       }
       if (side === STATION && url.href === edge && stationResponseNeeded(state,body))
         await state.pendingResponse;
+      const headers = await request.allHeaders();
       const evidence = {url:url.href, method:request.method(), body,
-        redirect:!!request.redirectedFrom(), origin:(await request.allHeaders()).origin};
+        redirect:!!request.redirectedFrom(), origin:headers.origin};
       const decision = decide(evidence, side, state);
       if (decision === 'asset') {
         const contentType = url.pathname.endsWith('.html') ? 'text/html' :
@@ -81,7 +84,13 @@ async function installRoutes(context, side, state, assets, securityHeaders) {
       if (decision === 'once') state.armed.used = true;
       if (decision === 'login') state.loginUsed = true;
       if (decision === 'logout') state.logoutUsed = true;
-      if (decision !== 'deny') return await route.continue();
+      if (decision !== 'deny') {
+        // This is a transport header. Browser credentials, Origin, endpoint,
+        // CORS policy, request body and the authorization decision are unchanged.
+        if (url.href === edge && request.method() === 'POST')
+          return await route.continue({headers:{...headers,'x-region':qaEdgeRegion}});
+        return await route.continue();
+      }
       const excluded = excludedManagerBackground(evidence, side, state);
       if (excluded) {
         state.excludedBackground ??= new Set();
