@@ -285,7 +285,7 @@ export function renderArrivalsPanel({arrivals = [], rights, scope, selectedId = 
 }
 
 /* Je l'accompagne : client, verrou d'accompagnement, deux propositions (radiogroup), Installer. */
-export function renderAccompanyPanel({arrival, rights, scope, choice = null, error = null} = {}) {
+export function renderAccompanyPanel({arrival, rights, scope, choice = null, error = null, extraAction = ''} = {}) {
   // Le serveur reste responsable du rang des propositions renvoyées.
   const allowed = allowedScope(rights, scope);
   if (!allowed || (allowed === 'mine' && !matchesRank(arrival, rights)) ||
@@ -306,6 +306,7 @@ export function renderAccompanyPanel({arrival, rights, scope, choice = null, err
     body += `<h3 class="rmemp-h3" id="rmemp-recs-t">Propositions</h3><div class="rmemp-recs" role="radiogroup" aria-labelledby="rmemp-recs-t">${recs.map((r, i) =>
       `<button type="button" role="radio" class="rmemp-rec" data-rmemp-action="choose" data-table-id="${esc(r.tableId)}" aria-checked="${r.tableId === chosen}" tabindex="${r.tableId === chosen ? 0 : -1}"><i aria-hidden="true">${i + 1}</i><span><b>${esc(r.label || r.tableId)}</b><small>${esc(r.detail || '')}</small></span>${icon('check')}</button>`).join('')}</div>
       ${a.assignedOnly ? '' : `<button type="button" class="rmemp-btn ghost" data-rmemp-action="pick-on-plan">${icon('map')}Autre table sur le plan</button>`}`;
+    body += extraAction;
     const label = (recs.find(r => r.tableId === chosen) || {label: chosen}).label || chosen;
     body += rights.canInstall
       ? `<button type="button" class="rmemp-btn p big" data-rmemp-action="install" data-table-id="${esc(chosen)}">${icon('check')}Installer à ${esc(label)}</button>`
