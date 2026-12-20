@@ -42,7 +42,7 @@ function operational(args){
  if(args.p_mode==='reassign')return {data:{seated:false},error:null};
  if(args.p_mode==='walk-in'){
   const id='00000000-0000-4000-8000-000000003090';
-  state.reservations.push({id,date:ops05.date,time:'20:00',duration:90,status:'seated',seatedAt:new Date(ops05.clock).toISOString(),
+  state.reservations.push({id,date:ops05.date,time:'20:00',duration:90,status:'seated',seatedAt:new Date(state.clock).toISOString(),
    walkIn:true,client:args.p_walkin.name,hotelRoom:'',guests:args.p_walkin.guests,tables:args.p_tables.map(number)});
   return {data:{status:'seated',reservation_id:id},error:null};
  }
@@ -255,31 +255,55 @@ async function scenario(view){
  }finally{await context.close();}
 }
 
-// Deux postes sur le même service fictif : l'installation de l'un s'affiche chez l'autre, sans doublon.
+// Deux postes, sans recharge ni changement de menu sur le poste qui observe.
 async function twoStations(){
- state=ops05.service();calls=[];
+ state=ops05.service();state.clock+=17_000;calls=[];
+ // Keep the walk-in/change fixture clear of an unrelated planned turn at the exact boundary.
+ state.reservations=state.reservations.filter(row=>row.client!=='Limite exacte T7');
  const a=await newContext({width:1024,height:768,touch:true,mobile:false});
- const b=await newContext({width:390,height:844,touch:true,mobile:true,fullscreen:false});
+ const b=await newContext({width:1280,height:800,touch:false,mobile:false});
  try{
   const first=await newPage(a,'light'),second=await newPage(b,'dark');
+  const covers=async()=>parseInt(await second.floor.locator('#kpis .kpi strong').first().textContent(),10);
+  const initialCovers=await covers();
+  const status=(station,table,label)=>station.floor.getByRole('button',{name:new RegExp('^T'+table+' · .*'+label+'$')});
+  const push=station=>station.page.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
+  const installed=station=>status(station,7,'Installée');
+  await status(second,7,'Libre').waitFor({state:'attached',timeout:4000});
   await enterFull(first.page,first.floor,false);
-  await enterFull(second.page,second.floor,true);
   await openTableAction(first.page,first.floor,'T7','Passage');
   const install=first.express.getByRole('button',{name:'Installer 2 couverts en T7'});
-  await install.waitFor();
+  await install.waitFor({timeout:5000});
   await reachable(first.page,install,'poste A : Installer');
-  await install.click();
+  await install.evaluate(button=>{button.click();button.click();});
   await first.express.getByText('passage installé en T7.',{exact:true}).waitFor();
-  await second.page.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
-  await second.floor.getByRole('button',{name:/^T7 · .*Installée/}).waitFor({state:'attached'});
+  assert.equal(calls.length,1,'une double pression ne doit produire qu’une écriture');
+  assert.equal(calls[0].p_mode,'walk-in');
+  await push(second);
+  await installed(second).waitFor({state:'attached',timeout:5000});
+  assert.equal(await covers(),initialCovers+2,'le compteur en salle augmente dans la même minute');
   await tableSilhouettes(second.floor,'poste B après synchronisation');
   await first.express.getByRole('button',{name:'Retour au plan'}).click();
   await first.floor.locator('#fullExit').waitFor();
-  await first.page.evaluate(()=>window.dispatchEvent(new Event('fixture:push')));
-  await first.floor.getByRole('button',{name:/^T7 · .*Installée/}).waitFor({state:'attached'});
+  await installed(first).waitFor({state:'attached',timeout:5000});
   await tableSilhouettes(first.floor,'poste A après installation');
+
+  // Deux révisions serveur fictives : déplacement, puis libération.
+  const row=state.reservations.find(item=>item.id==='00000000-0000-4000-8000-000000003090');
+  assert.ok(row);
+  row.tables=[8];state.revision++;
+  await Promise.all([push(first),push(second)]);
+  for(const station of [first,second]){
+   await status(station,7,'Libre').waitFor({state:'attached',timeout:5000});
+   await status(station,8,'Installée').waitFor({state:'attached',timeout:5000});
+  }
+  assert.equal(await covers(),initialCovers+2,'le déplacement ne compte pas deux fois les couverts');
+  row.status='released';state.revision++;
+  await Promise.all([push(first),push(second)]);
+  for(const station of [first,second])await status(station,8,'Libre').waitFor({state:'attached',timeout:5000});
+  assert.equal(await covers(),initialCovers,'la libération met aussi le compteur à jour');
   assert.equal(calls.length,1);
-  console.log('PASS deux postes : installation visible sur le second poste, une silhouette par table');
+  console.log('PASS T7 à la seconde 17, deux postes normal/plein écran, compteurs, déplacement, libération, une seule écriture');
  }finally{await a.close();await b.close();}
 }
 
@@ -298,7 +322,7 @@ const VIEWS=[
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   const only=process.argv.find(arg=>arg.startsWith('--view='))?.slice(7);
-  for(const view of VIEWS.filter(v=>!only||v.name===only))await scenario(view);
+  if(!process.argv.includes('--sync-only'))for(const view of VIEWS.filter(v=>!only||v.name===only))await scenario(view);
   if(!only)await twoStations();
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   console.log('PASS RM-05B-FULLSCREEN-FIX');
