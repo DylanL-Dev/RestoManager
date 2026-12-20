@@ -1,6 +1,8 @@
 const localHosts = new Set(['localhost','127.0.0.1']);
 const expectedProject = 'https://lykoybacslvmhtzftqsf.supabase.co';
 const path = '/functions/v1/rm-employee';
+// The same Edge version returns 503 in some automatically selected regions.
+const employeeEdgeRegion = 'us-east-1';
 
 export function employeeRequest(location,authorization) {
   const local = localHosts.has(location.hostname);
@@ -9,6 +11,7 @@ export function employeeRequest(location,authorization) {
     if (!local && (location.protocol !== 'https:' || location.hostname.endsWith('.github.io'))) return {ok:false,code:'denied'};
     try {
       const headers = {'Content-Type':'application/json'};
+      if (!local) headers['x-region'] = employeeEdgeRegion;
       if (authorization) {
         const jwt = await authorization();
         if (!jwt) return {ok:false,code:'denied'};

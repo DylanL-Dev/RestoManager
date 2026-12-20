@@ -18,6 +18,7 @@ service-v3-express.mjs
 smart-placement-engine.js
 ui/employee/rm-employee-api.mjs
 ui/employee/rm-employee-floor.mjs
+ui/employee/rm-employee-session.mjs
 ui/employee/rm-employee-station.css
 ui/employee/rm-employee-station.mjs
 ui/employee/rm-employee-ui.css
