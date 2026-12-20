@@ -108,7 +108,8 @@ async function startDocker(){
 
   await test('REC-01 droits : seuls les comptes Réception actifs accèdent aux RPC Réception',async()=>{
    const calls=[avail(2,'214',['20:00']),confirm(1),'select public.reception_reservations_v1(null,null)',
-    'select public.reception_notifications_v1()',`select public.reception_mark_notifications_read_v1(array[${lit(key(9))}]::uuid[])`];
+    'select public.reception_notifications_v1()',`select public.reception_mark_notifications_read_v1(array[${lit(key(9))}]::uuid[])`,
+    `select public.reception_manage_booking_v1(${lit(res(1))},null,'cancel')`];
    for(const call of calls){
     for(const who of [1,4,5,6,null])await refused(as(who,call));     // Restaurant A, Restaurant B, Réception inactive, sans profil, sans session
     await refused(asAnon(call));                                      // visiteur public
@@ -145,10 +146,12 @@ async function startDocker(){
   await test('REC-04 confirmation : revalidation serveur, idempotence, aucune donnée de salle',async()=>{
    const first=await json(3,confirm(1));
    assert.equal(first.ok,true);
-   assert.deepEqual(Object.keys(first.reservation).sort(),['client','date','guests','hotelRoom','id','status','time','timeChangedByRestaurant','type']);
+   assert.deepEqual(Object.keys(first.reservation).sort(),['client','date','editVersion','guests','hotelRoom','id','status','time','timeChangedByRestaurant','type']);
    assert.equal(first.reservation.time,'20:00');assert.equal(first.reservation.hotelRoom,'214');
    const retry=await json(3,confirm(1));
    assert.equal(retry.reservation.id,first.reservation.id,'Réessai : même réservation');
+   const roomOnly=await json(3,confirm(11,{name:'',room:'217',time:'19:30'}));
+   assert.equal(roomOnly.reservation.client,'Chambre 217','Même libellé hôtel que la saisie existante');
    assert.equal(await count("public.reservations where guest_name='Client fictif Réception'"),'1');
    assert.equal(await ok(`select notes from public.reservations where id=${lit(first.reservation.id)}`),'Allergie fictive\n[RESTOMANAGER:HOTEL]');
    assert.equal(await ok(`select restaurant_id from public.reservations where id=${lit(first.reservation.id)}`),A);
@@ -207,10 +210,46 @@ async function startDocker(){
    await refused(as(1,'select public.reception_notifications_v1()'));
   });
 
-  await test('REC-07 repli : objets Réception retirés, réservations conservées',async()=>{
+  await test('REC-07 suivi : édition versionnée, notification interne, annulation et refus hors établissement',async()=>{
+   const booked=(await json(3,confirm(7))).reservation;
+   const manage=(row,action,fields='')=>`select public.reception_manage_booking_v1(${lit(row.id)},${lit(row.editVersion)},${lit(action)}${fields})`;
+   await refused(as(3,manage({id:res(9),editVersion:booked.editVersion},'cancel')),'P0002');
+   await refused(as(3,manage({id:res(3),editVersion:booked.editVersion},'cancel')),'P0002');
+   assert.equal(await ok(as(3,manage(booked,'edit',`, 'Nom corrigé','216',2,null`))),'t');
+   await refused(as(3,manage(booked,'cancel')),'RM001');
+   const read=()=>ok(as(3,`select x from public.reception_reservations_v1(null,null) x where x->>'id'=${lit(booked.id)}`)).then(JSON.parse);
+   let current=await read();
+   assert.equal(current.time,booked.time);
+   assert.equal(current.hotelRoom,'216');
+   assert.equal(await ok(`select notes from public.reservations where id=${lit(booked.id)}`),'Allergie fictive\n[RESTOMANAGER:HOTEL]');
+   assert.equal(await ok(as(3,manage(current,'edit',`, 'Nom corrigé','216',2,null,${lit('Nouvelle consigne\nALLERGIES À VÉRIFIER : Noix\n[RESTOMANAGER:EXTERIEUR]')}`))),'t');
+   current=await read();
+   assert.equal(current.details,'Nouvelle consigne\nALLERGIES À VÉRIFIER : Noix\n[RESTOMANAGER:HOTEL]');
+   for(let i=0;i<2;i++)assert.equal(await ok(as(3,manage(current,'notify'))),'t');
+   const alerts=`select count(*) from public.reservation_change_alerts where reservation_id=${lit(booked.id)} and event_type='reception_request'`;
+   assert.equal(await ok(as(1,alerts)),'1');
+   assert.equal(await ok(as(4,alerts)),'0');
+   assert.equal(await ok(as(3,alerts)),'0');
+   assert.equal(await ok(as(3,manage(current,'cancel'))),'t');
+   assert.equal(await ok(`select status from public.reservations where id=${lit(booked.id)}`),'cancelled');
+  });
+
+  await test('REC-08 concurrence : deux sessions sur la dernière place, une seule réservation',async()=>{
+   await ok(`update public.restaurant_tables set active=(id=${lit(table(5))}) where restaurant_id=${lit(A)};
+    update public.staff_profiles set active=true where user_id=${lit(user(5))};`);
+   const results=await Promise.all([
+    json(3,confirm(81,{room:'301',time:'20:00'})),
+    json(5,confirm(82,{room:'302',time:'20:00'})),
+   ]);
+   assert.equal(results.filter(result=>result.ok).length,1);
+   assert.deepEqual(results.find(result=>!result.ok),{ok:false,state:'fully_booked'});
+   assert.equal(await count('public.table_holds'),'0');
+  });
+
+  await test('REC-09 repli : objets Réception retirés, réservations conservées',async()=>{
    const booked=(await json(3,confirm(7))).reservation.id;
    await ok(fs.readFileSync(rollback,'utf8'));
-   assert.equal(await ok("select count(*) from pg_proc where proname in ('reception_availability_v1','reception_confirm_booking_v1','reception_reservations_v1','reception_notifications_v1','reception_mark_notifications_read_v1') or proname like 'rm\\_reception\\_%'"),'0');
+   assert.equal(await ok("select count(*) from pg_proc where proname in ('reception_availability_v1','reception_confirm_booking_v1','reception_reservations_v1','reception_notifications_v1','reception_mark_notifications_read_v1','reception_manage_booking_v1') or proname like 'rm\\_reception\\_%'"),'0');
    assert.equal(await ok("select to_regclass('private.rm_reception_events_v1') is null"),'t');
    assert.equal(await ok(`select status from public.reservations where id=${lit(booked)}`),'reserved');
    assert.equal(await ok("select count(*) from pg_trigger where tgname='rm_reception_journal_v1'"),'0');

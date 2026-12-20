@@ -43,7 +43,8 @@ test('follow-up search matches names without accents and room numbers', async ()
 test('booking request validates guest fields and never forwards tables', async () => {
   const { receptionBookingRequest } = await flowModule;
   assert.deepEqual(Object.keys(receptionBookingRequest({}).errors).sort(), ['date', 'guests', 'room', 'time']);
-  assert.match(receptionBookingRequest({ room: '1', guests: 13, date: '2032-11-08', time: '20:00' }).errors.guests, /groupe/);
+  assert.ok(receptionBookingRequest({ room: '1', guests: 13, date: '2032-11-08', time: '20:00' }).ok);
+  assert.match(receptionBookingRequest({ room: '1', guests: 51, date: '2032-11-08', time: '20:00' }).errors.guests, /groupe/);
   assert.ok(receptionBookingRequest({ room: '1', guests: 2, date: '2032-02-31', time: '20:00' }).errors.date);
   const ok = receptionBookingRequest({ name: ' Léa ', room: '214', guests: '2', date: '2032-11-08', time: '20:00', tables: [3], rank: 'B' });
   assert.deepEqual(ok.request, { name: 'Léa', room: '214', guests: 2, date: '2032-11-08', time: '20:00', notes: '' });

@@ -47,7 +47,7 @@
   const result=[];
   for(const [id,rows] of groups){
    rows.sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0)||(a.event_type==='cancelled'?-1:1));
-   const a=rows[0],r=current.get(id),cancel=a.event_type==='cancelled',modified=a.event_type==='modified';
+   const a=rows[0],r=current.get(id),cancel=a.event_type==='cancelled',modified=a.event_type==='modified',request=a.event_type==='reception_request';
    const room=r?.hotelRoom||a.hotel_room,name=r?.client||a.guest_name||'Client';
    const fields=Array.isArray(a.changed_fields)?a.changed_fields:[];
    const details=[];if(modified){
@@ -57,7 +57,9 @@
     if(fields.includes('client'))details.push('Nom du client modifié');
     if(fields.includes('consignes'))details.push('Consignes ou allergies modifiées : consultez la réservation');
    }
-   result.push({id:'event:'+id,type:a.event_type,source:'event',group:'service',priority:cancel?'high':'normal',icon:cancel?'calendar-x':modified?'calendar-clock':'calendar-plus',title:cancel?'Réservation annulée':modified?'Réservation modifiée':'Nouvelle réservation',body:(room?'Chambre '+room:name)+' · '+(r?.guests||a.party_size)+' couvert'+((r?.guests||a.party_size)>1?'s':'')+' · '+(r?r.date.split('-').reverse().join('/')+' '+r.time:dateTime(a.starts_at))+(details.length?'. '+details.join('. '):''),createdAt:Date.parse(a.created_at)||0,read:rows.every(r=>Boolean(r.read_at)),revision:rows.map(r=>r.source+':'+r.id).sort().join('|'),refs:rows.map(r=>({source:r.source,id:r.id})),reservationId:id,action:'reservation',context:'Réception',event:a,groupedCount:rows.length,snoozable:false});
+   if(request)details.push('Vérifiez la réservation et contactez la Réception si nécessaire');
+   const title=cancel?'Réservation annulée':modified?'Réservation modifiée':request?'Demande de la Réception':'Nouvelle réservation';
+   result.push({id:'event:'+id,type:a.event_type,source:'event',group:'service',priority:cancel?'high':'normal',icon:cancel?'calendar-x':modified||request?'calendar-clock':'calendar-plus',title,body:(room?'Chambre '+room:name)+' · '+(r?.guests||a.party_size)+' couvert'+((r?.guests||a.party_size)>1?'s':'')+' · '+(r?r.date.split('-').reverse().join('/')+' '+r.time:dateTime(a.starts_at))+(details.length?'. '+details.join('. '):''),createdAt:Date.parse(a.created_at)||0,read:rows.every(r=>Boolean(r.read_at)),revision:rows.map(r=>r.source+':'+r.id).sort().join('|'),refs:rows.map(r=>({source:r.source,id:r.id})),reservationId:id,action:'reservation',context:'Réception',event:a,groupedCount:rows.length,snoozable:false});
   }
   return result;
  }

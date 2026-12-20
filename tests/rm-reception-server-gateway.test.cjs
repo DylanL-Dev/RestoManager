@@ -61,11 +61,14 @@ test('confirm: server revalidation, idempotent key on retry, server refusal reco
   const flow = createReceptionBookingFlow({ adapter: createReceptionServerAdapter({ gateway, availability: engine, today: () => '2032-11-08', now: () => '12:00' }) });
   await flow.update({ name: 'Léa', room: '214', guests: 2, date: '2032-11-08', time: '20:30' });
   assert.equal(flow.state.phase, 'ready');
-  assert.equal((await flow.confirm()).phase, 'error', 'Network loss: nothing claimed');
-  await flow.update({});
+  assert.equal((await flow.confirm()).phase, 'retry', 'Network loss: nothing claimed');
+  const checks = calls.filter(([name]) => name === 'reception_availability_v1').length;
+  await flow.update({ time: '21:00' });
   const done = await flow.confirm();
   assert.equal(done.phase, 'confirmed');
   assert.equal(booked.size, 1, 'Retry reuses the key: a single reservation');
+  assert.equal(calls.filter(([name]) => name === 'reception_availability_v1').length, checks,
+    'Retry must not mistake its own committed reservation for a competing hold');
   const keys = calls.filter(([name]) => name === 'reception_confirm_booking_v1').map(([, a]) => a.p_key);
   assert.deepEqual(keys, ['key-1', 'key-1']);
   const sent = calls.find(([name]) => name === 'reception_confirm_booking_v1')[1];

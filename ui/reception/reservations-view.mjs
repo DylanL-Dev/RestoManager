@@ -88,7 +88,7 @@ export function receptionReservationsView(rows, { filter = 'today', query = '', 
 const dayLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 export const formatDay = date => dayLabel.format(new Date(date + 'T12:00:00Z'));
 
-export function createReceptionReservationList(root, { onAction } = {}) {
+export function createReceptionReservationList(root, { onAction, canNotify = true } = {}) {
   const doc = root.ownerDocument;
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
@@ -107,7 +107,7 @@ export function createReceptionReservationList(root, { onAction } = {}) {
     button.textContent = label;
     button.setAttribute('aria-label', label + ' · ' + item.name + (item.room ? ', chambre ' + item.room : ''));
     button.disabled = !writable;
-    button.addEventListener('click', () => { if (writable) onAction?.(kind, item.id); });
+    button.addEventListener('click', () => { if (writable) onAction?.(kind, item.id, button); });
     return button;
   }
 
@@ -142,7 +142,7 @@ export function createReceptionReservationList(root, { onAction } = {}) {
         const actions = doc.createElement('div');
         actions.className = 'rmReceptionActions';
         if (item.canEdit) actions.append(action('Modifier', 'edit', item));
-        if (item.canNotify) actions.append(action('Prévenir le restaurant', 'notify', item));
+        if (canNotify && item.canNotify) actions.append(action('Prévenir le restaurant', 'notify', item));
         if (item.canCancel) actions.append(action('Annuler', 'cancel', item));
         li.append(head, meta, badge);
         if (actions.childElementCount) li.append(actions);

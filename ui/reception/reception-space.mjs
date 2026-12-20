@@ -4,7 +4,7 @@
 // `gateway` vient de server-gateway.mjs (RPC Réception), `availability` est le moteur existant
 // (window.RestoAvailability, booking-availability.js). Aucun écran Restaurant, aucune donnée de salle.
 import { createReceptionAvailabilityPanel } from './availability-panel.mjs';
-import { createReceptionBookingFlow, isForbidden } from './booking-flow.mjs';
+import { createReceptionBookingFlow, isForbidden, MAX_RECEPTION_GUESTS, receptionBookingRequest } from './booking-flow.mjs';
 import { createReceptionNotificationList } from './notifications.mjs';
 import { createReceptionReservationList } from './reservations-view.mjs';
 import { createReceptionServerAdapter } from './server-gateway.mjs';
@@ -27,13 +27,16 @@ function field(doc, label, input) {
   return el(doc, 'label', { className: 'rmReceptionField' }, [el(doc, 'span', { text: label }), input]);
 }
 
-export function mountReceptionSpace(root, { gateway, availability, today, now, online = () => navigator.onLine !== false, onAction, refreshMs = 30000 }) {
+export function mountReceptionSpace(root, { gateway, availability, today, now, online = () => navigator.onLine !== false, canWrite = () => true, onAction, refreshMs = 30000, onRefresh, details }) {
   const doc = root.ownerDocument;
   let filter = 'today';
   let query = '';
   let rows = [];
   let timer = null;
   let stopped = false;
+  let pendingRefresh;
+  let available = false;
+  const writable = () => !stopped && available && online() && canWrite();
 
   // Suivi
   const filters = el(doc, 'div', { className: 'rmReceptionFilters', role: 'group', 'aria-label': 'Période' },
@@ -46,11 +49,11 @@ export function mountReceptionSpace(root, { gateway, availability, today, now, o
   // Prise de réservation
   const input = (name, props = {}) => el(doc, 'input', { name, ...props });
   const form = el(doc, 'form', { className: 'rmReceptionForm', noValidate: true }, [
-    field(doc, 'Chambre', input('room', { required: true, autocomplete: 'off', maxLength: 12 })),
-    field(doc, 'Nom du client', input('name', { autocomplete: 'off', maxLength: 80 })),
-    field(doc, 'Couverts', input('guests', { type: 'number', min: '1', max: '12', inputMode: 'numeric', value: '2' })),
+    field(doc, 'Chambre', input('room', { required: true, autocomplete: 'off', maxLength: 40 })),
+    field(doc, 'Nom du client', input('name', { autocomplete: 'off', maxLength: 160 })),
+    field(doc, 'Couverts', input('guests', { type: 'number', min: '1', max: String(MAX_RECEPTION_GUESTS), inputMode: 'numeric', value: '2' })),
     field(doc, 'Jour', input('date', { type: 'date', value: today() })),
-    field(doc, 'Heure', input('time', { type: 'time', step: '900' })),
+    field(doc, 'Heure', input('time', { type: 'time' })),
     field(doc, 'Consignes', el(doc, 'textarea', { name: 'notes', maxLength: 500, rows: 2 })),
   ]);
   const panelRoot = el(doc, 'div', { className: 'rmReceptionAvailability' });
@@ -66,10 +69,15 @@ export function mountReceptionSpace(root, { gateway, availability, today, now, o
     [el(doc, 'h2', { id: 'rmReceptionNotesTitle', text: 'Notifications' }), readAll, notesRoot]);
 
   const banner = el(doc, 'p', { role: 'alert', className: 'rmReceptionBanner', hidden: true });
-  root.replaceChildren(banner, listSection, bookingSection, notesSection);
+  const actionResult = el(doc, 'p', { className: 'rmReceptionResult', role: 'status' });
+  listSection.prepend(actionResult);
+  const dialog = el(doc, 'dialog', { className: 'rmReceptionDialog', 'aria-labelledby': 'rmReceptionActionTitle' });
+  root.replaceChildren(banner, listSection, bookingSection, notesSection, dialog);
   root.classList.add('rmReceptionSpace');
 
-  const list = createReceptionReservationList(listRoot, { onAction: (kind, id) => onAction?.(kind, id) });
+  const list = createReceptionReservationList(listRoot, {
+    onAction: onAction ?? openAction, canNotify: Boolean(onAction || gateway.canNotify),
+  });
   let unreadIds = [];
   const notes = createReceptionNotificationList(notesRoot, {
     onOpen: (reservationId, notificationId) => {
@@ -78,11 +86,11 @@ export function mountReceptionSpace(root, { gateway, availability, today, now, o
       search.value = '';
       paintList();
       listRoot.querySelector(`[data-reservation="${CSS.escape(reservationId)}"]`)?.scrollIntoView({ block: 'center' });
-      void gateway.markRead([notificationId]).then(refresh, () => {});
+      if (writable()) void markRead([notificationId]);
     },
   });
 
-  const adapter = createReceptionServerAdapter({ gateway, availability, today, now, online });
+  const adapter = createReceptionServerAdapter({ gateway, availability, today, now, online: writable });
   const panel = createReceptionAvailabilityPanel(panelRoot, slot => {
     form.elements.date.value = slot.date;
     form.elements.time.value = slot.time;
@@ -91,25 +99,28 @@ export function mountReceptionSpace(root, { gateway, availability, today, now, o
   const flow = createReceptionBookingFlow({
     adapter,
     onChange: state => {
+      if (stopped) return;
       if (state.view) panel.render({ state: state.view.state }, state.view.alternatives);
-      confirmButton.disabled = state.phase !== 'ready' || !online();
-      if (state.phase === 'confirmed') result.textContent = 'Réservation confirmée' + (state.reservation?.time ? ' pour ' + state.reservation.time : '') + '.';
-      else if (state.phase === 'denied') result.textContent = state.message;
+      syncControls(state);
+      if (state.phase === 'denied') fail({ code: '42501' });
+      else if (state.phase === 'retry') result.textContent = 'Confirmation à vérifier. Réessayez avec la même saisie.';
+      else if (state.phase === 'invalid') result.textContent = Object.values(state.errors).join(' ');
       else result.textContent = '';
     },
   });
 
-  const read = () => Object.fromEntries(new FormData(form));
-  form.addEventListener('change', () => { if (form.elements.time.value) void flow.update(read()); });
+  const read = form => Object.fromEntries(new FormData(form));
+  form.addEventListener('input', () => { confirmButton.disabled = true; });
+  form.addEventListener('change', () => { void flow.update(read(form)); });
   form.addEventListener('submit', event => event.preventDefault());
   confirmButton.addEventListener('click', async () => {
     const state = await flow.confirm();
-    if (state.phase === 'confirmed') {
+    if (!stopped && state.phase === 'confirmed') {
       form.reset();
       form.elements.date.value = today();
       await flow.reset();
       result.textContent = 'Réservation confirmée' + (state.reservation?.time ? ' pour ' + state.reservation.time : '') + '.';
-      await refresh();
+      await refreshAfterMutation();
     }
   });
   filters.addEventListener('click', event => {
@@ -119,51 +130,170 @@ export function mountReceptionSpace(root, { gateway, availability, today, now, o
     paintList();
   });
   search.addEventListener('input', () => { query = search.value; paintList(); });
-  readAll.addEventListener('click', () => { void gateway.markRead(unreadIds).then(refresh, () => {}); });
+  readAll.addEventListener('click', () => { if (writable()) void markRead(unreadIds); });
+
+  async function markRead(ids) {
+    try { await gateway.markRead(ids); await refreshAfterMutation(); }
+    catch (error) { fail(error); }
+  }
+
+  function syncControls(state = flow.state) {
+    const confirming = ['confirming', 'retry'].includes(state.phase);
+    form.setAttribute('aria-busy', String(confirming));
+    for (const control of form.elements) control.disabled = confirming;
+    readAll.disabled = !writable();
+    confirmButton.disabled = !writable() || !['ready', 'retry'].includes(state.phase);
+    confirmButton.textContent = state.phase === 'retry' ? 'Réessayer la confirmation' : 'Confirmer la réservation';
+  }
+
+  function openAction(kind, id, trigger) {
+    const row = rows.find(row => row.id === id);
+    if (!writable() || !row?.editVersion || dialog.open) return;
+    const editing = kind === 'edit';
+    const previousDetails = editing && details ? details.decode(row.details, row.hotelRoom) : null;
+    const title = editing ? 'Modifier la réservation' : kind === 'cancel' ? 'Annuler la réservation' : 'Prévenir le restaurant';
+    const fields = editing ? [
+      field(doc, 'Chambre', input('room', { value: row.hotelRoom ?? '', maxLength: 40 })),
+      field(doc, 'Nom du client', input('name', { value: row.client ?? '', maxLength: 160 })),
+      field(doc, 'Couverts', input('guests', { type: 'number', value: String(row.guests) })),
+      field(doc, 'Jour', input('date', { type: 'date', value: row.date })),
+      field(doc, 'Heure', input('time', { type: 'time', value: row.time })),
+    ] : [el(doc, 'p', { text: row.client })];
+    if (previousDetails) {
+      fields.push(field(doc, 'Consignes', el(doc, 'textarea', { name: 'notes', rows: 2, value: previousDetails.notes })),
+        field(doc, 'Allergies', el(doc, 'textarea', { name: 'allergies', rows: 2, value: previousDetails.allergies })));
+    }
+    const feedback = el(doc, 'p', { role: 'alert', className: 'rmReceptionResult' });
+    const close = el(doc, 'button', { type: 'button', className: 'rmReceptionAction', text: 'Retour' });
+    const save = el(doc, 'button', { type: 'submit', className: 'rmReceptionAction rmReceptionAction--primary', text: editing ? 'Enregistrer' : 'Confirmer' });
+    const edit = el(doc, 'form', { className: 'rmReceptionEdit' }, [
+      el(doc, 'h2', { id: 'rmReceptionActionTitle', text: title }), ...fields, feedback,
+      el(doc, 'div', { className: 'rmReceptionActions' }, [close, save]),
+    ]);
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => (trigger?.isConnected ? trigger : search).focus(), { once: true });
+    edit.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!writable() || save.disabled) return;
+      const values = read(edit);
+      const request = editing ? receptionBookingRequest(values) : null;
+      if (request && !request.ok) { feedback.textContent = Object.values(request.errors).join(' '); return; }
+      save.disabled = true;
+      edit.setAttribute('aria-busy', 'true');
+      try {
+        if (previousDetails && (previousDetails.notes !== values.notes || previousDetails.allergies !== values.allergies)) {
+          try {
+            request.request.details = details.encode({
+              type: 'hotel', notes: details.validate(previousDetails, 'notes', values.notes),
+              allergies: details.validate(previousDetails, 'allergies', values.allergies),
+            });
+          } catch (error) { feedback.textContent = error.message; return; }
+        }
+        await gateway.manage(kind, row, request?.request);
+        if (stopped) return;
+        dialog.close();
+        actionResult.textContent = editing ? 'Réservation modifiée.' : kind === 'cancel' ? 'Réservation annulée.' : 'Restaurant prévenu.';
+        await refreshAfterMutation();
+      } catch (error) {
+        if (isForbidden(error)) { fail(error); return; }
+        feedback.textContent = error?.code === 'RM001'
+          ? 'La fiche a changé. Fermez puis rouvrez la réservation après actualisation.'
+          : 'Action non confirmée. Vérifiez le créneau, l’état de la réservation ou la connexion.';
+        if (error?.code === 'RM001') await refresh();
+      } finally { save.disabled = false; edit.removeAttribute('aria-busy'); }
+    });
+    dialog.replaceChildren(edit);
+    dialog.showModal();
+  }
 
   function paintList() {
     for (const button of filters.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.value === filter));
     list.render(rows, { filter, query, today: today() });
-    list.setWritable(online());
+    list.setWritable(writable());
   }
 
   function fail(error) {
     banner.hidden = false;
     banner.textContent = isForbidden(error) ? DENIED : error?.code === 'RECEPTION_SERVER_MISSING' ? error.message : 'Données Réception non actualisées. Nouvel essai automatique.';
-    if (isForbidden(error)) stop();
+    if (isForbidden(error)) {
+      rows = [];
+      query = '';
+      search.value = '';
+      paintList();
+      notes.render([]);
+      form.reset();
+      panelRoot.replaceChildren();
+      readAll.hidden = true;
+      result.textContent = '';
+      actionResult.textContent = '';
+      stop();
+    }
   }
 
-  async function refresh() {
-    if (stopped) return;
+  async function load() {
+    if (stopped || !online()) return;
     try {
       const [reservations, feed] = await Promise.all([gateway.reservations(), gateway.notifications()]);
+      if (stopped) return;
       rows = reservations;
+      const firstLoad = !available;
+      available = true;
       banner.hidden = true;
       paintList();
       const view = notes.render(feed);
       unreadIds = view.items.filter(item => !item.read).map(item => item.id);
       readAll.hidden = unreadIds.length === 0;
+      syncControls();
+      onRefresh?.();
+      if (firstLoad && form.elements.time.value) await flow.update(read(form));
     } catch (error) {
+      if (stopped) return;
+      available = false;
+      syncControls();
+      list.setWritable(false);
       fail(error);
+      onRefresh?.(error);
     }
+  }
+
+  function refresh() {
+    pendingRefresh ??= load().finally(() => { pendingRefresh = null; });
+    return pendingRefresh;
+  }
+
+  async function refreshAfterMutation() {
+    await pendingRefresh;
+    await refresh();
   }
 
   function stop() {
     stopped = true;
     clearInterval(timer);
+    if (dialog.open) dialog.close();
     for (const node of root.querySelectorAll('button, input, textarea')) node.disabled = true;
   }
 
   const ready = refresh();
-  if (refreshMs > 0) timer = setInterval(refresh, refreshMs);
+  if (!stopped && refreshMs > 0) timer = setInterval(refresh, refreshMs);
   return {
     ready,
     refresh,
     // À appeler sur les événements online/offline du shell : consultation conservée, écritures coupées.
     setOnline() {
-      list.setWritable(online());
-      return flow.update(read());
+      if (stopped) return;
+      if (!online()) available = false;
+      list.setWritable(writable());
+      syncControls();
+      if (!online() || available) void flow.update(read(form));
+      if (online()) return refresh();
     },
-    destroy() { stop(); root.replaceChildren(); },
+    isDirty: () => !stopped && (dialog.open || Boolean(form.elements.room.value || form.elements.name.value || form.elements.time.value || form.elements.notes.value)),
+    discardDraft() {
+      if (dialog.open) dialog.close();
+      form.reset();
+      form.elements.date.value = today();
+      flow.reset();
+    },
+    destroy() { stop(); rows = []; root.replaceChildren(); },
   };
 }

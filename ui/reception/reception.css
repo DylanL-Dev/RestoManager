@@ -61,6 +61,22 @@
 }
 
 /* RM-RECEPTION-370-SERVER — espace monté par reception-space.mjs */
+.rmReceptionConnected [data-reception-legacy],
+.rmReceptionConnected .sidebar a:is([href="#reservations"],[href="#reservationForm"],[href="#passages"]),
+.rmReceptionConnected .mobileBottomNav .mobileNavItem:is([data-nav="reservations"],[data-nav="reservationForm"],[data-nav="passages"]) { display: none !important; }
+@media (max-width: 900px) {
+  html.rmReceptionConnected .mobileBottomNav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.rmReceptionDialog {
+  box-sizing: border-box;
+  inline-size: min(28rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  color: var(--rmds-text, CanvasText);
+  background: var(--rmds-surface, Canvas);
+  border: 1px solid var(--rmds-border-strong, GrayText);
+  border-radius: var(--rmds-radius-lg, .75rem);
+}
+.rmReceptionEdit { display: grid; gap: var(--rmds-space-3, .75rem); }
 .rmReceptionSpace { display: grid; gap: var(--rmds-space-6, 1.5rem); max-inline-size: 72rem; }
 .rmReceptionSection { display: grid; gap: var(--rmds-space-3, .75rem); align-content: start; min-inline-size: 0; }
 .rmReceptionSection h2 { margin: 0; font-size: 1.125rem; }

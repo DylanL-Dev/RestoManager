@@ -4,7 +4,7 @@
 // which returns a verdict, already verified alternatives, and re-checks capacity on confirm.
 import { receptionAvailabilityView } from './availability-panel.mjs';
 
-export const MAX_RECEPTION_GUESTS = 12;
+export const MAX_RECEPTION_GUESTS = 50;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -16,8 +16,8 @@ function realDate(date) {
 
 export function receptionBookingRequest(input = {}) {
   const errors = {};
-  const name = String(input.name ?? '').trim().slice(0, 80);
-  const room = String(input.room ?? '').trim().slice(0, 12);
+  const name = String(input.name ?? '').trim().slice(0, 160);
+  const room = String(input.room ?? '').trim().slice(0, 40);
   const notes = String(input.notes ?? '').trim().slice(0, 500);
   const guests = Number(input.guests);
   const date = String(input.date ?? '');
@@ -34,7 +34,7 @@ export function receptionBookingRequest(input = {}) {
 }
 
 export function isForbidden(error) {
-  return error?.code === 'FORBIDDEN' || error?.details === 'FORBIDDEN' || error?.code === '42501';
+  return ['FORBIDDEN', '42501', 'PGRST301', 'PGRST303'].includes(error?.code) || error?.details === 'FORBIDDEN';
 }
 
 const DENIED = 'Action refusée par le serveur : droits Réception insuffisants pour cet établissement.';
@@ -80,6 +80,7 @@ export function createReceptionBookingFlow({ adapter, onChange }) {
   return {
     get state() { return state; },
     update(values) {
+      if (['confirming', 'retry'].includes(state.phase)) return Promise.resolve(state);
       input = { ...input, ...values };
       return check();
     },
@@ -90,8 +91,8 @@ export function createReceptionBookingFlow({ adapter, onChange }) {
       return this.update({ date: slot.date, time: slot.time });
     },
     async confirm() {
-      if (state.phase !== 'ready' || !state.request) return state;
-      if (!online()) return emit({ phase: 'offline', view: receptionAvailabilityView({ state: 'offline' }) });
+      if (!['ready', 'retry'].includes(state.phase) || !state.request) return state;
+      if (!online()) return state.phase === 'retry' ? state : emit({ phase: 'offline', view: receptionAvailabilityView({ state: 'offline' }) });
       const request = state.request;
       const { version, signal } = begin();
       emit({ phase: 'confirming', view: receptionAvailabilityView({ state: 'checking' }), request });
@@ -104,6 +105,9 @@ export function createReceptionBookingFlow({ adapter, onChange }) {
         return emit({ phase: view.state === 'available' ? 'error' : 'unavailable', view, request });
       } catch (error) {
         if (stale(version)) return state;
+        if (!isForbidden(error) && error?.code !== 'RECEPTION_SERVER_MISSING') {
+          return emit({ phase: 'retry', view: receptionAvailabilityView({ state: 'error' }), request });
+        }
         return failed(error);
       }
     },

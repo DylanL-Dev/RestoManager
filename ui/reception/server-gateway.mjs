@@ -12,6 +12,7 @@ export const RECEPTION_RPC = Object.freeze({
   reservations: 'reception_reservations_v1',
   notifications: 'reception_notifications_v1',
   markRead: 'reception_mark_notifications_read_v1',
+  manage: 'reception_manage_booking_v1',
 });
 
 const STATES = new Set(['available', 'fully_booked', 'room_conflict', 'out_of_service', 'invalid', 'error']);
@@ -34,7 +35,12 @@ export function createReceptionServerGateway({ rpc, parisInstant, duration = () 
 
   async function call(name, args, signal) {
     if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
-    const { data, error } = await rpc(name, args);
+    let response = rpc(name, args);
+    // Cancel speculative reads only. A confirmation in flight must settle under its original key.
+    if (signal && name === RECEPTION_RPC.availability && typeof response?.abortSignal === 'function') {
+      response = response.abortSignal(signal);
+    }
+    const { data, error } = await response;
     if (error) throw failure(error);
     return data;
   }
@@ -51,6 +57,7 @@ export function createReceptionServerGateway({ rpc, parisInstant, duration = () 
   const signature = r => JSON.stringify([r.name, r.room, r.guests, r.date, r.time, r.notes]);
 
   return {
+    canNotify: true,
     async evaluateSlots(request, slots, { signal } = {}) {
       const list = slots.slice(0, MAX_SLOTS);
       const data = await call(RECEPTION_RPC.availability, {
@@ -81,16 +88,31 @@ export function createReceptionServerGateway({ rpc, parisInstant, duration = () 
     },
     async reservations({ from = null, days = 62 } = {}) {
       const data = await call(RECEPTION_RPC.reservations, { p_from: from, p_days: days });
-      return Array.isArray(data) ? data : [];
+      if (!Array.isArray(data)) throw new Error('Données de réservation invalides.');
+      return data;
     },
     async notifications() {
       const data = await call(RECEPTION_RPC.notifications, {});
-      return Array.isArray(data) ? data : [];
+      if (!Array.isArray(data)) throw new Error('Données de notification invalides.');
+      return data;
     },
     async markRead(ids) {
       const list = [...new Set(ids)].filter(id => typeof id === 'string').slice(0, 100);
       if (!list.length) return 0;
       return Number(await call(RECEPTION_RPC.markRead, { p_ids: list })) || 0;
+    },
+    async manage(kind, reservation, request) {
+      const { id, editVersion } = reservation;
+      const args = { p_id: id, p_version: editVersion, p_action: kind };
+      if (kind === 'edit') {
+        Object.assign(args, {
+          p_name: request.name, p_room: request.room, p_guests: request.guests,
+          p_start: request.date === reservation.date && request.time === reservation.time
+            ? null : instant(request.date, request.time),
+        });
+        if (request.details !== undefined) args.p_details = request.details;
+      }
+      if (await call(RECEPTION_RPC.manage, args) !== true) throw new Error('Action non confirmée.');
     },
   };
 }

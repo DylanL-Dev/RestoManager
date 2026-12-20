@@ -12,6 +12,7 @@ const liveFloorMount=main.querySelector('#liveFloorMount');
 if(liveFloorMount)groups.push({id:'live-floor',nodes:['#liveFloorMount']});
 function mayOpenScreen(id,{initial=false}={}){
  if(!screens.has(id))return false;
+ if(window.RestoReceptionSpace)return id==='tables'||id==='administration';
  if(id!=='live-floor')return true;
  return window.RestoLiveFloor?.access()===true||
   initial&&liveFloorMount.dataset.authResolved!=='true';
@@ -158,12 +159,19 @@ function commit(id,mode='push'){
 function hasUnsavedChanges(){
  const assistance=document.getElementById('reportIssueForm');
  const assistanceDirty=assistance&&['reportIssueTitle','reportIssueDescription','reportIssueContact'].some(id=>document.getElementById(id)?.value?.trim());
- return Boolean(editDirty()||bookingDirty()||walkinDirty()||assistanceDirty||window.RestoPublicBookings?.isDirty?.());
+ return Boolean(editDirty()||bookingDirty()||walkinDirty()||assistanceDirty||window.RestoPublicBookings?.isDirty?.()||window.RestoReceptionSpace?.isDirty());
 }
 async function mayLeave(options={}){
  if(options.preserveDraft&&hasUnsavedChanges()){
   await window.RestoDialog?.alert?.('Votre saisie est conservée. Terminez-la ou enregistrez-la avant de mettre à jour l’application. Vous pourrez réessayer plus tard.',{title:'Mise à jour reportée'});
   return false;
+ }
+ const space=window.RestoReceptionSpace;
+ if(options.preserveDraft===false&&space?.isDirty()){
+  const confirmed=await window.RestoDialog?.confirm?.('Quitter la saisie de la Réception pour actualiser l’application ?',
+   {title:'Modifications non enregistrées',acceptLabel:'Actualiser sans enregistrer',danger:true});
+  if(!confirmed)return false;
+  space.discardDraft();
  }
  if(editDirty()||bookingDirty()||walkinDirty()){
   if(!window.RestoDialog?.confirm)return false;
@@ -220,7 +228,11 @@ document.addEventListener('click',e=>{
 window.addEventListener('popstate',async event=>{
  const state=event.state;
  if(!state?.[navKey]||!screens.has(state.screen))return;
- if(!mayOpenScreen(state.screen)){allowPop=false;depth=state.depth;rejectLiveFloor();return;}
+ if(!mayOpenScreen(state.screen)){
+  allowPop=false;depth=state.depth;
+  if(window.RestoReceptionSpace)activateReception();else rejectLiveFloor();
+  return;
+ }
  if(allowPop){allowPop=false;depth=state.depth;show(state.screen);return}
  if(state.screen===current){depth=state.depth;updateBack();return}
  if(!editDirty()&&!bookingDirty()&&!walkinDirty()){
@@ -253,7 +265,14 @@ function rejectLiveFloor(){
  history.replaceState(stateFor('tables',depth),'','#tables');
  show('tables');
 }
-window.RestoScreens={rejectLiveFloor,show:id=>commit(id),current:()=>current,back:goBack,request,
+function activateReception(){
+ if(current==='tables'||current==='administration'){
+  if(!history.state?.screen||mayOpenScreen(history.state.screen))return;
+ }
+ history.replaceState(stateFor('tables',depth),'','#tables');
+ show('tables');
+}
+window.RestoScreens={rejectLiveFloor,activateReception,show:id=>commit(id),current:()=>current,back:goBack,request,
  markBookingSaved:resetBookingBaseline,hasUnsavedChanges,confirmLeaveForRefresh:mayLeave};
 const initialHash=location.hash;
 const initial=screens.has(initialHash.slice(1))?initialHash.slice(1):'tables';

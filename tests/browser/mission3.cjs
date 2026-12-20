@@ -22,6 +22,7 @@ function snapshot(){return {syncSequence:++sequence,revision:String(sequence),se
 async function rpc(role,name,args){
  calls.push({role,name,args:structuredClone(args)});
  if(forcedError)return {data:null,error:forcedError};
+ if(name==='reception_reservations_v1')return {data:null,error:{code:'PGRST202'}};
  if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};
  if(name==='install_walkin_group_v4'){
   assert.equal(role,'fb_admin','Second room occupant requires F&B privileges');

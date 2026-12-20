@@ -88,3 +88,35 @@ Ordre exact, chaque étape dans sa propre mission autorisée :
 ## 5. Non vérifié
 
 Supabase hébergé (DEV à jour, RELEASE-05, horaires hebdomadaires postérieurs à l’export), comptes authentifiés réels, PostgREST/JWT réels, concurrence entre deux postes physiques, lecteurs d’écran, appareils physiques, charge. Aucun script `package.json`, aucune entrée de registre (fichiers partagés).
+
+## 6. Reprise de la #372 pour le pilote LiveFloor
+
+Le brouillon #372 reprend les commits de #362 et #370. La base testée est `71c93f8`, en service sur Render DEV ([déploiement](https://dashboard.render.com/static/srv-dbm8o15g1s2s73cemju0/deploys/dep-dcjtvblbedkc738sja40)). Elle inclut les sessions personnelles #367. Une lecture du catalogue Supabase DEV confirme leurs signatures, celles du brouillon de réservation, de la modification et de l’annulation, les contrôles horaires hebdomadaires et RELEASE-05. Les RPC proposées pour la Réception sont absentes du catalogue hébergé.
+
+Le contrôle GitHub [RM-014](https://github.com/DylanL-Dev/RestoManager/actions/runs/50617607207) lisait parfois les 20 attributs `data-lucide` pendant le rendu. Le test attend désormais leur disparition pendant au plus cinq secondes et vérifie toujours un total de zéro.
+
+### Raccordement
+
+- `v3-connected-auth.js` monte `ui/reception/connected.mjs` pour le compte Réception DEV. Le client et la session Supabase existants servent au nouveau parcours. Tant que la RPC manque (`PGRST202`), DEV ouvre l’écran existant. Un refus de droits sur le nouvel écran retire les dossiers et les notifications affichés et suspend les appels. Le nouvel écran lit le suivi hôtel et les horaires de l’établissement, sans demander l’instantané Restaurant.
+- Le serveur tranche la disponibilité et les alternatives, puis revalide la confirmation dans le chemin de réservation existant. Une confirmation dont la réponse a été perdue conserve la saisie et la clé dans l’onglet. Le suivi utilise la version du dossier pour la modification et l’annulation. Le moteur conserve la durée, les consignes et les allergies lorsque seules les données de suivi sont modifiées.
+- Création, modification par le Restaurant, arrivée et annulation alimentent le flux interne Réception. « Prévenir le restaurant » publie une demande dans les alertes Restaurant existantes. Une demande non lue récente suffit par dossier. La disponibilité dépend du créneau et du nombre de couverts. Le serveur ne publie pas d’alerte globale « Service complet » en l’absence d’une source d’événements adaptée.
+
+### Recette
+
+| Suite | Résultat |
+| --- | --- |
+| `node tests/browser/rm-reception-connected.cjs` | 10 parcours Chromium. Téléphone et tablette en portrait et paysage, PC, clair et sombre. Réessai après coupure, recherche et suivi, confirmation, édition, annulation, demande au Restaurant, notifications, révocation, aucun instantané Restaurant. Session et transport simulés. |
+| `node tests/browser/rm-reception-server.cjs` et les suites `rm-reception-space.cjs` et `rm-reception-availability-panel.cjs` | 18 parcours Chromium sur composants Réception. |
+| `node tests/postgres/rm-reception-370.cjs` | 9 scénarios PostgreSQL jetables. Inclut les droits, l’isolation, deux sessions concurrentes sur la dernière place, les écritures, les notifications et le repli. |
+| `npm run test:notifications:browser`, `:lifecycle` et `:pwa` | 14 parcours de rendu, 24 contrôles de cycle de vie, 12 contrôles du service worker. |
+| `npm run test:employee-sessions:postgres` | 6 contrôles #367 réussis. L’essai navigateur des postes expire à l’association dans cet environnement. Le blocage se reproduit sur la base DEV seule. |
+
+La recette locale utilise Chromium installé sur l’exécuteur. Appareils physiques, Safari/iPadOS, authentification PostgREST contre le candidat hébergé et mesure de charge restent à vérifier.
+
+### Passage de relais à Alfred
+
+Les scripts `supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql` et `reception-gateway-v1.ROLLBACK.sql` ont été essayés sur PostgreSQL jetable. Aucun script n’a été appliqué sur une instance hébergée. Le repli conserve les réservations et retire le journal privé et les seules alertes manuelles ajoutées par la proposition. Après un retour SQL, recharger le shell pour retrouver l’écran Réception historique.
+
+Pour éviter les chevauchements pendant le chantier plein écran, la #372 laisse à Alfred le versionnage de `v3-connected.html` et `sw.js`, ainsi que l’entrée dans le registre. Reporter sur la révision intégrée le suffixe des trois imports modifiés (`v3-connected-auth.js`, `service-v3-screens.js`, `service-v3-notification-model.js`) et le même chemin exact dans le précache DEV. Ajouter `ui/reception/connected.mjs?v=rec1`, les imports `.mjs` sans suffixe de ce répertoire et ses deux CSS au précache DEV, puis incrémenter la clé du worker. La déclaration de publication dans `app-release.json` appartient à la publication par Alfred.
+
+Entrée prête pour le registre après coordination : `RM-RECEPTION-370-SERVER — Réception hôtel raccordée au moteur — CANDIDAT DEV`. Références [#372](https://github.com/DylanL-Dev/RestoManager/pull/372) et ce rapport. Les validations hébergées à effectuer, après autorisation, sont décrites au § 3.

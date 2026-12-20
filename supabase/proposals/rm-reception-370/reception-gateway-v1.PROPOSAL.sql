@@ -1,6 +1,6 @@
 -- RM-RECEPTION-370-SERVER — passerelle serveur de l'espace Réception (PROPOSITION, NON APPLIQUÉE).
 --
--- Additive uniquement : 1 table privée, 1 trigger, 7 fonctions nouvelles. Aucune fonction,
+-- Ajoute une table privée, un trigger et des fonctions. Aucune fonction,
 -- politique, table ou donnée existante n'est modifiée. Ne jamais appliquer sur Supabase PROD.
 -- Application DEV seulement après décision explicite d'Alfred/Dylan, après #367.
 --
@@ -15,6 +15,8 @@
 -- * Réception uniquement, établissement du compte uniquement (private.staff_restaurant()).
 -- * Aucune table, aucun rang, aucune fusion dans les réponses : identifiants de tables retirés.
 -- * Notifications : flux interne (table privée lue par RPC). Aucun envoi e-mail/SMS/push.
+
+begin;
 
 -- 1. Acteur Réception -----------------------------------------------------------------------------
 create function private.rm_reception_actor_v1()
@@ -95,7 +97,7 @@ returns jsonb language plpgsql security invoker set search_path='' as $$
 declare v_previous jsonb; v_result jsonb; v_code text; v_msg text; v_detail text; v_state text; v_id uuid;
 begin
  perform private.rm_reception_actor_v1();
- if p_key is null or p_duration_minutes is null or p_duration_minutes not between 15 and 360
+ if p_key is null or p_start is null or p_duration_minutes is null or p_duration_minutes not between 15 and 360
   or nullif(btrim(p_room),'') is null then
   raise exception 'Réservation Réception invalide.' using errcode='22023',detail='INVALID_INPUT';
  end if;
@@ -106,8 +108,8 @@ begin
  else
   begin
    perform public.booking_draft_v3(p_key,'hold',p_start,p_start+make_interval(mins=>p_duration_minutes),p_guests);
-   v_result:=public.booking_draft_v3(p_key,'confirm',p_name=>nullif(btrim(left(p_name,80)),''),
-    p_room=>btrim(left(p_room,12)),p_notes=>private.rm_reception_notes_v1(p_notes));
+   v_result:=public.booking_draft_v3(p_key,'confirm',p_name=>coalesce(nullif(btrim(p_name),''),'Chambre '||btrim(p_room)),
+    p_room=>btrim(p_room),p_notes=>private.rm_reception_notes_v1(p_notes));
    v_id:=(v_result->>'booking')::uuid;
   exception when others then
    get stacked diagnostics v_code=returned_sqlstate,v_msg=message_text,v_detail=pg_exception_detail;
@@ -116,7 +118,9 @@ begin
    return jsonb_build_object('ok',false,'state',v_state);
   end;
  end if;
- return jsonb_build_object('ok',true,'reservation',(select x from public.reception_reservations_v1((p_start at time zone 'Europe/Paris')::date,1) x where x->>'id'=v_id::text));
+ return jsonb_build_object('ok',true,'reservation',coalesce(
+  (select x-'details' from public.reception_reservations_v1((p_start at time zone 'Europe/Paris')::date,1) x where x->>'id'=v_id::text),
+  jsonb_build_object('id',v_id)));
 end $$;
 revoke all on function public.reception_confirm_booking_v1(uuid,text,text,integer,timestamptz,integer,text) from public,anon;
 grant execute on function public.reception_confirm_booking_v1(uuid,text,text,integer,timestamptz,integer,text) to authenticated;
@@ -129,7 +133,7 @@ create table private.rm_reception_events_v1(
  kind text not null check (kind in ('created','cancelled','time_changed','arrived','reception_changed')),
  actor_role text,
  previous_starts_at timestamptz,
- created_at timestamptz not null default now(),
+ created_at timestamptz not null default clock_timestamp(),
  read_at timestamptz
 );
 create index rm_reception_events_v1_restaurant_idx on private.rm_reception_events_v1(restaurant_id,created_at desc);
@@ -141,7 +145,7 @@ create function private.rm_reception_journal_v1()
 returns trigger language plpgsql security definer set search_path='' as $$
 declare v_role text; v_kind text;
 begin
- if nullif(btrim(new.hotel_room),'') is null then return new; end if;
+ if nullif(btrim(new.hotel_room),'') is null and position('[RESTOMANAGER:HOTEL]' in coalesce(new.notes,''))=0 then return new; end if;
  select p.role into v_role from public.staff_profiles p where p.user_id=(select auth.uid()) and p.active limit 1;
  if tg_op='INSERT' then
   v_kind:='created';
@@ -177,14 +181,15 @@ begin
    'id',r.id,'type','hotel','client',r.guest_name,'hotelRoom',r.hotel_room,'guests',r.party_size,
    'date',to_char(r.starts_at at time zone 'Europe/Paris','YYYY-MM-DD'),
    'time',to_char(r.starts_at at time zone 'Europe/Paris','HH24:MI'),
-   'status',r.status,
+   'status',r.status,'editVersion',r.edit_version,'details',r.notes,
    'timeChangedByRestaurant',coalesce(last_change.kind='time_changed',false))
  from public.reservations r
  left join lateral (select e.kind from private.rm_reception_events_v1 e
    where e.reservation_id=r.id and e.restaurant_id=v_restaurant
      and e.kind in ('created','time_changed','reception_changed')
    order by e.created_at desc limit 1) last_change on true
- where r.restaurant_id=v_restaurant and nullif(btrim(r.hotel_room),'') is not null
+ where r.restaurant_id=v_restaurant
+   and (nullif(btrim(r.hotel_room),'') is not null or position('[RESTOMANAGER:HOTEL]' in coalesce(r.notes,''))>0)
    and r.starts_at>=(v_from::timestamp at time zone 'Europe/Paris')
    and r.starts_at<((v_from+v_days)::timestamp at time zone 'Europe/Paris')
  order by r.starts_at,r.id;
@@ -222,3 +227,53 @@ begin
 end $$;
 revoke all on function public.reception_mark_notifications_read_v1(uuid[]) from public,anon;
 grant execute on function public.reception_mark_notifications_read_v1(uuid[]) to authenticated;
+
+-- Le contrôle du dossier et son édition se déroulent sous le même verrou que le moteur.
+-- Conserve la durée, l'instant exact d'une heure ambiguë, et les consignes si elles sont inchangées.
+alter table public.reservation_change_alerts drop constraint reservation_change_alerts_event_type_check;
+alter table public.reservation_change_alerts add constraint reservation_change_alerts_event_type_check
+ check (event_type in ('modified','cancelled','reception_request'));
+
+create function public.reception_manage_booking_v1(p_id uuid,p_version uuid,p_action text,
+ p_name text default null,p_room text default null,p_guests integer default null,p_start timestamptz default null,
+ p_details text default null)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare v_restaurant uuid:=private.rm_reception_actor_v1(); r public.reservations%rowtype;
+begin
+ perform private.lock_restaurant_mutation_v1();
+ select * into r from public.reservations
+  where id=p_id and restaurant_id=v_restaurant
+    and (nullif(btrim(hotel_room),'') is not null or position('[RESTOMANAGER:HOTEL]' in coalesce(notes,''))>0)
+  for update;
+ if not found then raise exception 'Réservation introuvable.' using errcode='P0002'; end if;
+ if p_version is null or r.edit_version is distinct from p_version then
+  raise exception 'La réservation a changé.' using errcode='RM001',detail='STALE_VERSION';
+ end if;
+ if p_action='notify' and r.status in ('reserved','confirmed','late','arrived','seated') then
+  insert into public.reservation_change_alerts(reservation_id,restaurant_id,event_type,guest_name,hotel_room,party_size,starts_at)
+   select r.id,v_restaurant,'reception_request',r.guest_name,r.hotel_room,r.party_size,r.starts_at
+   where not exists (select 1 from public.reservation_change_alerts
+    where restaurant_id=v_restaurant and reservation_id=r.id and event_type='reception_request' and read_at is null
+      and created_at>now()-interval '7 days');
+  return true;
+ end if;
+ if r.status not in ('reserved','confirmed','late') then
+  raise exception 'La réservation ne peut plus être modifiée.' using errcode='22023',detail='STATUS';
+ end if;
+ if p_action='cancel' then return public.cancel_reservation_v3(p_id); end if;
+ if p_action is distinct from 'edit' or nullif(btrim(p_room),'') is null then
+  raise exception 'Action ou chambre invalide.' using errcode='22023',detail='INVALID_INPUT';
+ end if;
+ if p_start is null then p_start:=r.starts_at; end if;
+ if p_details is not null then
+  p_details:=concat_ws(E'\n',nullif(btrim(regexp_replace(p_details,'\[RESTOMANAGER:[A-Z_]+\]','','g')),''),'[RESTOMANAGER:HOTEL]');
+ end if;
+ perform public.reception_update_reservation_v4(p_id,p_version,
+  coalesce(nullif(btrim(p_name),''),'Chambre '||btrim(p_room)),btrim(p_room),p_guests,
+  p_start,p_start+(r.ends_at-r.starts_at),coalesce(p_details,r.notes));
+ return true;
+end $$;
+revoke all on function public.reception_manage_booking_v1(uuid,uuid,text,text,text,integer,timestamptz,text) from public,anon;
+grant execute on function public.reception_manage_booking_v1(uuid,uuid,text,text,text,integer,timestamptz,text) to authenticated;
+
+commit;
