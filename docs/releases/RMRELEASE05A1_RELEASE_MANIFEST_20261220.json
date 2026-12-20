@@ -1,0 +1,60 @@
+{
+  "version": "2026.12.20-rmrelease05a1-main",
+  "status": "candidate",
+  "baseV3": "fcdb88f134929fbfa530361d1f6bb2c499defd23",
+  "baseMain": "b6beb0b7394d4c7c7e25c6ff79d4f03efeaf0d86",
+  "sourcePRs": [
+    373,
+    374
+  ],
+  "supabaseMigrationRequired": false,
+  "excluded": [
+    "sessions employés",
+    "Live Floor",
+    "Réception",
+    "moteur de réservation",
+    "portail client et sécurité"
+  ],
+  "reviewedChanges": {
+    "service-v3-express.mjs": {
+      "before": "9c89ca0a95bbb6281e956cb204decc261eb7234e431683a12de3a425b2eeaf11",
+      "after": "50aaa972d6b05860ad0dbbacd010467f242a5702ddd3a736e6c74bfa66c403ff"
+    },
+    "service-v3.js": {
+      "before": "7af39744f459bae71a036702c103d9aa316ef404ad84b9d83361bd9668d1dcca",
+      "after": "c35ae5dcba89229889d3c38b78de38ce4e717eb645744e7979694910d783c523"
+    },
+    "service-v3-kpi-detail.js": {
+      "before": "9db48658803bcfedbb0fd1b82833c130bec9b60047ab16f3732ccfc5c146ba82",
+      "after": "d659fa330a0b34f994bb7bcc8c83ba7f167b33f4c572593de1ff3da58568928c"
+    },
+    "tests/browser/rm-design03-kpi.cjs": {
+      "before": null,
+      "after": "dd01d39566641b2a91be6eb169170e1e508f3361879d41b1763a27e4d909ca87"
+    },
+    "v3-connected.html": {
+      "before": "81bcd0ee8256670baa1008ac293165e05329f983ff27786c2daa2702bff39707",
+      "after": "b774e76dd6100e8f5ea3be9f46689a0d10ddb804a821ef5f99106e9f9ea33889"
+    },
+    "sw.js": {
+      "before": "bffce52f24602a573ac61775924b802e634c3f1016dd2b97726218168bec5117",
+      "after": "13678f54948312987863b7a4bcc9556f04772ea0ae4bd83eabc3ee5885fefdb8"
+    },
+    "app-release.json": {
+      "before": "48fc830c333200b40b87a8c9085e76be004741802f1e614bd4ba6f1cc61a7b67",
+      "after": "f89befd0d0a2bc2c84947084e9de91d1b96cea0c833f6180473c9da88755af33"
+    },
+    "tests/rm014-production-release.test.cjs": {
+      "before": "2aa97d7fad7ec7d1827b49f0b68a42aab77dfb58b8795b85651d3c92ed562a24",
+      "after": "0286f120041682f69a84893c91218c81741468750c2ba1ce5213c0bbe4137c6b"
+    },
+    "tests/rm-release-04-production.test.cjs": {
+      "before": "41525d2e783c67c7bdc16f92b31c1c70451c80863d63198682e882a308543312",
+      "after": "3dbc5328258d912cf075cb9074b9486a1d5109b703b1439df855b4f00f6b1b3e"
+    },
+    "tests/rm011a-booking-draft-navigation.test.cjs": {
+      "before": "9a1f510176d9e565a7b218e133be94b24d7e580c9ee19131216cd33fc11f3455",
+      "after": "b24b07ee8bb3deb07282ce4fb1ebbb7d5bdee80d042d790b102867b762ecd377"
+    }
+  }
+}

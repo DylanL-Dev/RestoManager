@@ -12,7 +12,7 @@ const switchOn=/document\.querySelector\('meta\[name="restomanager-coupdefeu"\]'
 test('RM-RELEASE-04 : canal, version, cache PWA et origine Supabase de production',()=>{
  const html=read('v3-connected.html'),sw=read('sw.js'),release=JSON.parse(read('app-release.json'));
  assert.equal(release.channel,'main');
- assert.equal(release.currentVersion,require('../docs/releases/RMRELEASE05A_RELEASE_MANIFEST_20261220.json').version);
+ assert.equal(release.currentVersion,require('../docs/releases/RMRELEASE05A1_RELEASE_MANIFEST_20261220.json').version);
  assert.equal(release.releases[0].version,release.currentVersion);
  assert.ok(html.includes(`<meta name="restomanager-version" content="${release.currentVersion}">`));
  const tag='20261205-rmrelease04'; // Le moteur historique n’est pas republié par 05A.
