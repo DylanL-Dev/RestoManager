@@ -392,7 +392,7 @@ css += """
 .lf:is([data-drawer=open],[data-drawer=closed]) .stabs button:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
 /* Plein écran du plan (API native si disponible, sinon affichage plein cadre) */
 .lf[data-full] .app{grid-template-columns:minmax(0,1fr);height:100%;min-height:0}
-.lf[data-full] .rail,.lf[data-full] .top,.lf[data-full] .kpis{display:none}
+.lf[data-full] .rail,.lf[data-full] header.top,.lf[data-full] .kpis{display:none}
 .lf[data-full] .main{grid-template-rows:minmax(0,1fr);min-height:0}
 .lf[data-full] .body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .lf[data-full] .stage{height:100%;min-height:0;border:0;border-radius:0}

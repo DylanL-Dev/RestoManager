@@ -25,6 +25,7 @@
     "test:rm013a:browser": "node tests/browser/rm013a-management.cjs",
     "test:syntax": "node tests/check-syntax.cjs",
     "test:display": "node tests/browser/table-display.cjs && npm run test:express:browser && npm run test:rm-ops:browser && npm run test:live-floor:browser",
+    "test:rm05b:browser": "node tests/browser/rm-05b-fullscreen-forms.cjs",
     "test:live-floor:browser": "node tests/browser/rm-ops-express.cjs --live-floor && node tests/browser/rm-livefloor-persistence.cjs",
     "test:express:browser": "node tests/browser/rm-ops-express.cjs",
     "test:audit:dev:postgres": "node tests/postgres/mission2.cjs --mission3 --dev-snapshot",
