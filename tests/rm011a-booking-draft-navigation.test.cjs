@@ -34,6 +34,6 @@ test('RM-011-A : connected PWA references versioned scripts after change',()=>{
   'v3-supabase-booking.js?v=20261205-rmrelease04'])
   assert.ok(html.includes(key),key);
  assert.match(source('v3-supabase-booking.js'),/booking-draft.js\?v=20261117-rm016-readonly/);
- assert.ok(source('sw.js').includes('restomanager-shell-'+require('../docs/releases/RMRELEASE05A_RELEASE_MANIFEST_20261220.json').version));
+ assert.ok(source('sw.js').includes('restomanager-shell-'+require('../docs/releases/RMRELEASE05A1_RELEASE_MANIFEST_20261220.json').version));
  assert.ok(source('sw.js').includes("const CACHE='restomanager-shell-"+JSON.parse(source('app-release.json')).currentVersion+"';"));
 });
