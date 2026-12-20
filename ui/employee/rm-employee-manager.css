@@ -1,0 +1,87 @@
+/* RM-RELEASE-05-SESSIONS — Gestion → Mon établissement → Équipe et accès (Responsable).
+ * Portée `.rmtm` ; couleurs des composants employés (.rmemp, clair/sombre) et jetons ui/tokens.css. */
+
+.rmtm { display: grid; gap: 16px; background: var(--rmemp-panel); color: var(--rmemp-ink); border-radius: var(--rmds-radius-lg, 16px); }
+.rmtm h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--rmds-text-lg, 1.125rem); font-weight: 800; }
+.rmtm h4 { margin: 0; font-size: 15px; font-weight: 800; }
+.rmtm-msg { margin: 0; font-weight: 700; }
+.rmtm-msg:empty { display: none; }
+.rmtm-help { margin: 0; color: var(--rmemp-ink-2); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.rmtm-help a { color: var(--rmemp-rec); overflow-wrap: anywhere; }
+.rmtm-help b { color: var(--rmemp-ink); }
+.rmtm-empty { margin: 0; padding: 14px; border: 1.5px dashed var(--rmemp-line); border-radius: 14px; color: var(--rmemp-ink-2); text-align: center; }
+.rmtm-section { display: grid; gap: 12px; }
+.rmtm-small { font-size: 14px !important; line-height: 1.3; }
+.rmtm-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.rmtm-kpi div { padding: 10px 12px; border-radius: 14px; background: var(--rmemp-panel-2); border: 1px solid var(--rmemp-line); }
+.rmtm-kpi dt { font-size: 12.5px; color: var(--rmemp-ink-2); font-weight: 600; }
+.rmtm-kpi dd { margin: 2px 0 0; font: 800 22px/1.2 var(--rmds-font, Inter, system-ui, sans-serif); }
+
+.rmtm label { display: grid; gap: 4px; font-weight: 700; font-size: 13.5px; color: var(--rmemp-ink); }
+.rmtm input, .rmtm select { min-height: var(--rmemp-tap); padding: 4px 10px; font: inherit; font-weight: 500; max-width: 100%; border: 1px solid var(--rmemp-line);
+  border-radius: 10px; background: var(--rmemp-panel-2); color: var(--rmemp-ink); }
+.rmtm-create { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 12px; border-radius: 16px; background: var(--rmemp-panel-2); border: 1px solid var(--rmemp-line); }
+.rmtm-create label:first-child { flex: 1 1 220px; }
+.rmtm-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.rmtm-card, .rmtm-post { display: grid; align-content: start; gap: 10px; padding: 14px; border: 1.5px solid var(--rmemp-line); border-radius: 16px; background: var(--rmemp-panel); }
+.rmtm-post { grid-template-columns: auto 1fr; align-items: center; }
+.rmtm-post .rmtm-actions { grid-column: 1 / -1; }
+.rmtm-post-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--rmemp-panel-2); }
+.rmtm-card-head { display: flex; gap: 12px; align-items: center; }
+.rmtm-card-id { display: grid; gap: 4px; }
+.rmtm-card-id b { font-size: 15.5px; }
+.rmtm-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rmtm-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 700;
+  background: var(--rmemp-panel-2); color: var(--rmemp-ink-2); border: 1px solid var(--rmemp-line); }
+.rmtm-chip .rmemp-i { width: 13px; height: 13px; }
+.rmtm-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--rank, #e9b872); }
+.rmtm-chip.ok { background: var(--rmemp-ok-bg); color: var(--rmemp-ok-ink); border-color: transparent; }
+.rmtm-chip.warn { background: var(--rmemp-warn-bg); color: var(--rmemp-warn-ink); border-color: transparent; }
+.rmtm-chip.err { background: var(--rmemp-err-bg); color: var(--rmemp-err-ink); border-color: transparent; }
+.rmtm-chip.info { background: var(--rmemp-info-bg); color: var(--rmemp-info-ink); border-color: transparent; }
+.rmtm-fields { display: grid; gap: 8px; }
+.rmtm-inline { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.rmtm-inline label { flex: 1 1 160px; }
+.rmtm-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rmtm .rmemp-btn.danger { color: var(--rmemp-err-ink); }
+.rmtm .rmemp-btn.danger:not(.ghost) { background: var(--rmemp-err-bg); border-color: var(--rmemp-err-line); }
+.rmtm-confirm { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-radius: 12px; background: var(--rmemp-err-bg); color: var(--rmemp-err-ink); font-weight: 700; }
+.rmtm-pin { display: grid; justify-items: center; }
+.rmtm-pin .rmemp-pin { width: min(100%, 380px); }
+.rmtm-pair { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 16px; border-radius: 16px; border: 1.5px dashed var(--rmemp-rec); background: var(--rmemp-info-bg); }
+.rmtm-qr-box { padding: 8px; border-radius: 12px; background: #fff; }
+.rmtm-qr { display: block; width: 168px; height: 168px; }
+.rmtm-pair-text { display: grid; gap: 8px; flex: 1 1 260px; }
+.rmtm-pair-text p { margin: 0; color: var(--rmemp-ink); font-size: 13.5px; }
+.rmtm-pair input { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+
+@media (max-width: 700px) {
+  .rmtm-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rmtm-create > *, .rmtm-inline > * { flex: 1 1 100%; }
+  .rmtm-actions .rmemp-btn { flex: 1 1 auto; }
+}
+
+/* The administration panel adapts to its own width, not to the total browser width. */
+.rmtm { container-type:inline-size; }
+.rmtm-columns { display:grid; gap:16px; }
+.rmtm-columns > .rmtm-section { min-width:0; align-content:start; padding:14px; border:1px solid var(--rmemp-line);
+  border-radius:var(--rmds-radius-lg,16px); background:var(--rmemp-panel); }
+.rmtm-profile-settings > summary,.rmtm-add > summary {
+  box-sizing:border-box; min-height:44px; padding:12px; cursor:pointer; font-weight:700;
+  border-radius:10px; background:var(--rmemp-panel-2); color:var(--rmemp-ink);
+}
+.rmtm-add > summary { border:1px solid var(--rmemp-line); }
+.rmtm-profile-settings[open] > summary,.rmtm-add[open] > summary { margin-bottom:10px; }
+.rmtm-profile-settings > :is(form,.rmtm-fields,.rmtm-actions) { margin-top:10px; }
+.rmtm-profile-settings .danger.ghost { margin-inline-start:auto; }
+.rmtm-visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.rmtm-card-id { min-width:0; overflow-wrap:anywhere; }
+.rmtm .rmemp-btn { max-width:100%; white-space:normal; }
+@container (min-width: 860px) {
+  .rmtm-columns { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:start; }
+}
+@container (max-width: 480px) {
+  .rmtm-columns > .rmtm-section { padding:10px; gap:10px; }
+  .rmtm-card,.rmtm-post { padding:10px; }
+  .rmtm-inline > *,.rmtm-create > * { min-width:0; }
+}

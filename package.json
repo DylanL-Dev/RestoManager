@@ -44,7 +44,8 @@
     "test:rm-ops:browser": "node tests/browser/rm-ops-live-placement.cjs",
     "test:employee-ui:browser": "node tests/browser/rm-employee-ui.cjs",
     "test:account-menu:browser": "node tests/browser/rm-mobile-account-menu.cjs",
-    "test:employee-service:browser": "node tests/browser/rm-employee-service.cjs"
+    "test:employee-service:browser": "node tests/browser/rm-employee-service.cjs",
+    "test:employee-sessions:postgres": "node tests/postgres/rm-employee-sessions-v2.cjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.119.0",
