@@ -324,9 +324,10 @@ async function pair(post, code) {
   } finally {post.state.pairCode = null;}
 }
 
-async function open(post, profile, digits) {
+async function open(post, profile, digits, stage = () => {}) {
   post.state.open = {employee:profile.id,pin:digits};
   try {
+    stage('saisie du PIN et réponse serveur Accueil');
     await observe(post,'open',body => {
       check(hex.test(body.session?.token), 'Session du poste non confirmée.');
       post.state.token = body.session.token;
@@ -335,6 +336,7 @@ async function open(post, profile, digits) {
       await post.page.getByRole('button',{name:profile.name,exact:false}).first().click();
       await typePin(post.page,digits);
     });
+    stage('affichage du tableau Accueil après ouverture');
     await post.page.getByRole('button',{name:'Changer d’utilisateur · '+profile.name,exact:true}).waitFor();
   } finally {post.state.open = null;}
 }
@@ -566,10 +568,14 @@ async function exercise(cfg) {
     const [phone,tablet]=devices;
     // Un Serveur sans rang ne peut pas obtenir d'instantané de service. Ne pas
     // créer de plan, de rang ni de réservation pour ce contrôle hébergé.
-    await open(tablet,host,host.digits);
+    await open(tablet,host,host.digits,next=>{phase=next;});
+    proof('Session Accueil ouverte et affichée');
+    phase='instantané du périmètre Accueil';
     const snapshotHost=await snapshot(tablet);
+    if (Number.isInteger(snapshotHost?.status)) console.log('Instantané Accueil HTTP='+snapshotHost.status);
     check(snapshotHost.status===200&&snapshotHost.value?.ok&&
       JSON.stringify(snapshotHost.value.rights?.scopes)==='["all"]','Périmètre Accueil non confirmé.');
+    phase='affichage des profils fictifs sur le téléphone après association';
     await phone.page.getByRole('button',{name:server.name,exact:false}).first().waitFor();
     await phone.page.getByRole('button',{name:host.name,exact:false}).first().waitFor();
     proof('Profils visibles sur le téléphone, périmètre Accueil confirmé sur la tablette');
