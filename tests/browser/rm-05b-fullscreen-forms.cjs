@@ -174,8 +174,7 @@ async function scenario(view){
   const passage=express.locator('[data-passage]');
   const install=express.getByRole('button',{name:'Installer 2 couverts en T7'});
   await install.waitFor();
-  await settle(page);
-  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('rmFsForms')),true);
+  await page.waitForFunction(()=>document.documentElement.classList.contains('rmFsForms'),null,{timeout:5000});
   await reachable(page,install,tag+' Passage : Installer');
   await reachable(page,express.locator('[data-passage] [data-action=dismiss-sheet]'),tag+' Passage : Fermer');
   await independentBody(page,passage,tag+' Passage');
@@ -188,7 +187,7 @@ async function scenario(view){
   await page.screenshot({path:path.join(out,tag+'-passage-clavier.png'),animations:'disabled'});
   await page.evaluate(()=>window.__keyboard(0));
   await page.screenshot({path:path.join(out,tag+'-passage.png'),animations:'disabled'});
-  assert.equal(await page.evaluate(()=>Boolean(document.fullscreenElement)),fullBefore,'le plein écran est conservé');
+  await page.waitForFunction(full=>Boolean(document.fullscreenElement)===full,fullBefore,{timeout:5000});
   if(view.write){
    // Validation réelle par pointeur à l'endroit affiché (aucun défilement automatique).
    const box=await install.boundingBox();
@@ -200,10 +199,9 @@ async function scenario(view){
   await express.getByRole('button',{name:'Retour au plan'}).click();
   await floor.locator('#fullExit').waitFor();
   assert.equal(await floor.locator('#plan').getAttribute('viewBox'),framing,'même cadrage au retour');
-  await settle(page);
-  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('rmFsForms')),false);
-  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden','Live Floor reprend la main sur le défilement');
-  assert.equal(await page.evaluate(()=>Boolean(document.fullscreenElement)),fullBefore);
+  // Live Floor reprend la main sur le défilement, plein écran conservé.
+  await page.waitForFunction(full=>!document.documentElement.classList.contains('rmFsForms')&&
+   getComputedStyle(document.documentElement).overflowY==='hidden'&&Boolean(document.fullscreenElement)===full,fullBefore,{timeout:5000});
   await tableSilhouettes(floor,tag+' retour');
 
   // 2. Installation d'une réservation arrivée (T15, Salon).
