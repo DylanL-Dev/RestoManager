@@ -66,9 +66,11 @@ Deno.serve(employeeHandler({
       return query(tx=>tx`select employee_isolation_private.reassignment(
         decode(${post},'hex'),decode(${token},'hex'),${id}::uuid,${version}::uuid,${destination}::uuid) as result`);
     },
-    manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null) {
+    manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null,
+      role:string|null) {
+      // Requires employee-sessions-v2 (role-aware overload of the v1 contract).
       return query(tx=>tx`select employee_isolation_private.manage(
-        ${actor}::uuid,${operation},${id}::uuid,${name},${rank},${address},decode(${proof},'hex')) as result`);
+        ${actor}::uuid,${operation},${id}::uuid,${name},${rank},${address},decode(${proof},'hex'),${role}::text) as result`);
     }
   }
 }));

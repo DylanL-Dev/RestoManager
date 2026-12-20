@@ -1,14 +1,19 @@
 import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,renderArrivalsPanel,
-  renderProfilePicker,renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=rm364';
-import {employeeRequest} from './rm-employee-api.mjs';
+  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364';
+import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
+import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
+  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
 import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const root = document.getElementById('employeeRoot');
 const request = employeeRequest(location);
+const closing = createClosureConfirmation(sessionStorage,request);
 const postKey = 'restomanager.employee.post';
 const tokenKey = 'restomanager.employee.session';
 const switchKey = 'restomanager.employee.switch';
+const themeKey = 'restomanager.employee.theme';
+const links = managerLinks(managerOrigin(document,location));
 const modes = new Map([['floor','Live Floor'],['rush','Coup de feu'],['passage','Passage']]);
 const isHistoricOrigin = location.hostname.endsWith('.github.io') ||
   location.hostname === 'restomanager-v3-supabase-integration.onrender.com';
@@ -19,6 +24,11 @@ let selected = null, release = null, message = '', reassignment = null;
 let floor, rush;
 let floorOpen = false;
 let lastMarkup;
+// Session UI (RM-RELEASE-05-SESSIONS): opening tab, profile awaiting its PIN, locked profile.
+let tab = 'restaurant', lockedProfile = null, loadingProfiles = false, idle;
+let theme = applyTheme(document,localStorage.getItem(themeKey));
+let afterClose = null, finishingClose = false;
+const online = () => navigator.onLine !== false;
 
 function paint(markup) {
   if (markup === lastMarkup) return;
@@ -35,24 +45,19 @@ function paint(markup) {
 
 function olderResponse(previous) { return previous !== generation; }
 
-function showEntry(content) {
-  paint(`<section class="employee-entry"><h1>Poste employé</h1>
-    <p class="employee-status" role="status">${esc(message)}</p>${content}</section>`);
+function showEntry(content = '') {
+  // Waiting screen (historic origin, interrupted sync). Actions are passed as markup.
+  paint(renderNotice({title:'Poste du service',message,online:online(),theme,actions:content}));
 }
 
-function showPairing() {
-  showEntry(`<form id="employeePair" autocomplete="off">
-    <label>Code d’enrôlement <input name="credential" type="password" minlength="64" maxlength="64" required
-      spellcheck="false" autocapitalize="off" autocomplete="off"></label>
-    <button class="rmemp-btn p" type="submit">Associer le poste</button></form>`);
-}
-
-function showProfiles() {
+function showOpening() {
+  if (closing.pending()) {showClosing(); return;}
   if (pad) return;
-  showEntry(renderProfilePicker({profiles}) +
-    '<button type="button" class="rmemp-btn" data-rmemp-action="reload-profiles">Actualiser les profils</button> ' +
-    '<button type="button" class="rmemp-btn" data-rmemp-action="forget-post">Dissocier ce navigateur</button>');
+  idle?.disarm();
+  paint(renderOpening({tab,paired:Boolean(post),profiles,links,message,online:online(),theme,loading:loadingProfiles}));
 }
+const showPairing = showOpening;
+const showProfiles = showOpening;
 
 function hideFloor() {
   if (floorOpen) floor?.close({purge:true});
@@ -75,28 +80,38 @@ function clearSession() {
   pad?.destroy();
   pad = null;
   profiles = [];
+  idle?.disarm();
   clearSnapshot();
 }
 
 async function chooseProfileList() {
+  if (closing.pending()) {showClosing(); return;}
   if (!post) { showPairing(); return; }
   const expected = generation;
+  loadingProfiles = !profiles.length;
+  showProfiles();
   const value = await request('profiles',{post});
   if (olderResponse(expected) || session) return;
-  profiles = Array.isArray(value.profiles) ? value.profiles.filter(p=>p.role === 'server').map(p=>({...p,roleLabel:'Serveur'})) : [];
-  if (!profiles.length) message = 'Aucun profil disponible. Vérifiez le poste et le service auprès du responsable.';
+  loadingProfiles = false;
+  if (value.ok === false && value.code === 'unavailable') message = 'Profils indisponibles. Vérifiez la connexion puis actualisez.';
+  profiles = Array.isArray(value.profiles) ? value.profiles.filter(p=>ROLE_LABELS[p.role])
+    .map(p=>({...p,roleLabel:ROLE_LABELS[p.role]})) : [];
   showProfiles();
 }
 
-function startPin(id) {
-  const profile = profiles.find(row=>row.id === id);
-  if (!profile || !post || session) return;
+function startPin(id,{locked = false} = {}) {
+  const profile = (locked ? lockedProfile : null) ?? profiles.find(row=>row.id === id);
+  if (closing.pending() || !profile || !post || session || (profile.locked && !locked)) return;
   const expected = ++generation;
   const station = post;
-  showEntry('<div id="employeePin"></div>');
+  pad?.destroy();
+  pad = null;
+  lastMarkup = null;
+  paint(renderPinScreen({locked,online:online(),theme,message}));
   pad = mountPinPad(root.querySelector('#employeePin'),{
     profile,
     verify:async (pin,isCurrent)=>{
+      if (!online()) return {ok:false};
       const result = await request('open',{post:station,employee:profile.id,pin});
       const token = result.session?.token;
       if (token && (olderResponse(expected) || !isCurrent() || document.visibilityState === 'hidden')) {
@@ -111,14 +126,60 @@ function startPin(id) {
       session = result.session.token;
       sessionStorage.setItem(tokenKey,session);
       localStorage.setItem(switchKey,crypto.randomUUID());
+      lockedProfile = {...profile,locked:false};
       message = '';
+      idle?.arm();
       void refresh();
     },
     onCancel:()=>{
       generation++;
       pad = null;
-      showProfiles();
+      lockedProfile = null;
+      message = '';
+      void chooseProfileList();
     }
+  });
+}
+
+function showClosing(waiting = false) {
+  message = waiting ? 'Fermeture de la session en cours…'
+    : 'Vue du service masquée. Fermeture non confirmée : reconnectez-vous au réseau puis réessayez.';
+  showEntry(waiting ? '' : '<button class="rmemp-btn" type="button" data-rmemp-action="retry-close">Réessayer la fermeture</button>');
+}
+
+async function finishClosing() {
+  if (!closing.pending() || finishingClose) return;
+  finishingClose = true;
+  try {
+    showClosing(online());
+    if (!online() || !await closing.confirm()) {
+      showClosing();
+      return;
+    }
+    const done = afterClose;
+    afterClose = null;
+    message = '';
+    if (done) await done();
+    else await chooseProfileList();
+  } finally { finishingClose = false; }
+}
+
+async function closeBefore(next) {
+  if (closing.pending()) return;
+  if (!session) {await next(); return;}
+  closing.start(post,session);
+  afterClose = next;
+  clearSession();
+  await finishClosing();
+}
+
+function lock(reason = '') {
+  if (!session || !lockedProfile) return;
+  const profile = lockedProfile;
+  void closeBefore(()=>{
+    lockedProfile = profile;
+    message = reason;
+    startPin(profile.id,{locked:true});
   });
 }
 
@@ -163,8 +224,12 @@ function draw() {
   const rights = readServerRights(snapshot.rights);
   const scope = rights.defaultScope;
   if (!scope) {
-    showEntry(`<p>Aucun rang attribué pour ce service.</p>
-    <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+    paint(renderNotice({title:'Aucun rang attribué pour ce service.',
+      text:'Le responsable attribue les rangs dans Gestion → Mon établissement → Équipe et accès.',
+      online:online(),theme,message,
+      actions:`<button class="rmemp-btn" type="button" data-rmemp-action="refresh">${svg('refresh')}Actualiser</button>
+      <button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
+      <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`}));
     return;
   }
   const current = model(snapshot);
@@ -173,7 +238,7 @@ function draw() {
   const menu = `<nav class="employee-modes" aria-label="Modes du service">${[...modes].map(([key,title])=>
     `<button class="rmemp-btn" type="button" data-rmemp-action="mode" data-mode="${key}" ${mode === key ? 'aria-current="page"' : ''}>${title}</button>`).join('')}</nav>`;
   const arrivalHtml = arrival ? renderAccompanyPanel({arrival,rights,scope,
-    extraAction: mode === 'floor' && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
+    extraAction: mode === 'floor' && scope === 'mine' && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
   const visiblePassages = current.reservations.filter(row=>row.walkIn && row.status === 'seated');
   const rooms = mode === 'passage'
     ? `<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
@@ -199,7 +264,7 @@ function draw() {
     ${rooms}</div>`;
   paint(renderServiceShell({layout,rights,scope,serviceLabel:modes.get(mode),
     serviceTime:snapshot.service.key === 'dinner' ? 'Dîner' : 'Déjeuner',panelHtml:arrivalHtml,planHtml:content,
-    navigationHtml:menu,allowExit:false}));
+    navigationHtml:menu+renderSessionTools({online:online(),theme}),allowExit:false}));
 }
 
 async function refresh() {
@@ -212,10 +277,13 @@ async function refresh() {
     if (!value.ok) {
       clearSnapshot();
       if (value.code === 'unavailable') {
-        message = 'Synchronisation interrompue.';
-        showEntry('<button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>');
+        message = 'Synchronisation interrompue. Reprise automatique dès que le service répond.';
+        showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="refresh">${svg('refresh')}Réessayer</button>
+          <button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
+          <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
       } else {
         clearSession();
+        lockedProfile = null;
         message = 'Session terminée. Choisissez un profil.';
         await chooseProfileList();
       }
@@ -223,6 +291,12 @@ async function refresh() {
     }
     const before = snapshot?.rights?.rank?.id;
     snapshot = value;
+    // After a reload the profile is known from the server rights only (needed to lock).
+    if (!lockedProfile || lockedProfile.id !== value.rights?.employeeId) {
+      const rights = value.rights ?? {};
+      lockedProfile = {id:rights.employeeId,displayName:rights.displayName,role:rights.role,
+        roleLabel:rights.roleLabel,rankColor:rights.rank?.color};
+    }
     if (before && before !== snapshot.rights.rank?.id) {
       hideFloor();
       rush?.close();
@@ -250,7 +324,8 @@ function tableChangePanel(arrival) {
 
 async function changeTable(destination = null) {
   const row = snapshot?.reservations.find(item=>item.id === selected);
-  if (!row?.own_claim || mode !== 'floor' || pending || navigator.onLine === false) return;
+  if (!row?.own_claim || mode !== 'floor' || readServerRights(snapshot?.rights).defaultScope !== 'mine' ||
+      pending || navigator.onLine === false) return;
   if (destination && !(reassignment?.id === row.id && reassignment.version === row.version &&
       reassignment.choices.some(item=>item.id === destination))) return;
   const expected = ++generation;
@@ -296,14 +371,14 @@ async function action(operation,id) {
 }
 
 async function switchUser() {
-  const old = session;
-  const station = post;
-  clearSession();
-  localStorage.setItem(switchKey,crypto.randomUUID());
-  message = '';
-  showProfiles();
-  if (old) void request('close',{post:station,session:old});
-  await chooseProfileList();
+  await closeBefore(async()=>{
+    clearSession();
+    lockedProfile = null;
+    tab = 'restaurant';
+    localStorage.setItem(switchKey,crypto.randomUUID());
+    message = '';
+    await chooseProfileList();
+  });
 }
 
 function openReservation(id) {
@@ -356,47 +431,106 @@ if (isHistoricOrigin) {
   message = 'Ouvrez le poste sur l’adresse protégée dédiée.';
   showEntry('');
 } else {
+  const fragmentCode = takePairFragment(location,history);
   post = localStorage.getItem(postKey);
   session = sessionStorage.getItem(tokenKey);
+  idle = createIdleLock({win:window,seconds:idleSeconds(document),onIdle:()=>{
+    if (session) lock('Poste verrouillé après inactivité.');
+  }});
   watchLayout(window,value=>{layout = value;draw();});
   showEntry('');
-  if (post && session) void refresh();
-  else void chooseProfileList();
 
-  root.addEventListener('submit',async event=>{
-    if (event.target.id !== 'employeePair') return;
-    event.preventDefault();
-    if (pending) return;
-    const field = event.target.elements.credential;
-    const candidate = field.value.trim().toLowerCase();
-    field.value = '';
-    if (!/^[a-f0-9]{64}$/.test(candidate)) return;
+  // Redeems a one-time pairing code issued in Gestion (fragment link or manual entry).
+  async function redeem(candidate) {
+    if (pending || closing.pending() || !/^[a-f0-9]{64}$/.test(candidate)) return;
+    if (session) {await closeBefore(()=>redeem(candidate)); return;}
     pending = true;
     const result = await request('pair',{code:candidate});
     pending = false;
     if (!result.ok || !result.credential) {
-      message = 'Association indisponible. Demandez un code valide au responsable.';
+      message = 'Association indisponible : code expiré ou déjà utilisé. Demandez un nouveau code au responsable.';
       showPairing();
       return;
     }
     post = result.credential;
     localStorage.setItem(postKey,post);
-    message = '';
+    localStorage.setItem(switchKey,crypto.randomUUID());
+    tab = 'restaurant';
+    message = 'Poste associé. Choisissez votre profil.';
     await chooseProfileList();
+  }
+  if (closing.pending()) {clearSession(); void finishClosing();}
+  else if (fragmentCode) void redeem(fragmentCode);
+  else if (post && session) { idle.arm(); void refresh(); }
+  else void chooseProfileList();
+
+  root.addEventListener('submit',event=>{
+    if (event.target.id !== 'employeePair') return;
+    event.preventDefault();
+    const field = event.target.elements.credential;
+    const candidate = field.value.trim().toLowerCase();
+    field.value = '';
+    void redeem(candidate);
+  });
+  root.addEventListener('keydown',event=>{
+    const current = event.target.closest('[role="tab"]');
+    if (!current || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const keys = TABS.map(([key])=>key);
+    const index = keys.indexOf(current.dataset.tab);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length-1
+      : (index + (event.key === 'ArrowRight' ? 1 : keys.length-1)) % keys.length;
+    tab = keys[next];
+    message = '';
+    showOpening();
+    root.querySelector(`[role="tab"][data-tab="${tab}"]`)?.focus();
+  });
+  document.addEventListener('keydown',event=>{
+    if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyV' && session) {
+      event.preventDefault();
+      lock();
+    }
   });
   bindEmployeeUI(root,{
-    'pick-profile':el=>startPin(el.dataset.profileId),
+    'pick-profile':el=>{
+      const profile = profiles.find(row=>row.id === el.dataset.profileId);
+      if (profile?.locked) {
+        message = `Le code de ${profile.displayName} est verrouillé après plusieurs erreurs. Le responsable peut le débloquer dans Gestion.`;
+        showOpening();
+        return;
+      }
+      message = '';
+      startPin(el.dataset.profileId);
+    },
+    tab:el=>{
+      if (!TABS.some(([key])=>key === el.dataset.tab)) return;
+      tab = el.dataset.tab;
+      message = '';
+      showOpening();
+      root.querySelector(`[role="tab"][data-tab="${tab}"]`)?.focus();
+    },
+    theme:()=>{
+      theme = applyTheme(document,nextTheme(theme));
+      if (theme === 'auto') localStorage.removeItem(themeKey); else localStorage.setItem(themeKey,theme);
+      lastMarkup = null;
+      if (pad) {
+        const button = root.querySelector('[data-rmemp-action="theme"]');
+        button?.replaceWith(Object.assign(document.createElement('template'),{innerHTML:renderSessionTools({online:online(),theme})}).content
+          .querySelector('[data-rmemp-action="theme"]'));
+      } else if (snapshot) draw(); else if (!session) showOpening();
+    },
+    lock:()=>lock(),
+    refresh:()=>{message = '';void refresh();},
     'reload-profiles':()=>{message = '';void chooseProfileList();},
-    'forget-post':()=>{
-      const station = post;
-      const old = session;
+    'retry-close':()=>void finishClosing(),
+    'forget-post':()=>void closeBefore(()=>{
       clearSession();
-      if (old) void request('close',{post:station,session:old});
       localStorage.removeItem(postKey);
       post = null;
+      lockedProfile = null;
       message = '';
       showPairing();
-    },
+    }),
     'switch-user':()=>void switchUser(),
     'open-floor':()=>void openFloor().catch(()=>{message='Plan indisponible.';draw();}),
     'open-rush':()=>void openRush().catch(()=>{message='Coup de feu indisponible.';draw();}),
@@ -423,19 +557,35 @@ if (isHistoricOrigin) {
   window.addEventListener('storage',event=>{
     if (event.key !== postKey && event.key !== switchKey) return;
     clearSession();
+    lockedProfile = null;
     post = localStorage.getItem(postKey);
     message = 'Poste actualisé. Choisissez un profil.';
     void chooseProfileList();
   });
-  window.addEventListener('offline',()=>{generation++;clearSnapshot();message='Synchronisation interrompue.';showEntry('');});
-  window.addEventListener('online',()=>void (session ? refresh() : chooseProfileList()));
+  // #355: private views are purged while offline; no PIN is checked locally.
+  window.addEventListener('offline',()=>{
+    if (pad) return;
+    generation++;
+    clearSnapshot();
+    if (session) {
+      message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
+      showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
+        <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+    } else showOpening();
+  });
+  window.addEventListener('online',()=>{
+    if (closing.pending()) {void finishClosing(); return;}
+    if (pad) return;
+    message = '';
+    void (session ? refresh() : chooseProfileList());
+  });
   window.addEventListener('pagehide',()=>{
     generation++;
     pad?.destroy();
     pad = null;
     clearSnapshot();
   });
-  window.addEventListener('pageshow',event=>{if (event.persisted) void (session ? refresh() : chooseProfileList());});
+  window.addEventListener('pageshow',event=>{if (event.persisted) void (closing.pending() ? finishClosing() : session ? refresh() : chooseProfileList());});
   document.addEventListener('visibilitychange',()=>{
     if (document.visibilityState === 'hidden' && session) {
       generation++;

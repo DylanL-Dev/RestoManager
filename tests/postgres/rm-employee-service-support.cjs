@@ -47,6 +47,7 @@ async function employeeDatabase() {
     await apply('supabase/migrations/20261215084000_rm_livefloor_service_ranks_dev.sql');
     await apply(projectDir+'employee-isolation-v1.PROPOSAL.sql');
     await apply(projectDir+'employee-service-v1.PROPOSAL.sql');
+    await apply(projectDir+'employee-sessions-v2.PROPOSAL.sql');
     await db.ok(`
       insert into public.restaurants(id,name) values(${lit(venue)},'Restaurant synthétique A'),(${lit(otherVenue)},'Restaurant synthétique B');
       update public.restaurant_hours set lunch_enabled=true,dinner_enabled=true,weekly_schedule=(
@@ -111,9 +112,10 @@ async function employeeDatabase() {
       snapshot:(p,t)=>run('snapshot',[hex(p),hex(t)]),
       reassignment:(p,t,id,version,destination)=>run('reassignment',[hex(p),hex(t),lit(id),lit(version),lit(destination)]),
       action:(p,t,operation,id,version)=>run('act',[hex(p),hex(t),lit(operation),lit(id),lit(version)]),
-      manage:(actor,operation,id,name,rank,address,proof)=>run('manage',[lit(actor),lit(operation),lit(id),lit(name),lit(rank),lit(address),hex(proof)])
+      manage:(actor,operation,id,name,rank,address,proof,role=null)=>run('manage',[lit(actor),lit(operation),lit(id),lit(name),lit(rank),lit(address),hex(proof),lit(role)+'::text'])
     };
     return {...db,database,apply,enable:()=>db.ok(`update employee_isolation_private.employee_module set enabled=true where restaurant_id=${lit(venue)};`),
+      rollbackSessions:()=>apply(projectDir+'employee-sessions-v2.ROLLBACK.sql'),
       rollback:()=>apply(projectDir+'employee-service-v1.ROLLBACK.sql')};
   } catch (error) {
     await db.stop();

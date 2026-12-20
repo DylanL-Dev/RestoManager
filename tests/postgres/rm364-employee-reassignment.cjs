@@ -33,6 +33,24 @@ test('RM364 : une table libre du rang, sans déplacer une promesse ni installer 
     const pair=await manage('enroll',null,'Poste fictif');
     const post=hash((await api.pair(hash(pair.pairCode))).credential);
     const session=hash((await api.open(post,list.profiles[0].id,pin)).session.token);
+    // #367 Accueil has its own existing establishment-wide access, not a server's rank.
+    const hostPin=token();
+    const host=await api.manage(manager,'create-profile',null,'Accueil fictif',null,null,hostPin,'host');
+    assert.ok(host.ok);
+    const hostProfile=(await manage('list')).profiles.find(profile=>profile.role==='host');
+    const hostPair=await manage('enroll',null,'Accueil fictif');
+    const hostPost=hash((await api.pair(hash(hostPair.pairCode))).credential);
+    const hostSession=hash((await api.open(hostPost,hostProfile.id,hostPin)).session.token);
+    const hostReservation=guest(2);
+    const hostRead=async()=> (await api.snapshot(hostPost,hostSession)).reservations.find(item=>item.id===hostReservation);
+    const hostReady=await hostRead();
+    assert.ok((await api.action(hostPost,hostSession,'accompany',hostReservation,hostReady.version)).ok,
+      'le parcours existant Accueil reste autorisé');
+    const hostClaimed=await hostRead();
+    assert.equal((await api.reassignment(hostPost,hostSession,hostReservation,hostClaimed.version)).code,'denied',
+      'sans rang Serveur, Accueil ne bénéficie pas du nouveau parcours RM364');
+    assert.deepEqual((await hostRead()).table_ids,[table(22)]);
+
     const reservation=guest(1);
     const read=async()=> (await api.snapshot(post,session)).reservations.find(item=>item.id===reservation);
     const initial=await read();

@@ -37,8 +37,12 @@ begin
   perform 1 from employee_isolation_private.employee_post_identities where auth_user=post.auth_user for update;
   perform 1 from employee_isolation_private.employee_sessions where token_hash=p_token and auth_user=post.auth_user for update;
   if not found then return denied; end if;
+  -- RM364 est une action de rang. L’Accueil conserve le périmètre établissement
+  -- de ses autres actions (#367), mais ne dispose pas d’un rang Serveur pour celle-ci.
   perform 1 from employee_isolation_private.employee_profiles
-    where id=(select employee_id from employee_isolation_private.employee_sessions where token_hash=p_token) for share;
+    where id=(select employee_id from employee_isolation_private.employee_sessions where token_hash=p_token)
+      and role='server' for share;
+  if not found then return denied; end if;
   select * into scope from employee_isolation_private.work_scope(p_post,p_token,clock_timestamp());
   if not found or scope.section is null then return denied; end if;
   perform 1 from public.restaurant_hours where id=1 and restaurant_id=scope.restaurant_id for share;

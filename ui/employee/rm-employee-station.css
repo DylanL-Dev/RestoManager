@@ -1,25 +1,105 @@
-.employee-station { margin: 0; color-scheme: light dark; }
-.employee-station .rmemp { font-family: system-ui, sans-serif; }
-.employee-station .employee-entry { max-width: 38rem; margin: auto; padding: 18px; }
-.employee-station .employee-entry .rmemp { margin: 0; }
-.employee-station .employee-entry form, .employee-manager form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.employee-station label, .employee-manager label { display: grid; gap: 4px; max-width: 100%; }
-.employee-station input, .employee-manager input, .employee-manager select {
-  min-height: 44px; padding: 4px 8px; font: inherit; max-width: 100%; border: 1px solid var(--rmemp-line);
-  border-radius: 8px; background: var(--rmemp-panel); color: var(--rmemp-ink);
-}
-.employee-manager > div, .employee-manager section { min-width: 0; }
-.employee-manager-row { padding-block: 10px; border-bottom: 1px solid var(--rmemp-line); }
-.employee-manager-row form { margin-block: 6px; }
+/* RM-RELEASE-05-SESSIONS — poste du service (ouverture, PIN, verrouillage, service).
+ * Portée `.employee-station` / `.rmst-*` ; jetons ui/tokens.css et composants #350 (.rmemp-*).
+ * D'après la maquette #359. Responsive : téléphone < 600 px, tablette < 1024 px, PC. */
+
+.employee-station { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--rmemp-ground, #e9ece6); color-scheme: light dark; }
+.employee-station > .rmemp { min-height: 100vh; min-height: 100dvh; background: var(--rmemp-ground); font-family: var(--rmds-font, Inter, system-ui, sans-serif); }
+.employee-station .rmemp a.rmemp-btn { text-decoration: none; color: inherit; }
+.employee-station .rmemp a.rmemp-btn.p { color: var(--rmemp-act-ink); }
+
+/* ——— Cadre commun ——— */
+.rmst-screen { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.rmst-top { display: flex; align-items: center; gap: 10px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  background: var(--rmemp-panel); border-bottom: 1px solid var(--rmemp-line); }
+.rmst-brand { display: inline-flex; align-items: center; gap: 10px; line-height: 1.15; }
+.rmst-brand small { display: block; color: var(--rmemp-ink-2); font-size: 12.5px; font-weight: 600; }
+.rmst-logo { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--rmemp-act); color: var(--rmemp-act-ink);
+  font: 800 13px/1 var(--rmds-font, Inter, system-ui, sans-serif); letter-spacing: .04em; }
+.rmst-sp { flex: 1; }
+.rmst-net { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.rmst-net .rmemp-i { width: 15px; height: 15px; }
+.rmst-net.ok { background: var(--rmemp-ok-bg); color: var(--rmemp-ok-ink); }
+.rmst-net.off { background: var(--rmemp-warn-bg); color: var(--rmemp-warn-ink); }
+.rmemp .rmst-icon { padding: 0; width: var(--rmemp-tap); }
+.rmst-body { flex: 1; display: flex; flex-direction: column; padding: clamp(14px, 3vw, 28px); gap: 16px; }
+.rmst-center { align-items: center; justify-content: center; }
+.rmst-center-row { justify-content: center; }
+.rmst-h1 { margin: 0; font-size: var(--rmds-text-2xl, 1.75rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; outline: none; }
+.rmst-h1-sm { font-size: var(--rmds-text-xl, 1.375rem); }
+.rmst-h2 { margin: 0; font-size: var(--rmds-text-lg, 1.125rem); font-weight: 800; }
+.rmst-lead { margin: 4px 0 0; color: var(--rmemp-ink-2); font-size: 15px; }
+.rmst-msg { margin: 0; min-height: 1.2em; font-weight: 600; }
+.rmst-msg:empty { display: none; }
+.rmst-foot, .rmst-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--rmemp-ink-2); font-size: 13px; }
+.rmst-note b { color: var(--rmemp-ink); }
+.rmst-card { display: grid; gap: 14px; padding: 22px; background: var(--rmemp-panel); border: 1px solid var(--rmemp-line); border-radius: var(--rmds-radius-xl, 22px); }
+.rmst-narrow { width: min(100%, 560px); }
+.rmst-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.rmst-wide { width: 100%; }
+.rmst-badge { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; }
+.rmst-badge .rmemp-i, .rmst-chip .rmemp-i { width: 14px; height: 14px; }
+.rmst-badge.info { background: var(--rmemp-info-bg); color: var(--rmemp-info-ink); }
+.rmst-badge.warn { background: var(--rmemp-warn-bg); color: var(--rmemp-warn-ink); }
+.rmst-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.rmst-chip.err { background: var(--rmemp-err-bg); color: var(--rmemp-err-ink); }
+
+/* ——— Écran « Qui prend le service ? » ——— */
+.rmst-home { display: grid; gap: 16px; width: min(100%, 980px); margin-inline: auto; }
+.rmst-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 5px; background: var(--rmemp-panel); border: 1px solid var(--rmemp-line); border-radius: 18px; }
+.rmst-tabs [role="tab"] { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 13px;
+  background: none; font-weight: 700; font-size: 15px; color: var(--rmemp-ink-2); transition: background-color var(--rmemp-fast) ease, color var(--rmemp-fast) ease; }
+.rmst-tabs [role="tab"][aria-selected="true"] { background: var(--rmemp-act); color: var(--rmemp-act-ink); }
+.rmst-panel { display: grid; gap: 14px; }
+.rmst-profiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.rmst-profile { min-height: 76px; }
+.rmst-profile .rmemp-avatar { width: 48px; height: 48px; font-size: 16px; }
+.rmst-profile > .rmemp-i:last-child { margin-left: auto; color: var(--rmemp-ink-2); }
+.rmst-profile[aria-disabled="true"] { opacity: .78; cursor: not-allowed; }
+.rmst-profile .rmemp-profile-text { display: flex; flex-direction: column; }
+.rmst-admin { display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; align-items: start; padding: 20px; background: var(--rmemp-panel);
+  border: 1px solid var(--rmemp-line); border-radius: var(--rmds-radius-xl, 22px); }
+.rmst-admin p { margin: 6px 0 0; color: var(--rmemp-ink-2); }
+.rmst-admin .rmemp-btn, .rmst-admin > .rmst-note { grid-column: 2; justify-self: start; }
+.rmst-shield { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--rmemp-warn-bg); color: var(--rmemp-warn-ink); }
+.rmst-shield .rmemp-i { width: 24px; height: 24px; }
+.rmst-details summary { cursor: pointer; min-height: var(--rmemp-tap); display: flex; align-items: center; font-weight: 700; color: var(--rmemp-ink-2); }
+.rmst-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.rmst-form label { display: grid; gap: 4px; flex: 1 1 240px; font-weight: 700; font-size: 14px; }
+.employee-station input { min-height: var(--rmemp-tap); padding: 4px 10px; font: inherit; max-width: 100%; border: 1px solid var(--rmemp-line);
+  border-radius: 10px; background: var(--rmemp-panel-2); color: var(--rmemp-ink); }
+
+/* ——— PIN / verrouillage ——— */
+.rmst-pin { width: min(100%, 380px); }
+.rmst-locked { background: radial-gradient(circle at 50% 30%, var(--rmemp-panel-2), transparent 70%); }
+
+/* ——— Service ——— */
+.rmst-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .employee-modes { display: flex; flex-wrap: wrap; gap: 5px; }
-.employee-modes [aria-current="page"] { border-color: var(--rmemp-act); }
+.employee-modes [aria-current="page"] { border-color: var(--rmemp-act); background: var(--rmemp-act); color: var(--rmemp-act-ink); }
 .employee-station .employee-tables { height: 100%; overflow: auto; padding: 10px 12px; }
 .employee-station .employee-tables h2, .employee-station .employee-tables h3 { margin: 6px 0; }
 .employee-table-list, .employee-notifications { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
-.employee-table-list li { min-width: 105px; padding: 8px; border: 1px solid var(--rmemp-line); border-radius: 12px; }
-.employee-table-list small { display: block; }
-.employee-tables .rmemp-btn { margin-block-start: 4px; }
+.employee-table-list li { min-width: 120px; padding: 10px; border: 1.5px solid var(--rmemp-line); border-radius: 14px; background: var(--rmemp-panel-2); }
+.employee-table-list strong { font: 800 16px var(--rmds-font, Inter, system-ui, sans-serif); }
+.employee-table-list small { display: block; color: var(--rmemp-ink-2); font-weight: 600; }
+.employee-tables .rmemp-btn { margin-block-start: 6px; }
 .employee-station .employee-status { margin: 4px 0; }
 .employee-station .rmemp-service[data-layout="phone"] .employee-modes { width: 100%; }
 .employee-station .rmemp-service[data-layout="phone"] .employee-modes button { flex: 1; padding-inline: 5px; }
+.employee-station .rmemp-service[data-layout="phone"] .rmst-tools { width: 100%; justify-content: flex-end; }
 .employee-station .rmemp-service[data-layout="phone"] .rmemp-body { grid-template-rows: minmax(100px, 42%) minmax(0, 1fr); }
+
+/* ——— Tablette et téléphone ——— */
+@media (max-width: 599px) {
+  .rmst-brand small, .rmst-net span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rmst-net { padding: 8px; }
+  .rmst-h1 { font-size: var(--rmds-text-xl, 1.375rem); }
+  .rmst-tabs [role="tab"] { flex-direction: column; gap: 2px; font-size: 12.5px; min-height: 58px; padding: 4px; }
+  .rmst-admin { grid-template-columns: 1fr; }
+  .rmst-admin .rmemp-btn, .rmst-admin > .rmst-note { grid-column: 1; justify-self: stretch; }
+  .rmst-card { padding: 16px; }
+  .rmst-row .rmemp-btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rmst-tabs [role="tab"] { transition: none; }
+}

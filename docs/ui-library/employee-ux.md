@@ -54,3 +54,7 @@ Passage, Live Floor et Coup de feu : mêmes proportions (44/52 px, rayons 14–1
 ## Vérifié / non vérifié
 
 Vérifié sur fixtures : 390, 768, 834, 1024, 1280, 1440 px × clair/sombre, toucher (`hasTouch`), cibles ≥ 44 px, absence de défilement horizontal, axe-core (aucune violation sérieuse/critique), absence de persistance du PIN. Non vérifié : appareils réels (Safari iPadOS, Android), lecteur d'écran, intégration avec le plan réel, contrat serveur.
+
+## Sessions personnelles (RM-RELEASE-05-SESSIONS)
+
+`ui/employee/rm-employee-session.mjs` fournit l’écran d’ouverture du poste (Restaurant / Réception / Administration), les écrans PIN et verrouillé, la barre de session (réseau, thème, Verrouiller `Alt+V`) et le verrouillage après inactivité. Aucun réseau ni stockage : `rm-employee-station.mjs` appelle la passerelle #355. Réception et Administration renvoient à l’accès protégé existant (méta `rm-manager-origin`). Voir [le rapport](../audits/RM-RELEASE-05-SESSIONS_20261219.md).
