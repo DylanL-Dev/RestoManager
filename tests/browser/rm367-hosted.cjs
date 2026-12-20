@@ -240,7 +240,11 @@ async function station(browser, credentials, viewport) {
     /(?:^|,)\s*no-store(?:\s*,|$)/i.test(headers['cache-control'] ?? '') &&
     /(?:^|;)\s*frame-ancestors\s+'none'\s*(?:;|$)/i.test(headers['content-security-policy'] ?? ''),
     'Origine ou protections HTTP du poste inattendues.');
-  await page.locator('#employeePair').waitFor();
+  const manualPair = page.locator('#employeePair');
+  await manualPair.waitFor({state:'attached'});
+  check(!(await manualPair.isVisible()), 'Le volet de saisie devrait être replié sur un poste neuf.');
+  await page.getByText('J’ai un code d’association',{exact:true}).click();
+  await manualPair.waitFor({state:'visible'});
   return {context,page,state};
 }
 
@@ -451,12 +455,20 @@ async function exercise(cfg) {
     for(const [i,width] of [390,834].entries()){
       const name=marker+'-appareil-'+i;
       owned.posts.add(name);
+      phase='émission du code pour le poste fictif '+(i+1);
       const result=await mutate(manager,state,{operation:'enroll',name});
       check(result?.ok&&hex.test(result.pairCode),'Association non émise.');
-      const post=await station(browser,cfg.credential,{width,height:width===390?844:1112});
-      await pair(post,result.pairCode);
-      delete result.pairCode;
-      devices.push(post);
+      proof('Code temporaire émis pour le poste fictif '+(i+1));
+      try {
+        phase='ouverture du poste protégé et du volet de saisie '+(i+1);
+        const post=await station(browser,cfg.credential,{width,height:width===390?844:1112});
+        proof('Poste protégé et volet ouvert pour le poste fictif '+(i+1));
+        phase='confirmation serveur de l’association du poste fictif '+(i+1);
+        await pair(post,result.pairCode);
+        check(!post.state.blocked&&devices.every(device=>device.state.post!==post.state.post),'Association distincte non confirmée.');
+        proof('Association serveur confirmée pour le poste fictif '+(i+1));
+        devices.push(post);
+      } finally {delete result.pairCode;}
     }
     phase='portée Accueil et ségrégation du Serveur sans rang';
     const [server,host]=profiles;

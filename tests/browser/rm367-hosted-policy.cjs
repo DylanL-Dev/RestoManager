@@ -1,7 +1,7 @@
 'use strict';
 const {execFileSync} = require('node:child_process');
 
-const SHA = '51e300d9a24281579cbd42f6ae61e6e7803a22aa';
+const SHA = 'ea320562016e4868a95a3a63d62373da9059df94';
 const LAB = '6a750000-0000-4000-8000-000000000001';
 const MANAGER = 'https://restomanager-v3-supabase-integration.onrender.com';
 const STATION = 'https://restomanager-employee-qa-dev.onrender.com';

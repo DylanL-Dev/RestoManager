@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 51e300d9a24281579cbd42f6ae61e6e7803a22aa
+          ref: ea320562016e4868a95a3a63d62373da9059df94
           path: candidate367
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
