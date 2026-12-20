@@ -29,7 +29,7 @@ root.querySelector('.rail').addEventListener('click', e => {
 });
 function menuRender() {
   if (!bridge.restaurant()) {
-    $('#menu').innerHTML = '<button data-sp="quit">Mode complet</button>';
+    $('#menu').innerHTML = bridge.employee ? '<button data-sp="quit">Retour au poste</button>' : '<button data-sp="quit">Mode complet</button>';
     return;
   }
   const me = ['resp', 'Restaurant · vous', canEdit() ? 'Tout le service et la gestion du plan' : 'Tout le service', 'var(--brass)', 'RM'];
@@ -97,7 +97,7 @@ $('#menu').addEventListener('click', e => {
 });
 function roleUI() {
   const w = W_(S.role);
-  $('#meI').textContent = w ? w.name[0] : 'RM'; $('#meI').style.background = w ? w.color : ''; $('#meT').textContent = w ? `${w.name} · serveur` : bridge.restaurant() ? 'Restaurant' : 'Réception';
+  $('#meI').textContent = w ? w.name[0] : 'RM'; $('#meI').style.background = w ? w.color : ''; $('#meT').textContent = w ? `${w.name} · serveur` : bridge.restaurant() ? 'Restaurant' : bridge.employee ? 'Serveur' : 'Réception';
   $('[data-nav=rush]').hidden = !bridge.restaurant();
   $('#navEdit').style.display = w || !canEdit() ? 'none' : ''; focusW = w ? w.id : null; side = w ? 'mine' : 'arr';
   ACT.length = 0; const others = S.waiters.filter(x => x.id !== S.role); ACT.push(...(others.length ? others : [{name:'Julie', color:'#a78bfa'}, {name:'Martin', color:'#f472b6'}]).slice(0, 2).map((x, i) => ({n:x.name, d:i ? 'téléphone' : 'tablette', c:x.color})));

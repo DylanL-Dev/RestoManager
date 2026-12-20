@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>Réception hôtel · maquette</title>
+  <!-- RM-RECEPTION-UX — maquette autonome de l'espace Réception, DEV, données 100 % fictives.
+       Lecture seule des fichiers communs : jetons DS, composants employés (#350) et Lucide local.
+       Aucun appel réseau (connect-src 'none'), aucun stockage navigateur. -->
+  <link rel="stylesheet" href="../../../ui/tokens.css">
+  <link rel="stylesheet" href="../../../ui/employee/rm-employee-ui.css">
+  <link rel="stylesheet" href="reception-maquette.css">
+  <script defer src="../../../lucide-local.js"></script>
+  <script defer src="reception-maquette.js"></script>
+</head>
+<body class="rmrx-body">
+  <a class="rmds-skip rmrx-skip" href="#app">Aller à l’écran du poste</a>
+
+  <aside class="rmrx-lab" aria-labelledby="labTitle">
+    <div class="rmrx-lab-head">
+      <h2 id="labTitle">Commandes de la maquette <span>hors produit · données fictives · aucun envoi</span></h2>
+      <p class="rmrx-lab-pin">PIN fictif accepté : <b>2580</b></p>
+    </div>
+    <div class="rmrx-lab-ctrls">
+      <label>Gabarit
+        <select id="labFrame">
+          <option value="auto">Auto (fenêtre)</option>
+          <option value="pc">PC · 1280</option>
+          <option value="tablet">Tablette · 834</option>
+          <option value="phone">Téléphone · 390</option>
+        </select>
+      </label>
+      <label>Thème
+        <select id="labTheme">
+          <option value="auto">Système</option>
+          <option value="light">Clair</option>
+          <option value="dark">Sombre</option>
+        </select>
+      </label>
+      <button type="button" id="labNet" class="rmrx-lab-btn" aria-pressed="false">Couper la connexion</button>
+      <button type="button" id="labNotif" class="rmrx-lab-btn">Recevoir une notification du restaurant</button>
+      <label>Refus d’accès (serveur simulé)
+        <select id="labDeny">
+          <option value="role">Profil Serveur · lien direct vers la Réception</option>
+          <option value="est">Réservation d’un autre établissement</option>
+          <option value="tables">Action de table depuis la Réception</option>
+          <option value="revoked">Droits Réception retirés en cours de session</option>
+        </select>
+      </label>
+      <button type="button" id="labDenyGo" class="rmrx-lab-btn">Simuler le refus</button>
+      <button type="button" id="labReset" class="rmrx-lab-btn">Réinitialiser</button>
+    </div>
+  </aside>
+
+  <div class="rmrx-stage-wrap">
+    <div id="stage" class="rmrx-stage rmemp" data-frame="auto">
+      <main id="app" class="rmrx-app" tabindex="-1">
+        <p role="status">Chargement de la maquette…</p>
+      </main>
+      <div id="toast" class="rmrx-toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <dialog id="dlg" class="rmrx-dlg rmemp" aria-labelledby="dlgTitle"></dialog>
+  <noscript><p class="rmrx-noscript">Cette maquette interactive nécessite JavaScript.</p></noscript>
+</body>
+</html>

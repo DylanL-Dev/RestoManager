@@ -1,6 +1,6 @@
 # Composants employés (RM-RELEASE-05-EMPLOYEE-UX)
 
-Modules isolés, **non raccordés** : aucune page ne les charge encore. Source visuelle : maquette validée #346 (`docs/design/rm-release-05-ux/`, branche de la PR) et Design System (`ui/tokens.css`, [foundations.md](foundations.md)).
+Les composants de ce lot sont utilisés par le [poste employé DEV protégé](../audits/RM-RELEASE-05_EMPLOYEE_SERVICE_20261218.md). Source visuelle : maquette validée #346 (`docs/design/rm-release-05-ux/`, branche de la PR) et Design System (`ui/tokens.css`, [foundations.md](foundations.md)).
 
 | Fichier | Rôle |
 | --- | --- |

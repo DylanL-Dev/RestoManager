@@ -1,0 +1,3026 @@
+{
+  "mission": "RM-RECEPTION-UX",
+  "navigateur": "Chromium (Playwright)",
+  "total": 409,
+  "reussies": 409,
+  "echecs": 0,
+  "verifications": [
+    {
+      "name": "gabarit 1280 px appliqué · pc/clair",
+      "ok": true,
+      "detail": 1280
+    },
+    {
+      "name": "trois espaces (#359) · pc/clair",
+      "ok": true,
+      "detail": "Restaurant|Réception|Administration"
+    },
+    {
+      "name": "Réception sélectionnée · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "icônes Lucide rendues · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "onglets aux flèches · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · ouverture pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · ouverture pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN erroné annoncé · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "session Réception ouverte · pc/clair",
+      "ok": true,
+      "detail": {
+        "screen": "app",
+        "view": "suivi",
+        "online": true,
+        "session": {
+          "id": "sarah"
+        },
+        "deny": null,
+        "reservations": [
+          {
+            "id": "r5",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:00",
+            "name": "M. Lindqvist",
+            "room": "102",
+            "pax": 2,
+            "status": "arrived",
+            "note": ""
+          },
+          {
+            "id": "r1",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:45",
+            "name": "M. et Mme Petit",
+            "room": "118",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r2",
+            "day": 0,
+            "svc": "din",
+            "time": "19:30",
+            "name": "Famille Roussel",
+            "room": "305",
+            "pax": 4,
+            "status": "confirmed",
+            "note": "Chaise haute"
+          },
+          {
+            "id": "r3",
+            "day": 0,
+            "svc": "din",
+            "time": "20:00",
+            "name": "M. Haddad",
+            "room": "214",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r4",
+            "day": 0,
+            "svc": "din",
+            "time": "20:30",
+            "name": "Mme Okafor",
+            "room": "207",
+            "pax": 1,
+            "status": "confirmed",
+            "note": "Arrivée tardive possible"
+          },
+          {
+            "id": "r6",
+            "day": 1,
+            "svc": "din",
+            "time": "19:00",
+            "name": "Groupe Atelier",
+            "room": "310",
+            "pax": 6,
+            "status": "confirmed",
+            "note": "Séminaire"
+          },
+          {
+            "id": "r7",
+            "day": 1,
+            "svc": "dej",
+            "time": "12:30",
+            "name": "Mme Bernard",
+            "room": "121",
+            "pax": 2,
+            "status": "cancelled",
+            "note": ""
+          }
+        ],
+        "unread": 2
+      }
+    },
+    {
+      "name": "focus sur le titre · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservations du jour listées · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · suivi pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · suivi pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · suivi pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "recherche par chambre · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Alt+N ouvre la création · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "couverts ajustés · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "créneau complet → alternatives · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · création pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · alternatives pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · alternatives pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "créneaux aux flèches · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "course : créneau complété ailleurs · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation créée sur l’alternative · pc/clair",
+      "ok": true,
+      "detail": {
+        "id": "r11",
+        "day": 0,
+        "svc": "din",
+        "time": "19:15",
+        "name": "Mme Fontaine",
+        "room": "209",
+        "pax": 3,
+        "status": "confirmed",
+        "note": ""
+      }
+    },
+    {
+      "name": "notification de confirmation · pc/clair",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "pas de défilement horizontal · confirmation pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "conflit de chambre signalé · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · conflit pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "disponibilités en couverts · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · disponibilités pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · disponibilités pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · disponibilités pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "« Réserver » pré-remplit le créneau · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "heure modifiée par le restaurant · pc/clair",
+      "ok": true,
+      "detail": {
+        "id": "r4",
+        "day": 0,
+        "svc": "din",
+        "time": "20:45",
+        "name": "Mme Okafor",
+        "room": "207",
+        "pax": 1,
+        "status": "moved",
+        "note": "Arrivée tardive possible"
+      }
+    },
+    {
+      "name": "badge de notifications · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "ouvrir la liste efface le badge · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · notifications pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · notifications pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · notifications pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "dialogue d’annulation modal · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · annulation pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · annulation pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Échap ferme et rend le focus · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation annulée · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors connexion · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions d’écriture coupées · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "disponibilités à revérifier · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors connexion pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · hors connexion pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alt+V verrouille · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "reprise par PIN · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "refus action de table · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · refus pc/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · refus pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "refus autre établissement · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "droits retirés : action refusée, session fermée · pc/clair",
+      "ok": true,
+      "detail": "denied"
+    },
+    {
+      "name": "profil Serveur refusé en lien direct · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · pc/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "aucune erreur JavaScript · pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "gabarit 1280 px appliqué · pc/sombre",
+      "ok": true,
+      "detail": 1280
+    },
+    {
+      "name": "trois espaces (#359) · pc/sombre",
+      "ok": true,
+      "detail": "Restaurant|Réception|Administration"
+    },
+    {
+      "name": "Réception sélectionnée · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "icônes Lucide rendues · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "onglets aux flèches · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · ouverture pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · ouverture pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN erroné annoncé · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "session Réception ouverte · pc/sombre",
+      "ok": true,
+      "detail": {
+        "screen": "app",
+        "view": "suivi",
+        "online": true,
+        "session": {
+          "id": "sarah"
+        },
+        "deny": null,
+        "reservations": [
+          {
+            "id": "r5",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:00",
+            "name": "M. Lindqvist",
+            "room": "102",
+            "pax": 2,
+            "status": "arrived",
+            "note": ""
+          },
+          {
+            "id": "r1",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:45",
+            "name": "M. et Mme Petit",
+            "room": "118",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r2",
+            "day": 0,
+            "svc": "din",
+            "time": "19:30",
+            "name": "Famille Roussel",
+            "room": "305",
+            "pax": 4,
+            "status": "confirmed",
+            "note": "Chaise haute"
+          },
+          {
+            "id": "r3",
+            "day": 0,
+            "svc": "din",
+            "time": "20:00",
+            "name": "M. Haddad",
+            "room": "214",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r4",
+            "day": 0,
+            "svc": "din",
+            "time": "20:30",
+            "name": "Mme Okafor",
+            "room": "207",
+            "pax": 1,
+            "status": "confirmed",
+            "note": "Arrivée tardive possible"
+          },
+          {
+            "id": "r6",
+            "day": 1,
+            "svc": "din",
+            "time": "19:00",
+            "name": "Groupe Atelier",
+            "room": "310",
+            "pax": 6,
+            "status": "confirmed",
+            "note": "Séminaire"
+          },
+          {
+            "id": "r7",
+            "day": 1,
+            "svc": "dej",
+            "time": "12:30",
+            "name": "Mme Bernard",
+            "room": "121",
+            "pax": 2,
+            "status": "cancelled",
+            "note": ""
+          }
+        ],
+        "unread": 2
+      }
+    },
+    {
+      "name": "focus sur le titre · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservations du jour listées · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · suivi pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · suivi pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · suivi pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "recherche par chambre · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Alt+N ouvre la création · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "couverts ajustés · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "créneau complet → alternatives · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · création pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · alternatives pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · alternatives pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "créneaux aux flèches · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "course : créneau complété ailleurs · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation créée sur l’alternative · pc/sombre",
+      "ok": true,
+      "detail": {
+        "id": "r11",
+        "day": 0,
+        "svc": "din",
+        "time": "19:15",
+        "name": "Mme Fontaine",
+        "room": "209",
+        "pax": 3,
+        "status": "confirmed",
+        "note": ""
+      }
+    },
+    {
+      "name": "notification de confirmation · pc/sombre",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "pas de défilement horizontal · confirmation pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "conflit de chambre signalé · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · conflit pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "disponibilités en couverts · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · disponibilités pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · disponibilités pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · disponibilités pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "« Réserver » pré-remplit le créneau · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "heure modifiée par le restaurant · pc/sombre",
+      "ok": true,
+      "detail": {
+        "id": "r4",
+        "day": 0,
+        "svc": "din",
+        "time": "20:45",
+        "name": "Mme Okafor",
+        "room": "207",
+        "pax": 1,
+        "status": "moved",
+        "note": "Arrivée tardive possible"
+      }
+    },
+    {
+      "name": "badge de notifications · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "ouvrir la liste efface le badge · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · notifications pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · notifications pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · notifications pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "dialogue d’annulation modal · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · annulation pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · annulation pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Échap ferme et rend le focus · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation annulée · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors connexion · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions d’écriture coupées · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "disponibilités à revérifier · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors connexion pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 1048,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · hors connexion pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alt+V verrouille · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "reprise par PIN · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "refus action de table · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · refus pc/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "axe sans violation grave · refus pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "refus autre établissement · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "droits retirés : action refusée, session fermée · pc/sombre",
+      "ok": true,
+      "detail": "denied"
+    },
+    {
+      "name": "profil Serveur refusé en lien direct · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · pc/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "aucune erreur JavaScript · pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "gabarit 834 px appliqué · tablette/clair",
+      "ok": true,
+      "detail": 802
+    },
+    {
+      "name": "trois espaces (#359) · tablette/clair",
+      "ok": true,
+      "detail": "Restaurant|Réception|Administration"
+    },
+    {
+      "name": "Réception sélectionnée · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "icônes Lucide rendues · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "onglets aux flèches · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · ouverture tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · ouverture tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · ouverture tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN erroné annoncé · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "session Réception ouverte · tablette/clair",
+      "ok": true,
+      "detail": {
+        "screen": "app",
+        "view": "suivi",
+        "online": true,
+        "session": {
+          "id": "sarah"
+        },
+        "deny": null,
+        "reservations": [
+          {
+            "id": "r5",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:00",
+            "name": "M. Lindqvist",
+            "room": "102",
+            "pax": 2,
+            "status": "arrived",
+            "note": ""
+          },
+          {
+            "id": "r1",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:45",
+            "name": "M. et Mme Petit",
+            "room": "118",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r2",
+            "day": 0,
+            "svc": "din",
+            "time": "19:30",
+            "name": "Famille Roussel",
+            "room": "305",
+            "pax": 4,
+            "status": "confirmed",
+            "note": "Chaise haute"
+          },
+          {
+            "id": "r3",
+            "day": 0,
+            "svc": "din",
+            "time": "20:00",
+            "name": "M. Haddad",
+            "room": "214",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r4",
+            "day": 0,
+            "svc": "din",
+            "time": "20:30",
+            "name": "Mme Okafor",
+            "room": "207",
+            "pax": 1,
+            "status": "confirmed",
+            "note": "Arrivée tardive possible"
+          },
+          {
+            "id": "r6",
+            "day": 1,
+            "svc": "din",
+            "time": "19:00",
+            "name": "Groupe Atelier",
+            "room": "310",
+            "pax": 6,
+            "status": "confirmed",
+            "note": "Séminaire"
+          },
+          {
+            "id": "r7",
+            "day": 1,
+            "svc": "dej",
+            "time": "12:30",
+            "name": "Mme Bernard",
+            "room": "121",
+            "pax": 2,
+            "status": "cancelled",
+            "note": ""
+          }
+        ],
+        "unread": 2
+      }
+    },
+    {
+      "name": "focus sur le titre · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservations du jour listées · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · suivi tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · suivi tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · suivi tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · suivi tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "recherche par chambre · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Alt+N ouvre la création · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "couverts ajustés · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "créneau complet → alternatives · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · création tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · alternatives tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · alternatives tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · alternatives tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "créneaux aux flèches · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "course : créneau complété ailleurs · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation créée sur l’alternative · tablette/clair",
+      "ok": true,
+      "detail": {
+        "id": "r11",
+        "day": 0,
+        "svc": "din",
+        "time": "19:15",
+        "name": "Mme Fontaine",
+        "room": "209",
+        "pax": 3,
+        "status": "confirmed",
+        "note": ""
+      }
+    },
+    {
+      "name": "notification de confirmation · tablette/clair",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "pas de défilement horizontal · confirmation tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · confirmation tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "conflit de chambre signalé · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · conflit tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "disponibilités en couverts · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · disponibilités tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · disponibilités tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · disponibilités tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · disponibilités tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "« Réserver » pré-remplit le créneau · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "heure modifiée par le restaurant · tablette/clair",
+      "ok": true,
+      "detail": {
+        "id": "r4",
+        "day": 0,
+        "svc": "din",
+        "time": "20:45",
+        "name": "Mme Okafor",
+        "room": "207",
+        "pax": 1,
+        "status": "moved",
+        "note": "Arrivée tardive possible"
+      }
+    },
+    {
+      "name": "badge de notifications · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "ouvrir la liste efface le badge · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · notifications tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · notifications tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · notifications tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · notifications tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "dialogue d’annulation modal · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · annulation tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · annulation tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · annulation tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Échap ferme et rend le focus · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation annulée · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors connexion · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions d’écriture coupées · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "disponibilités à revérifier · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors connexion tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · hors connexion tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors connexion tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alt+V verrouille · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "reprise par PIN · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "refus action de table · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · refus tablette/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · refus tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · refus tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "refus autre établissement · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "droits retirés : action refusée, session fermée · tablette/clair",
+      "ok": true,
+      "detail": "denied"
+    },
+    {
+      "name": "profil Serveur refusé en lien direct · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · tablette/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "aucune erreur JavaScript · tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "gabarit 834 px appliqué · tablette/sombre",
+      "ok": true,
+      "detail": 802
+    },
+    {
+      "name": "trois espaces (#359) · tablette/sombre",
+      "ok": true,
+      "detail": "Restaurant|Réception|Administration"
+    },
+    {
+      "name": "Réception sélectionnée · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "icônes Lucide rendues · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "onglets aux flèches · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · ouverture tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · ouverture tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · ouverture tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN erroné annoncé · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "session Réception ouverte · tablette/sombre",
+      "ok": true,
+      "detail": {
+        "screen": "app",
+        "view": "suivi",
+        "online": true,
+        "session": {
+          "id": "sarah"
+        },
+        "deny": null,
+        "reservations": [
+          {
+            "id": "r5",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:00",
+            "name": "M. Lindqvist",
+            "room": "102",
+            "pax": 2,
+            "status": "arrived",
+            "note": ""
+          },
+          {
+            "id": "r1",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:45",
+            "name": "M. et Mme Petit",
+            "room": "118",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r2",
+            "day": 0,
+            "svc": "din",
+            "time": "19:30",
+            "name": "Famille Roussel",
+            "room": "305",
+            "pax": 4,
+            "status": "confirmed",
+            "note": "Chaise haute"
+          },
+          {
+            "id": "r3",
+            "day": 0,
+            "svc": "din",
+            "time": "20:00",
+            "name": "M. Haddad",
+            "room": "214",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r4",
+            "day": 0,
+            "svc": "din",
+            "time": "20:30",
+            "name": "Mme Okafor",
+            "room": "207",
+            "pax": 1,
+            "status": "confirmed",
+            "note": "Arrivée tardive possible"
+          },
+          {
+            "id": "r6",
+            "day": 1,
+            "svc": "din",
+            "time": "19:00",
+            "name": "Groupe Atelier",
+            "room": "310",
+            "pax": 6,
+            "status": "confirmed",
+            "note": "Séminaire"
+          },
+          {
+            "id": "r7",
+            "day": 1,
+            "svc": "dej",
+            "time": "12:30",
+            "name": "Mme Bernard",
+            "room": "121",
+            "pax": 2,
+            "status": "cancelled",
+            "note": ""
+          }
+        ],
+        "unread": 2
+      }
+    },
+    {
+      "name": "focus sur le titre · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservations du jour listées · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · suivi tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · suivi tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · suivi tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · suivi tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "recherche par chambre · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Alt+N ouvre la création · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "couverts ajustés · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "créneau complet → alternatives · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · création tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · alternatives tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · alternatives tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · alternatives tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "créneaux aux flèches · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "course : créneau complété ailleurs · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation créée sur l’alternative · tablette/sombre",
+      "ok": true,
+      "detail": {
+        "id": "r11",
+        "day": 0,
+        "svc": "din",
+        "time": "19:15",
+        "name": "Mme Fontaine",
+        "room": "209",
+        "pax": 3,
+        "status": "confirmed",
+        "note": ""
+      }
+    },
+    {
+      "name": "notification de confirmation · tablette/sombre",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "pas de défilement horizontal · confirmation tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · confirmation tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "conflit de chambre signalé · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · conflit tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "disponibilités en couverts · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · disponibilités tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · disponibilités tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · disponibilités tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · disponibilités tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "« Réserver » pré-remplit le créneau · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "heure modifiée par le restaurant · tablette/sombre",
+      "ok": true,
+      "detail": {
+        "id": "r4",
+        "day": 0,
+        "svc": "din",
+        "time": "20:45",
+        "name": "Mme Okafor",
+        "room": "207",
+        "pax": 1,
+        "status": "moved",
+        "note": "Arrivée tardive possible"
+      }
+    },
+    {
+      "name": "badge de notifications · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "ouvrir la liste efface le badge · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · notifications tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · notifications tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · notifications tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · notifications tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "dialogue d’annulation modal · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · annulation tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · annulation tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · annulation tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Échap ferme et rend le focus · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation annulée · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors connexion · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions d’écriture coupées · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "disponibilités à revérifier · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors connexion tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 42,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · hors connexion tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors connexion tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alt+V verrouille · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "reprise par PIN · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "refus action de table · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · refus tablette/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": false
+      }
+    },
+    {
+      "name": "cibles ≥ 44 px · refus tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · refus tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "refus autre établissement · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "droits retirés : action refusée, session fermée · tablette/sombre",
+      "ok": true,
+      "detail": "denied"
+    },
+    {
+      "name": "profil Serveur refusé en lien direct · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · tablette/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "aucune erreur JavaScript · tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "gabarit 390 px appliqué · telephone/clair",
+      "ok": true,
+      "detail": 374
+    },
+    {
+      "name": "trois espaces (#359) · telephone/clair",
+      "ok": true,
+      "detail": "Restaurant|Réception|Administration"
+    },
+    {
+      "name": "Réception sélectionnée · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "icônes Lucide rendues · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "onglets aux flèches · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · ouverture telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · ouverture telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · ouverture telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · ouverture telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN erroné annoncé · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "session Réception ouverte · telephone/clair",
+      "ok": true,
+      "detail": {
+        "screen": "app",
+        "view": "suivi",
+        "online": true,
+        "session": {
+          "id": "sarah"
+        },
+        "deny": null,
+        "reservations": [
+          {
+            "id": "r5",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:00",
+            "name": "M. Lindqvist",
+            "room": "102",
+            "pax": 2,
+            "status": "arrived",
+            "note": ""
+          },
+          {
+            "id": "r1",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:45",
+            "name": "M. et Mme Petit",
+            "room": "118",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r2",
+            "day": 0,
+            "svc": "din",
+            "time": "19:30",
+            "name": "Famille Roussel",
+            "room": "305",
+            "pax": 4,
+            "status": "confirmed",
+            "note": "Chaise haute"
+          },
+          {
+            "id": "r3",
+            "day": 0,
+            "svc": "din",
+            "time": "20:00",
+            "name": "M. Haddad",
+            "room": "214",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r4",
+            "day": 0,
+            "svc": "din",
+            "time": "20:30",
+            "name": "Mme Okafor",
+            "room": "207",
+            "pax": 1,
+            "status": "confirmed",
+            "note": "Arrivée tardive possible"
+          },
+          {
+            "id": "r6",
+            "day": 1,
+            "svc": "din",
+            "time": "19:00",
+            "name": "Groupe Atelier",
+            "room": "310",
+            "pax": 6,
+            "status": "confirmed",
+            "note": "Séminaire"
+          },
+          {
+            "id": "r7",
+            "day": 1,
+            "svc": "dej",
+            "time": "12:30",
+            "name": "Mme Bernard",
+            "room": "121",
+            "pax": 2,
+            "status": "cancelled",
+            "note": ""
+          }
+        ],
+        "unread": 2
+      }
+    },
+    {
+      "name": "focus sur le titre · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservations du jour listées · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · suivi telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · suivi telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · suivi telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · suivi telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · suivi telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "recherche par chambre · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Alt+N ouvre la création · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "couverts ajustés · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "créneau complet → alternatives · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · création telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · alternatives telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · alternatives telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · alternatives telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · alternatives telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "créneaux aux flèches · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "course : créneau complété ailleurs · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation créée sur l’alternative · telephone/clair",
+      "ok": true,
+      "detail": {
+        "id": "r11",
+        "day": 0,
+        "svc": "din",
+        "time": "19:15",
+        "name": "Mme Fontaine",
+        "room": "209",
+        "pax": 3,
+        "status": "confirmed",
+        "note": ""
+      }
+    },
+    {
+      "name": "notification de confirmation · telephone/clair",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "pas de défilement horizontal · confirmation telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · confirmation telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · confirmation telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "conflit de chambre signalé · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · conflit telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "disponibilités en couverts · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · disponibilités telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · disponibilités telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · disponibilités telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · disponibilités telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · disponibilités telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "« Réserver » pré-remplit le créneau · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "heure modifiée par le restaurant · telephone/clair",
+      "ok": true,
+      "detail": {
+        "id": "r4",
+        "day": 0,
+        "svc": "din",
+        "time": "20:45",
+        "name": "Mme Okafor",
+        "room": "207",
+        "pax": 1,
+        "status": "moved",
+        "note": "Arrivée tardive possible"
+      }
+    },
+    {
+      "name": "badge de notifications · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "ouvrir la liste efface le badge · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · notifications telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · notifications telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · notifications telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · notifications telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · notifications telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "dialogue d’annulation modal · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · annulation telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · annulation telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · annulation telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · annulation telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Échap ferme et rend le focus · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation annulée · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors connexion · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions d’écriture coupées · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "disponibilités à revérifier · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors connexion telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · hors connexion telephone/clair",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · hors connexion telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors connexion telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alt+V verrouille · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "reprise par PIN · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "refus action de table · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · refus telephone/clair",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · refus telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · refus telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · refus telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "refus autre établissement · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "droits retirés : action refusée, session fermée · telephone/clair",
+      "ok": true,
+      "detail": "denied"
+    },
+    {
+      "name": "profil Serveur refusé en lien direct · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "aucune erreur JavaScript · telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "gabarit 390 px appliqué · telephone/sombre",
+      "ok": true,
+      "detail": 374
+    },
+    {
+      "name": "trois espaces (#359) · telephone/sombre",
+      "ok": true,
+      "detail": "Restaurant|Réception|Administration"
+    },
+    {
+      "name": "Réception sélectionnée · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "icônes Lucide rendues · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "onglets aux flèches · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · ouverture telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · ouverture telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · ouverture telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · ouverture telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN erroné annoncé · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "session Réception ouverte · telephone/sombre",
+      "ok": true,
+      "detail": {
+        "screen": "app",
+        "view": "suivi",
+        "online": true,
+        "session": {
+          "id": "sarah"
+        },
+        "deny": null,
+        "reservations": [
+          {
+            "id": "r5",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:00",
+            "name": "M. Lindqvist",
+            "room": "102",
+            "pax": 2,
+            "status": "arrived",
+            "note": ""
+          },
+          {
+            "id": "r1",
+            "day": 0,
+            "svc": "dej",
+            "time": "12:45",
+            "name": "M. et Mme Petit",
+            "room": "118",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r2",
+            "day": 0,
+            "svc": "din",
+            "time": "19:30",
+            "name": "Famille Roussel",
+            "room": "305",
+            "pax": 4,
+            "status": "confirmed",
+            "note": "Chaise haute"
+          },
+          {
+            "id": "r3",
+            "day": 0,
+            "svc": "din",
+            "time": "20:00",
+            "name": "M. Haddad",
+            "room": "214",
+            "pax": 2,
+            "status": "confirmed",
+            "note": ""
+          },
+          {
+            "id": "r4",
+            "day": 0,
+            "svc": "din",
+            "time": "20:30",
+            "name": "Mme Okafor",
+            "room": "207",
+            "pax": 1,
+            "status": "confirmed",
+            "note": "Arrivée tardive possible"
+          },
+          {
+            "id": "r6",
+            "day": 1,
+            "svc": "din",
+            "time": "19:00",
+            "name": "Groupe Atelier",
+            "room": "310",
+            "pax": 6,
+            "status": "confirmed",
+            "note": "Séminaire"
+          },
+          {
+            "id": "r7",
+            "day": 1,
+            "svc": "dej",
+            "time": "12:30",
+            "name": "Mme Bernard",
+            "room": "121",
+            "pax": 2,
+            "status": "cancelled",
+            "note": ""
+          }
+        ],
+        "unread": 2
+      }
+    },
+    {
+      "name": "focus sur le titre · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservations du jour listées · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · suivi telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · suivi telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · suivi telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · suivi telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · suivi telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "recherche par chambre · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Alt+N ouvre la création · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "couverts ajustés · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "créneau complet → alternatives · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · création telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · alternatives telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · alternatives telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · alternatives telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · alternatives telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "créneaux aux flèches · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "course : créneau complété ailleurs · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation créée sur l’alternative · telephone/sombre",
+      "ok": true,
+      "detail": {
+        "id": "r11",
+        "day": 0,
+        "svc": "din",
+        "time": "19:15",
+        "name": "Mme Fontaine",
+        "room": "209",
+        "pax": 3,
+        "status": "confirmed",
+        "note": ""
+      }
+    },
+    {
+      "name": "notification de confirmation · telephone/sombre",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "pas de défilement horizontal · confirmation telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · confirmation telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · confirmation telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "conflit de chambre signalé · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · conflit telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "disponibilités en couverts · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · disponibilités telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · disponibilités telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · disponibilités telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · disponibilités telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · disponibilités telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "« Réserver » pré-remplit le créneau · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "heure modifiée par le restaurant · telephone/sombre",
+      "ok": true,
+      "detail": {
+        "id": "r4",
+        "day": 0,
+        "svc": "din",
+        "time": "20:45",
+        "name": "Mme Okafor",
+        "room": "207",
+        "pax": 1,
+        "status": "moved",
+        "note": "Arrivée tardive possible"
+      }
+    },
+    {
+      "name": "badge de notifications · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "ouvrir la liste efface le badge · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucune table / rang / fusion / Live Floor / Coup de feu · notifications telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · notifications telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · notifications telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · notifications telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · notifications telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "dialogue d’annulation modal · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · annulation telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · annulation telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · annulation telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · annulation telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Échap ferme et rend le focus · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "réservation annulée · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors connexion · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions d’écriture coupées · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "disponibilités à revérifier · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors connexion telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 2,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · hors connexion telephone/sombre",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "cibles ≥ 44 px · hors connexion telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors connexion telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alt+V verrouille · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "reprise par PIN · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "refus action de table · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · refus telephone/sombre",
+      "ok": true,
+      "detail": {
+        "overflow": 0,
+        "inner": 0,
+        "small": [],
+        "navGap": 0,
+        "phone": true
+      }
+    },
+    {
+      "name": "navigation pleine largeur (téléphone) · refus telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · refus telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · refus telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "refus autre établissement · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "droits retirés : action refusée, session fermée · telephone/sombre",
+      "ok": true,
+      "detail": "denied"
+    },
+    {
+      "name": "profil Serveur refusé en lien direct · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "aucune erreur JavaScript · telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "aucune requête hors serveur local",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}

@@ -47,3 +47,7 @@ Ne jamais créer d'utilisateurs directement avec des insertions SQL dans `auth.u
 - Vérifications SQL : DEV = 2 profils, 23 tables, 0 réservation ; production = 2 profils, 86 réservations (instantané au moment du contrôle).
 - Connexion des deux comptes au navigateur et tests fonctionnels de bout en bout **non encore vérifiés** : nécessitent les mots de passe DEV détenus uniquement par l'utilisateur.
 - Ne pas utiliser les comptes PROD sur Render ; l'interface de la branche Render est routée vers le projet DEV via `restomanager-env.js`.
+
+## Poste employé RM-RELEASE-05 · DEV protégé
+
+Le gateway employé est fermé par défaut. La recette requiert une origine poste HTTPS distincte de Render DEV, un établissement synthétique explicitement activé et un login PostgreSQL dédié au seul contrat privé. Consulter le [contrat d’environnement et de repli](audits/RM-RELEASE-05_EMPLOYEE_SERVICE_20261218.md) avant toute activation séparée.
