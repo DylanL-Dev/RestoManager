@@ -93,7 +93,7 @@ Supabase hébergé (DEV à jour, RELEASE-05, horaires hebdomadaires postérieurs
 
 Le brouillon #372 reprend les commits de #362 et #370. La base testée est `71c93f8`, en service sur Render DEV ([déploiement](https://dashboard.render.com/static/srv-dbm8o15g1s2s73cemju0/deploys/dep-dcjtvblbedkc738sja40)). Elle inclut les sessions personnelles #367. Une lecture du catalogue Supabase DEV confirme leurs signatures, celles du brouillon de réservation, de la modification et de l’annulation, les contrôles horaires hebdomadaires et RELEASE-05. Les RPC proposées pour la Réception sont absentes du catalogue hébergé.
 
-Le contrôle GitHub [RM-014](https://github.com/DylanL-Dev/RestoManager/actions/runs/50617607207) lisait parfois les 20 attributs `data-lucide` pendant le rendu. Le test attend désormais leur disparition pendant au plus cinq secondes et vérifie toujours un total de zéro.
+Le contrôle GitHub [RM-014](https://github.com/DylanL-Dev/RestoManager/actions/runs/50617607207) lisait parfois les 20 attributs `data-lucide` pendant le rendu. Le test attend désormais leur disparition pendant au plus cinq secondes et vérifie toujours un total de zéro. L’étape de retrait, qui échouait aussi sur DEV seul lorsque la lecture d’une nouvelle alerte était déjà en cours, attend l’affichage du nouvel événement avant de vérifier qu’il rouvre le groupe retiré.
 
 ### Raccordement
 
@@ -108,6 +108,7 @@ Le contrôle GitHub [RM-014](https://github.com/DylanL-Dev/RestoManager/actions/
 | `node tests/browser/rm-reception-connected.cjs` | 10 parcours Chromium. Téléphone et tablette en portrait et paysage, PC, clair et sombre. Réessai après coupure, recherche et suivi, confirmation, édition, annulation, demande au Restaurant, notifications, révocation, aucun instantané Restaurant. Session et transport simulés. |
 | `node tests/browser/rm-reception-server.cjs` et les suites `rm-reception-space.cjs` et `rm-reception-availability-panel.cjs` | 18 parcours Chromium sur composants Réception. |
 | `node tests/postgres/rm-reception-370.cjs` | 9 scénarios PostgreSQL jetables. Inclut les droits, l’isolation, deux sessions concurrentes sur la dernière place, les écritures, les notifications et le repli. |
+| `node tests/postgres/rm-reception-sessions.cjs` | Deux installations jetables. Créneaux, confirmation et repli avec #367 et les horaires hebdomadaires, puis conservation de l’engagement de capacité RELEASE-05 à la confirmation et au repli. |
 | `npm run test:notifications:browser`, `:lifecycle` et `:pwa` | 14 parcours de rendu, 24 contrôles de cycle de vie, 12 contrôles du service worker. |
 | `npm run test:employee-sessions:postgres` | 6 contrôles #367 réussis. L’essai navigateur des postes expire à l’association dans cet environnement. Le blocage se reproduit sur la base DEV seule. |
 

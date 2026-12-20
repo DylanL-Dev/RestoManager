@@ -79,6 +79,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
       }
     },
   });
+  page.setDefaultTimeout(12000);
 
   try {
     await page.evaluate(() => { document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; });
@@ -141,6 +142,12 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
     assert.ok(calls.every(({ args }) => !Object.keys(args ?? {}).some(key => /table|restaurant_id|tenant/.test(key))));
     assert.deepEqual(errors, []);
     console.log(`PASS Réception connectée ${width}×${height} ${theme} établissement ${venue}`);
+  } catch (error) {
+    console.error(`Échec ${width}×${height} ${theme} établissement ${venue}`, {
+      phase: await page.locator('.rmReceptionAvailability, .rmReceptionResult').allTextContents(),
+      rpcs: calls.map(({ name }) => name), errors,
+    });
+    throw error;
   } finally { await context.close(); }
 }
 

@@ -110,8 +110,15 @@ export function mountReceptionSpace(root, { gateway, availability, today, now, o
   });
 
   const read = form => Object.fromEntries(new FormData(form));
-  form.addEventListener('input', () => { confirmButton.disabled = true; });
-  form.addEventListener('change', () => { void flow.update(read(form)); });
+  const changed = values => Object.entries(values).some(([key, value]) => value !== flow.state.input?.[key]);
+  form.addEventListener('input', () => {
+    if (changed(read(form))) confirmButton.disabled = true;
+  });
+  form.addEventListener('change', () => {
+    const values = read(form);
+    if (changed(values)) void flow.update(values);
+    else syncControls();
+  });
   form.addEventListener('submit', event => event.preventDefault());
   confirmButton.addEventListener('click', async () => {
     const state = await flow.confirm();

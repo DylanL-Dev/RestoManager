@@ -1,7 +1,7 @@
 -- RM-RECEPTION-370-SERVER — passerelle serveur de l'espace Réception (PROPOSITION, NON APPLIQUÉE).
 --
--- Ajoute une table privée, un trigger et des fonctions. Aucune fonction,
--- politique, table ou donnée existante n'est modifiée. Ne jamais appliquer sur Supabase PROD.
+-- Ajoute le journal privé et ses RPC, et étend la contrainte du canal d’alertes
+-- Restaurant au type reception_request. Les politiques et données existantes sont conservées.
 -- Application DEV seulement après décision explicite d'Alfred/Dylan, après #367.
 --
 -- Principes
@@ -10,7 +10,7 @@
 --   seuils, conflits de chambre, clôtures via trigger guard_closed_service_reservations). La
 --   vérification d'un créneau rejoue ce chemin dans une sous-transaction annulée : le verdict est
 --   exactement celui que la confirmation obtiendrait à cet instant, sans écriture durable.
--- * Aucune élévation : les deux RPC d'écriture/vérification sont SECURITY INVOKER ; elles
+-- * Disponibilité et confirmation sont SECURITY INVOKER : elles
 --   s'exécutent avec les droits du compte appelant, déjà autorisé à appeler booking_draft_v3.
 -- * Réception uniquement, établissement du compte uniquement (private.staff_restaurant()).
 -- * Aucune table, aucun rang, aucune fusion dans les réponses : identifiants de tables retirés.
@@ -266,7 +266,7 @@ begin
  end if;
  if p_start is null then p_start:=r.starts_at; end if;
  if p_details is not null then
-  p_details:=concat_ws(E'\n',nullif(btrim(regexp_replace(p_details,'\[RESTOMANAGER:[A-Z_]+\]','','g')),''),'[RESTOMANAGER:HOTEL]');
+  p_details:=concat_ws(E'\n',nullif(btrim(regexp_replace(p_details,'\[RESTOMANAGER:[A-Z_]+\]','','g'),E' \r\n\t'),''),'[RESTOMANAGER:HOTEL]');
  end if;
  perform public.reception_update_reservation_v4(p_id,p_version,
   coalesce(nullif(btrim(p_name),''),'Chambre '||btrim(p_room)),btrim(p_room),p_guests,
