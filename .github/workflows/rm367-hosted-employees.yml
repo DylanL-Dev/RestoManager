@@ -1,0 +1,65 @@
+name: RM367 - recette authentifiée des sessions personnelles DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths:
+      - .github/workflows/rm367-hosted-employees.yml
+      - tests/browser/rm367-hosted.cjs
+      - tests/browser/rm367-hosted-policy.cjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm367-hosted-authenticated
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): recette authentifiée RM367')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          node --check tests/browser/rm367-hosted-policy.cjs
+          node --check tests/browser/rm367-hosted.cjs
+          node tests/browser/rm367-hosted.cjs --self-test
+  hosted:
+    name: Identités et sessions du seul établissement fictif DEV
+    needs: preflight
+    if: ${{ needs.preflight.result == 'success' }}
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 51e300d9a24281579cbd42f6ae61e6e7803a22aa
+          path: candidate367
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: candidate367
+      - run: npx --no-install playwright install --with-deps chromium
+        working-directory: candidate367
+      - name: Prouver la portée employé, fermer les sessions et révoquer les seules fixtures
+        env:
+          RM367_APPROVED_HOSTED: '1'
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+        run: node tests/browser/rm367-hosted.cjs candidate367
