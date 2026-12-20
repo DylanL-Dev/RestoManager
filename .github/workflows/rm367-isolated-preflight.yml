@@ -24,11 +24,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 103394acd11013c8cbdc37bf8a901a4929c30ea2
+          ref: 14ad36252d3d4386e941bb5d95d9181ea6dcb14a
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: test "$(git rev-parse HEAD)" = '103394acd11013c8cbdc37bf8a901a4929c30ea2'
+      - run: test "$(git rev-parse HEAD)" = '14ad36252d3d4386e941bb5d95d9181ea6dcb14a'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install --with-deps chromium
       - name: Contrat et retour arrière sur PostgreSQL jetable
