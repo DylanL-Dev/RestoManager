@@ -1,4 +1,4 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
@@ -492,6 +492,26 @@ export function mountExpress(main,readPlan,{employee}={}){
   return tile;
  }
 
+ function outOfServiceBanner(snapshot,row){
+  const engine=window.ReservationEngine;
+  let service='';
+  if(engine?.parisInstant&&engine?.getShiftsForDate){
+   const stamp=engine.parisInstant(row.date,row.time);
+   if(Number.isFinite(stamp)){
+    const frame=serviceFrame(engine,stamp);
+    if(frame.key&&frame.now>=frame.s&&frame.now<=frame.e)service=frame.name;
+   }
+  }
+  const differentDate=row.date!==snapshot.now.date;
+  const title=differentDate?'Réservation d’une autre date':
+   row.time>snapshot.now.time?'Trop tôt pour installer cette réservation':'Réservation hors du service affiché';
+  const date=differentDate?row.date.split('-').reverse().join('/'):'';
+  const details=[date,row.time,service||'Hors créneau de service'].filter(Boolean).join(' · ');
+  const banner=element('p','','rmExpressAlert');banner.dataset.outOfService='';
+  banner.append(element('strong',title),document.createTextNode(' · '+details));
+  return banner;
+ }
+
  function drawBooking(snapshot,room){
   $('[data-action=placement-mode]').hidden=true;
   const row=snapshot.reservations.find(item=>item.id===selectedId);
@@ -573,7 +593,8 @@ export function mountExpress(main,readPlan,{employee}={}){
     return;
    }
    if(!belongsToService(snapshot,row)){
-    notes.append(element('p','Cette réservation est hors du service affiché.','rmExpressMuted'));
+    selectedTable=selectedPlan=null;
+    notes.append(outOfServiceBanner(snapshot,row));
     return;
    }
   }else{
@@ -585,6 +606,13 @@ export function mountExpress(main,readPlan,{employee}={}){
   modeButton.setAttribute('aria-pressed',String(placementMode==='reassign'));
   modeButton.textContent=placementMode==='reassign'?'Revenir à l’installation':'Préparer une permutation';
   const {primary,entries,message:reason}=adapter().suggestions(snapshot,row,roomId,placementOptions());
+  const hasServiceWarning=entries.some(({plan})=>plan.code==='OUT_OF_SERVICE');
+  if(hasServiceWarning)notes.append(outOfServiceBanner(snapshot,row));
+  if(hasServiceWarning&&primary.length===0&&!entries.some(({plan})=>plan.ok)){
+   modeButton.hidden=true;
+   selectedTable=selectedPlan=null;
+   return;
+  }
   const fromRoom=assignedRoom(snapshot,row);
   function option({table,plan}){
    let detail=optionDetail(plan,table);
@@ -601,9 +629,9 @@ export function mountExpress(main,readPlan,{employee}={}){
    return tile;
   }
   if(primary.length)notes.append(...primary.map(option));
-  else notes.append(element('p',reason??(room?`Aucune proposition compatible dans ${room.name}.`:'Aucune proposition compatible.'),'rmExpressMuted'));
+  else if(!hasServiceWarning)notes.append(element('p',reason??(room?`Aucune proposition compatible dans ${room.name}.`:'Aucune proposition compatible.'),'rmExpressMuted'));
   appendOtherRooms(notes,snapshot,room);
-  const remaining=entries;
+  const remaining=entries.filter(({plan})=>plan.code!=='OUT_OF_SERVICE');
   allTables.hidden=!remaining.length;$('[data-all-tables]').replaceChildren(...remaining.map(option));
   if(selectedTable===null)return;
   const plan=placementPreview(snapshot,row.id,selectedTable);
