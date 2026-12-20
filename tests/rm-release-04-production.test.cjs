@@ -12,10 +12,10 @@ const switchOn=/document\.querySelector\('meta\[name="restomanager-coupdefeu"\]'
 test('RM-RELEASE-04 : canal, version, cache PWA et origine Supabase de production',()=>{
  const html=read('v3-connected.html'),sw=read('sw.js'),release=JSON.parse(read('app-release.json'));
  assert.equal(release.channel,'main');
- assert.match(release.currentVersion,/^\d{4}\.\d{2}\.\d{2}-rmrelease04-main$/);
+ assert.equal(release.currentVersion,require('../docs/releases/RMRELEASE05A_RELEASE_MANIFEST_20261220.json').version);
  assert.equal(release.releases[0].version,release.currentVersion);
  assert.ok(html.includes(`<meta name="restomanager-version" content="${release.currentVersion}">`));
- const tag=release.currentVersion.slice(0,10).replace(/\./g,'')+'-rmrelease04';
+ const tag='20261205-rmrelease04'; // Le moteur historique n’est pas republié par 05A.
  assert.ok(html.includes(`src="reservation-engine.js?v=${tag}"`));
  assert.ok(html.includes('<meta name="restomanager-channel" content="main"><meta name="restomanager-coupdefeu" content="on">'));
  assert.ok(sw.includes(`const CACHE='restomanager-shell-${release.currentVersion}';`));
@@ -58,7 +58,9 @@ test('RM-RELEASE-04 : toutes les ressources de la page, des modules et de la PWA
   for(const target of targets)assert.ok(exists(target),module+' → '+target);
  }
  const shell=JSON.parse(read('sw.js').match(/^const SHELL=(\[[^\n]*\])\.map/m)[1]);
- for(const file of shell)assert.ok(exists(file),'PWA '+file);
+ for(const file of shell)assert.ok(exists(file.split('?')[0]),'PWA '+file);
+ for(const asset of [...html.matchAll(/(?:src|href)="([^"]+[?]v=05a-ui1)"/g)].map(m=>m[1]))assert.ok(shell.includes(asset),'PWA URL exacte : '+asset);
+ for(const asset of ['service-v3-express.css?v=05a-ui1','service-v3-express.mjs?v=05a-ui1'])assert.ok(shell.includes(asset),'PWA Express URL exacte : '+asset);
  for(const file of ['rm-coupdefeu.css','rm-coupdefeu.js','service-v3-express.mjs','service-v3-express-data.mjs','service-v3-express.css','placement-express-adapter.mjs','placement-gateway.js'])
   assert.ok(shell.includes(file),'PWA '+file);
 });

@@ -1,0 +1,49 @@
+{
+  "version": "2026.12.20-rmrelease05a-candidate",
+  "status": "candidate-not-published",
+  "baseMAIN": "d687fe7211f24836e610c8462b81b7e72ad0957d",
+  "baseV3": "d47f1fad4ab7cd0ad915afb8090aefc3b066c3ed",
+  "sourceCommits": [
+    "85b8ba3",
+    "556942c",
+    "c519ee1"
+  ],
+  "supabaseMigrationRequired": false,
+  "portalAllowlist": "deployment/rm015-site-files.json",
+  "protectedProductionFiles": {
+    "reservation/environment.mjs": "dc2fa5f83e8a11d55853d569a9afa5f9f8a77c807aa3ee55c11ea669093f2d47",
+    "reservation/runtime.json": "a66d8c9aba3711e7017e3d2425e0a59c347f65e8e18065da094c750f212aa26d",
+    "reservation/turnstile.mjs": "32a1d5e3c5b9c880f474d1f1d40bc1983d520c16bd017bf05c41f7ce628b5803",
+    "reservation/client.mjs": "335125ad342d4c3c3915533d00313021aaf1c60577cd8ad64f21b040a60264f2",
+    "restomanager-env.js": "2e6607423e773e31cea3a77d5b045f24d1de724ccfc063dcf4faba21c72964c3",
+    "supabase-service-bridge.js": "fc56070230a9a1e30f3e6ea14af84fda77e28fbfdc393f3925ee4548451801d7",
+    "supabase-login.js": "cf4446e131d037c9dabb996745f0897300d89ac32aeb033cccd11df4dca358c8",
+    "creator-auth.js": "88e7757b1423805d584a31b286283441cae8ff6808aa8f4d1a8c1212b1ebaf4e",
+    "login.html": "4208f8c8e8f10ec354e90417f87ab30028affb2b0775314b6ad23563afb2dafd"
+  },
+  "portalAssets": {
+    "lucide-local.js": "9630e7484834fb866e8a4da45ed634a2d3e73812e681e41c9fd3b2e942839154",
+    "public-restaurant-profile.mjs": "c446c62535c894f874be6b8533ad97e1dba51153cc6e6e6f905860882d6c1cef",
+    "pwa-icon.svg": "9e46aa718915ae6c15e6cec6f54b25752d9ef86e0256a36c28aca5350cb50e6a",
+    "reservation/client.mjs": "335125ad342d4c3c3915533d00313021aaf1c60577cd8ad64f21b040a60264f2",
+    "reservation/contact.mjs": "96878408eedfb28687703112ffaa2ceea49935e9e61ebce93717a27d486ab823",
+    "reservation/dates.mjs": "fd826041a472dbac56640c76aab94924a31e280b879e5ac4efb52fdcd67cf733",
+    "reservation/demo.js": "9ceafad70033ae75c50fa1b62b6337924d2dd6fe81fb09240d0c9e77c8acf5d4",
+    "reservation/dining.svg": "88152bf170edf572a767b4ebde40e5c33d82cae0a3048c453604ac22ece23ccd",
+    "reservation/environment.mjs": "dc2fa5f83e8a11d55853d569a9afa5f9f8a77c807aa3ee55c11ea669093f2d47",
+    "reservation/experience.mjs": "399af81d5836240674335ab79823a4d4ee8f942188879b5394476ac3d3f05553",
+    "reservation/guests.mjs": "9599f3fa2222b67061ad6dea7d24b3df97a8c4fa149b37615d8f41c0639c4189",
+    "reservation/index.html": "8ba912c0c7f8b371e36b28aa2d5081f6cf2b63faa5cb3c7f93de985d247e8dc1",
+    "reservation/initial-visit.mjs": "c7f80e546ccacb1d16689ad7546e788e8dcdb91a054f73f4ad9bee70d38a4dd4",
+    "reservation/live.html": "be48278767137c9421a2f39c47caeccc08261691588b60da989b6d4cdec64154",
+    "reservation/live.mjs": "53830f7503a7f59145c11c1201b8e8c3413bb508ac9be545f044b481c52120f5",
+    "reservation/media.mjs": "7519c39bcd85c3c11c0a823fe039d4beeb916df2d8295abede72565e0c68bb1b",
+    "reservation/model.js": "7ceff5a7008a4f2108bc18617e2f6a61753c251a287588d093105170e73dc092",
+    "reservation/portal.css": "014683bc175125a03450012f6bc9a070f723efebca289077874b7436059e0e57",
+    "reservation/portal.js": "8aa8851f8abceb60217612cb733081cd02a45738ead4f9ac07e9c81b17517a47",
+    "reservation/runtime.json": "a66d8c9aba3711e7017e3d2425e0a59c347f65e8e18065da094c750f212aa26d",
+    "reservation/tenant-links.mjs": "77796919810265758e868ed2f3e2380233662c67075efd08320b641944db7348",
+    "reservation/theme.js": "5ad061a3b0bd4864c38dcfca7b0f686573636345f250778ff8793a0ca6adc6eb",
+    "reservation/turnstile.mjs": "32a1d5e3c5b9c880f474d1f1d40bc1983d520c16bd017bf05c41f7ce628b5803"
+  }
+}
