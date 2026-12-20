@@ -524,9 +524,10 @@ async function withSurfaceChecks(page,width,height) {
     assert.equal(new URL(responsible.url()).searchParams.has('rm-poste'),false);
     await enrollName.fill('Téléphone terrasse');
     await capture(responsible,'telephone-10-gestion-associer-cet-appareil',{both:false});
-    const signOut=responsible.waitForURL(url=>url.origin===stationSite.origin);
-    await responsible.getByRole('button',{name:'Associer cet appareil'}).click();
-    await signOut;
+    await Promise.all([
+      responsible.waitForURL(url=>url.origin===stationSite.origin),
+      responsible.locator('#rmtmEnroll').getByRole('button',{name:'Associer cet appareil',exact:true}).click()
+    ]);
     await responsible.getByRole('button',{name:'Serveur Alpha · Serveur',exact:true}).waitFor();
     assert.equal(new URL(responsible.url()).hash,'','code retiré de l’adresse');
     assert.equal(await responsible.evaluate(()=>history.length>0 && !location.href.includes('pair=')),true);
