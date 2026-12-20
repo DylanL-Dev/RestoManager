@@ -21,9 +21,10 @@ test('RM-05B: le plein écran Live Floor masque le bandeau header.top, jamais le
 test('RM-05B: raccord unique et versionné du module plein écran',()=>{
  const html=read('v3-connected.html'),worker=read('sw.js'),connection=read('rm-livefloor-connection.mjs');
  assert.equal(html.match(/ui\/fullscreen-forms\/rm-fullscreen-forms\.mjs\?v=rm05bff1/g)?.length,1);
- assert.match(connection,/from '\.\/rm-livefloor\.js\?v=2027\.5-lf19-passage1-rm05b1'/);
+ assert.match(connection,/from '\.\/rm-livefloor\.js\?v=2027\.5-lf19-passage1-rm05b1-occ1'/);
  const connected=html.match(/rm-livefloor-connection\.mjs\?v=([^"]+)/)[1];
  assert.ok(worker.includes('"rm-livefloor-connection.mjs?v='+connected+'"'));
+ assert.ok(worker.includes('"rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1"'));
  for(const asset of ['rm-fullscreen-forms.mjs','rm-fullscreen-forms.css'])
   assert.ok(worker.includes('"ui/fullscreen-forms/'+asset+'?v=rm05bff1"'),asset);
  assert.match(read('ui/fullscreen-forms/rm-fullscreen-forms.mjs'),/rm-fullscreen-forms\.css\?v=rm05bff1/);
@@ -53,4 +54,26 @@ test('RM-05B: hauteur de fiche bornée au viewport visible, clavier compris',asy
  // Feuille basse téléphone : 72 % du visible, plafonnée.
  assert.equal(sheetMaxHeight({fixed:true,panelTop:0,stickyTop:0,viewport:{top:0,height:844,bottom:844,keyboard:0}}),608);
  assert.equal(sheetMaxHeight({fixed:true,panelTop:0,stickyTop:0,viewport:{top:0,height:400,bottom:400,keyboard:444}}),288);
+});
+
+test('Live Floor : table et couverts occupés dès la minute de l’installation confirmée',()=>{
+ const source=read('rm-livefloor.js');
+ // Execute the generated plan renderer, with the same integer minutes as the live frame.
+ const tableState=source.slice(source.indexOf('const active = r => r.status'),source.indexOf('const freeUntil ='));
+ const run=new Function('S','T0','NOW','REAL','bridge',tableState+'; return state;');
+ const time=1200, table={name:'T9'};
+ const row={status:'seated',seatedAt:time+17/60,dur:90,table:['T9']};
+ const at=(t,real=true)=>run({res:[row]},t,time,real,{presence:20})(table);
+ assert.equal(at(time).k,'seated');
+ assert.equal(at(time).p,0);
+ assert.equal(at(time-1).k,'free','ne pas avancer l’heure dans le planning');
+ assert.equal(at(time,false).k,'free','ne pas modifier la simulation');
+ row.seatedAt=time+1+17/60;
+ assert.equal(at(time).k,'free','une minute future reste future');
+ row.seatedAt=time+17/60;
+ row.table=['T10'];
+ assert.equal(at(time).k,'free');
+ assert.equal(run({res:[row]},time,time,true,{presence:20})({name:'T10'}).k,'seated');
+ row.status='released';
+ assert.equal(run({res:[row]},time,time,true,{presence:20})({name:'T10'}).k,'free');
 });
