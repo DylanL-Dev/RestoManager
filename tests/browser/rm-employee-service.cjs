@@ -294,20 +294,28 @@ async function withSurfaceChecks(page,width,height) {
     });
     async function pair(page,post) {
       await page.goto(stationSite.origin+'/employee-station.html');
-      await page.locator('#employeePair').waitFor({state:'attached'});
-      try {
-        await page.evaluate(code=>{
-          const form = document.getElementById('employeePair');
+      const form = page.locator('#employeePair');
+      await form.waitFor({state:'attached'});
+      assert.equal(await form.isVisible(),false,'la saisie manuelle est initialement repliée');
+      await page.getByText('J’ai un code d’association',{exact:true}).click();
+      await form.waitFor();
+      const [response] = await Promise.all([
+        page.waitForResponse(response=>new URL(response.url()).pathname===endpoint &&
+          response.request().postDataJSON()?.operation==='pair'),
+        form.evaluate((form,code)=>{
           form.elements.credential.value = code;
           form.requestSubmit();
-        },post);
-      } catch { throw Error('Impossible de saisir le code de test sur le poste.'); }
+        },post)
+      ]).catch(()=>{ throw Error('Échec de l’association manuelle sur le poste de test.'); });
+      assert.equal(response.status(),200,'association manuelle acceptée par le serveur');
       await page.getByText('Serveur Alpha',{exact:true}).waitFor();
     }
     await Promise.all([pair(a,firstPair),pair(b,secondPair)]);
     const [firstPost,secondPost] = await Promise.all([a,b].map(page=>page.evaluate(()=>localStorage.getItem('restomanager.employee.post'))));
+    assert.ok(firstPost && secondPost && firstPost!==secondPost,'téléphone et tablette associés séparément');
     assert.equal((await postApi('pair',{code:firstPair})).status,403);
     assert.equal((await postApi('open',{post:firstPost,employee:alpha,pin:wrongPin})).status,403);
+    pass('saisie manuelle repliée puis ouverte, association HTTP 200 des deux postes distincts');
     pass('gestion réelle, enrôlement à usage unique et PIN erroné refusé');
 
     const tabs=a.getByRole('tablist',{name:'Espaces'});

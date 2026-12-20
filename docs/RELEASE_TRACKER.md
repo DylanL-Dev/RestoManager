@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-05-SESSIONS — Association manuelle sur le poste QA — À REVALIDER (20/12/2026)
+
+- PR #367, base DEV `6c7a648`. L’attente du formulaire visible dans le harnais hébergé expire tant que « J’ai un code d’association » reste replié. Le test Chromium sur PostgreSQL isolé ouvre le volet et contrôle l’association de deux postes distincts. La correction du harnais est à reprendre sur sa branche dédiée avant la prochaine recette. [Preuves et conditions de reprise](audits/RM-RELEASE-05-SESSIONS_20261219.md#reprise-de-la-recette-hébergée-367-20122026).
+
 ### RM-RELEASE-05-SESSIONS — Sessions personnelles du poste — CANDIDAT DEV (19/12/2026)
 
 - Base DEV `6c7a648`, issue [#366](https://github.com/DylanL-Dev/RestoManager/issues/366), intègre la maquette #359 sur le socle #355. Poste : écran d’ouverture Restaurant / Réception / Administration, PIN 4 chiffres, verrouillage (bouton, `Alt+V`, inactivité) avec fermeture de session en base, changement rapide d’utilisateur, association de l’appareil via l’accès Responsable existant (QR, lien à fragment à usage unique, code). Gestion → Équipe et accès modernisée (rôles Serveur / Accueil Restaurant, déblocage du PIN, postes). Accueil Restaurant sur tout l’établissement via la proposition SQL additive `employee-sessions-v2` (non appliquée) et la passerelle. Recette isolée : `npm test` 613/0, employés PostgreSQL 6 PASS, navigateur 16 PASS. [Rapport, activation et limites](audits/RM-RELEASE-05-SESSIONS_20261219.md).
