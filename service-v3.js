@@ -643,7 +643,23 @@ const kpiLists=[
  seated.flatMap(r=>(r.tables||[]).map(number=>'Table '+number+' · '+(r.client||'Client')+' · '+Number(r.guests||0)+' couvert(s)')),
  all.filter(({t})=>!occupiedNumbers.has(t.number)).map(({t})=>'Table '+t.number+' · '+Number(t.capacity||0)+' place(s)')
 ];
-$('kpis').replaceChildren(...kpis.map(([label,value,iconName],index)=>{const c=node('button','kpi kpiInteractive');c.type='button';c.setAttribute('aria-label','Voir le détail : '+label);const head=node('div','kpiHead');const icon=node('i','kpiIcon');icon.dataset.lucide=iconName;icon.setAttribute('aria-hidden','true');head.append(icon,node('span','kpiLabel',label));c.append(head,node('strong','',value));c.addEventListener('click',()=>window.RestoKpiDetails?.open(label,kpiLists[index]));return c}));
+function openRestaurantKpi(index,title,value,glyph){
+ const detail=window.RestoKpiDetails;
+ if(!detail?.openDashboard){detail?.open(title,kpiLists[index]);return;}
+ const kind=['installed','expected','occupied','free'][index];
+ let tables=[];
+ if(kind==='occupied'){
+  const byNumber=new Map(all.map(({t})=>[t.number,t])),linked=new Map();
+  for(const row of seated)for(const number of new Set(row.tables)){
+   if(!linked.has(number))linked.set(number,[]);
+   linked.get(number).push(row);
+  }
+  tables=[...occupiedNumbers].map(number=>({number,roomId:byNumber.get(number)?.roomId,reservations:linked.get(number)||[]}));
+ }
+ if(kind==='free')tables=all.filter(({t})=>!occupiedNumbers.has(t.number)).map(({t})=>t);
+ detail.openDashboard({kind,title,value,glyph,rooms:plan.rooms||[],tables,reservations:index===0?seated:index===1?waiting:[]});
+}
+$('kpis').replaceChildren(...kpis.map(([label,value,iconName],index)=>{const c=node('button','kpi kpiInteractive');c.type='button';c.setAttribute('aria-label','Voir le détail : '+label);const head=node('div','kpiHead');const icon=node('i','kpiIcon');icon.dataset.lucide=iconName;icon.setAttribute('aria-hidden','true');head.append(icon,node('span','kpiLabel',label));c.append(head,node('strong','',value));c.addEventListener('click',()=>openRestaurantKpi(index,label,value,iconName));return c}));
 const totalTables=plan.tables.length;
 const totalSeats=plan.tables.reduce((n,t)=>n+Math.max(0,Number(t.capacity)||0),0);
 const guestsPresent=seated.reduce((n,r)=>n+(Number(r.guests)||0),0);
