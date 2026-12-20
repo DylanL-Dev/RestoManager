@@ -1,0 +1,91 @@
+# RM-LIVEFLOOR-UX-FINAL · RM-RELEASE-05B — Barre plein écran, Réservations attendues, Passage dans Live Floor, informations client
+
+- Ticket : [#371](https://github.com/DylanL-Dev/RestoManager/issues/371) (complément du 20/12, commentaire 7885982785). Coordination : [#247](https://github.com/DylanL-Dev/RestoManager/issues/247).
+- Base DEV : `6d9ba4d` (#374). PR brouillon indépendante vers `feature/v3-supabase-full-clone`.
+- Agent : Claude Code. Aucune fusion, aucun déploiement, aucune donnée réelle, aucun changement Supabase hébergé, aucune modification V3 / MAIN / PROD. Ne bloque pas 05A.1.
+
+## 1. Ce qui est livré (modules Live Floor dédiés, non raccordés)
+
+Tous les fichiers sont **nouveaux** ; aucun fichier existant n'est modifié.
+
+| Fichier | Rôle |
+| --- | --- |
+| `ui/live-floor/lf-toolbar.mjs` | Barre plein écran : [Quitter, Plan/Planning] · **recherche centrée** · [Salle, zoom −/+, Accueillir]. Dispositions `phone-portrait` (2 rangées), `phone-landscape` (1 rangée basse, recherche repliable), `tablet-portrait`, `tablet-landscape`, `desktop`. `searchFloor` (numéro « 12 / T12 », nom sans accents), `clampZoom` (50–300 %). |
+| `ui/live-floor/lf-expected-panel.mjs` | Panneau **« Réservations attendues »** séparé de **« Clients sans réservation »** ; commande autonome **« Accueillir un client sans réservation »** (Lucide `UserPlus`) en tête de panneau, jamais dans une fiche. Alertes (arrivé sans table, retard, attendu maintenant, imminent), rangs, prévisions conservés ; filtre « Mon rang » (les arrivées sans table restent visibles). Sans droit : commande désactivée avec sa raison. |
+| `ui/live-floor/lf-passage.mjs` | **Passage embarqué** : contrôleur + feuille. Réutilise l'adaptateur existant `createLiveAdapter` (`walkAvailability`, `walkOptions`, `previewWalk`, `walkIn`) au-dessus de `RestoPlacement` / `placement-gateway.js`. Pas de bascule Coup de feu, pas de reprovisionnement ni de duplication du moteur. Aperçu moteur relu juste avant l'écriture (aucune installation sans capacité réelle), révision/périmètre revérifiés par la passerelle. Salle, zoom, cadrage et plein écran capturés à l'ouverture et **restaurés après validation, échec ou annulation, y compris après la resynchronisation**. Droits : `rights.canWelcome` (serveur), tables du rang uniquement en « Mon rang ». Changement de poste pendant la saisie → abandon sans écriture. |
+| `ui/live-floor/lf-guest-mentions.mjs` | Modèle et **contrat lecture/écriture** : VIP (Crown dorée) et Habitué (Star bleue) indépendants et cumulables ; une occasion parmi Anniversaire (Cake), Anniversaire de mariage (Heart), Autre occasion (PartyPopper, précision facultative ≤ 80 car.). Aucune date de naissance (toute clé de date est ignorée). Allergies toujours en premier. `createMentionsStore` **refuse d'écrire** sans persistance serveur déclarée (`MENTIONS_NOT_PERSISTED`). |
+| `ui/live-floor/lf-guest-mentions-ui.mjs` | Badges (fiche, attendus, Coup de feu, détails), pastilles de plan en coin (ne masquent ni numéro, ni rang, ni état, ni alerte ; « +n » au-delà de 2), champ « Informations optionnelles » (bascules `aria-pressed`, groupe radio). |
+| `ui/live-floor/lf-icons.mjs` | Tracés Lucide. `crown`, `cake`, `heart`, `party-popper`, `maximize`, `minimize`, `zoom-in`, `zoom-out`, `map`, `triangle-alert`, `clock`, `shield-alert` **manquent** dans `lucide-local.js` (1.79.0) : tracés publics Lucide (ISC) repris ici, à ajouter au registre au raccord. |
+| `ui/live-floor/lf-final.css` | Styles `lfx-*` sur jetons `--rmds-*`, clair/sombre, cibles ≥ 44 px, mouvement réduit. |
+| `supabase/proposals/rm-livefloor-ux-final/guest-mentions-v1.{PROPOSAL,ROLLBACK}.sql` | **Migration minimale proposée, non appliquée** (voir § 4). |
+| `tests/rm-livefloor-final.test.cjs`, `tests/browser/rm-livefloor-final.cjs`, `tests/browser/fixtures/rm-livefloor-final.html`, `tests/fixtures/rm-livefloor-final.fixtures.mjs` | Tests sur données fictives. |
+
+## 2. Vérification des champs existants (avant VIP / Habitué / occasions)
+
+- `public.reservations` : aucune colonne VIP, habitué, occasion ni date de naissance (migrations DEV parcourues). Les seules informations client libres sont `notes` (avec encodage `ALLERGIES À VÉRIFIER :` et balises hôtel/extérieur dans `reservation-details.js`) et `guest_request_notes` (web).
+- `rm-livefloor-data.mjs` lit `row.vip` / `row.isVip`, mais `service-snapshot.js` ne les produit jamais : l'affichage VIP actuel de Live Floor n'apparaît qu'en simulation.
+- Conclusion : **aucun champ n'existe**. Pas de détournement de `notes` (risque d'altérer l'historique et la règle « allergies »), pas de persistance simulée. Les composants et le contrat sont prêts ; la persistance attend la migration § 4.
+
+## 3. Cartographie des fichiers partagés (vérifiée au démarrage et avant push)
+
+| PR | État | Fichiers communs avec cette PR |
+| --- | --- | --- |
+| #367 Codex/Claude — sessions personnelles | ouverte | **aucun** (touche `v3-connected.html`, `sw.js`, `v3-connected-auth.js`, `ui/employee/*`, `package.json`, `docs/RELEASE_TRACKER.md`…) |
+| #365 — changement de table dans le rang | ouverte | **aucun** (`ui/employee/*`, `rm-employee-gateway`, `employee-station.html`…) |
+| #372 — Réception raccord serveur | ouverte | **aucun** (`ui/reception/*`) |
+| #373 05A.1 / #374 RM-DESIGN-03 | fusionnées dans la base `6d9ba4d` | — |
+
+Conséquence : `docs/RELEASE_TRACKER.md` et `package.json` (modifiés par #367) **ne sont pas touchés** ; l'entrée de registre et la commande de test à ajouter sont fournies ci-dessous pour intégration séquentielle par Alfred.
+
+## 4. Migration minimale éventuelle (non appliquée)
+
+`supabase/proposals/rm-livefloor-ux-final/guest-mentions-v1.PROPOSAL.sql` :
+
+- `alter table public.reservations add column if not exists guest_mentions jsonb` — nullable, sans défaut, aucune réécriture de ligne ;
+- contrainte de forme `{v:1, vip:bool, regular:bool, occasion:null|'birthday'|'wedding'|'other', occasion_note?:1–80 car. si 'other'}`, aucune autre clé (donc aucune date) ;
+- RPC `public.set_guest_mentions_v1(p_revision, p_id, p_version, p_mentions)` → `private.…` (`security definer`, verrou `private.lock_express_service_v1`, contrôle `edit_version`, n'écrit que `guest_mentions` + nouvelle version). Propriétaire de la fonction privée à aligner sur le motif `rm-ops-04` (`resto_service_writer`). Droits par rang à brancher après #367/#365.
+- Retour arrière : `guest-mentions-v1.ROLLBACK.sql` (perte des seules mentions saisies).
+- **Non testé sur PostgreSQL** dans cette mission (proposition uniquement) : à valider sur conteneur isolé (`tests/postgres/*`) avant toute autorisation.
+
+## 5. Raccord séquentiel à faire (après #367, sur autorisation)
+
+1. **Lucide** : ajouter les 12 tracés listés au § 1 à `lucide-local.js`.
+2. **Live Floor (`scripts/live-floor/prototype` + `build.py` → `rm-livefloor.js`)** :
+   - remplacer la barre plein écran par `toolbarHTML` (injection de `lf-final.css` dans le Shadow DOM) ; brancher `data-lfx-*` sur `roomF`, `view`, zoom (`setZoom` existant), plein écran (`planFull`/`fullExit`) et la recherche (`searchFloor` → surbrillance `.tb[data-id]`) ;
+   - remplacer le panneau Arrivées par `expectedPanelHTML(splitArrivals(floorReservations(...)))` ; garder `serviceTableActions` / alertes actuelles ;
+   - remplacer `openService(null…)` du bouton Passage (aujourd'hui `bridge.service` → `RestoExpressFloor.open` → `ui.showExpress(true)`, c.-à-d. bascule Coup de feu) par `createPassageFlow` ; `view.get/set` = `{room: roomF, zoom, panX, panY, fullscreen: planFull}`.
+3. **`rm-livefloor-connection.mjs`** : exposer au composant `bridge.passage = {adapter: createLiveAdapter({read: readLive}), read: readLive, synchronize}` où `readLive` est l'instantané Express existant et `synchronize` la synchronisation déjà utilisée par `leave()`. `rights.canWelcome` : aujourd'hui `!bridge.employee` (fb_admin) ; demain les droits serveur de #367/#365. `scopeKey` : `scope()` existant + identifiant de poste (#367).
+4. **Badges Coup de feu / détails** : `badgesHTML` dans `rm-coupdefeu.js` et la fiche réservation — fichiers partagés, à faire **après** accord (hors périmètre de cette étape).
+5. **Lecture des mentions** : après migration, `service-snapshot.js` mappe `guest_mentions` → `guestMentions` ; `rm-livefloor-data.mjs` passe `mentions: readGuestMentions(row).mentions` (et retire la lecture morte `row.vip`).
+6. **Cache** : nouvelles URL versionnées dans `sw.js` / `v3-connected.html` (fichiers #367) — à faire au moment du raccord.
+7. **Registre** (`docs/RELEASE_TRACKER.md`, entrée à insérer sous le titre) :
+
+   > ### RM-LIVEFLOOR-UX-FINAL — Barre plein écran, Réservations attendues, Passage Live Floor, informations client — CANDIDAT DEV (20/12/2026)
+   > - [#371](https://github.com/DylanL-Dev/RestoManager/issues/371), base DEV `6d9ba4d`. Modules isolés `ui/live-floor/*` non raccordés ; Passage sur l'adaptateur et le moteur existants sans Coup de feu ; mentions VIP/Habitué/occasions prêtes, persistance en attente de la proposition `guest-mentions-v1` (non appliquée). [Rapport](audits/RM-LIVEFLOOR-UX-FINAL_RELEASE-05B_20261220.md).
+
+8. **Script npm** (dans `package.json`, après #367) : `"test:live-floor-final:browser": "node tests/browser/rm-livefloor-final.cjs"`.
+
+## 6. Tests exécutés (résultats réels, environnement cloud, 20/12/2026)
+
+| Commande | Résultat |
+| --- | --- |
+| `node --test tests/rm-livefloor-final.test.cjs` | **14/14** |
+| `npm run test:syntax` | 365 fichiers, 0 échec |
+| `npm test` | **626/626** |
+| `CHROMIUM_PATH=/opt/pw-browsers/chromium node tests/browser/rm-livefloor-final.cjs` | **13 scénarios OK** (6 formats × clair/sombre + fiche/droits) |
+
+Couverture :
+
+- **Moteur réel** (smart-placement-engine + placement-gateway + createLiveAdapter) sur le service chargé fictif de **192 couverts** (`tests/fixtures/rm-ops-05.cjs`) : parcours complet (RPC existante `express_named_walkin_v1`, aucune nouvelle API), options limitées à la salle affichée et validées par l'aperçu, annulation sans écriture, table prise entre aperçu et validation → `STALE` sans écriture, service fermé pendant la relecture → `OUT_OF_SERVICE`, données périmées → aucune option, rôle non autorisé → `FORBIDDEN` sans écriture, « Mon rang » limité au rang, changement de poste → abandon sans écriture ; contexte (salle, zoom, cadrage, plein écran) restauré après synchro.
+- **Mentions** : création, modification, suppression (→ `NULL`), cumul VIP/Habitué, occasion unique, précision bornée, date de naissance ignorée, allergies en premier, échappement HTML, refus d'écriture sans persistance.
+- **Navigateur** (390×844, 844×390, 768×1024, 1024×768, 1280×800, 1440×900 ; clair/sombre ; tactile < 1280) : pas de défilement horizontal, zones de barre sans chevauchement, recherche centrée à ±2 px (tablette paysage/PC), barre ≤ 64 px (≤ 60 px en paysage téléphone), plan prioritaire, cibles ≥ 38 px (boutons de barre 44 px), recherche → surbrillance T12, 48 lignes de service chargé, commande UserPlus unique et hors fiche, allergie en premier, pastilles hors numéro de table, axe-core WCAG 2.1 AA sans violation sérieuse/critique (plan et feuille Passage), Passage → +1 client sans réservation et contexte conservé, annulation sans ajout, aucune erreur console. Fiche : modification puis suppression des mentions (persistance **de test** explicite `?persist=fictif`), Enregistrer désactivé sans persistance, Réception sans droit, serveur·se rang A limité à T1–T8.
+
+Captures : `docs/audits/assets/rm-livefloor-ux-final/` (plan PC clair, tablette paysage sombre, téléphone portrait clair, téléphone paysage sombre, Passage téléphone sombre et tablette clair).
+
+## 7. Ce qui attend encore une recette
+
+- Raccord réel dans `rm-livefloor.js` / `rm-livefloor-connection.mjs` (§ 5) puis recette sur DEV hébergé : gestes tactiles de zoom/pan réels, plein écran natif (API Fullscreen) sur iPad/Android, synchro Realtime multi-appareils.
+- Persistance et synchronisation multi-appareils des mentions : dépend de la migration § 4 (non appliquée) et de son test PostgreSQL.
+- Badges dans Coup de feu et la fiche détaillée (fichiers partagés, étape suivante).
+- Droits par rang côté serveur pour le Passage : dépend de #367/#365.
+- La suite existante `tests/browser/rm-livefloor-persistence.cjs` n'a pas été relancée ici (elle ne lit pas `CHROMIUM_PATH` et aucun fichier qu'elle couvre n'est modifié).
