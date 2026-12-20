@@ -104,17 +104,25 @@ const settle=page=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>re
 // Un bouton est utilisable sans défilement automatique : entièrement dans la zone visible et non recouvert.
 async function reachable(page,locator,label){
  await settle(page);
- const result=await locator.evaluate(el=>{
-  const vv=window.visualViewport,r=el.getBoundingClientRect(),bottom=vv.offsetTop+vv.height;
-  const x=Math.min(Math.max(r.left+r.width/2,1),innerWidth-1),y=Math.min(Math.max(r.top+r.height/2,1),innerHeight-1);
-  const hit=document.elementFromPoint(x,y);
-  const sheet=el.closest('[data-reservation],[data-passage]'),express=sheet?.closest('#rmExpress');
-  return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,visible:bottom,width:innerWidth,hit:Boolean(hit&&(hit===el||el.contains(hit))),at:hit?hit.tagName+"."+hit.className+"["+[...hit.attributes].map(a=>a.name).join(",")+"]":null,scrollY,
-   handoff:express?.hasAttribute('data-live-floor'),forms:document.documentElement.classList.contains('rmFsForms'),
-   sheet:sheet&&{top:sheet.getBoundingClientRect().top,height:sheet.clientHeight,scroll:sheet.scrollTop,max:express.style.getPropertyValue('--rmff-max'),pos:getComputedStyle(el).position}};
+ const result=await locator.evaluate(async el=>{
+  // Le module des fiches applique son cadrage au prochain rendu. Attendre la géométrie
+  // et le hit-test, sans déplacer le document ni le corps de la fiche.
+  const end=performance.now()+4000;
+  let geometry;
+  do{
+   const vv=window.visualViewport,r=el.getBoundingClientRect(),bottom=vv.offsetTop+vv.height;
+   const x=Math.min(Math.max(r.left+r.width/2,1),innerWidth-1),y=Math.min(Math.max(r.top+r.height/2,1),innerHeight-1);
+   const hit=document.elementFromPoint(x,y);
+   const clickable=Boolean(hit&&(hit===el||el.contains(hit)));
+   const ready=r.top>=0&&r.bottom<=bottom+0.5&&r.left>=0&&r.right<=innerWidth+0.5&&clickable;
+   geometry={ready,top:r.top,bottom:r.bottom,left:r.left,right:r.right,visible:bottom,width:innerWidth,hit:clickable,
+    at:hit?hit.tagName+'.'+hit.className:null,forms:document.documentElement.classList.contains('rmFsForms')};
+   if(ready)return geometry;
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+  }while(performance.now()<end);
+  return geometry;
  });
- assert.ok(result.top>=0&&result.bottom<=result.visible+0.5&&result.left>=0&&result.right<=result.width+0.5&&result.hit,
-  label+' doit être visible et cliquable sans défilement : '+JSON.stringify(result));
+ assert.ok(result.ready,label+' doit être visible et cliquable sans défilement : '+JSON.stringify(result));
  return result;
 }
 async function noHorizontalScroll(page,label){

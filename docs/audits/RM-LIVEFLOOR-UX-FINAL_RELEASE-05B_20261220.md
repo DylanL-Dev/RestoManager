@@ -82,7 +82,7 @@ Couverture :
 
 Captures : `docs/audits/assets/rm-livefloor-ux-final/` (plan PC clair, tablette paysage sombre, téléphone portrait clair, téléphone paysage sombre, Passage téléphone sombre et tablette clair).
 
-## 7. Ce qui attend encore une recette
+## 7. Points ouverts à la livraison des composants isolés
 
 - Raccord réel dans `rm-livefloor.js` / `rm-livefloor-connection.mjs` (§ 5) puis recette sur DEV hébergé : gestes tactiles de zoom/pan réels, plein écran natif (API Fullscreen) sur iPad/Android, synchro Realtime multi-appareils.
 - Persistance et synchronisation multi-appareils des mentions : dépend de la migration § 4 (non appliquée) et de son test PostgreSQL.
@@ -125,3 +125,5 @@ npm run test:live-floor:browser
 ```
 
 La recette du shell utilise deux contextes authentifiés fictifs et une frontière serveur simulée pour le navigateur. Les essais SQL vérifient les rôles, la projection entre établissements, les versions, la forme JSON, le signal de révision et le repli. La validation sur appareils physiques et sur Realtime DEV suit l’activation autorisée.
+
+La génération, la syntaxe (374 fichiers) et les 634 tests unitaires passent. Les 13 scénarios des composants isolés et les 7 formats du shell passent sur Chromium, du PC au téléphone de 320 px. Les essais vérifient aussi la création et l’effacement d’une mention entre deux sessions, sa persistance après rechargement et son absence dans un autre établissement. La suite de persistance du plan et les suites PostgreSQL locales passent. La réaffectation #365 passe sur un arbre de vérification local combiné, obtenu sans fusion des branches. Le lanceur Realtime local a reçu une réponse HTTP 403 au téléchargement de `wal2json` avant le démarrage de la pile. L’essai des nouvelles mentions via Realtime reste à faire lors de la recette DEV.
