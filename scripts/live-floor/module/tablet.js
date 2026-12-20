@@ -116,6 +116,7 @@ function setFull(on) {
   }
   if (!on) exitNativeFloor();
   if (!on && !compactLayout()) drawerOpen = false;
+  sideRender();
   layoutUI();
   requestAnimationFrame(() => { if (!host.hidden) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
 }

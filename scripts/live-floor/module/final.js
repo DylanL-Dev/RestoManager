@@ -76,6 +76,7 @@ function groupedArrivals() {
   });
   return expectedPanelHTML(splitArrivals(rows,{now:NOW,...context}), {
     origin:SV.origin, canWelcome:passageAvailable(), scope:context.scope, floorHost:true, canEdit:mentionsEditable,
+    welcomeAction:planFull ? undefined : realPassageAction(),
     welcomeReason:bridge.employee ? 'Le Passage demande une autorisation du poste.' :
       !REAL ? 'Les installations simulées restent disponibles depuis les tables.' :
       'Le Passage demande un service ouvert et synchronisé.'

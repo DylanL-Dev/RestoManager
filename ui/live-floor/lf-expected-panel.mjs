@@ -74,9 +74,9 @@ function rowHTML(row, origin, kind, floorHost, canEdit) {
  * HTML du panneau. `canWelcome` vient des droits serveur (Passage autorisé pour ce poste) ;
  * sans droit, la commande reste visible mais désactivée avec sa raison, sans masquer les listes.
  */
-export function expectedPanelHTML(model, {origin = 0, canWelcome = false, welcomeReason = '', scope = 'all', floorHost = false, canEdit} = {}) {
+export function expectedPanelHTML(model, {origin = 0, canWelcome = false, welcomeReason = '', scope = 'all', floorHost = false, canEdit, welcomeAction} = {}) {
   const {expected, walkIns, counts} = model;
-  const welcome = `<div class="lfx-welcome">
+  const welcome = welcomeAction ?? `<div class="lfx-welcome">
   <button type="button" class="lfx-btn lfx-btn--primary" data-lfx-welcome${canWelcome ? '' : ' disabled aria-describedby="lfx-welcome-why"'}>${lfxIcon('user-plus')}<span>Accueillir un client sans réservation</span></button>${
     canWelcome ? '' : `<p class="lfx-hint" id="lfx-welcome-why">${esc(welcomeReason || 'Passage réservé aux postes autorisés.')}</p>`}
  </div>`;

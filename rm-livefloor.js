@@ -1900,6 +1900,7 @@ function setFull(on) {
   }
   if (!on) exitNativeFloor();
   if (!on && !compactLayout()) drawerOpen = false;
+  sideRender();
   layoutUI();
   requestAnimationFrame(() => { if (!host.hidden) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
 }
@@ -2207,6 +2208,7 @@ function groupedArrivals() {
   });
   return expectedPanelHTML(splitArrivals(rows,{now:NOW,...context}), {
     origin:SV.origin, canWelcome:passageAvailable(), scope:context.scope, floorHost:true, canEdit:mentionsEditable,
+    welcomeAction:planFull ? undefined : realPassageAction(),
     welcomeReason:bridge.employee ? 'Le Passage demande une autorisation du poste.' :
       !REAL ? 'Les installations simulées restent disponibles depuis les tables.' :
       'Le Passage demande un service ouvert et synchronisé.'
