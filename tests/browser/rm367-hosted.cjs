@@ -644,3 +644,4 @@ if (require.main===module) (async()=>{
 })().catch(()=>{console.error('Préflight bloqué.');process.exitCode=1;});
 
 // RM367 QA : essai instrumenté unique après précontrôle du poste protégé.
+// RM367 QA : deux places éligibles vérifiées, ancien poste toujours révoqué.
