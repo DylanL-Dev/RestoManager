@@ -34,6 +34,19 @@ jobs:
           node --check tests/browser/rm367-hosted-policy.cjs
           node --check tests/browser/rm367-hosted.cjs
           node tests/browser/rm367-hosted.cjs --self-test
+      - name: Vérifier les routes publiques du poste QA avant approbation
+        run: |
+          set -euo pipefail
+          qa=https://restomanager-employee-qa-dev.onrender.com
+          headers=$(mktemp)
+          trap 'rm -f "$headers"' EXIT
+          code() { curl --silent --show-error --max-time 25 -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(code "$qa/healthz")" = 200
+          test "$(code -D "$headers" "$qa/employee-station.html")" = 401
+          grep -Eiq '^www-authenticate:[[:space:]]*Basic([[:space:]]|$)' "$headers"
+          test "$(code "$qa/v3-connected.html")" = 404
+          echo 'Poste QA disponible, challenge Basic présent, route Administration absente.'
+
   hosted:
     name: Identités et sessions du seul établissement fictif DEV
     needs: preflight
