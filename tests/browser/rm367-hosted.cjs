@@ -509,6 +509,10 @@ if (require.main===module) (async()=>{
     assert.equal(identityOK({...good,restaurant:'00000000-0000-4000-8000-000000000002'}),false);
     const outside={url:'https://example.invalid/',method:'GET',origin:MANAGER};
     assert.equal(decide(outside,MANAGER), 'deny');
+    const sessionImport = {method:'GET', url:MANAGER + '/ui/employee/rm-employee-session.mjs?v=qa'};
+    assert.equal(decide(sessionImport,MANAGER), 'asset');
+    assert.equal(decide({...sessionImport,url:STATION + new URL(sessionImport.url).pathname},STATION), 'pass');
+    assert.equal(decide({...sessionImport,method:'POST'},MANAGER), 'deny');
     const write={url:DEV+EDGE,method:'POST',origin:MANAGER,body:{operation:'create-profile',name:'QA',role:'host'}};
     assert.equal(decide(write,MANAGER,{actor:good}), 'deny');
     assert.equal(decide(write,MANAGER,{actor:good,armed:{body:write.body,used:false}}), 'once');
