@@ -725,7 +725,7 @@ a{color:inherit}
 </style>
 <section class="ba full" id="avant-apres">
   <div style="width:100%;display:grid;justify-items:center">
-    <h2>Le cahier, c'était <span class="swap">avant</span>.</h2>
+    <h2>Le cahier, c'était <span>avant</span>.</h2>
     <div class="duo">
       <div class="app">
         <h3>Réservations · ce soir</h3>
@@ -1139,12 +1139,13 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
 
     document.querySelectorAll('.paper .x').forEach(x=>x.style.setProperty('--w','0%'));
     const ba=gsap.timeline({scrollTrigger:{trigger:'#avant-apres',start:'top top',end:'+=180%',pin:true,scrub:1,anticipatePin:1}});
+    gsap.set('.app',{autoAlpha:0,scale:.94,y:30});
     ba.from('.paper',{rotate:-6,y:60,autoAlpha:0,duration:.4})
       .to('.paper .x',{'--w':'100%',stagger:.2,duration:.3})
-      .to('.paper',{rotate:-18,x:'-120%',y:80,scale:.7,autoAlpha:0,duration:.7,ease:'power2.in'},'+=.2')
-      .from('.app .r',{y:30,autoAlpha:0,stagger:.12,duration:.4},'-=.3');
-    const sw=document.querySelector('.swap');
-    ScrollTrigger.create({trigger:'#avant-apres',start:'top top',end:'+=180%',onUpdate:s=>{sw.textContent=s.progress>.55?'fini':'avant'}});
+      .to('.paper',{rotate:-18,x:'-130%',y:80,scale:.7,autoAlpha:0,duration:.5,ease:'power2.in'},'+=.2')
+      .to('.app',{autoAlpha:1,scale:1,y:0,duration:.4,ease:'power3.out'})
+      .from('.app .r',{y:24,autoAlpha:0,stagger:.12,duration:.35},'-=.15')
+      .to({},{duration:.3});
 
     const track=document.querySelector('.track');
     gsap.to(track,{x:()=>-(track.scrollWidth-innerWidth),ease:'none',
