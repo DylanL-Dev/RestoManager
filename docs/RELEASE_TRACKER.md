@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-05B-FULLSCREEN-FIX — Formulaires plein écran et silhouettes des tables Live Floor — CANDIDAT DEV (20/12/2026)
+
+- Base DEV `9a5200d`, issue [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), coordination [#247](https://github.com/DylanL-Dev/RestoManager/issues/247). Causes : `overflow:hidden` de Live Floor conservé pendant le passage plein écran vers la fiche (bouton *Installer* à y = 1070 px pour 768 px visibles) ; sélecteur `.lf[data-full] .top` masquant aussi le plateau SVG des tables (ombre et teinte décalées visibles seules, aucun doublon DOM). Correctifs : sélecteur `header.top` (via `scripts/live-floor/build.py`) et module de présentation `ui/fullscreen-forms/` actif seulement pendant `#rmExpress[data-live-floor]`. Plan, données et moteur inchangés ; Retour au plan conservé. Tests : `npm test` 619/619, `test:rm05b:browser` 6 vues + deux postes, `--live-floor`, `--sheet`, persistance PASS. Rapport : [docs/audits/RM-05B-FULLSCREEN-FIX_FORMULAIRES_PLEIN_ECRAN_20261220.md](audits/RM-05B-FULLSCREEN-FIX_FORMULAIRES_PLEIN_ECRAN_20261220.md).
+
 ### RM-RELEASE-05-SESSIONS — Association manuelle sur le poste QA — À REVALIDER (20/12/2026)
 
 - PR #367, base DEV `6c7a648`. L’attente du formulaire visible dans le harnais hébergé expire tant que « J’ai un code d’association » reste replié. Le test Chromium sur PostgreSQL isolé ouvre le volet et contrôle l’association de deux postes distincts. La correction du harnais est à reprendre sur sa branche dédiée avant la prochaine recette. [Preuves et conditions de reprise](audits/RM-RELEASE-05-SESSIONS_20261219.md#reprise-de-la-recette-hébergée-367-20122026).

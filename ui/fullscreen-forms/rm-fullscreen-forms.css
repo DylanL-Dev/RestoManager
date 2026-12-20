@@ -1,0 +1,58 @@
+/* =====================================================================
+   RM-05B-FULLSCREEN-FIX · Formulaires ouverts depuis Live Floor plein écran
+   Couche de présentation seule : aucune règle métier, aucune donnée.
+   Active uniquement quand html porte .rmFsForms, posée par
+   rm-fullscreen-forms.mjs pendant le passage Live Floor → Coup de feu
+   (#rmExpress[data-live-floor]). Le mode normal n'est pas concerné.
+   ===================================================================== */
+
+/* Live Floor bloque le défilement du document (style en ligne) ; pendant le
+   passage vers la fiche, le document redevient défilable pour atteindre les
+   arrivées et les tables, sans défilement horizontal. Le retrait de la classe
+   rend la main au style de Live Floor. */
+html.rmFsForms{overflow-x:hidden!important;overflow-y:auto!important}
+
+/* Corps de la fiche défilant indépendamment, borné à la hauteur visible
+   (clavier virtuel compris, via --rmff-max calculé sur visualViewport). */
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] :is([data-reservation],[data-passage]):not([hidden]){
+  max-height:var(--rmff-max,none);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  scroll-padding-block:56px 96px;
+}
+
+/* Pied de validation toujours visible en bas du panneau. */
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-passage]>[data-action="install-passage"],
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-passage]>[data-occupant]:not([hidden]),
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-reservation]>[data-install]:not([hidden]),
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-installed-editor]>button{
+  position:sticky;bottom:0;z-index:3;
+}
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-passage]>[data-action="install-passage"],
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-installed-editor]>button{
+  /* Bande de fond opaque pour que le contenu défilé ne passe pas sous le bouton. */
+  box-shadow:0 10px 0 0 var(--cf-surface,#fff),0 -10px 0 0 var(--cf-surface,#fff),0 -22px 14px -8px var(--cf-surface,#fff);
+}
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-passage]>[data-occupant]:not([hidden]),
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-reservation]>[data-install]:not([hidden]){
+  background:var(--cf-surface,#fff);padding-block:8px 10px;
+  box-shadow:0 -14px 14px -10px var(--cf-surface,#fff);
+}
+/* Enregistrer / Annuler côte à côte pour partager le même pied collant. */
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-installed-editor]:not([hidden]){
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-installed-editor]>:not(button){grid-column:1/-1}
+
+/* Téléphone : la fiche reste une feuille basse, posée au-dessus du clavier. */
+@media (max-width:760px){
+  html.rmFsForms body #rmExpress[data-cf27][data-live-floor]:is([data-rm-step="table"],[data-rm-step="install"]) [data-reservation],
+  html.rmFsForms body #rmExpress[data-cf27][data-live-floor] [data-passage]:not([hidden]){
+    bottom:calc(var(--rm-bottom-offset,0px) + 8px + env(safe-area-inset-bottom,0px) + var(--rmff-kb,0px));
+  }
+  html.rmFsForms body #rmExpress[data-cf27][data-live-floor][data-cf-min]:is([data-rm-step="table"],[data-rm-step="install"]) [data-reservation]{
+    max-height:120px;overflow:hidden;
+  }
+}
+
+/* La pastille de découverte de la palette (rm-ux-pack, 12 s) ne doit pas
+   recouvrir le pied de validation ; le raccourci clavier reste disponible. */
+html.rmFsForms body>.rm-palette-hint{display:none}
