@@ -654,7 +654,7 @@ export function mountExpress(main,readPlan,{employee}={}){
     const status=`${planned} ${planned===1?'prévue':'prévues'} · ${installed} ${installed===1?'installation déclarée':'installations déclarées'} · ${departures} ${departures===1?'départ à vérifier':'départs à vérifier'}`;
     section.append(element('p',active?`${config} · ${status}`:`${config} · Aucune table active`,'rmExpressRoomMeta'));
     const tiles=element('div','','rmExpressTiles');
-    for(const {table,state} of room.tables){
+    for(const {table,state} of [...room.tables].sort((a,b)=>Number(a.table.number)-Number(b.table.number))){
      const tile=button('','inspect-table',String(table.number));tile.className='rmExpressTile';tile.dataset.state=state.kind;
      tile.append(element('strong',`T${table.number}`),element('small',state.label));tiles.append(tile);
     }
