@@ -642,3 +642,5 @@ if (require.main===module) (async()=>{
   }
   await exercise(cfg);
 })().catch(()=>{console.error('Préflight bloqué.');process.exitCode=1;});
+
+// RM367 QA : essai instrumenté unique après précontrôle du poste protégé.
