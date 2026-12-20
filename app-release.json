@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "main",
-  "currentVersion": "2026.12.20-rmrelease05a-main",
+  "currentVersion": "2026.12.20-rmrelease05a1-main",
   "releases": [
+    {
+      "version": "2026.12.20-rmrelease05a1-main",
+      "date": "2026-12-20",
+      "title": "Des tables mieux rangées et des indicateurs plus lisibles",
+      "changes": [
+        "Dans Coup de feu, les tables sont triées par numéro dans chaque salle.",
+        "Une réservation hors service affiche un seul bandeau avec l’heure et le service.",
+        "Les quatre indicateurs Restaurant s’ouvrent sur des détails adaptés à chaque usage."
+      ],
+      "impact": "Mise à jour d’affichage uniquement. Aucune migration ni modification des permissions.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.20-rmrelease05a-main",
       "date": "2026-12-20",
