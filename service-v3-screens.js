@@ -256,7 +256,7 @@ if(document.currentScript?.src&&document.querySelector('meta[name="restomanager-
  const expressSource=document.currentScript.src;let attempts=0;
  const mountWhenServerReady=()=>{
   if(window.RestoServiceCapabilities?.express_service!==1){if(++attempts<=600)setTimeout(mountWhenServerReady,1000);return;}
-  import(new URL('./service-v3-express.mjs?v=2027.4-ops051',expressSource))
+  import(new URL('./service-v3-express.mjs?v=05a-ui1',expressSource))
    .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))
    .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));
  };

@@ -62,7 +62,7 @@ html[data-theme="dark"] :is(.rmExpress,.rmExpressLaunch){
 .rmExpressArrivalCategory button[aria-expanded="true"]>svg{rotate:180deg}
 .rmExpressArrivalStatus{grid-column:2/-1;color:var(--express-muted);font-weight:650}
 [data-arrival-category="late"] .rmExpressArrivalStatus{color:var(--express-red)}
-[data-arrival-category="arrived"] .rmExpressArrivalStatus{color:var(--express-soft-text)}
+[data-arrived-record] .rmExpressArrivalStatus{color:var(--express-soft-text)}
 @media(max-width:760px){
  html body #rmExpress[data-cf27]:not(.rmExpressSelection){grid-template-areas:"head" "search" "access" "arrivals" "pulse" "rooms" "cols"}
  html body #rmExpress[data-cf27]:not(.rmExpressSelection)>.rmExpressColumns{display:contents}
@@ -191,3 +191,12 @@ html body #rmExpress[data-cf27] button.rmExpressUnavailable:disabled {
 #rmExpress [data-passage-details] { margin: .55rem 0; }
 #rmExpress [data-passage-details] summary { cursor:pointer; padding:.75rem; }
 #rmExpress [data-placement-summary], #rmExpress [data-passage-plan] { overflow-wrap:anywhere; }
+
+
+/* Coup de feu phone only: show more dossiers without reducing touch targets. */
+@media(max-width:600px){
+ html body #rmExpress[data-cf27] [data-arrival-stack]>.rmExpressPanel{padding:9px;gap:6px}
+ html body #rmExpress[data-cf27] [data-arrivals] .rmExpressArrivalCategory h3>button{min-height:44px;padding:5px 8px}
+ html body #rmExpress[data-cf27] [data-arrivals] .rmExpressArrival:not([data-search-result]){min-height:52px;padding:6px 8px;row-gap:1px}
+ html body #rmExpress[data-cf27] [data-arrivals] .rmExpressArrival:not([data-search-result]) .cf-time{min-height:0;padding:4px 3px}
+}

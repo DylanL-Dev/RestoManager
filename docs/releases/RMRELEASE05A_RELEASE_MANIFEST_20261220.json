@@ -1,0 +1,76 @@
+{
+  "version": "2026.12.20-rmrelease05a-main",
+  "status": "candidate-not-published",
+  "baseMain": "d687fe7211f24836e610c8462b81b7e72ad0957d",
+  "baseV3": "d47f1fad4ab7cd0ad915afb8090aefc3b066c3ed",
+  "previousProductMain": "e4ef274",
+  "supabaseMigrationRequired": false,
+  "portalManifest": "docs/releases/RMRELEASE05A_PORTAL_MANIFEST_20261220.json",
+  "uiSources": {
+    "318": "456e544",
+    "326": "648cc03",
+    "327": "fb2d46a (CSS seule)",
+    "352": "22fdecf",
+    "354": "a99fbc7",
+    "358": "1090173"
+  },
+  "excluded": [
+    "#348 : Passage évolué couplé à Live Floor",
+    "#349 : nouveau flux de réservations",
+    "#357 : changements comportementaux de destination et confirmation associés aux lots différés",
+    "Live Floor, rangs et sessions personnelles",
+    "Réception dédiée, inscription et textes légaux DEV"
+  ],
+  "reviewedChanges": {
+    "app-release.json": {
+      "before": "7e5a7bb11e373d535e82b5e4597f9dc57f525c5e1c1febfbac9a30d8a90cff8f",
+      "after": "48fc830c333200b40b87a8c9085e76be004741802f1e614bd4ba6f1cc61a7b67",
+      "reason": "Version et note du paquet 05A"
+    },
+    "rm-ux-pack.css": {
+      "before": "434a59628adbc2161b2e61d0e2f992350a0bd6b993a069c742d1a3081e12469d",
+      "after": "589a754996e064b139597f0bba567d3574adbe11a3e7365e192045b7d2c17836",
+      "reason": "Jetons et styles indépendants du Design System, menus et tablette"
+    },
+    "service-v3-express.css": {
+      "before": "cf8497fee1261bf62b124fcd21da421bc6efa3bba6b9e62d3068f53b0db263f4",
+      "after": "2e3374931aac765ba7f7a41deb283a9be71c45604741628a9435065a55f6b7cc",
+      "reason": "Dossiers déjà arrivés affichés en tête, sections vides masquées et commandes compactes"
+    },
+    "service-v3-express.mjs": {
+      "before": "f1fc19bc8759e1ad38667f5f5b3848005425484dc13bcef00c161be0899dcb90",
+      "after": "9c89ca0a95bbb6281e956cb204decc261eb7234e431683a12de3a425b2eeaf11",
+      "reason": "Présentation des catégories ; moteur et accès inchangés"
+    },
+    "service-v3-management-categories.css": {
+      "before": "64559d8880879cc99fb37eaa32e10fce31cbcd51244db66d4090ae533d8a58f1",
+      "after": "fe3a99b93529db9b2d5a6801dad98be8e18cde4b99a54cffb1a1a41ab47836b1",
+      "reason": "Contraste Gestion en mode sombre"
+    },
+    "service-v3-screens.js": {
+      "before": "dd7c51c10b8edc3cb1a7ce83cbdcc1665ff28ffe30edfbcdd88d45670b7dafe2",
+      "after": "59fc9b82f3b024589ae471598122d17429d8a3fe78edf849ad5028a2d52810b7",
+      "reason": "Version exacte de l’import Express ; contrôle serveur inchangé"
+    },
+    "sw.js": {
+      "before": "e7298e2d1e74ac28ca005e45842649da5a37b7cbae33df3f4f4e6e6b8e04d732",
+      "after": "bffce52f24602a573ac61775924b802e634c3f1016dd2b97726218168bec5117",
+      "reason": "Version du cache et association des URLs d’actifs versionnés"
+    },
+    "ui/tokens.css": {
+      "before": null,
+      "after": "12bef32ae1e5e4be32499f701320da59bd973d5f56f5d4f87b52d78e67dcd7ea",
+      "reason": "Jetons du Design System"
+    },
+    "v3-connected.html": {
+      "before": "dfa52339cf5b45262fbf2136c17a2ba45278a6c6ee3a69fd21c1c66944d5fdd1",
+      "after": "81bcd0ee8256670baa1008ac293165e05329f983ff27786c2daa2702bff39707",
+      "reason": "Raccordement des styles et version exacte du chargeur sans changement de droits"
+    },
+    "tests/rm-release-04-production.test.cjs": {
+      "before": "cab7da3a3ca6e55fec4dea04f5b5c84f1e3dca61c5f63f7d37a075876b87c139",
+      "after": "41525d2e783c67c7bdc16f92b31c1c70451c80863d63198682e882a308543312",
+      "reason": "Adapter l’assertion au manifeste 05A et vérifier également les URLs exactes en cache ; conservation de tous les contrôles historiques"
+    }
+  }
+}
