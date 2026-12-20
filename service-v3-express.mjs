@@ -189,7 +189,7 @@ export function mountExpress(main,readPlan){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=05a-ui1',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false;style.addEventListener('load',()=>{styled=true;update();});
  document.head.append(style);
@@ -356,9 +356,20 @@ export function mountExpress(main,readPlan){
 
  function drawArrivalCategories(snapshot){
   if(!snapshot.loaded)return [];
-  const categories=serviceArrivals(snapshot);
-  const labels={arrived:'Arrivés',late:'En retard',imminent:'Imminentes · 15 min',upcoming:'À venir',seated:'Installés'};
-  return Object.entries(categories).map(([key,entries])=>{
+  const {arrived,...categories}=serviceArrivals(snapshot);
+  const cardFor=({row,minutes},key)=>{
+   const card=arrivalCard(row,snapshot.now.date);
+   card.dataset.minutesToArrival=String(minutes);
+   const status=key==='arrived'?'Arrivé · à installer':key==='seated'?'Installé':key==='late'?'Attendu · en retard':'Attendu';
+   card.append(element('small',status,'rmExpressArrivalStatus'));
+   return card;
+  };
+  // No separate Arrivés toggle: keep existing actionable dossiers at the top.
+  const ready=arrived.map(entry=>{
+   const card=cardFor(entry,'arrived');card.dataset.arrivedRecord='';return card;
+  });
+  const labels={late:'En retard',imminent:'Imminentes · 15 min',upcoming:'À venir',seated:'Installés'};
+  const sections=Object.entries(categories).filter(([,entries])=>entries.length).map(([key,entries])=>{
    const section=element('section','','rmExpressArrivalCategory');section.dataset.arrivalCategory=key;
    const heading=element('h3');
    const toggle=button('', 'toggle-arrivals',key);
@@ -368,17 +379,11 @@ export function mountExpress(main,readPlan){
    toggle.insertAdjacentHTML('beforeend',icon('chevron-down'));
    heading.append(toggle);
    const list=element('div','','rmExpressArrivalCategoryList');list.id=id;list.hidden=!expanded;
-   list.append(...entries.map(({row,minutes})=>{
-    const card=arrivalCard(row,snapshot.now.date);
-    card.dataset.minutesToArrival=String(minutes);
-    const status=key==='arrived'?'Arrivé · à installer':key==='seated'?'Installé':key==='late'?'Attendu · en retard':'Attendu';
-    card.append(element('small',status,'rmExpressArrivalStatus'));
-    return card;
-   }));
-   if(!entries.length)list.append(element('p','Aucun dossier','rmExpressMuted'));
+   list.append(...entries.map(entry=>cardFor(entry,key)));
    section.append(heading,list);
    return section;
   });
+  return [...ready,...sections];
  }
 
  function roomName(snapshot,id){return snapshot.rooms.find(room=>room.id===id)?.name??'';}
