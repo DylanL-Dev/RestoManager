@@ -2,23 +2,25 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' https://tnsrkargogckgtsxipwd.supabase.co/storage/v1/object/public/rm015-covers/; connect-src 'self' https://tnsrkargogckgtsxipwd.supabase.co https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src https://challenges.cloudflare.com">
   <meta name="theme-color" content="#146c55">
+  <meta name="color-scheme" content="light dark">
   <title>Réserver une table — RestoManager</title>
   <link rel="icon" href="../pwa-icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="portal.css?v=20261121-rm01510">
-  <script defer src="../lucide-local.js?v=20261121-rm01510"></script>
-  <script type="module" src="live.mjs?v=20261122-rm01513-hotel-icon"></script>
+  <link rel="stylesheet" href="portal.css?v=20261130-rm015-2027b-contrast1">
+  <script src="theme.js?v=20261130-rm015-2027"></script>
+  <script defer src="../lucide-local.js?v=20261121-rm01510-rm0203"></script>
+  <script type="module" src="live.mjs?v=20261130-rm015-2027b"></script>
 </head>
 <body>
   <a class="skip" href="#booking">Aller à la réservation</a>
   <div class="demo-banner" id="liveBanner"><span class="demo-dot" aria-hidden="true"></span><strong>Réservation en ligne</strong><span>Votre lien personnel de réservation</span></div>
   <header class="site-header wrap">
     <a class="brand" id="homeLink" href="#booking" aria-label="Présentation du restaurant"><span class="brand-mark" aria-hidden="true"><i data-lucide="utensils"></i></span><span>RestoManager<small>UNE TABLE, UN BON MOMENT</small></span></a>
-    <a class="header-action" href="#booking"><i data-lucide="calendar-days"></i>Réserver une table</a>
+    <div class="header-tools"><a class="header-action" href="#booking"><i data-lucide="calendar-days"></i>Réserver une table</a><button type="button" class="icon-button theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Thème sombre" hidden><span class="theme-icon-dark"><i data-lucide="moon"></i></span><span class="theme-icon-light"><i data-lucide="sun"></i></span></button></div>
   </header>
   <main class="wrap" id="main">
     <section class="restaurant-intro" aria-labelledby="restaurantName" id="restaurantIntro">
@@ -38,7 +40,7 @@
     <section class="practical profile-practical" aria-label="Informations pratiques">
       <article class="profile-card" id="publicContact" hidden><h2><i data-lucide="map-pin" aria-hidden="true"></i> Nous trouver et nous contacter</h2><address id="publicAddress" hidden></address><a id="publicPhone" class="profile-link" hidden></a><a id="publicMap" class="profile-link" target="_blank" rel="noopener noreferrer" hidden>Voir l’itinéraire <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
       <details class="profile-card opening-hours" id="publicHours" hidden><summary><span><i data-lucide="clock-3" aria-hidden="true"></i> Horaires de réservation</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary><div id="publicHoursBody"></div><p class="hint">De la première arrivée à la dernière réservation. Choisissez une date pour vérifier les disponibilités du jour.</p></details>
-      <article class="profile-card"><h2><i data-lucide="link-2" aria-hidden="true"></i> Retrouvez votre réservation</h2><p>Gardez votre lien personnel pour consulter, modifier ou annuler votre réservation.</p><p>Pour essayer sans modifier les données, utilisez <a href="index.html" id="demoLink">la démonstration</a>.</p></article>
+      <article class="profile-card"><h2><i data-lucide="link-2" aria-hidden="true"></i> Retrouvez votre réservation</h2><p>Gardez votre lien personnel pour consulter, modifier ou annuler votre réservation.</p><p>Pour essayer sans modifier les données, utilisez <a href="index.html" id="demoLink">la démonstration RestoManager</a>.</p></article>
     </section>
   </main>
   <footer class="wrap site-footer"><span>Une expérience proposée par <strong>RestoManager</strong></span><div><button type="button" id="privacy" disabled>Confidentialité</button><button type="button" id="conditions" disabled>Conditions de réservation</button></div><small id="liveFooter">Conservez votre lien personnel de réservation.</small></footer>

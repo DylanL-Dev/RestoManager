@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "main",
-  "currentVersion": "2026.12.05-rmrelease04-main",
+  "currentVersion": "2026.12.20-rmrelease05a-main",
   "releases": [
+    {
+      "version": "2026.12.20-rmrelease05a-main",
+      "date": "2026-12-20",
+      "title": "Plus de place pour le service et un portail client repensé",
+      "changes": [
+        "Navigation et affichage plus lisibles sur téléphone, tablette et ordinateur.",
+        "Dans Coup de feu, les dossiers déjà signalés restent visibles sans onglet vide.",
+        "Le portail client propose des jours proches, des alternatives et l’ajout au calendrier."
+      ],
+      "impact": "Aucune migration ni modification des permissions. Le fonctionnement de Passage reste inchangé.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.05-rmrelease04-main",
       "date": "2026-12-05",
