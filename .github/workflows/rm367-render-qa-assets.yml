@@ -1,0 +1,63 @@
+name: RM367 - parité du poste Render QA protégé
+on:
+  push:
+    branches: [alfred/rm367-isolated-qa]
+    paths: [.github/workflows/rm367-render-qa-assets.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+
+jobs:
+  station:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm367-isolated-qa' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): parité Render RM367')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 51e300d9a24281579cbd42f6ae61e6e7803a22aa
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Comparer uniquement les actifs du poste, sans appel Supabase
+        env:
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFile} from 'node:fs/promises';
+          const origin = 'https://restomanager-employee-qa-dev.onrender.com';
+          const cred = process.env.RM355_QA_STATION_BASIC ?? '';
+          delete process.env.RM355_QA_STATION_BASIC;
+          if (!/^qa:[a-f0-9]{64}$/.test(cred)) throw new Error('Secret QA absent ou mal formé.');
+          const auth = {Authorization:'Basic '+Buffer.from(cred).toString('base64')};
+          const req = (file, headers) => fetch(origin+'/'+file,{headers,redirect:'error',signal:AbortSignal.timeout(45000)});
+          const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
+          const deny = await req('employee-station.html');
+          assert.equal(deny.status,401,'Accès sans authentification');
+          assert.match(deny.headers.get('www-authenticate')??'',/^Basic /i);
+          assert.equal((await req('v3-connected.html',auth)).status,404,'Gestion hors du poste QA');
+          for(const [path,query] of [
+            ['employee-station.html',''],['ui/employee/rm-employee-station.mjs','?v=sess2'],
+            ['ui/employee/rm-employee-station.css','?v=sess2'],['ui/employee/rm-employee-api.mjs','?v=sess2'],
+            ['ui/employee/rm-employee-session.mjs','?v=sess2']
+          ]){
+            const r=await req(path+query,auth);
+            assert.equal(r.status,200,path);
+            assert.equal(r.headers.get('cache-control'),'no-store',path);
+            assert.equal(r.headers.get('x-frame-options'),'DENY',path);
+            assert.equal(sha(Buffer.from(await r.arrayBuffer())),sha(await readFile(path)),path+' : parité au SHA candidat');
+          }
+          console.log('Poste Render QA : accès protégé, administration absente, 5 actifs identiques.');
+          JS
