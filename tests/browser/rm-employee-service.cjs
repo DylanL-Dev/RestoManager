@@ -217,8 +217,8 @@ async function withSurfaceChecks(page,width,height) {
     await openEstablishment(pc);
     const establishment = pc.locator('#manageEstablishmentToggle');
     const management=pc.locator('#manageEstablishmentPanel > #manageEmployees');
-    const entry=management.locator('summary').getByText('Équipe et accès',{exact:true});
-    const entryHead=management.locator('summary');
+    const entry=management.locator(':scope > summary').getByText('Équipe et accès',{exact:true});
+    const entryHead=management.locator(':scope > summary');
     await entry.waitFor();
     assert.equal(await pc.locator('#manageEmployees').count(),1);
     assert.equal(await pc.locator('#manageEmployeesToggle').count(),0);
@@ -243,7 +243,7 @@ async function withSurfaceChecks(page,width,height) {
       }
     }
     await establishment.click();
-    await management.locator('summary').waitFor({state:'hidden'});
+    await management.locator(':scope > summary').waitFor({state:'hidden'});
     await establishment.click();
     assert.equal(await formLabel.isVisible(),false,'Le sous-panneau se referme avec Mon établissement');
     await entry.click();
@@ -351,7 +351,7 @@ async function withSurfaceChecks(page,width,height) {
     await withSurfaceChecks(b,1440,950);
     const managerView = await db.snapshot(39);
     assert.deepEqual(managerView.reservations.map(row=>row.id).sort(),[1,2,3,4,5].map(guest).sort());
-    await pc.locator('#manageEmployees summary').click();
+    await pc.locator('#manageEmployees > summary').click();
     await pc.waitForFunction(()=>window.RestoSharedReservations.filter(row=>row.client?.startsWith('Réservation synthétique')).length===2);
     pass('deux postes simultanés et vue Responsable complète · navigateur 390/834/1024/1440 px');
 
@@ -478,8 +478,8 @@ async function withSurfaceChecks(page,width,height) {
     await lockedTile.click({force:true});
     await a.getByText(/Le code de Serveur Alpha est verrouillé/).waitFor();
     assert.equal(await a.locator('.rmemp-keys').count(),0,'profil verrouillé : aucun pavé');
-    if (await pc.locator('#manageEmployees').evaluate(node=>node.open)) await pc.locator('#manageEmployees summary').click();
-    await pc.locator('#manageEmployees summary').click();
+    if (await pc.locator('#manageEmployees').evaluate(node=>node.open)) await pc.locator('#manageEmployees > summary').click();
+    await pc.locator('#manageEmployees > summary').click();
     const alphaCard=management.locator('.employee-manager-row[data-name="Serveur Alpha"]');
     await alphaCard.getByText('PIN verrouillé',{exact:true}).waitFor();
     await alphaCard.scrollIntoViewIfNeeded();
