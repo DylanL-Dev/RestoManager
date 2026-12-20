@@ -1,0 +1,58 @@
+# RM-SERVICE-ROOMS — Salles du service et capacité réelle
+
+Socle préparatoire pour [#383](https://github.com/DylanL-Dev/RestoManager/issues/383), sur DEV `18b8cb7`. Les deux modules sont autonomes et les tests utilisent des établissements fictifs.
+
+## État des salles
+
+| État de la salle pour le service | Capacité nouvelle | Dossiers existants |
+| --- | --- | --- |
+| `open` (ouverte) | Tables actives éligibles au calcul | Les affectations et les occupations continuent de protéger leurs tables |
+| `closed` (fermée) | Zéro | Consultation, accompagnement et libération à conserver dans leurs parcours existants |
+| `reserve` (en réserve) | Zéro jusqu’à une ouverture explicite | Même protection que pour une salle fermée, avec un état distinct visible lors du raccordement |
+
+La clé métier est **établissement, date de début du service en Europe/Paris, déjeuner ou dîner, UUID de la salle**. Un dîner qui franchit minuit garde la clé de la veille. L’état d’un déjeuner ne se transmet pas au dîner. Une salle active sans état explicite suit le catalogue existant, donc ouverte. Le pilote doit fournir l’état `reserve` de Prestige pour les services concernés. Le nom de la salle n’a aucun effet métier. Une salle désactivée dans le catalogue reste indisponible même si elle porte un état `open`.
+
+`proposeRoomState` vérifie la provenance et la fraîcheur de l’instantané, le rôle Restaurant existant (`fb_admin`) et la révision attendue. Il renvoie une proposition de changement ou les motifs de refus. Une fermeture ou mise en réserve signale les tables occupées ou affectées, les engagements sans table résolue et les blocages actifs qui touchent le service. Une occupation reste reconnue après minuit et après sa durée théorique jusqu’à libération. Tant que le dossier est bloquant, une affectation existante protège sa salle sur la durée du service, y compris si l’heure prévue est passée. Une fermeture proposée ne libère aucune table, ne modifie aucune réservation et n’envoie aucune notification. Si une salle est déjà fermée ou en réserve, ses affectations continuent de compter pour le service et redeviennent des contraintes du moteur lors d’une ouverture.
+
+La gestion des exceptions métier reste à arbitrer. Il faut une décision explicite pour déplacer ou maintenir un dossier lors d’une fermeture forcée, et pour définir un éventuel retour automatique d’une salle à l’état `reserve` après service. Le socle renvoie les conflits à résoudre et conserve les droits existants dans ces cas.
+
+## Calcul et contrats réutilisés
+
+Le calcul lit un instantané authentifié et complet pour un établissement. Les séances Restaurant et Réception obtiennent le même résultat à révision, créneau et taille de groupe identiques. Une session désactivée, un contexte de poste employé ou un établissement différent reçoit un refus. Le socle est une protection de projection en lecture et un calcul de proposition. Les contrôles d’identité et d’autorisation des mutations restent côté serveur au raccordement.
+
+- `serviceFrame` de `service-v3-express-data.mjs` et `ReservationEngine.parisInstant` résolvent le service. L’hôte fournit les horaires réellement ouverts, par date locale, après résolution de l’horaire hebdomadaire, de la règle de week-end et des fermetures applicables. Il fournit le jour interrogé et celui qui précède pour reconnaître un dîner traversant minuit. Il utilise un instant absolu pour le créneau.
+- `RestoSmartPlacement.walkInGroups` évalue les tables libres pendant toute la durée du repas. Il reçoit uniquement les tables actives des salles ouvertes, les réservations bloquantes de l’établissement et ses maintiens en cours. Les maintiens qui expirent au moment de lecture ne bloquent plus. Les créneaux contigus se touchent sans se chevaucher. Un engagement révisable ou sans table résolue laisse la disponibilité inconnue lorsque son intervalle chevauche le créneau. Une assignation indicative ou partiellement résolue ne crée pas de capacité.
+- `RestoSmartPlacement.fusionGroups` vérifie les minima individuels et la compatibilité des fusions autorisées. Les fusions entre salles restent exclues par le moteur. Chaque table physique n’est comptée qu’une fois même si plusieurs options de fusion l’utilisent.
+- Le seuil d’arrivée reprend la valeur partagée `arrivalLimitPercent` issue de `restaurant_hours`, la fenêtre horaire bornée par les heures d’arrivée du service et l’arrondi de `RestoRush`. Les arrivées restent à la charge de l’ensemble du service, y compris celles déjà promises en réserve. L’heure réelle d’installation est utilisée lorsqu’elle existe. Un seuil partagé manquant suspend l’estimation vendable. Aucune valeur de `localStorage` ne vient le remplacer. Une capacité ouverte nulle donne un seuil de zéro.
+
+`physicalSeats` compte les places des tables actives des salles actives au catalogue, réserve et fermeture de service comprises. `openSeats` retire les salles fermées et en réserve. `freeSeats` retranche les tables prises ou promises sur le créneau, ainsi que les maintiens. `sellableSeats` borne ces places par le nombre d’arrivées encore admissibles selon le seuil. Pour la taille de groupe demandée, `compatible` signifie que le moteur a trouvé une table ou une fusion adaptée, et `canPropose` tient aussi compte du seuil. Ces valeurs sont des estimations pour un créneau et demandent une nouvelle validation lors de la confirmation. `null` indique une information inconnue.
+
+### Forme des données d’entrée
+
+- Contexte `actor` obtenu de la session authentifiée, avec `active`, `role` et `restaurantId`. Instantané `snapshot` avec `restaurantId`, `fresh`, `revision`, `observedAt` en millisecondes, `duration` en minutes et `arrivalLimitPercent`.
+- Chaque ligne porte `restaurantId`. `rooms` expose un `id` permanent et l’état catalogue `active`. `tables` expose `id`, `roomId`, `number`, `active`, `capacity` et `capacityMin` si configuré. Les références aux tables passent par UUID. Les numéros sont traduits seulement à l’entrée du moteur après filtrage de l’établissement.
+- `shifts` expose `day`, `lunch` et `dinner`, chacun avec `enabled` et, quand ouvert, `start` et `end` au format `HH:mm`. `roomStates` expose `day`, `key`, `roomId` et `state`. Les états de la salle sont saisis explicitement par service.
+- `reservations` utilise les statuts historiques du moteur, `startsAt` ou `date` et `time`, la `duration`, les `guests`, `seatedAt` et `tableIds`. Les affectations `capacityRevisable` restent indicatives. `holds` expose `tableId`, `start`, `end` et `expiry` en millisecondes. `fusionLinks` expose `leftTableId` et `rightTableId`. Les collections peuvent être vides après autorisation et filtrage.
+
+### Raccordements à coordonner avec Alfred
+
+1. Alimenter un instantané cohérent depuis la révision partagée. Résoudre les ouvertures hebdomadaires et fermetures avant de passer les dates au socle. Conserver un lien UUID stable vers les salles et les tables. Vérifier les numéros, les références et les versions avant toute confirmation côté serveur.
+2. À la Gestion des salles, afficher les trois états par service, permettre au rôle Restaurant d’ouvrir Prestige explicitement et présenter les conflits avant fermeture. La définition d’une persistence et de son retour arrière fait partie d’un lot ultérieur, ainsi que l’autorisation serveur, le verrou de révision par établissement et un contrôle concurrent du catalogue et des réservations.
+3. Raccorder Live Floor #382 et Réception #372 au même résultat autorisé. Laisser les clients déjà installés et les dossiers promis accessibles dans leurs parcours. #365 continue d’appliquer ses droits et son périmètre de rang. Toute ouverture depuis un poste employé demande une décision produit et une autorisation serveur dédiées. Garder les couleurs d’état au niveau présentation, sans utiliser le nom de la salle comme clé.
+4. Soumettre séparément la projection des tables admissibles aux parcours de réservation, de Passage et de changement de table, ainsi qu’au calcul partagé des seuils. Vérifier l’égalité entre l’aperçu et le contrôle serveur avant activation. Après coordination, aligner les imports et le cache dans le shell et ajouter l’entrée de registre. Ces fichiers restent réservés aux intégrations en cours.
+
+Entrée de registre proposée : **RM-SERVICE-ROOMS — Salles ouvertes, fermées et en réserve — SOCLE DEV**, liée à #383 et au présent rapport.
+
+## Vérification isolée
+
+```sh
+npm ci
+npm run test:syntax
+node --test tests/rm-service-rooms.test.cjs
+node --test tests/booking-slot-capacity.test.cjs tests/reservation-engine.test.js tests/smart-placement.test.js tests/weekly-restaurant-hours.test.cjs
+npm test
+```
+
+La matrice fictive couvre déjeuner, dîner, minuit, ouverture de Prestige, salle fermée, seuil d’arrivée, fusions, installations de la veille, promesses, maintiens, données périmées, droits et établissements partageant les mêmes numéros de table. La recette hébergée et la validation de la future écriture serveur dépendent du raccordement. Ce lot ne contient ni migration ni changement de workflow.
+
+Résultats locaux sur DEV `18b8cb7` : 15 scénarios dédiés, 29 tests ciblés avec les suites existantes et 635 tests unitaires au total. Contrôle de syntaxe sur 366 fichiers, sans erreur.
