@@ -12,6 +12,12 @@ def R(s, a, b, n=1):
     assert c == n, (c, a[:100])
     return s.replace(a, b)
 
+# Occupation sur le plan : NOW est une minute entière, seatedAt garde les secondes du serveur.
+# Un dossier déjà installé dans la minute affichée est occupé dès l'instantané, sans modifier la projection.
+js = R(js, "      if (t >= s && t < e) return {k:'seated', r, s, e, p:(t - s) / r.dur};",
+       "      const installedInLiveMinute = REAL && t === NOW && Math.floor(s) === t;\n"
+       "      if ((t >= s || installedInLiveMinute) && t < e) return {k:'seated', r, s, e, p:Math.max(0, t - s) / r.dur};")
+
 # ---------------- CSS ----------------
 css = R(css, ':root{color-scheme:light dark;', '.lf{color-scheme:light dark;')
 css = R(css, ':root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}', '.lf[data-theme=light]{color-scheme:light}.lf[data-theme=dark]{color-scheme:dark}')

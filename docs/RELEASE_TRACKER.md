@@ -1,5 +1,14 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RECEPTION-370-SERVER — Réception hôtel raccordée au moteur — CANDIDAT DEV (20/12/2026)
+
+- [#372](https://github.com/DylanL-Dev/RestoManager/pull/372), livraison Codex `9807e37` intégrée au candidat après #381 (`18b8cb7`). Shell Réception et cache `rec1`, isolation et disponibilités sur le moteur existant, repli sur l’écran historique si le serveur n’est pas encore raccordé. [Rapport et recette](audits/RM-RECEPTION-370-SERVER_RECEPTION_FONCTIONNELLE_20261220.md#6-reprise-de-la-372-pour-le-pilote-livefloor). Les propositions SQL/retour arrière n’ont pas été appliquées ; validation hébergée encore requise.
+
+### RM-05B-LF-OCCUPATION — Occupation visible dès l’installation — CANDIDAT DEV (20/12/2026)
+
+- Suite de [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), sur DEV `71c93f8` (#380). Une installation déjà confirmée dans la minute affichée est comptée immédiatement, même si son horodatage comporte des secondes. Aucun changement de prévision, règles de placement, droits ou données. Cache renouvelé.
+- Chromium local sur données fictives : l'ancien rendu échoue à la seconde 17 ; le correctif passe en plein écran et en mode normal sur deux postes, avec vérification du compteur, changement et libération par instantané, puis une seule écriture sur double pression. Aucun essai physique ni écriture Supabase.
+
 ### RM-05B-FULLSCREEN-FIX — Formulaires plein écran et silhouettes des tables Live Floor — CANDIDAT DEV (20/12/2026)
 
 - Base DEV `9a5200d`, issue [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), coordination [#247](https://github.com/DylanL-Dev/RestoManager/issues/247). Causes : `overflow:hidden` de Live Floor conservé pendant le passage plein écran vers la fiche (bouton *Installer* à y = 1070 px pour 768 px visibles) ; sélecteur `.lf[data-full] .top` masquant aussi le plateau SVG des tables (ombre et teinte décalées visibles seules, aucun doublon DOM). Correctifs : sélecteur `header.top` (via `scripts/live-floor/build.py`) et module de présentation `ui/fullscreen-forms/` actif seulement pendant `#rmExpress[data-live-floor]`. Plan, données et moteur inchangés ; Retour au plan conservé. Tests : `npm test` 619/619, `test:rm05b:browser` 6 vues + deux postes, `--live-floor`, `--sheet`, persistance PASS. Rapport : [docs/audits/RM-05B-FULLSCREEN-FIX_FORMULAIRES_PLEIN_ECRAN_20261220.md](audits/RM-05B-FULLSCREEN-FIX_FORMULAIRES_PLEIN_ECRAN_20261220.md).
