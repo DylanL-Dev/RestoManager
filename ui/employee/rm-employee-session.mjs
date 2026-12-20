@@ -225,3 +225,29 @@ export function renderSessionTools({online, theme}) {
   return `<span class="rmst-tools">${renderNetwork(online)}${renderThemeButton(theme)}
     <button type="button" class="rmemp-btn" data-rmemp-action="lock" aria-keyshortcuts="Alt+V" aria-label="Verrouiller" title="Verrouiller (Alt+V)">${svg('lock')}<span class="rmemp-hide-s">Verrouiller</span></button></span>`;
 }
+
+// A pending close is separate from the active session and cannot restore a service view.
+export function createClosureConfirmation(storage, request) {
+  const key = 'restomanager.employee.pending-close';
+  let inFlight;
+  return {
+    pending:()=>storage.getItem(key) !== null,
+    start(post,session) {
+      if (storage.getItem(key) === null) storage.setItem(key,JSON.stringify({post,session}));
+    },
+    confirm() {
+      if (inFlight) return inFlight;
+      const saved = storage.getItem(key);
+      if (saved === null) return Promise.resolve(true);
+      inFlight = (async()=>{
+        try {
+          const result = await request('close',JSON.parse(saved));
+          if (result?.ok !== true) return false;
+          storage.removeItem(key);
+          return true;
+        } catch { return false; }
+      })().finally(()=>{inFlight = null;});
+      return inFlight;
+    }
+  };
+}

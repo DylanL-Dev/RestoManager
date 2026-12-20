@@ -1,13 +1,14 @@
 import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,renderArrivalsPanel,
-  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess1';
-import {employeeRequest} from './rm-employee-api.mjs?v=sess1';
-import {ROLE_LABELS,TABS,applyTheme,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
-  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess1';
+  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2';
+import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
+import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
+  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
 import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
 const root = document.getElementById('employeeRoot');
 const request = employeeRequest(location);
+const closing = createClosureConfirmation(sessionStorage,request);
 const postKey = 'restomanager.employee.post';
 const tokenKey = 'restomanager.employee.session';
 const switchKey = 'restomanager.employee.switch';
@@ -26,6 +27,7 @@ let lastMarkup;
 // Session UI (RM-RELEASE-05-SESSIONS): opening tab, profile awaiting its PIN, locked profile.
 let tab = 'restaurant', lockedProfile = null, loadingProfiles = false, idle;
 let theme = applyTheme(document,localStorage.getItem(themeKey));
+let afterClose = null, finishingClose = false;
 const online = () => navigator.onLine !== false;
 
 function paint(markup) {
@@ -49,6 +51,7 @@ function showEntry(content = '') {
 }
 
 function showOpening() {
+  if (closing.pending()) {showClosing(); return;}
   if (pad) return;
   idle?.disarm();
   paint(renderOpening({tab,paired:Boolean(post),profiles,links,message,online:online(),theme,loading:loadingProfiles}));
@@ -82,6 +85,7 @@ function clearSession() {
 }
 
 async function chooseProfileList() {
+  if (closing.pending()) {showClosing(); return;}
   if (!post) { showPairing(); return; }
   const expected = generation;
   loadingProfiles = !profiles.length;
@@ -97,7 +101,7 @@ async function chooseProfileList() {
 
 function startPin(id,{locked = false} = {}) {
   const profile = (locked ? lockedProfile : null) ?? profiles.find(row=>row.id === id);
-  if (!profile || !post || session || (profile.locked && !locked)) return;
+  if (closing.pending() || !profile || !post || session || (profile.locked && !locked)) return;
   const expected = ++generation;
   const station = post;
   pad?.destroy();
@@ -137,18 +141,46 @@ function startPin(id,{locked = false} = {}) {
   });
 }
 
-// Lock: the server session is closed (#355 contract) and private views are purged. Only the
-// same profile's PIN, checked again by the gateway, reopens a session; anyone can switch user.
+function showClosing(waiting = false) {
+  message = waiting ? 'Fermeture de la session en cours…'
+    : 'Vue du service masquée. Fermeture non confirmée : reconnectez-vous au réseau puis réessayez.';
+  showEntry(waiting ? '' : '<button class="rmemp-btn" type="button" data-rmemp-action="retry-close">Réessayer la fermeture</button>');
+}
+
+async function finishClosing() {
+  if (!closing.pending() || finishingClose) return;
+  finishingClose = true;
+  try {
+    showClosing(online());
+    if (!online() || !await closing.confirm()) {
+      showClosing();
+      return;
+    }
+    const done = afterClose;
+    afterClose = null;
+    message = '';
+    if (done) await done();
+    else await chooseProfileList();
+  } finally { finishingClose = false; }
+}
+
+async function closeBefore(next) {
+  if (closing.pending()) return;
+  if (!session) {await next(); return;}
+  closing.start(post,session);
+  afterClose = next;
+  clearSession();
+  await finishClosing();
+}
+
 function lock(reason = '') {
   if (!session || !lockedProfile) return;
-  const old = session;
-  const station = post;
   const profile = lockedProfile;
-  clearSession();
-  lockedProfile = profile;
-  message = reason;
-  void request('close',{post:station,session:old});
-  startPin(profile.id,{locked:true});
+  void closeBefore(()=>{
+    lockedProfile = profile;
+    message = reason;
+    startPin(profile.id,{locked:true});
+  });
 }
 
 function model(value) {
@@ -297,16 +329,14 @@ async function action(operation,id) {
 }
 
 async function switchUser() {
-  const old = session;
-  const station = post;
-  clearSession();
-  lockedProfile = null;
-  tab = 'restaurant';
-  localStorage.setItem(switchKey,crypto.randomUUID());
-  message = '';
-  showProfiles();
-  if (old) void request('close',{post:station,session:old});
-  await chooseProfileList();
+  await closeBefore(async()=>{
+    clearSession();
+    lockedProfile = null;
+    tab = 'restaurant';
+    localStorage.setItem(switchKey,crypto.randomUUID());
+    message = '';
+    await chooseProfileList();
+  });
 }
 
 function openReservation(id) {
@@ -370,7 +400,8 @@ if (isHistoricOrigin) {
 
   // Redeems a one-time pairing code issued in Gestion (fragment link or manual entry).
   async function redeem(candidate) {
-    if (pending || !/^[a-f0-9]{64}$/.test(candidate)) return;
+    if (pending || closing.pending() || !/^[a-f0-9]{64}$/.test(candidate)) return;
+    if (session) {await closeBefore(()=>redeem(candidate)); return;}
     pending = true;
     const result = await request('pair',{code:candidate});
     pending = false;
@@ -379,7 +410,6 @@ if (isHistoricOrigin) {
       showPairing();
       return;
     }
-    if (session) { const old = session; const station = post; clearSession(); void request('close',{post:station,session:old}); }
     post = result.credential;
     localStorage.setItem(postKey,post);
     localStorage.setItem(switchKey,crypto.randomUUID());
@@ -387,7 +417,8 @@ if (isHistoricOrigin) {
     message = 'Poste associé. Choisissez votre profil.';
     await chooseProfileList();
   }
-  if (fragmentCode) void redeem(fragmentCode);
+  if (closing.pending()) {clearSession(); void finishClosing();}
+  else if (fragmentCode) void redeem(fragmentCode);
   else if (post && session) { idle.arm(); void refresh(); }
   else void chooseProfileList();
 
@@ -449,17 +480,15 @@ if (isHistoricOrigin) {
     lock:()=>lock(),
     refresh:()=>{message = '';void refresh();},
     'reload-profiles':()=>{message = '';void chooseProfileList();},
-    'forget-post':()=>{
-      const station = post;
-      const old = session;
+    'retry-close':()=>void finishClosing(),
+    'forget-post':()=>void closeBefore(()=>{
       clearSession();
-      if (old) void request('close',{post:station,session:old});
       localStorage.removeItem(postKey);
       post = null;
       lockedProfile = null;
       message = '';
       showPairing();
-    },
+    }),
     'switch-user':()=>void switchUser(),
     'open-floor':()=>void openFloor().catch(()=>{message='Plan indisponible.';draw();}),
     'open-rush':()=>void openRush().catch(()=>{message='Coup de feu indisponible.';draw();}),
@@ -499,6 +528,7 @@ if (isHistoricOrigin) {
     } else showOpening();
   });
   window.addEventListener('online',()=>{
+    if (closing.pending()) {void finishClosing(); return;}
     if (pad) return;
     message = '';
     void (session ? refresh() : chooseProfileList());
@@ -509,7 +539,7 @@ if (isHistoricOrigin) {
     pad = null;
     clearSnapshot();
   });
-  window.addEventListener('pageshow',event=>{if (event.persisted) void (session ? refresh() : chooseProfileList());});
+  window.addEventListener('pageshow',event=>{if (event.persisted) void (closing.pending() ? finishClosing() : session ? refresh() : chooseProfileList());});
   document.addEventListener('visibilitychange',()=>{
     if (document.visibilityState === 'hidden' && session) {
       generation++;

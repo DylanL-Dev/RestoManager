@@ -29,13 +29,13 @@ test('RM-010 Recéption receives missed updates via visible-tab reconciliation',
 });
 test('RM-010 JS asset refresh invalidates old code across browser and PWA',()=>{
  assert.match(html,/service-v3\.js\?v=20261116-rm013a1/);
- assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess1-rm05c1"><\/script>/);
- assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess1-rm05c1">/);
+ assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1"><\/script>/);
+ assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1">/);
  assert.match(auth,/supabase-service-bridge\.js\?v=20261117-rm012-rm05c1['"]/);
- for(const asset of ['v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess1-rm05c1',
+ for(const asset of ['v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1',
   'supabase-service-bridge.js?v=20261117-rm012-rm05c1',
-  'ui/employee/rm-employee-manager.mjs?v=emp3-sess1','ui/employee/rm-employee-api.mjs?v=sess1',
-  'ui/employee/rm-employee-ui.mjs?v=sess1','ui/employee/rm-employee-session.mjs?v=sess1']) {
+  'ui/employee/rm-employee-manager.mjs?v=emp3-sess2','ui/employee/rm-employee-api.mjs?v=sess2',
+  'ui/employee/rm-employee-ui.mjs?v=sess2','ui/employee/rm-employee-session.mjs?v=sess2']) {
   assert.ok(sw.includes(JSON.stringify(asset)),`Exact import missing from PWA precache: ${asset}`);
  }
 });

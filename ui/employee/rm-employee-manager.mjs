@@ -4,9 +4,9 @@
 // opération passe par le gateway #355 qui revérifie l'identité, l'établissement et le module.
 // Le PIN n'existe qu'en mémoire le temps de son envoi ; un code d'association n'est affiché
 // que brièvement et n'est jamais stocké.
-import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess1';
-import {employeeRequest} from './rm-employee-api.mjs?v=sess1';
-import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess1';
+import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2';
+import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
+import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2';
 
 const PAIR_SECONDS = 600;
 const SHOW_SECONDS = 120;
@@ -61,7 +61,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   details.id = 'manageEmployees';
   const summary = doc.createElement('summary');
   summary.className = 'managementGroupHead';
-  summary.innerHTML = `<span class="managementGroupWords"><strong>Équipe et accès</strong><small>Profils, codes personnels, rangs et postes du service</small></span>`;
+  summary.innerHTML = `<span class="managementGroupWords"><strong>Équipe et accès</strong><small>Profils, codes personnels, rangs et appareils</small></span>`;
   const body = doc.createElement('div');
   body.className = 'managementGroupBody rmemp employee-manager rmtm';
   const message = doc.createElement('p');
@@ -79,7 +79,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   establishment?.addEventListener('toggle',()=>{
     if (!establishment.open) details.open = false;
   });
-  for (const style of ['ui/tokens.css','ui/employee/rm-employee-ui.css','ui/employee/rm-employee-manager.css?v=sess1']) {
+  for (const style of ['ui/tokens.css','ui/employee/rm-employee-ui.css','ui/employee/rm-employee-manager.css?v=sess2']) {
     const href = new URL(style,location.href).href;
     if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===href)) continue;
     const link = doc.createElement('link');
@@ -95,6 +95,8 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   let expiration, countdown;
   let confirming = null;
   let editing = null;
+  let expandedProfile = null;
+  let adding = false;
   function clearCredential() {
     clearTimeout(expiration);
     clearInterval(countdown);
@@ -117,7 +119,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       role === 'host' ? '<span class="rmtm-chip">Tout l’établissement</span>'
         : rank ? `<span class="rmtm-chip"><i style="--rank:${color}" aria-hidden="true"></i>Rang ${esc(rank.name)}</span>`
         : `<span class="rmtm-chip warn">${serviceOpen ? 'Sans rang ce service' : 'Aucun service ouvert'}</span>`,
-      profile.active ? `<span class="rmtm-chip ok">${svg('check')}Connecté sur un poste</span>` : '',
+      profile.active ? `<span class="rmtm-chip ok">${svg('check')}Connecté sur un appareil</span>` : '',
       profile.locked ? `<span class="rmtm-chip err">${svg('lock')}PIN verrouillé</span>` : ''
     ].join('');
     const confirm = confirming?.id === profile.id && confirming.operation === 'revoke-profile';
@@ -128,6 +130,8 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
         <span class="rmemp-avatar" style="--rmemp-rank:${role === 'host' ? '#4fd8e8' : color}" aria-hidden="true">${esc(initials(profile.name))}</span>
         <div class="rmtm-card-id"><b>${esc(profile.name)}</b><span class="rmtm-chips">${chips}</span></div>
       </div>
+      <details class="rmtm-profile-settings" data-settings="${esc(profile.id)}" ${expandedProfile === profile.id ? 'open' : ''}>
+      <summary>Gérer le profil<span class="rmtm-visually-hidden"> de ${esc(profile.name)}</span></summary>
       ${editing === profile.id ? `<form class="rmtm-inline" data-employee-operation="rename-profile" data-id="${esc(profile.id)}">
           <label>Nom <input name="name" value="${esc(profile.name)}" maxlength="40" required></label>
           <button class="rmemp-btn p" type="submit">Renommer</button>
@@ -152,7 +156,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
         <button class="rmemp-btn" type="button" data-rmemp-action="edit" data-id="${esc(profile.id)}" aria-label="Renommer ${esc(profile.name)}">Renommer</button>
         <button class="rmemp-btn" type="button" data-rmemp-action="reset-pin" data-id="${esc(profile.id)}">${svg('key')}Réinitialiser le PIN</button>
         <button class="rmemp-btn ghost danger" type="button" data-rmemp-action="revoke-profile" data-id="${esc(profile.id)}">Révoquer le profil</button>`}
-      </div></li>`;
+      </div></details></li>`;
   }
   function postRow(post) {
     const [tone,label] = POST_STATES[post.state] ?? POST_STATES.pending;
@@ -165,8 +169,8 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
           <span>${confirming.operation === 'revoke-post' ? 'Révoquer le poste et fermer sa session ?' : 'Fermer la session et générer un nouveau code d’association ?'}</span>
           <button class="rmemp-btn danger" type="button" data-rmemp-action="confirm" data-id="${esc(post.id)}">Confirmer</button>
           <button class="rmemp-btn ghost" type="button" data-rmemp-action="cancel-confirm">Annuler</button></span>` : `
-        <button class="rmemp-btn" type="button" data-rmemp-action="rotate-post" data-id="${esc(post.id)}">${svg('refresh')}Réassocier ce poste</button>
-        <button class="rmemp-btn ghost danger" type="button" data-rmemp-action="revoke-post" data-id="${esc(post.id)}">Révoquer ce poste</button>`}</div>
+        <button class="rmemp-btn" type="button" data-rmemp-action="rotate-post" data-id="${esc(post.id)}">${svg('refresh')}Réassocier cet appareil</button>
+        <button class="rmemp-btn ghost danger" type="button" data-rmemp-action="revoke-post" data-id="${esc(post.id)}">Révoquer cet appareil</button>`}</div>
     </li>`;
   }
   function render() {
@@ -180,31 +184,32 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       <dl class="rmtm-kpi">
         <div><dt>Profils actifs</dt><dd>${profiles.length}</dd></div>
         <div><dt>Serveurs avec rang</dt><dd>${servers.filter(p=>rankOf(p.rank)).length}/${servers.length}</dd></div>
-        <div><dt>Postes associés</dt><dd>${(state.posts ?? []).filter(p=>p.state === 'active').length}</dd></div>
+        <div><dt>Appareils associés</dt><dd>${(state.posts ?? []).filter(p=>p.state === 'active').length}</dd></div>
         <div><dt>Service</dt><dd class="rmtm-small">${esc(service)}</dd></div>
       </dl>
-      <section class="rmtm-section" aria-labelledby="rmtmTeam"><h3 id="rmtmTeam">${svg('users')}Équipe</h3>
-      <p class="rmtm-help">Chaque employé ouvre sa session sur un poste associé avec son code personnel à 4 chiffres. Un Serveur voit son rang ; l’Accueil Restaurant voit tout l’établissement.</p>
+      <div class="rmtm-columns"><section class="rmtm-section" aria-labelledby="rmtmTeam"><h3 id="rmtmTeam">${svg('users')}Équipe</h3>
+      <p class="rmtm-help">Chaque employé utilise son code personnel à 4 chiffres. Un Serveur voit son rang ; l’Accueil Restaurant voit tout l’établissement.</p>
+      <details class="rmtm-add" ${adding ? 'open' : ''}><summary>Ajouter un employé</summary>
       <form class="rmtm-create" data-employee-operation="create-profile">
         <label>Nom de l’employé <input name="name" maxlength="40" required autocomplete="off"></label>
         <label>Rôle <select name="role">${Object.entries(ROLE_LABELS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
         <button class="rmemp-btn p" type="submit">${svg('key')}Créer et définir le PIN</button>
-      </form>
+      </form></details>
       ${profiles.length ? `<ul class="rmtm-list" role="list">${profiles.map(profileCard).join('')}</ul>`
         : '<p class="rmtm-empty">Aucun profil pour le moment.</p>'}
       </section>
-      <section class="rmtm-section" aria-labelledby="rmtmPosts"><h3 id="rmtmPosts">${svg('monitor')}Postes du service</h3>
-      <p class="rmtm-help">Un poste est une tablette, un téléphone ou un PC de salle. Associez-le une fois ; les profils de l’équipe ne s’affichent que sur un poste associé.
+      <section class="rmtm-section" aria-labelledby="rmtmPosts"><h3 id="rmtmPosts">${svg('monitor')}Appareils de service</h3>
+      <p class="rmtm-help">Associez une tablette, un téléphone ou un ordinateur à cet établissement. Sur chaque appareil associé, les employés ouvrent leur propre session avec leur PIN.
         ${available === null ? '' : `<b>${available}</b> identité${available > 1 ? 's' : ''} de poste disponible${available > 1 ? 's' : ''}.`}</p>
       <form class="rmtm-create" data-employee-operation="enroll" id="rmtmEnroll">
-        <label>Nom du poste <input name="name" maxlength="40" required autocomplete="off" placeholder="Tablette salle, Téléphone terrasse…"></label>
+        <label>Nom de l’appareil <input name="name" maxlength="40" required autocomplete="off" placeholder="iPad accueil, Tablette salle Prestige…"></label>
         <button class="rmemp-btn p" type="submit" ${available === 0 ? 'disabled' : ''}>${svg('link')}Générer un code d’association</button>
         <button class="rmemp-btn" type="submit" name="here" value="1" ${available === 0 ? 'disabled' : ''}>${svg('monitor')}Associer cet appareil</button>
       </form>
       ${available === 0 ? '<p class="rmtm-help">Aucune identité de poste disponible : à préparer par l’opérateur DEV (contrat RM-RELEASE-05).</p>' : ''}
       ${(state.posts ?? []).length ? `<ul class="rmtm-list" role="list">${state.posts.map(postRow).join('')}</ul>` : ''}
-      ${state.station ? `<p class="rmtm-help">${svg('external')}Adresse des postes : <a href="${esc(state.station)}" target="_blank" rel="noopener noreferrer">${esc(state.station)}</a></p>` : ''}
-      </section>`;
+      ${state.station ? `<p class="rmtm-help">${svg('external')}Ouvrir l’espace de service : <a href="${esc(state.station)}" target="_blank" rel="noopener noreferrer">${esc(state.station)}</a></p>` : ''}
+      </section></div>`;
   }
   async function reload(expected = revision) {
     const next = await request('list');
@@ -324,12 +329,13 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       const field = details.querySelector('#rmtmEnroll input[name="name"]');
       field?.scrollIntoView({block:'center'});
       field?.focus();
-      message.textContent = 'Nommez ce poste puis choisissez « Associer cet appareil ». Vous serez déconnecté de Gestion sur cet appareil.';
+      message.textContent = 'Nommez cet appareil puis choisissez « Associer cet appareil ». Vous serez déconnecté de Gestion sur cet appareil.';
     },350);
   }
   details.addEventListener('toggle',()=>{
     revision++;
-    confirming = editing = null;
+    confirming = editing = expandedProfile = null;
+    adding = false;
     if (details.open) {
       // Read the current service before exposing any editable fields.
       void reload();
@@ -347,6 +353,17 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     clearCredential();
     clearPin();
   });
+  data.addEventListener('toggle',event=>{
+    const panel = event.target;
+    if (!data.contains(panel)) return;
+    if (panel.matches('.rmtm-add')) adding = panel.open;
+    if (panel.matches('.rmtm-profile-settings')) {
+      if (panel.open) {
+        expandedProfile = panel.dataset.settings;
+        data.querySelectorAll('.rmtm-profile-settings[open]').forEach(other=>{if (other !== panel) other.open = false;});
+      } else if (expandedProfile === panel.dataset.settings) expandedProfile = null;
+    }
+  },true);
   body.addEventListener('submit',event=>{
     const form = event.target.closest('form[data-employee-operation]');
     if (!form) return;

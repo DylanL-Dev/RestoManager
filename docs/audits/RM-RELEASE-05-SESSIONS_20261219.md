@@ -13,7 +13,7 @@ Base DEV `6c7a648` (après #355 et #363). Issue [#366](https://github.com/DylanL
 | Rangs existants | Attribution au rang Live Floor du service courant (inchangé). Les cartes de profil affichent rang et couleur. | `manage` |
 | Live Floor / Coup de feu par rang | Parcours #355 inchangés ; le Serveur reste limité à son rang. | — |
 | Visibilité globale | Responsable : compte Restaurant existant. **Accueil Restaurant** : nouveau rôle de profil (`host`, déjà prévu par la contrainte de #355) dont le périmètre serveur est tout l’établissement (tables actives des salles actives), en liste, Live Floor et Coup de feu. | `employee-sessions-v2.PROPOSAL.sql` |
-| Verrouillage / changement rapide | Bouton Verrouiller, `Alt+V`, verrouillage automatique après 5 min sans interaction : la session est **fermée en base** (`close`), les vues privées purgées, la reprise exige le PIN du même profil, revérifié par le serveur. « Changer d’utilisateur » reste accessible. | `rm-employee-station.mjs` |
+| Verrouillage / changement rapide | Bouton Verrouiller, `Alt+V`, verrouillage automatique après 5 min sans interaction : les vues privées sont purgées immédiatement et la reprise ou le changement d’employé attend la confirmation de `close` par le serveur. En cas d’échec, le poste reste bloqué et propose de réessayer ; après actualisation, seule la fermeture en attente peut reprendre, jamais la session précédente. « Changer d’utilisateur » reste accessible. | `rm-employee-station.mjs` |
 | PIN bloqué | Après 5 échecs (règle #355), le profil apparaît « PIN verrouillé » sur le poste et dans Gestion ; le Responsable peut le débloquer. | `unlock-profile` |
 | Gestion modernisée | Indicateurs, cartes par employé (rôle, rang, connecté, PIN verrouillé), changement de rôle, renommage, réinitialisation et révocation avec confirmation intégrée (plus de `window.confirm`), postes avec état et profil en service, identités de poste disponibles. | `rm-employee-manager.{mjs,css}` |
 | Interface | Responsive téléphone / tablette / PC, clair / sombre / système (bouton du poste), charte RestoManager, icônes Lucide 1.79 locales, cibles ≥ 44 px. | `rm-employee-station.css` |
@@ -64,3 +64,9 @@ Captures (codes et QR floutés) : [`RM-RELEASE-05-SESSIONS_assets/`](RM-RELEASE-
 - Le lien d’association suppose que l’origine poste est enregistrée dans `RM_EMPLOYEE_STATION_ORIGIN` ; à défaut, seul le code manuel s’affiche.
 - Le sous-titre de l’en-tête « Équipe et accès » réutilise le style Gestion existant (contraste 4,31:1 sur blanc, antérieur à cette mission).
 - Recouvrement avec la PR brouillon #365 (changement de table) sur `rm-employee-station.mjs`, la passerelle et la recette : les fonctions de service ont été laissées en place pour une fusion simple ; la seconde PR intégrée devra fusionner DEV et relancer les recettes employés.
+
+## Correctif de revue #367 (20/12/2026)
+
+- Équipe et Appareils de service : formulaires d’ajout et actions secondaires repliés, état du profil visible, libellé « Nom de l’appareil ». Aucune modification du contrat SQL, du moteur de réservation ni des droits.
+- Vérification dédiée : `node --test tests/rm-employee-close-confirmation.test.cjs` (fermeture non confirmée, nouvelle tentative après rechargement) et `CHROMIUM_PATH=<chromium> node tests/browser/rm-employee-management-layout.cjs` (390, 834, 1024, 1440 px, clair/sombre, clavier et confirmation des actions sensibles).
+- La recette hébergée reste distincte. Ne pas activer ce candidat sur le site DEV utilisé par le restaurant pour préparer la recette.

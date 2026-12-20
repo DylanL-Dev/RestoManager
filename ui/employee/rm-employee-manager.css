@@ -60,3 +60,28 @@
   .rmtm-create > *, .rmtm-inline > * { flex: 1 1 100%; }
   .rmtm-actions .rmemp-btn { flex: 1 1 auto; }
 }
+
+/* The administration panel adapts to its own width, not to the total browser width. */
+.rmtm { container-type:inline-size; }
+.rmtm-columns { display:grid; gap:16px; }
+.rmtm-columns > .rmtm-section { min-width:0; align-content:start; padding:14px; border:1px solid var(--rmemp-line);
+  border-radius:var(--rmds-radius-lg,16px); background:var(--rmemp-panel); }
+.rmtm-profile-settings > summary,.rmtm-add > summary {
+  box-sizing:border-box; min-height:44px; padding:12px; cursor:pointer; font-weight:700;
+  border-radius:10px; background:var(--rmemp-panel-2); color:var(--rmemp-ink);
+}
+.rmtm-add > summary { border:1px solid var(--rmemp-line); }
+.rmtm-profile-settings[open] > summary,.rmtm-add[open] > summary { margin-bottom:10px; }
+.rmtm-profile-settings > :is(form,.rmtm-fields,.rmtm-actions) { margin-top:10px; }
+.rmtm-profile-settings .danger.ghost { margin-inline-start:auto; }
+.rmtm-visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.rmtm-card-id { min-width:0; overflow-wrap:anywhere; }
+.rmtm .rmemp-btn { max-width:100%; white-space:normal; }
+@container (min-width: 860px) {
+  .rmtm-columns { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:start; }
+}
+@container (max-width: 480px) {
+  .rmtm-columns > .rmtm-section { padding:10px; gap:10px; }
+  .rmtm-card,.rmtm-post { padding:10px; }
+  .rmtm-inline > *,.rmtm-create > * { min-width:0; }
+}

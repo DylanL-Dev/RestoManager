@@ -224,6 +224,7 @@ async function withSurfaceChecks(page,width,height) {
     assert.equal(await pc.locator('#manageEmployeesToggle').count(),0);
     assert.equal(await management.getByText('Rangs du service',{exact:true}).count(),0);
     await entryHead.press('Enter');
+    await management.getByText('Ajouter un employé',{exact:true}).click();
     const formLabel=management.getByText('Nom de l’employé',{exact:true});
     await formLabel.waitFor();
     for (const theme of ['dark','light']) {
@@ -246,6 +247,7 @@ async function withSurfaceChecks(page,width,height) {
     await establishment.click();
     assert.equal(await formLabel.isVisible(),false,'Le sous-panneau se referme avec Mon établissement');
     await entry.click();
+    await management.getByText('Ajouter un employé',{exact:true}).click();
     pass('Gestion → Mon établissement → Équipe et accès, clavier, clair/sombre et fermeture du parent');
     const [pinA,pinB,wrongPin] = acquirePins();
     const [pinHost] = acquirePins().filter(value=>![pinA,pinB,wrongPin].includes(value));
@@ -261,12 +263,14 @@ async function withSurfaceChecks(page,width,height) {
     assert.equal(await hostCard.getByLabel('Rang du service').count(),0,'l’Accueil n’a pas de rang');
     for (const [name,rank] of [['Serveur Alpha','rang-a'],['Serveur Bravo','rang-b']]) {
       const row = management.locator('.employee-manager-row[data-name="'+name+'"]');
+      assert.equal(await row.getByLabel('Rang du service').isVisible(),false);
+      await row.locator('.rmtm-profile-settings > summary').click();
       await row.getByLabel('Rang du service').selectOption(rank);
       await row.getByRole('button',{name:'Attribuer'}).click();
       await management.locator('[role=status]').getByText('Enregistré.',{exact:true}).waitFor();
     }
     async function enroll(name) {
-      await management.getByLabel('Nom du poste').fill(name);
+      await management.getByLabel('Nom de l’appareil').fill(name);
       await management.getByRole('button',{name:'Générer un code d’association'}).click();
       await management.locator('[role=status]').getByText('Enregistré.',{exact:true}).waitFor();
       const code=await management.locator('input[readonly]').inputValue();
@@ -352,9 +356,22 @@ async function withSurfaceChecks(page,width,height) {
     pass('deux postes simultanés et vue Responsable complète · navigateur 390/834/1024/1440 px');
 
     const beforeLock=await a.evaluate(()=>sessionStorage.getItem('restomanager.employee.session'));
+    const refuseClose = async route=>{
+      if (route.request().postDataJSON()?.operation === 'close') {
+        return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,code:'unavailable'})});
+      }
+      return route.fallback();
+    };
+    const stationApi = '**'+endpoint;
+    await a.route(stationApi,refuseClose);
+    await a.keyboard.press('Alt+KeyV');
+    await a.getByText(/Fermeture non confirmée/).waitFor();
+    assert.equal(await a.locator('.rmemp-keys').count(),0,'pas de PIN avant fermeture confirmée');
+    assert.equal(await a.getByText('Réservation synthétique A',{exact:true}).count(),0,'vue privée purgée malgré l’échec');
+    await a.unroute(stationApi,refuseClose);
     const closed=a.waitForResponse(response=>new URL(response.url()).pathname===endpoint &&
       response.request().postDataJSON()?.operation==='close');
-    await a.keyboard.press('Alt+KeyV');
+    await a.getByRole('button',{name:'Réessayer la fermeture'}).click();
     await a.getByText('Poste verrouillé',{exact:true}).waitFor();
     await closed;
     await capture(a,'telephone-05-poste-verrouille');
@@ -469,6 +486,7 @@ async function withSurfaceChecks(page,width,height) {
     await capture(pc,'pc-08-gestion-equipe-et-acces');
     // The summary reuses the Gestion group subtitle style (pre-existing 4.31:1 on white).
     await accessible(pc,'#manageEmployees > .rmtm','Équipe et accès');
+    await alphaCard.locator('.rmtm-profile-settings > summary').click();
     await alphaCard.getByRole('button',{name:'Débloquer le PIN'}).click();
     await management.locator('[role=status]').getByText('Enregistré.',{exact:true}).waitFor();
     await a.getByRole('button',{name:'Actualiser',exact:true}).click();
