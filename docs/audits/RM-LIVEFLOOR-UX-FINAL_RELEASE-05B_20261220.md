@@ -89,3 +89,39 @@ Captures : `docs/audits/assets/rm-livefloor-ux-final/` (plan PC clair, tablette 
 - Badges dans Coup de feu et la fiche détaillée (fichiers partagés, étape suivante).
 - Droits par rang côté serveur pour le Passage : dépend de #367/#365.
 - La suite existante `tests/browser/rm-livefloor-persistence.cjs` n'a pas été relancée ici (elle ne lit pas `CHROMIUM_PATH` et aucun fichier qu'elle couvre n'est modifié).
+
+## 8. Candidat de raccordement DEV
+
+La branche `codex/rm-release-05b-livefloor` part de DEV `18b8cb7`, avec #367, #380 et #381. Elle reprend le commit `c2afcc0` de #377. La réservation des fichiers et la réponse d’Alfred sont consignées sur [#377](https://github.com/DylanL-Dev/RestoManager/pull/377#issuecomment-7890929603).
+
+- La barre reprend la disposition de #377 et déplace le champ de recherche existant. Les résultats, le raccourci clavier, le zoom, le cadrage, la sortie native et le repli restent disponibles. Le panneau affiche les attendus et les passages séparément. La recherche, le plan et ses plateaux SVG restent compatibles avec #380. Le traitement de la seconde d’installation de #381 est conservé.
+- La commande autonome ouvre une feuille Live Floor. Elle utilise `createLiveAdapter`, l’aperçu du moteur et sa confirmation serveur, avec la limite de 40 couverts de Coup de feu. Un résultat réseau incertain demande une vérification du plan avant une nouvelle saisie. Les actions existantes de la fiche de table restent disponibles, dont le Passage par chambre du parcours historique.
+- Les mentions sont disponibles sur le plan, dans le panneau, dans les fiches Live Floor et dans Coup de feu. L’instantané partagé lit la colonne lorsqu’elle est présente. La version effective retournée par la base et la révision serveur protègent l’écriture concurrente. Le signal de révision existant propage les modifications. Hors schéma activé, la saisie des mentions est fermée ; les notes et les allergies gardent leur stockage actuel.
+- Le Passage et l’écriture des mentions exigent les droits Restaurant existants. Un affichage « Mon rang » sans tables autorisées n’ouvre aucune action. Le socle employé #367 et la réaffectation #365 restent indépendants. Les mentions sur poste employé demanderont une projection filtrée par la session du poste. La simple présence des droits #365 ne doit activer ni le Passage ni l’écriture des mentions.
+
+### Proposition Supabase
+
+Lire `guest-mentions-v1.PROPOSAL.sql` avec son `ROLLBACK`. La proposition verrouille la révision du service, contrôle l’établissement et la journée de service, vérifie les quatre champs JSON obligatoires et renvoie la version issue du déclencheur existant. Le repli retire la colonne et ses valeurs. Il conserve les réservations, l’affectation des tables et les allergies. Un export des mentions est à prévoir si leurs valeurs doivent être conservées avant un repli approuvé.
+
+Vérification du catalogue Supabase DEV en lecture seule : verrou du service, RPC de Passage nommé et contrôle des horaires hebdomadaires présents. La colonne et la RPC des mentions sont absentes du catalogue hébergé. Les applications et retours arrière ont lieu uniquement dans les suites PostgreSQL jetables.
+
+### Fichiers réservés à Alfred
+
+1. Après l’intégration séquentielle des travaux sur le shell, versionner l’import `rm-livefloor-connection.mjs` de `v3-connected.html` et son import de `rm-livefloor.js`. Coordonner le suffixe de `rm-livefloor-data.mjs`, de `service-v3-express-data.mjs`, de `service-v3-express.mjs` et de `service-snapshot.js` avec leurs importeurs (`service-v3-screens.js`, `v3-connected-auth.js` et les points d’entrée poste concernés). Conserver les suffixes et entrées des correctifs précédents jusqu’à la bascule du service worker.
+2. Dans `sw.js`, faire correspondre les URL exactes des modules versionnés au shell. Précacher aussi `lf-toolbar.mjs`, `lf-expected-panel.mjs`, `lf-passage.mjs`, `lf-guest-mentions.mjs`, `lf-guest-mentions-ui.mjs`, `lf-icons.mjs` et `lf-final.css` sous `ui/live-floor/`. L’injection Shadow DOM est construite par `scripts/live-floor/build.py`. Le CSS autonome sert aux badges Coup de feu. Incrémenter la clé du cache après coordination avec #372 et contrôler un démarrage à froid puis une mise à jour avec cache chaud.
+3. Registre proposé : **RM-RELEASE-05B — Barre plein écran, Passage et mentions Live Floor — CANDIDAT DEV**, lié à ce rapport et à #377. Alfred garde la publication et la recette du SHA servi par Render DEV.
+
+### Commandes de recette
+
+```sh
+python3 scripts/live-floor/build.py --check
+npm run test:syntax
+npm test
+node tests/postgres/rm-livefloor-guest-mentions.cjs
+node tests/browser/rm-livefloor-final.cjs
+node tests/browser/rm-05b-fullscreen-forms.cjs --lf377
+npm run test:rm05b:browser
+npm run test:live-floor:browser
+```
+
+La recette du shell utilise deux contextes authentifiés fictifs et une frontière serveur simulée pour le navigateur. Les essais SQL vérifient les rôles, la projection entre établissements, les versions, la forme JSON, le signal de révision et le repli. La validation sur appareils physiques et sur Realtime DEV suit l’activation autorisée.

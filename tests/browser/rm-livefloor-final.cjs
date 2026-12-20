@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, '../..');
 const out = path.resolve(process.env.BROWSER_ARTIFACTS || 'test-results/rm-livefloor-final');
 const TYPES = {'.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript'};
 const ALLOWED = new Set(['/tests/browser/fixtures/rm-livefloor-final.html', '/ui/tokens.css', '/ui/live-floor/lf-final.css', '/ui/live-floor/lf-icons.mjs',
+  '/service-v3-express-data.mjs',
   '/ui/live-floor/lf-toolbar.mjs', '/ui/live-floor/lf-expected-panel.mjs', '/ui/live-floor/lf-passage.mjs', '/ui/live-floor/lf-guest-mentions.mjs',
   '/ui/live-floor/lf-guest-mentions-ui.mjs', '/tests/fixtures/rm-livefloor-final.fixtures.mjs', '/node_modules/axe-core/axe.min.js']);
 const server = http.createServer((req, res) => {

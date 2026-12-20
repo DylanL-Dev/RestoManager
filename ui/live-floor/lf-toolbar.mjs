@@ -56,7 +56,7 @@ export function toolbarHTML(state) {
   <button type="button" class="lfx-ibtn" data-lfx-fullscreen aria-pressed="${s.fullscreen}" aria-label="${s.fullscreen ? 'Quitter le plein écran' : 'Plein écran'}">${lfxIcon(s.fullscreen ? 'minimize' : 'maximize')}</button>
   <div class="lfx-seg" role="group" aria-label="Affichage">${seg('plan', 'Plan', 'map')}${seg('planning', 'Planning', 'calendar-clock')}</div>
  </div>
- <div class="lfx-bar-center" role="search">${compactSearch
+ <div class="lfx-bar-center" role="search">${s.externalSearch ? '' : compactSearch
     ? `<button type="button" class="lfx-ibtn" data-lfx-search-open aria-label="Rechercher une table ou un client">${lfxIcon('search')}</button>`
     : `<label class="lfx-search"><span class="lfx-sr">Rechercher une table ou un client</span>${lfxIcon('search')}
    <input type="search" data-lfx-search placeholder="Table, client, chambre…" value="${esc(s.query)}" autocomplete="off" enterkeyhint="search">

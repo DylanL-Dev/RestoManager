@@ -1,4 +1,5 @@
 import {MINUTE,allowsExpressSimulation,isWaiting,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs';
 
 export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
 
@@ -46,7 +47,7 @@ export function floorReservations(rows, frame, engine, fallbackDuration) {
    guests:Number(row.guests) || 1, time, dur:duration, table:tables.length ? tables.map(n => 'T' + n) : null,
    status:row.status === 'seated' ? 'seated' : arrived && !tables.length ? 'waiting' : 'booked',
    seatedAt:Number.isFinite(installed) ? (installed - origin) / MINUTE : Number.isFinite(time) ? time : frame.now,
-   allergy:row.allergies || '', vip:row.vip === true || row.isVip === true, note:row.notes || row.guestRequestNotes || '',
+   allergy:row.allergies || '', mentions:readGuestMentions(row).mentions, editVersion:row.editVersion, note:row.notes || row.guestRequestNotes || '',
    hotel:row.type === 'hotel' || Boolean(row.hotelRoom), walk:Boolean(row.walkIn), present:arrived}];
  });
 }

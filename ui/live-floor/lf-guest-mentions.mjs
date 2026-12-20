@@ -104,12 +104,12 @@ export function createMentionsStore({persistence = null} = {}) {
   return Object.freeze({
     available,
     reason: available ? '' : 'Informations client non enregistrables : champ serveur en attente de migration.',
-    async write({reservationId, revision, before, after}) {
+    async write({reservationId, revision, version, before, after}) {
       if (!available) throw Object.assign(Error('Informations client non enregistrables pour le moment.'), {code: 'MENTIONS_NOT_PERSISTED'});
       if (typeof reservationId !== 'string' || !reservationId) throw Object.assign(Error('Réservation requise.'), {code: 'INVALID'});
       const patch = mentionsPatch(before, after);
       if (!patch) return {ok: true, changed: false};
-      const result = await persistence.write({reservationId, revision, patch});
+      const result = await persistence.write({reservationId, revision, ...(version == null ? {} : {version}), patch});
       return {ok: true, changed: true, result};
     }
   });

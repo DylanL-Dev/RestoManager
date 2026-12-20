@@ -60,7 +60,7 @@ let syncCount = 0;
 window.__lfx = {ui, rows, memory, syncs: () => syncCount};
 
 const occupied = () => new Set(rows.filter(r => r.status === 'seated').flatMap(r => r.table ?? []));
-const snapshot = () => ({fresh: true, scope: 'fictif', revision: String(syncCount)});
+const snapshot = () => ({fresh: true, scope: 'fictif', revision: String(syncCount), reservations:rows.map(r => ({id:r.rid}))});
 /* Double de test : même interface que createLiveAdapter (walkAvailability, walkOptions, previewWalk, walkIn). */
 const adapter = {
   capabilities: () => ({version: 2}),
