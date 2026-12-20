@@ -22,7 +22,7 @@ const files = [
   '/scripts/live-floor/module/plan-editor.js', '/scripts/live-floor/module/service.js',
   '/scripts/live-floor/module/tablet.js', '/service-v3-express-data.mjs',
   '/service-v3-express.mjs', '/service-v3-screens.js',
-  '/ui/employee/rm-employee-api.mjs', '/ui/employee/rm-employee-manager.mjs',
+  '/ui/employee/rm-employee-api.mjs', '/ui/employee/rm-employee-manager.mjs', '/ui/employee/rm-employee-session.mjs',
   '/ui/employee/rm-employee-manager.css', '/ui/employee/rm-employee-station.css', '/ui/employee/rm-employee-ui.mjs',
 ];
 function pinnedAssets(repo) {
