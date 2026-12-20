@@ -336,6 +336,10 @@ async function clearTestRecords(page,state,owned) {
     'Nettoyage QA non confirmé.');
 }
 
+function isBasicChallenge(response) {
+  return response.status===401 && /^basic\b/i.test(response.headers.get('www-authenticate')??'');
+}
+
 async function warmAndPin(cfg) {
   async function bounded(label,get,accept) {
     for(let i=0;i<4;i++){
@@ -359,7 +363,7 @@ async function warmAndPin(cfg) {
     if(manager.headers.has(name))headers[name]=manager.headers.get(name);
   }
   await manager.body.cancel();
-  const raw=await bounded('Poste Render QA sans identifiant',()=>safeFetch(entry,{signal:AbortSignal.timeout(25000)}),r=>r.status===401&&/^basic\\b/i.test(r.headers.get('www-authenticate')??''));
+  const raw=await bounded('Poste Render QA sans identifiant',()=>safeFetch(entry,{signal:AbortSignal.timeout(25000)}),isBasicChallenge);
   await raw.body.cancel();
   const {createHash}=require('node:crypto'),{readFile}=require('node:fs/promises');
   const auth='Basic '+Buffer.from(cfg.credential.username+':'+cfg.credential.password).toString('base64');
@@ -512,6 +516,9 @@ if (require.main===module) (async()=>{
     const reserve={url:DEV+'/rest/v1/reservations',method:'POST',origin:MANAGER,body:{}};
     assert.equal(decide(reserve,MANAGER,{actor:good}), 'deny');
     assert.equal(decide({...write,redirect:true},MANAGER,{actor:good,armed:{body:write.body,used:false}}), 'deny');
+    assert.equal(isBasicChallenge(new Response(null,{status:401,headers:{'www-authenticate':'Basic realm="RestoManager DEV QA", charset="UTF-8"'}})),true);
+    assert.equal(isBasicChallenge(new Response(null,{status:401,headers:{'www-authenticate':'Bearer realm="wrong"'}})),false);
+    assert.equal(isBasicChallenge(new Response(null,{status:200,headers:{'www-authenticate':'Basic realm="unexpected"'}})),false);
     assert.throws(()=>config('/dev/null'),/job protégé/);
     console.log('PASS gardes hors ligne : identité QA, origine, écritures à usage unique et réservations interdites');
     return;
