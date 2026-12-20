@@ -59,3 +59,40 @@
 @media (prefers-reduced-motion: no-preference) {
   .rmReceptionAction { transition: background-color var(--rmds-duration-fast, 120ms) var(--rmds-ease-out, ease-out); }
 }
+
+/* RM-RECEPTION-370-SERVER — espace monté par reception-space.mjs */
+.rmReceptionSpace { display: grid; gap: var(--rmds-space-6, 1.5rem); max-inline-size: 72rem; }
+.rmReceptionSection { display: grid; gap: var(--rmds-space-3, .75rem); align-content: start; min-inline-size: 0; }
+.rmReceptionSection h2 { margin: 0; font-size: 1.125rem; }
+.rmReceptionFilters { display: flex; flex-wrap: wrap; gap: var(--rmds-space-2, .5rem); }
+.rmReceptionFilters [aria-pressed="true"] { color: var(--rmds-on-action, Canvas); background: var(--rmds-action, CanvasText); border-color: var(--rmds-action, CanvasText); }
+.rmReceptionForm { display: grid; gap: var(--rmds-space-3, .75rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.rmReceptionField { display: grid; gap: var(--rmds-space-1, .25rem); min-inline-size: 0; }
+.rmReceptionField:has(textarea) { grid-column: 1 / -1; }
+.rmReceptionField input, .rmReceptionField textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--rmds-tap, 44px);
+  padding: .5rem .75rem;
+  font: inherit;
+  color: var(--rmds-text, CanvasText);
+  background: var(--rmds-surface, Canvas);
+  border: 1px solid var(--rmds-border-strong, GrayText);
+  border-radius: var(--rmds-radius-md, .5rem);
+}
+.rmReceptionField input:focus-visible, .rmReceptionField textarea:focus-visible { outline: 2px solid var(--rmds-focus, currentColor); outline-offset: 2px; }
+.rmReceptionAction--primary { justify-self: start; color: var(--rmds-on-action, Canvas); background: var(--rmds-action, CanvasText); border-color: var(--rmds-action, CanvasText); }
+.rmReceptionBanner {
+  margin: 0;
+  padding: var(--rmds-space-3, .75rem);
+  color: var(--rmds-danger-text, CanvasText);
+  background: var(--rmds-danger-bg, Canvas);
+  border: 1px solid var(--rmds-danger-border, currentColor);
+  border-radius: var(--rmds-radius-md, .5rem);
+}
+.rmReceptionResult:empty { display: none; }
+@media (min-width: 1100px) {
+  .rmReceptionSpace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .rmReceptionSpace > .rmReceptionBanner { grid-column: 1 / -1; }
+  .rmReceptionSpace > .rmReceptionSection:first-of-type { grid-row: span 2; }
+}
