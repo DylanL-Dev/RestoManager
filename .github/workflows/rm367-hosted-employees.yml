@@ -40,7 +40,7 @@ jobs:
     if: ${{ needs.preflight.result == 'success' }}
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -57,6 +57,12 @@ jobs:
         working-directory: candidate367
       - run: npx --no-install playwright install --with-deps chromium
         working-directory: candidate367
+      - name: Confirmer la parité et l’identité fictive avant toute activation du laboratoire
+        env:
+          RM367_APPROVED_HOSTED: '1'
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+        run: node tests/browser/rm367-hosted.cjs candidate367 --probe-identity
       - name: Prouver la portée employé, fermer les sessions et révoquer les seules fixtures
         env:
           RM367_APPROVED_HOSTED: '1'

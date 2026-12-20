@@ -336,6 +336,66 @@ async function clearTestRecords(page,state,owned) {
     'Nettoyage QA non confirmé.');
 }
 
+async function warmAndPin(cfg) {
+  async function bounded(label,get,accept) {
+    for(let i=0;i<4;i++){
+      let response=null;
+      try{response=await get();}catch(err){
+        if(!['TimeoutError','AbortError'].includes(err?.name))throw Error(label+' : accès réseau refusé.');
+      }
+      if(response&&accept(response))return response;
+      if(response&&![502,503,504].includes(response.status)){
+        await response.body?.cancel();
+        throw Error(label+' : HTTP '+response.status+'.');
+      }
+      await response?.body?.cancel();
+      if(i<3)await sleep(2500);
+    }
+    throw Error(label+' : délai dépassé.');
+  }
+  const manager=await bounded('Responsable Render DEV',()=>safeFetch(MANAGER+SHELL,{signal:AbortSignal.timeout(25000)}),r=>r.status===200);
+  const headers={};
+  for(const name of ['content-security-policy','content-security-policy-report-only','x-frame-options','x-content-type-options','referrer-policy','permissions-policy','strict-transport-security','cross-origin-opener-policy','cross-origin-embedder-policy','cross-origin-resource-policy']){
+    if(manager.headers.has(name))headers[name]=manager.headers.get(name);
+  }
+  await manager.body.cancel();
+  const raw=await bounded('Poste Render QA sans identifiant',()=>safeFetch(entry,{signal:AbortSignal.timeout(25000)}),r=>r.status===401&&/^basic\\b/i.test(r.headers.get('www-authenticate')??''));
+  await raw.body.cancel();
+  const {createHash}=require('node:crypto'),{readFile}=require('node:fs/promises');
+  const auth='Basic '+Buffer.from(cfg.credential.username+':'+cfg.credential.password).toString('base64');
+  const denied=await safeFetch(STATION+'/v3-connected.html',{headers:{Authorization:auth},signal:AbortSignal.timeout(20000)});
+  check(denied.status===404,'Administration accessible depuis le poste QA.');
+  await denied.body?.cancel();
+  for(const path of ['employee-station.html','ui/employee/rm-employee-api.mjs','ui/employee/rm-employee-station.mjs','ui/employee/rm-employee-session.mjs','ui/employee/rm-employee-station.css']){
+    const response=await bounded('Actif QA '+path,()=>safeFetch(STATION+'/'+path,{headers:{Authorization:auth},signal:AbortSignal.timeout(25000)}),r=>r.status===200);
+    const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+    check(hash(Buffer.from(await response.arrayBuffer()))===hash(await readFile(join(cfg.candidate,path))),'Empreinte différente pour '+path);
+  }
+  proof('Poste Render QA protégé et actifs exacts');
+  return headers;
+}
+
+async function probeManagerIdentity(cfg) {
+  const headers=await warmAndPin(cfg);
+  const state={password:cfg.password};
+  const {chromium}=createRequire(join(cfg.candidate,'package.json'))('playwright');
+  const browser=await chromium.launch();
+  try{
+    const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:false,timezoneId:'Europe/Paris'});
+    await installRoutes(context,MANAGER,state,cfg.assets,headers);
+    const page=await context.newPage();
+    await authenticate(page,state);
+    state.logout=true;
+    const ok=await page.evaluate(async()=>{
+      const {supabase}=await import('/supabase-service-bridge.js?v=20261117-rm012-rm05c1');
+      const {error}=await supabase.auth.signOut({scope:'local'});
+      return !error&&!(await supabase.auth.getSession()).data.session;
+    });
+    check(ok&&state.logoutUsed,'Déconnexion du Responsable QA non confirmée.');
+    proof('Identité fictive vérifiée et déconnectée ; aucune écriture du laboratoire');
+  }finally{await browser.close();}
+}
+
 async function exercise(cfg) {
   let phase='parité poste QA';
   let browser,manager;
@@ -344,17 +404,7 @@ async function exercise(cfg) {
   const owned={profiles:new Set(),posts:new Set()};
   const marker='RM367-QA-'+randomUUID().slice(0,12);
   try {
-    const headers=await assetsHeaders();
-    check(await probeStationChallenge()==='protected','Basic QA non confirmé.');
-    const {createHash}=require('node:crypto'),{readFile}=require('node:fs/promises');
-    const auth='Basic '+Buffer.from(cfg.credential.username+':'+cfg.credential.password).toString('base64');
-    for(const path of ['employee-station.html','ui/employee/rm-employee-api.mjs','ui/employee/rm-employee-station.mjs','ui/employee/rm-employee-session.mjs','ui/employee/rm-employee-station.css']){
-      const response=await safeFetch(STATION+'/'+path,{headers:{Authorization:auth}});
-      const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-      check(response.ok&&hash(Buffer.from(await response.arrayBuffer()))===hash(await readFile(join(cfg.candidate,path))),
-        'Le poste ne sert pas le candidat exact.');
-    }
-    proof('Poste Render QA protégé et actifs exacts');
+    const headers=await warmAndPin(cfg);
     phase='identité synthétique du Responsable';
     const {chromium}=createRequire(join(cfg.candidate,'package.json'))('playwright');
     browser=await chromium.launch();
@@ -466,5 +516,14 @@ if (require.main===module) (async()=>{
     console.log('PASS gardes hors ligne : identité QA, origine, écritures à usage unique et réservations interdites');
     return;
   }
-  await exercise(config(resolve(process.argv[2]??'')));
+  const cfg=config(resolve(process.argv[2]??''));
+  if(process.argv[3]==='--probe-identity'){
+    try{await probeManagerIdentity(cfg)}catch(err){
+      const message=String(err?.message??'');
+      console.error(/^(?:Responsable Render DEV|Poste Render QA sans identifiant|Actif QA |Empreinte différente pour |Administration accessible|Identité Restaurant A|Déconnexion du Responsable QA)/.test(message)?message:'Échec du préflight réseau ou Auth.');
+      process.exitCode=1;
+    }
+    return;
+  }
+  await exercise(cfg);
 })().catch(()=>{console.error('Préflight bloqué.');process.exitCode=1;});
