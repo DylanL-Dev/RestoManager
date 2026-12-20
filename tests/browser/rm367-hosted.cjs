@@ -146,6 +146,50 @@ function callManager(page, fields) {
   }, fields);
 }
 
+const windowCodes = ['unavailable','disabled','denied'];
+
+async function observeWindowList(page, read = callManager) {
+  const isList = request => {
+    if (request.url() !== edge || request.method() !== 'POST') return false;
+    try {return request.postDataJSON()?.operation === 'list';} catch {return false;}
+  };
+  let sent = false, failed = false, status = null;
+  const onRequest = request => {if (isList(request)) sent = true;};
+  const onFailed = request => {if (isList(request)) failed = true;};
+  const onResponse = response => {if (isList(response.request())) status = response.status();};
+  page.on('request',onRequest);
+  page.on('requestfailed',onFailed);
+  page.on('response',onResponse);
+  let current, evaluationFailed = false;
+  try {current = await read(page,{operation:'list'});}
+  catch {evaluationFailed = true;}
+  finally {
+    page.off('request',onRequest);
+    page.off('requestfailed',onFailed);
+    page.off('response',onResponse);
+  }
+  return {current,status,sent,failed,evaluationFailed};
+}
+
+function windowEvidence({current,status,sent,failed,evaluationFailed}, blocked) {
+  const ok = current?.ok === true;
+  const code = ok ? 'ok' : windowCodes.includes(current?.code) ? current.code : 'inconnu';
+  const http = Number.isInteger(status) && status >= 100 && status <= 599 ? status : 'absent';
+  const transport = failed ? 'échec-requête' : http !== 'absent' ? 'réponse' : sent ? 'sans-réponse' : 'aucune-requête-observée';
+  const summary = [`HTTP=${http}`,`code=${code}`,`transport=${transport}`,
+    `évaluation=${evaluationFailed?'échec':'terminée'}`,`filtre=${blocked?'bloqué':'clair'}`];
+  if (ok) {
+    summary.push(`service=${current.service?.key?'présent':'absent'}`);
+    const profiles = Array.isArray(current.profiles) && (current.profiles.length ? 'présents' : 'aucun');
+    const activePosts = Array.isArray(current.posts) && (current.posts.some(post=>post?.state==='active') ? 'présents' : 'aucun');
+    summary.push(`profils=${profiles||'invalide'}`,`postes-actifs=${activePosts||'invalide'}`);
+    const available = current.available;
+    const capacity = Number.isSafeInteger(available) && available >= 0 ? available >= 2 ? 'suffisante' : 'insuffisante' : 'invalide';
+    summary.push(`identités=${capacity}`);
+  }
+  return summary.join(' ');
+}
+
 async function loadManagerShell(manager, stage) {
   const expected = MANAGER + SHELL;
   stage('chargement du document et des scripts Responsable');
@@ -308,6 +352,45 @@ async function snapshot(post, token = post.state.token) {
 const assert = require('node:assert/strict');
 const {setTimeout:sleep} = require('node:timers/promises');
 
+async function testWindowEvidence() {
+  const {EventEmitter} = require('node:events');
+  const page = new EventEmitter();
+  const list = {url:()=>edge,method:()=> 'POST',postDataJSON:()=>({operation:'list'})};
+  const fixture = {ok:true,service:{key:'lunch'},profiles:[],posts:[],available:2};
+  const cases = [
+    [403,{ok:false,code:'denied'},'HTTP=403 code=denied transport=réponse'],
+    [404,{ok:false,code:'disabled'},'HTTP=404 code=disabled transport=réponse'],
+    [503,{ok:false,code:'unavailable'},'HTTP=503 code=unavailable transport=réponse'],
+    [null,{ok:false,code:'unavailable'},'HTTP=absent code=unavailable transport=échec-requête'],
+    [200,{...fixture,service:{key:null}},'service=absent profils=aucun postes-actifs=aucun identités=suffisante'],
+    [200,{...fixture,available:1},'service=présent profils=aucun postes-actifs=aucun identités=insuffisante'],
+    [200,{...fixture,profiles:[{name:'fixture-privée'}]},'profils=présents postes-actifs=aucun'],
+    [200,{...fixture,posts:[{state:'active'}]},'profils=aucun postes-actifs=présents'],
+    [200,{...fixture,posts:null,available:null},'postes-actifs=invalide identités=invalide'],
+    [200,fixture,'service=présent profils=aucun postes-actifs=aucun identités=suffisante'],
+    [418,{ok:false,code:'fixture-privée'},'HTTP=418 code=inconnu transport=réponse']
+  ];
+  for (const [status,value,expected] of cases) {
+    const sample = await observeWindowList(page,async (tab,fields)=>{
+      assert.deepEqual(fields,{operation:'list'});
+      tab.emit('request',list);
+      tab.emit('response',{request:()=>({...list,postDataJSON:()=>({operation:'enroll'})}),status:()=>201});
+      if (status===null) tab.emit('requestfailed',list);
+      else tab.emit('response',{request:()=>list,status:()=>status});
+      return value;
+    });
+    const evidence = windowEvidence(sample,false);
+    assert.ok(evidence.includes(expected),evidence);
+    assert.ok(!evidence.includes('fixture-privée'));
+    assert.deepEqual(page.eventNames(),[]);
+  }
+  const aborted = await observeWindowList(page,async ()=>{throw Error('fixture-privée');});
+  assert.equal(windowEvidence(aborted,true),
+    'HTTP=absent code=inconnu transport=aucune-requête-observée évaluation=échec filtre=bloqué');
+  assert.deepEqual(page.eventNames(),[]);
+  console.log('PASS inventaire QA hors ligne : HTTP, code, transport, service, inventaire et identités');
+}
+
 function config(given) {
   check(process.env.RM367_APPROVED_HOSTED === '1' &&
     process.env.GITHUB_ACTIONS === 'true' &&
@@ -423,16 +506,24 @@ async function exercise(cfg) {
     proof('Responsable fictif vérifié, établissement QA exact ; attente de la fenêtre opérateur');
     phase='fenêtre et inventaire QA';
     const until=Date.now()+420000;
+    let lastEvidence;
     while(true){
       check(Date.now()<until,'Fenêtre opérateur expirée.');
-      const current=await callManager(manager,{operation:'list'});
+      const sample=await observeWindowList(manager);
+      const evidence=windowEvidence(sample,state.blocked);
+      if(evidence!==lastEvidence){
+        console.log('QA list · '+evidence);
+        lastEvidence=evidence;
+      }
+      check(!sample.evaluationFailed,'Évaluation de list interrompue.');
+      const {current}=sample;
       if(current.ok){
         check(current.service?.key&&current.available>=2&&!current.profiles.length&&
           current.posts.every(post=>post.state!=='active')&&!state.blocked,
           'Le laboratoire ne correspond pas à la fenêtre attendue.');
         break;
       }
-      check(!state.blocked&&['unavailable','disabled','denied'].includes(current.code),'Réponse inattendue.');
+      check(!state.blocked&&windowCodes.includes(current.code),'Réponse inattendue.');
       await sleep(2500);
     }
     await loadManagerShell(manager,next=>{phase=next;});
@@ -537,6 +628,7 @@ if (require.main===module) (async()=>{
     assert.equal(isBasicChallenge(new Response(null,{status:200,headers:{'www-authenticate':'Basic realm="unexpected"'}})),false);
     assert.throws(()=>config('/dev/null'),/job protégé/);
     console.log('PASS gardes hors ligne : identité QA, origine, écritures à usage unique et réservations interdites');
+    await testWindowEvidence();
     return;
   }
   const cfg=config(resolve(process.argv[2]??''));
