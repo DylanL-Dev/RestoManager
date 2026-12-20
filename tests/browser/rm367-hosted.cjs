@@ -651,3 +651,4 @@ if (require.main===module) (async()=>{
 
 // RM367 QA : essai instrumenté unique après précontrôle du poste protégé.
 // RM367 QA : deux places éligibles vérifiées, ancien poste toujours révoqué.
+// RM367 QA : alignement temporaire des horaires hebdomadaires validé.
