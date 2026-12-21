@@ -52,7 +52,7 @@ jobs:
             check(excluded.status===404);
             await excluded.body?.cancel();
             const credentials={Authorization:'Basic '+Buffer.from(basic).toString('base64')};
-            const assets=['employee-station.html','ui/employee/rm-employee-station.mjs?v=sess2-rm364','ui/employee/rm-employee-ui.mjs'];
+            const assets=["employee-station.html","lucide-local.js","placement-express-adapter.mjs","reservation-details.js","reservation-engine.js","rm-livefloor-data.mjs","rm-livefloor.js","service-v3-express-data.mjs","service-v3-express-simulation.mjs","service-v3-express.css","service-v3-express.mjs","smart-placement-engine.js","ui/employee/rm-employee-api.mjs","ui/employee/rm-employee-floor.mjs","ui/employee/rm-employee-session.mjs","ui/employee/rm-employee-station.css","ui/employee/rm-employee-station.mjs","ui/employee/rm-employee-ui.css","ui/employee/rm-employee-ui.mjs","ui/tokens.css"];
             for (const asset of assets) {
               const served=await req(origin+'/'+asset,{headers:credentials,cache:'no-store'});
               check(served.ok && /(?:^|,\s*)no-store(?:$|,)/i.test(served.headers.get('cache-control')??''));
