@@ -557,7 +557,8 @@ function state(tb, t = T0) {
   for (const r of rs) {
     if (r.status === 'seated') {
       const s = r.seatedAt, e = s + r.dur;
-      if (t >= s && t < e) return {k:'seated', r, s, e, p:(t - s) / r.dur};
+      const installedInLiveMinute = REAL && t === NOW && Math.floor(s) === t;
+      if ((t >= s || installedInLiveMinute) && t < e) return {k:'seated', r, s, e, p:Math.max(0, t - s) / r.dur};
       if (t >= e && t <= NOW && t >= s) return {k:'over', r, s, e, late:t - e};
     } else {
       const s = r.time, e = s + r.dur;

@@ -1,5 +1,15 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-019.1 — Finalisation du Centre d’assistance Créateur — CANDIDAT DEV (21/12/2026)
+
+- PR [#386](https://github.com/DylanL-Dev/RestoManager/pull/386), issue [#385](https://github.com/DylanL-Dev/RestoManager/issues/385). Reprend RM-019 : urgences ouvertes, filtres, identification des établissements et suivi du statut existant. Aucun changement de droits, de schéma, de connexion ni du formulaire des équipes.
+- Candidat Codex `982c60b` : 21 contrôles GitHub réussis ; 620 tests unitaires et 10 vues Chromium sur données fictives rapportés. La recette authentifiée et la vérification du cache Render DEV restent à faire. [Rapport](audits/RM0191_CREATOR_ASSISTANCE_DEV.md).
+
+### RM-05B-LF-OCCUPATION — Occupation visible dès l’installation — CANDIDAT DEV (20/12/2026)
+
+- Suite de [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), sur DEV `71c93f8` (#380). Une installation déjà confirmée dans la minute affichée est comptée immédiatement, même si son horodatage comporte des secondes. Aucun changement de prévision, règles de placement, droits ou données. Cache renouvelé.
+- Chromium local sur données fictives : l'ancien rendu échoue à la seconde 17 ; le correctif passe en plein écran et en mode normal sur deux postes, avec vérification du compteur, changement et libération par instantané, puis une seule écriture sur double pression. Aucun essai physique ni écriture Supabase.
+
 ### RM-05B-FULLSCREEN-FIX — Formulaires plein écran et silhouettes des tables Live Floor — CANDIDAT DEV (20/12/2026)
 
 - Base DEV `9a5200d`, issue [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), coordination [#247](https://github.com/DylanL-Dev/RestoManager/issues/247). Causes : `overflow:hidden` de Live Floor conservé pendant le passage plein écran vers la fiche (bouton *Installer* à y = 1070 px pour 768 px visibles) ; sélecteur `.lf[data-full] .top` masquant aussi le plateau SVG des tables (ombre et teinte décalées visibles seules, aucun doublon DOM). Correctifs : sélecteur `header.top` (via `scripts/live-floor/build.py`) et module de présentation `ui/fullscreen-forms/` actif seulement pendant `#rmExpress[data-live-floor]`. Plan, données et moteur inchangés ; Retour au plan conservé. Tests : `npm test` 619/619, `test:rm05b:browser` 6 vues + deux postes, `--live-floor`, `--sheet`, persistance PASS. Rapport : [docs/audits/RM-05B-FULLSCREEN-FIX_FORMULAIRES_PLEIN_ECRAN_20261220.md](audits/RM-05B-FULLSCREEN-FIX_FORMULAIRES_PLEIN_ECRAN_20261220.md).
