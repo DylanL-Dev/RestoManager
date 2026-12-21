@@ -19,6 +19,7 @@ function snapshot(){return {
 }}
 async function rpc(role,name,args){
  calls.push({role,name,args:structuredClone(args)});
+ if(name==='reception_reservations_v1')return {data:null,error:{code:'PGRST202'}};
  if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};
  const r=records.find(r=>r.id===args.p_reservation_id);
  if(!r)return {data:null,error:{code:'P0002',message:'Réservation introuvable'}};

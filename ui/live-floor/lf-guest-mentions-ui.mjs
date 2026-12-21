@@ -2,8 +2,8 @@
 // Rendu en chaînes HTML échappées (même approche que ui/employee) : testable sans DOM.
 // Le sens est toujours porté par un texte (visible ou masqué) ; l'icône n'est jamais seule.
 
-import {FLAGS, OCCASIONS, OCCASION_NOTE_MAX, mentionBadges, normalizeMentions} from './lf-guest-mentions.mjs';
-import {esc, lfxIcon} from './lf-icons.mjs';
+import {FLAGS, OCCASIONS, OCCASION_NOTE_MAX, mentionBadges, normalizeMentions} from './lf-guest-mentions.mjs?v=rm05b-lf382';
+import {esc, lfxIcon} from './lf-icons.mjs?v=rm05b-lf382';
 
 /** Liste de badges : fiche client, liste des attendus, Coup de feu, détails. */
 export function badgesHTML(mentions, {allergy = '', compact = false} = {}) {

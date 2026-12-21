@@ -1,7 +1,7 @@
-import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-lf382';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
-import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs';
-import {badgesHTML} from './ui/live-floor/lf-guest-mentions-ui.mjs';
+import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
+import {badgesHTML} from './ui/live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
 const symbols=()=>window.lucide?.createIcons();
@@ -27,7 +27,7 @@ function appendGuestBadges(container,row,tag){
  }
  if(!document.getElementById('rmLiveFloorGuestStyles')){
   const css=document.createElement('link');css.id='rmLiveFloorGuestStyles';css.rel='stylesheet';
-  css.href=new URL('./ui/live-floor/lf-final.css',import.meta.url);document.head.append(css);
+  css.href=new URL('./ui/live-floor/lf-final.css?v=rm05b-lf382',import.meta.url);document.head.append(css);
  }
  const badges=element('div','','lfx-root');
  badges.innerHTML=badgesHTML(mentions,{allergy:row.allergies,compact:tag==='small'});

@@ -11,8 +11,8 @@
 //  - « Clients sans réservation » : passages du service (en attente ou installés) ;
 //  - commande autonome « Accueillir un client sans réservation » (UserPlus), jamais logée sous une fiche.
 
-import {badgesHTML} from './lf-guest-mentions-ui.mjs';
-import {esc, lfxIcon} from './lf-icons.mjs';
+import {badgesHTML} from './lf-guest-mentions-ui.mjs?v=rm05b-lf382';
+import {esc, lfxIcon} from './lf-icons.mjs?v=rm05b-lf382';
 
 export const LATE_AFTER_MINUTES = 15;
 const hm = (origin, minutes) => {

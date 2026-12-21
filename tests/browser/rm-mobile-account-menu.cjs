@@ -13,7 +13,7 @@ export async function requireStaff(){return {user:{id:window.__menuTenant+'-user
 export async function loadSharedService(){return window.__menuSnapshot()}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){onConnection(true);onSnapshot(await loadSharedService());return ()=>{}}
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
-export const supabase={from:query,rpc:async name=>{await window.__menuWrite(name);throw Error('Unexpected write')},auth:{getUser:async()=>({data:{user:{id:window.__menuTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+export const supabase={from:query,rpc:async name=>{if(name==='reception_reservations_v1')return {data:null,error:{code:'PGRST202'}};await window.__menuWrite(name);throw Error('Unexpected write')},auth:{getUser:async()=>({data:{user:{id:window.__menuTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);

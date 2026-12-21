@@ -41,6 +41,7 @@ function query({table,mode,values,filters,single}){
  return {data:single?rows[0]||null:structuredClone(rows),error:null};
 }
 function rpc(name,args){
+ if(name==='reception_reservations_v1')return {data:null,error:{code:'PGRST202'}};
  calls.push({name,args});
  if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};
  if(name==='create_restaurant_table_v3')state.tables.push({id:id(200+calls.length),label:args.p_label,seats:args.p_seats,room_id:args.p_room_id,active:true});
@@ -77,7 +78,7 @@ const server=http.createServer((req,res)=>{
 async function open(browser,origin,width,role,options={}){
  reset();
  options.configure?.(state);
- const context=await browser.newContext({viewport:{width,height:width<768?844:width===768?1024:width===1920?1080:900},serviceWorkers:options.serviceWorkers||'block',timezoneId:'Europe/Paris',isMobile:width<768,hasTouch:width<=1024});
+ const context=await browser.newContext({viewport:{width,height:options.height??(width<768?844:width===768?1024:width===1920?1080:900)},colorScheme:options.colorScheme,serviceWorkers:options.serviceWorkers||'block',timezoneId:'Europe/Paris',isMobile:options.isMobile??(width<768),hasTouch:options.hasTouch??(width<=1024)});
  await context.addInitScript(({role,user,venue})=>{window.__rmRole=role;window.__rmUserId=user;window.__rmVenue=venue},{role,user:options.userId,venue:options.restaurantId});
  if(options.storage)await context.exposeFunction('__rmStorage',options.storage);
  await context.exposeFunction('__rmSnapshot',options.snapshot?async()=>({...await options.snapshot(),syncSequence:++sequence}):snapshot);await context.exposeFunction('__rmQuery',options.query?spec=>options.query(spec,query):query);await context.exposeFunction('__rmRpc',options.rpc?async(name,args)=>(name.startsWith('rm012_')||name.startsWith('rm015_')||options.rpcNames?.includes(name))?options.rpc(name,args):rpc(name,args):rpc);

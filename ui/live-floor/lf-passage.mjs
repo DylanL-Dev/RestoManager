@@ -15,10 +15,10 @@
 //    tables du rang sont proposées et acceptées ;
 //  - changement de poste / d'établissement pendant la saisie (scopeKey) : abandon sans écriture.
 
-import {hasMentions, normalizeMentions} from './lf-guest-mentions.mjs';
-import {mentionsFieldsetHTML} from './lf-guest-mentions-ui.mjs';
-import {esc, lfxIcon} from './lf-icons.mjs';
-import {PASSAGE_MAX_GUESTS} from '../../service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {hasMentions, normalizeMentions} from './lf-guest-mentions.mjs?v=rm05b-lf382';
+import {mentionsFieldsetHTML} from './lf-guest-mentions-ui.mjs?v=rm05b-lf382';
+import {esc, lfxIcon} from './lf-icons.mjs?v=rm05b-lf382';
+import {PASSAGE_MAX_GUESTS} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-lf382';
 
 const MESSAGES = Object.freeze({
   STALE: 'Le plan a changé : cette table n’est plus compatible. Choisissez de nouveau.',

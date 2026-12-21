@@ -5,7 +5,7 @@
 // compactes en téléphone portrait ; ligne unique avec recherche repliable en téléphone paysage.
 // Aucune logique de service ici : la barre émet des intentions (data-lfx-*), l'hôte décide.
 
-import {esc, lfxIcon} from './lf-icons.mjs';
+import {esc, lfxIcon} from './lf-icons.mjs?v=rm05b-lf382';
 
 export const ZOOM = Object.freeze({min: 0.5, max: 3, step: 0.25});
 export const clampZoom = z => Math.min(ZOOM.max, Math.max(ZOOM.min, Math.round((Number(z) || 1) / ZOOM.step) * ZOOM.step));

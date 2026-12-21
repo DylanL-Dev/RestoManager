@@ -1,8 +1,19 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.11.21-rm015.10-dev",
+  "currentVersion": "2026.12.21-rm05b-lf382-dev",
   "releases": [
+    {
+      "version": "2026.12.21-rm05b-lf382-dev",
+      "date": "2026-12-21",
+      "title": "Live Floor : plan plein écran et accueil des clients",
+      "changes": [
+        "Barre plein écran réorganisée et recherche centrée.",
+        "Réservations attendues regroupées ; Passage directement depuis Live Floor pour les responsables Restaurant."
+      ],
+      "impact": "Lot DEV. Les mentions client persistantes nécessitent une activation serveur distincte.",
+      "requiresReload": true
+    },
     {
       "version": "2026.11.21-rm015.10-dev",
       "date": "2026-11-21",
