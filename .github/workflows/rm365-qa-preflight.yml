@@ -90,3 +90,32 @@ jobs:
             }
           } catch { console.error('Échec : '+phase+'. Aucun détail sensible journalisé.'); process.exitCode=1; }
           JS
+
+  recipe:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == '1' &&
+      startsWith(github.event.head_commit.message, 'test(qa): recette protégée RM365')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Récupérer le lanceur approuvé
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: qa-runner
+      - name: Récupérer le candidat exact #365
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 8dbf8f080e06d02003ce2581a91c81b8e010296e
+          path: candidate
+      - name: Vérifier les deux postes et la concurrence sur les seules réservations fictives
+        env:
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+        run: node qa-runner/.github/qa/rm365/hosted-entry.mjs
