@@ -1,0 +1,84 @@
+name: QA Passage · parité des trois entrées Render DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths:
+      - '.github/workflows/rm-livefloor-04-hosted-dev.yml'
+      - 'tests/browser/rm-passage-hosted-dev.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      startsWith(github.event.head_commit.message, 'test(qa): Passage RM-RELEASE-05 en lecture seule')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          node --check tests/browser/rm-passage-hosted-dev.cjs
+          node tests/browser/rm-passage-hosted-dev.cjs --self-test
+      - name: Prouver les ressources de #348 avant tout test
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          for f in v3-connected.html rm-livefloor-connection.mjs rm-livefloor-data.mjs rm-livefloor.js rm-coupdefeu.js service-v3-express.mjs service-v3-express-data.mjs service-v3.js placement-express-adapter.mjs sw.js; do
+            curl --proto '=https' -fsS --retry 2 --max-time 25 "https://raw.githubusercontent.com/DylanL-Dev/RestoManager/2dbdbd9422a01c6f62b440c2568a422e03974cb0/$f" -o "$d/expected"
+            curl --proto '=https' -fsS --retry 2 --max-time 25 -H 'Cache-Control: no-cache' "https://restomanager-v3-supabase-integration.onrender.com/$f?qa=${GITHUB_RUN_ID}" -o "$d/live"
+            cmp --silent "$d/expected" "$d/live" || { echo "::error::Render DEV diffère du commit #348 attendu ($f)"; exit 1; }
+          done
+          echo "Render DEV : 10/10 ressources identiques au commit attendu."
+  hosted:
+    name: Passage Restaurant · comparaison 3 entrées et permissions Réception
+    needs: checks
+    if: >-
+      needs.checks.result == 'success' &&
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push'
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Installer Chromium
+        id: browser
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Prouver les ressources de #348 avant tout test
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          for f in v3-connected.html rm-livefloor-connection.mjs rm-livefloor-data.mjs rm-livefloor.js rm-coupdefeu.js service-v3-express.mjs service-v3-express-data.mjs service-v3.js placement-express-adapter.mjs sw.js; do
+            curl --proto '=https' -fsS --retry 2 --max-time 25 "https://raw.githubusercontent.com/DylanL-Dev/RestoManager/2dbdbd9422a01c6f62b440c2568a422e03974cb0/$f" -o "$d/expected"
+            curl --proto '=https' -fsS --retry 2 --max-time 25 -H 'Cache-Control: no-cache' "https://restomanager-v3-supabase-integration.onrender.com/$f?qa=${GITHUB_RUN_ID}" -o "$d/live"
+            cmp --silent "$d/expected" "$d/live" || { echo "::error::Render DEV diffère du commit #348 attendu ($f)"; exit 1; }
+          done
+          echo "Render DEV : 10/10 ressources identiques au commit attendu."
+      - name: Recette QA ciblée (sans traces)
+        id: recipe
+        timeout-minutes: 6
+        env:
+          RM_QA_LIVE: '1'
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node tests/browser/rm-passage-hosted-dev.cjs
+

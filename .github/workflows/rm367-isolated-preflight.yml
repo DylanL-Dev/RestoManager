@@ -1,0 +1,39 @@
+name: RM367 - prérecette isolée du candidat
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/rm367-isolated-preflight.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+
+jobs:
+  isolated:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): prérecette isolée RM367')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 103394acd11013c8cbdc37bf8a901a4929c30ea2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: test "$(git rev-parse HEAD)" = '103394acd11013c8cbdc37bf8a901a4929c30ea2'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Contrat et retour arrière sur PostgreSQL jetable
+        run: npm run test:employee-sessions:postgres
+      - name: Sessions sur deux origines locales et données fictives
+        run: npm run test:employee-service:browser
+      - name: Gestion responsive et fermeture confirmée
+        run: node tests/browser/rm-employee-management-layout.cjs

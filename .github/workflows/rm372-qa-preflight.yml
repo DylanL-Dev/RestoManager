@@ -1,0 +1,112 @@
+name: RM372 - prévol du laboratoire DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/rm372-qa-preflight.yml, .github/qa/rm372/hosted-entry.mjs]
+permissions:
+  contents: read
+concurrency:
+  group: rm372-hosted-dev
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): prévol protégé RM372')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 9b9ec378d42c98263e54540bb31cb28c28418675
+      - name: Vérifier le laboratoire et les profils fictifs sans écriture métier
+        env:
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFile } from 'node:fs/promises';
+          const origin = 'https://restomanager-employee-qa-dev.onrender.com';
+          const backend = 'https://lykoybacslvmhtzftqsf.supabase.co';
+          const lab = '6a750000-0000-4000-8000-000000000001';
+          let phase = 'Configuration du prévol';
+          function check(ok) { if (!ok) throw new Error('Contrôle refusé'); }
+          const req = (url, opts={}) => fetch(url,{...opts, redirect:'error', signal:AbortSignal.timeout(22000)});
+          try {
+            const basic = process.env.RM355_QA_STATION_BASIC ?? '';
+            check(/^qa:[a-f0-9]{64}$/.test(basic));
+            phase = 'Protection du poste QA';
+            check((await req(origin+'/healthz')).status===200);
+            const html=origin+'/employee-station.html';
+            const denied=await req(html);
+            check(denied.status===401 && /^Basic /i.test(denied.headers.get('www-authenticate')??''));
+            const gate=await req(html,{headers:{Authorization:'Basic '+Buffer.from(basic).toString('base64')}});
+            check(gate.status===200 && gate.headers.get('cache-control')==='no-store');
+            console.log('Poste DEV disponible, protégé et accessible avec le secret QA.');
+            phase = 'Routage Supabase DEV';
+            const routing=await readFile('restomanager-env.js','utf8');
+            const apikey=routing.match(/name:'DEV',url:'https:\/\/lykoybacslvmhtzftqsf\.supabase\.co',publishableKey:'(sb_publishable_[a-zA-Z0-9_-]+)'/)?.[1];
+            check(apikey);
+            for (const [role,email,key] of [
+              ['fb_admin','qa.restaurant.a@example.com','RM_QA_RESTAURANT_PASSWORD'],
+              ['reception','qa.reception@example.com','RM_QA_RECEPTION_PASSWORD']
+            ]) {
+              phase='Authentification fictive '+role;
+              const password=process.env[key];
+              check(password);
+              const login=await req(backend+'/auth/v1/token?grant_type=password',{method:'POST',
+                headers:{apikey,'content-type':'application/json'},body:JSON.stringify({email,password})});
+              check(login.ok);
+              const session=await login.json();
+              check(session.user?.email===email && /^[a-f0-9-]{36}$/.test(session.user?.id??'') && session.access_token);
+              const headers={apikey,Authorization:'Bearer '+session.access_token};
+              try {
+                phase='Profil et établissement fictifs '+role;
+                const path='/rest/v1/staff_profiles?select=role,active,restaurant_id&limit=2&user_id=eq.'+session.user.id;
+                const profile=await req(backend+path,{headers});
+                check(profile.ok);
+                const rows=await profile.json();
+                check(rows.length===1 && rows[0].active===true && rows[0].role===role && rows[0].restaurant_id===lab);
+                console.log('Rôle '+role+' confirmé dans le laboratoire DEV.');
+              } finally {
+                const end=await req(backend+'/auth/v1/logout?scope=local',{headers,method:'POST'});
+                check(end.ok);
+              }
+            }
+          } catch { console.error('Échec : '+phase+'. Aucun détail sensible journalisé.'); process.exitCode=1; }
+          JS
+  recipe:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == '1' &&
+      startsWith(github.event.head_commit.message, 'test(qa): recette protégée RM372')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - name: Récupérer exclusivement le lanceur approuvé
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: qa-runner
+      - name: Récupérer le candidat exact #372
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: d0ee8cdff6eed448c7f5f7ffbd7b1075943c85f5
+          path: candidate
+      - name: Attendre la fenêtre DEV et vérifier une réservation fictive
+        env:
+          RM372_QA_MODE: recipe
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: node qa-runner/.github/qa/rm372/hosted-entry.mjs
