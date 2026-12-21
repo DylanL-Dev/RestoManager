@@ -55,3 +55,22 @@ test('RM-RELEASE-05: offline upgrade resolves the exact candidate import, never 
   assert.equal(await get(origin+old),oldPayload,'old tabs still retain their versioned URL');
  }
 });
+
+test('Réception DEV : le cache sert le shell, le parcours et leurs versions exactes',()=>{
+ const html=read('v3-connected.html'),worker=read('sw.js'),auth=read('v3-connected-auth.js');
+ assert.match(worker,/const CACHE='[^']+-occ1-rec1-boot27v1'/);
+ for(const name of ['v3-connected-auth.js','service-v3-screens.js','service-v3-notification-model.js']){
+  const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
+  assert.ok(refs.length, name);
+  assert.equal(new Set(refs).size,1,name+' : preload et import doivent rester alignés');
+  assert.match(refs[0],/-rec1$/);
+  assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
+ }
+ assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=rec1/);
+ const files=fs.readdirSync(path.join(root,'ui/reception')).filter(name=>/\.(?:mjs|css)$/.test(name));
+ for(const name of files){
+  const exact='ui/reception/'+name+(name==='connected.mjs'?'?v=rec1':'');
+  assert.ok(worker.includes('"'+exact+'"'),exact);
+ }
+ assert.ok(worker.includes('"reservation-details.js?v=20261108-tables-display"'));
+});

@@ -1,0 +1,104 @@
+import { createReceptionServerGateway } from './server-gateway.mjs';
+import { mountReceptionSpace } from './reception-space.mjs';
+import { decodeBookingDetails, encodeBookingDetails } from '../../reservation-details.js?v=20261108-tables-display';
+
+const parisClock = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+export async function connectReception({ supabase, profile, readServiceState, canWrite, onRefresh }) {
+  if (profile.role !== 'reception' || document.querySelector('meta[name="restomanager-channel"]')?.content !== 'dev') return null;
+
+  const gateway = createReceptionServerGateway({
+    rpc: (name, args) => supabase.rpc(name, args),
+    parisInstant: window.ReservationEngine.parisInstant,
+    duration: () => window.ReservationEngine.getDefaultDuration(),
+  });
+  let first;
+  try { first = { rows: await gateway.reservations() }; }
+  catch (error) {
+    // Keep the installed DEV path usable until Alfred applies the additive SQL.
+    if (error.code === 'RECEPTION_SERVER_MISSING') return null;
+    first = { error };
+  }
+  if (window.RestoNotificationContext?.restaurantId !== profile.restaurant_id) return null;
+
+  const screen = document.querySelector('[data-screen="tables"]');
+  for (const element of screen.children) {
+    element.dataset.receptionLegacy = '';
+    element.hidden = true;
+    element.inert = true;
+  }
+  const root = document.createElement('div');
+  root.id = 'rmConnectedReception';
+  screen.append(root);
+  screen.setAttribute('aria-label', 'Espace Réception');
+  document.documentElement.classList.add('rmReceptionConnected');
+  for (const file of ['availability-panel.css', 'reception.css']) {
+    const sheet = document.createElement('link');
+    sheet.rel = 'stylesheet';
+    sheet.href = new URL(file, import.meta.url);
+    document.head.append(sheet);
+  }
+  for (const a of document.querySelectorAll('.sidebar a[href="#tables"], .mobileNavItem[data-nav="tables"]')) {
+    const label = a.querySelector('span:last-child');
+    if (label) label.textContent = 'Réception';
+    const icon = window.lucide?.createIcon?.('calendar-days', { className: 'navSvgIcon' });
+    if (icon) a.querySelector('svg, i')?.replaceWith(icon);
+    a.setAttribute('aria-label', 'Espace Réception');
+  }
+
+  let live = true;
+  const online = () => live && navigator.onLine !== false;
+  const readReservations = gateway.reservations;
+  gateway.reservations = async () => {
+    const pending = first;
+    first = null;
+    if (pending?.error) throw pending.error;
+    const [rows, state, hours] = await Promise.all([
+      pending?.rows ?? readReservations(), readServiceState(supabase),
+      supabase.from('restaurant_hours')
+        .select('duration,weekly_schedule,lunch_enabled,lunch_start,lunch_end,dinner_enabled,dinner_start,dinner_end')
+        .eq('restaurant_id', profile.restaurant_id).single(),
+    ]);
+    if (hours.error) throw hours.error;
+    if (live) {
+      window.RestoServiceCapabilities = state.capabilities;
+      const { data } = hours;
+      const shifts = Object.fromEntries(['lunch', 'dinner'].map(key => [key, {
+        enabled: data[key + '_enabled'], start: data[key + '_start'], end: data[key + '_end'],
+      }]));
+      window.RestoSharedHours = { duration: data.duration, weeklySchedule: data.weekly_schedule, shifts };
+      window.dispatchEvent(new Event('restomanager:hours'));
+    }
+    return rows;
+  };
+  const space = mountReceptionSpace(root, {
+    gateway, availability: window.RestoAvailability,
+    today: () => parisClock.format(new Date()).slice(0, 10),
+    now: () => parisClock.format(new Date()).slice(-5),
+    online, canWrite: () => canWrite(window.RestoServiceCapabilities), onRefresh,
+    details: {
+      decode: decodeBookingDetails, encode: encodeBookingDetails, validate: window.ReservationEdit.detail,
+    },
+  });
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const sync = () => space.setOnline();
+  window.addEventListener('offline', sync, { signal });
+  window.addEventListener('online', sync, { signal });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void space.refresh(); }, { signal });
+  window.addEventListener('restomanager:notification-context', () => {
+    const context = window.RestoNotificationContext;
+    if (context?.role === 'reception' && context.restaurantId === profile.restaurant_id) return;
+    live = false;
+    window.RestoSupabaseReady = false;
+    window.RestoServiceCapabilities = null;
+    window.RestoSharedHours = null;
+    window.dispatchEvent(new Event('restomanager:hours'));
+    listeners.abort();
+    space.destroy();
+  }, { signal });
+  return space;
+}
