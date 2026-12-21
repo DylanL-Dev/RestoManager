@@ -1,0 +1,92 @@
+name: RM365 - prévol du laboratoire DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/rm365-qa-preflight.yml]
+permissions:
+  contents: read
+concurrency:
+  group: rm-qa-render-dev-shared
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): prévol protégé RM365')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: f983e41ac20a45c184fd3e471c4b269ecd0b57dd
+      - name: Vérifier la protection, le candidat exact et le profil fictif
+        env:
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFile } from 'node:fs/promises';
+          const origin = 'https://restomanager-employee-qa-dev.onrender.com';
+          const backend = 'https://lykoybacslvmhtzftqsf.supabase.co';
+          const lab = '6a750000-0000-4000-8000-000000000001';
+          let phase = 'Configuration du prévol';
+          function check(ok) { if (!ok) throw new Error('Contrôle refusé'); }
+          const req = (url, opts={}) => fetch(url,{...opts, redirect:'error', signal:AbortSignal.timeout(22000)});
+          try {
+            const basic = process.env.RM355_QA_STATION_BASIC ?? '';
+            check(/^qa:[a-f0-9]{64}$/.test(basic));
+            phase = 'Protection du poste QA';
+            check((await req(origin+'/healthz')).status===200);
+            const html=origin+'/employee-station.html';
+            const denied=await req(html);
+            check(denied.status===401 && /^Basic /i.test(denied.headers.get('www-authenticate')??''));
+            const gate=await req(html,{headers:{Authorization:'Basic '+Buffer.from(basic).toString('base64')}});
+            check(gate.status===200 && gate.headers.get('cache-control')==='no-store');
+            console.log('Poste DEV disponible, protégé et accessible avec le secret QA.');
+            phase = 'Fichiers exacts du candidat RM364';
+            const excluded=await req(origin+'/v3-connected.html');
+            check(excluded.status===404);
+            await excluded.body?.cancel();
+            const credentials={Authorization:'Basic '+Buffer.from(basic).toString('base64')};
+            const assets=['employee-station.html','ui/employee/rm-employee-station.mjs?v=sess2-rm364','ui/employee/rm-employee-ui.mjs'];
+            for (const asset of assets) {
+              const served=await req(origin+'/'+asset,{headers:credentials,cache:'no-store'});
+              check(served.ok && /(?:^|,\s*)no-store(?:$|,)/i.test(served.headers.get('cache-control')??''));
+              check(Buffer.from(await served.arrayBuffer()).equals(await readFile(asset.split('?')[0])));
+            }
+            console.log('Fichiers du poste identiques au candidat RM364.');
+            phase = 'Routage Supabase DEV';
+            const routing=await readFile('restomanager-env.js','utf8');
+            const apikey=routing.match(/name:'DEV',url:'https:\/\/lykoybacslvmhtzftqsf\.supabase\.co',publishableKey:'(sb_publishable_[a-zA-Z0-9_-]+)'/)?.[1];
+            check(apikey);
+            for (const [role,email,key] of [
+              ['fb_admin','qa.restaurant.a@example.com','RM_QA_RESTAURANT_PASSWORD']
+            ]) {
+              phase='Authentification fictive '+role;
+              const password=process.env[key];
+              check(password);
+              const login=await req(backend+'/auth/v1/token?grant_type=password',{method:'POST',
+                headers:{apikey,'content-type':'application/json'},body:JSON.stringify({email,password})});
+              check(login.ok);
+              const session=await login.json();
+              check(session.user?.email===email && /^[a-f0-9-]{36}$/.test(session.user?.id??'') && session.access_token);
+              const headers={apikey,Authorization:'Bearer '+session.access_token};
+              try {
+                phase='Profil et établissement fictifs '+role;
+                const path='/rest/v1/staff_profiles?select=role,active,restaurant_id&limit=2&user_id=eq.'+session.user.id;
+                const profile=await req(backend+path,{headers});
+                check(profile.ok);
+                const rows=await profile.json();
+                check(rows.length===1 && rows[0].active===true && rows[0].role===role && rows[0].restaurant_id===lab);
+                console.log('Rôle '+role+' confirmé dans le laboratoire DEV.');
+              } finally {
+                const end=await req(backend+'/auth/v1/logout?scope=local',{headers,method:'POST'});
+                check(end.ok);
+              }
+            }
+          } catch { console.error('Échec : '+phase+'. Aucun détail sensible journalisé.'); process.exitCode=1; }
+          JS
