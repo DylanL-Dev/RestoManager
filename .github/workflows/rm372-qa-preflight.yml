@@ -80,3 +80,33 @@ jobs:
             }
           } catch { console.error('Échec : '+phase+'. Aucun détail sensible journalisé.'); process.exitCode=1; }
           JS
+  recipe:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == '1' &&
+      startsWith(github.event.head_commit.message, 'test(qa): recette protégée RM372')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - name: Récupérer exclusivement le lanceur approuvé
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: qa-runner
+      - name: Récupérer le candidat exact #372
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: d0ee8cdff6eed448c7f5f7ffbd7b1075943c85f5
+          path: candidate
+      - name: Attendre la fenêtre DEV et vérifier une réservation fictive
+        env:
+          RM372_QA_MODE: recipe
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: node qa-runner/.github/qa/rm372/hosted-entry.mjs
