@@ -1,0 +1,75 @@
+name: LiveFloor - Private preview FTPS
+on:
+  push:
+    branches: [infra/livefloor-preview-deploy]
+    paths:
+      - site-vitrine/index.html
+      - .github/workflows/livefloor-preview-ftps.yml
+permissions:
+  contents: read
+concurrency:
+  group: livefloor-private-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: livefloor-preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate standalone prototype
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("site-vitrine/index.html")
+          assert p.is_file() and not p.is_symlink()
+          data = p.read_bytes()
+          text = data.decode("utf-8").strip()
+          assert text.lower().startswith("<!doctype html>")
+          assert text.lower().endswith("</html>")
+          assert "<title>LiveFloor" in text
+          assert 1000 < len(data) < 5000000
+          print("Prototype HTML validated")
+          PY
+      - name: Publish only to restricted private preview
+        env:
+          FTP_USERNAME: ${{ secrets.LF_PREVIEW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.LF_PREVIEW_FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, hashlib, io, os, ssl
+          from pathlib import Path
+          username = os.environ.get("FTP_USERNAME", "")
+          password = os.environ.get("FTP_PASSWORD", "")
+          if not username or not password:
+              print("::notice::No preview FTP credentials configured; validation only, nothing deployed.")
+              raise SystemExit(0)
+
+          content = Path("site-vitrine/index.html").read_bytes()
+          digest = hashlib.sha256(content).digest()
+          temporary = ".index-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"] + ".html.tmp"
+          context = ssl.create_default_context()
+          with ftplib.FTP_TLS(context=context, timeout=30) as ftp:
+              ftp.connect("spatule.o2switch.net", 21)
+              ftp.login(username, password)
+              ftp.prot_p()
+              ftp.cwd("/")
+              marker = io.BytesIO()
+              ftp.retrbinary("RETR .livefloor-preview-target", marker.write)
+              if marker.getvalue().strip() != b"LIVEFLOOR_PRIVATE_PREVIEW_AUTODEPLOY_V1":
+                  raise RuntimeError("Wrong deployment target; no write performed")
+              ftp.storbinary("STOR " + temporary, io.BytesIO(content))
+              check = hashlib.sha256()
+              ftp.retrbinary("RETR " + temporary, check.update)
+              if check.digest() != digest:
+                  raise RuntimeError("Uploaded bytes differ; existing index not replaced")
+              ftp.rename(temporary, "index.html")
+              live = hashlib.sha256()
+              ftp.retrbinary("RETR index.html", live.update)
+              if live.digest() != digest:
+                  raise RuntimeError("Final index verification failed")
+              print("Verified private preview deployment:", digest.hex())
+          PY
