@@ -146,6 +146,17 @@ async function withSurfaceChecks(page,width,height) {
     assert.equal((await api(stationSite.origin,stationSite.origin,'list',{},managerJwt)).status,403);
     assert.equal((await api(stationSite.origin,'https://rejected.invalid','profiles')).status,404);
     pass('fermeture par défaut, séparation des origines et refus Réception');
+    if (process.env.RM364_SCENARIO === '1') {
+      await db.apply('supabase/proposals/rm-release-05-capacity/capacity-v1.PROPOSAL.sql');
+      await db.apply('supabase/proposals/rm364-employee-reassignment/reassignment-v1.PROPOSAL.sql');
+      await db.ok(`
+        insert into public.restaurant_tables(id,restaurant_id,room_id,label,seats)
+          select ${lit(table(24))},restaurant_id,room_id,'Table 24',4
+          from public.restaurant_tables where id=${lit(table(21))};
+        update public.live_floor_service_ranks
+          set sections=jsonb_set(sections,'{0,tables}',(sections#>'{0,tables}')||jsonb_build_array(${lit(table(24))}::text))
+          where restaurant_id=${lit(venue)};`);
+    }
 
     const idleSeconds = 15;
     let stationIdle = 300;
@@ -165,6 +176,47 @@ async function withSurfaceChecks(page,width,height) {
           .replace('name="rm-station-idle-seconds" content="300"','name="rm-station-idle-seconds" content="'+stationIdle+'"')});
       });
       return ctx;
+    }
+    if (process.env.RM364_SCENARIO === '1') {
+      const [pin] = acquirePins();
+      assert.equal((await admin('create-profile',{name:'Serveur Alpha',role:'server',pin})).status,200,'création d’un Serveur (contrat #367)');
+      const state=(await admin('list')).body;
+      assert.equal((await admin('assign-rank',{id:state.profiles[0].id,rank:'rang-a',
+        address:state.service.day+':'+state.service.key})).status,200,'attribution du rang au Serveur');
+      const code=(await admin('enroll',{name:'Tablette paysage'})).body.pairCode;
+      const landscape=await context({width:1024,height:768},true);
+      const page=await landscape.newPage();
+      await page.goto(stationSite.origin+'/employee-station.html');
+      const form = page.locator('#employeePair');
+      await form.waitFor({state:'attached'});
+      await page.getByText('J’ai un code d’association',{exact:true}).click();
+      await form.getByLabel('Code d’association').fill(code);
+      const [pairing] = await Promise.all([
+        page.waitForResponse(response=>new URL(response.url()).pathname===endpoint &&
+          response.request().postDataJSON()?.operation==='pair'),
+        form.getByRole('button',{name:'Associer le poste'}).click()
+      ]);
+      assert.equal(pairing.status(),200,'association manuelle acceptée par le serveur');
+      await enter(page,'Serveur Alpha',pin);
+      await page.getByRole('button',{name:'Ouvrir le plan Live Floor'}).click();
+      const plan=page.locator('#rmLiveFloor');
+      await plan.locator('[data-id="t-'+table(21)+'"]').first().click();
+      await plan.getByRole('button',{name:'Placer la réservation',exact:true}).click();
+      await page.getByRole('button',{name:'Installer à Table 21',exact:true}).waitFor();
+      await page.getByRole('button',{name:'Changer de table',exact:true}).click();
+      await page.getByRole('button',{name:/Choisir Table 24/}).click();
+      await page.getByRole('button',{name:'Installer à Table 24',exact:true}).waitFor();
+      const changed=await db.json(`select jsonb_build_object('status',r.status,'table',rt.table_id)
+        from public.reservations r join public.reservation_tables rt on rt.reservation_id=r.id
+        where r.id=${lit(guest(1))}`);
+      assert.deepEqual(changed,{status:'arrived',table:table(24)});
+      await page.getByRole('button',{name:'Changer de table',exact:true}).click();
+      await page.getByText('Aucune autre table compatible. La table actuelle est conservée.').waitFor();
+      await page.getByRole('button',{name:'Garder la table actuelle',exact:true}).click();
+      await page.getByRole('button',{name:'Installer à Table 24',exact:true}).click();
+      await until(page,'#employeeRoot','Installé déclaré');
+      pass('RM364 : Live Floor, tablette paysage, changement dans le rang puis installation distincte');
+      return;
     }
     const [adminContext,phone,tablet] = await Promise.all([
       context({width:1440,height:950},false),context({width:390,height:844},true,true),context({width:834,height:1112},true)

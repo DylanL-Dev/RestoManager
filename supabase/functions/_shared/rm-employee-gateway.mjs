@@ -132,6 +132,13 @@ export function employeeHandler({config, managerId, database}) {
         const value = await database.snapshot(post,token);
         return respond(value?.ok ? 200 : 403,value ?? denied);
       }
+      if (data.operation === 'reassignment' &&
+          typeof data.reservation === 'string' && uuidPattern.test(data.reservation) &&
+          typeof data.version === 'string' && uuidPattern.test(data.version) &&
+          (data.destination == null || (typeof data.destination === 'string' && uuidPattern.test(data.destination)))) {
+        const result = await database.reassignment(post,token,data.reservation,data.version,data.destination ?? null);
+        return respond(result?.ok ? 200 : result?.code === 'conflict' ? 409 : 403,result ?? denied);
+      }
       if (data.operation === 'action' && actions.has(data.action) &&
           uuidPattern.test(data.reservation ?? '') && uuidPattern.test(data.version ?? '')) {
         const result = await database.action(post,token,data.action,data.reservation,data.version);

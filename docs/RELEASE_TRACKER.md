@@ -26,6 +26,10 @@
 
 - Base DEV `6c7a648`, issue [#366](https://github.com/DylanL-Dev/RestoManager/issues/366), intègre la maquette #359 sur le socle #355. Poste : écran d’ouverture Restaurant / Réception / Administration, PIN 4 chiffres, verrouillage (bouton, `Alt+V`, inactivité) avec fermeture de session en base, changement rapide d’utilisateur, association de l’appareil via l’accès Responsable existant (QR, lien à fragment à usage unique, code). Gestion → Équipe et accès modernisée (rôles Serveur / Accueil Restaurant, déblocage du PIN, postes). Accueil Restaurant sur tout l’établissement via la proposition SQL additive `employee-sessions-v2` (non appliquée) et la passerelle. Recette isolée : `npm test` 613/0, employés PostgreSQL 6 PASS, navigateur 16 PASS. [Rapport, activation et limites](audits/RM-RELEASE-05-SESSIONS_20261219.md).
 
+### RM364 — Changer de table dans le rang — CANDIDAT DEV (19/12/2026)
+
+- [#364](https://github.com/DylanL-Dev/RestoManager/issues/364) : choix d’une autre table libre du rang avant installation, sans permutation ni nouveau droit administrateur. [Contrat, recette et repli](audits/RM364_CHANGEMENT_TABLE_RANG_20261219.md). Pas de mise en ligne.
+
 ### RM-RELEASE-05-EMPLOYEE-SERVICE — Profils employés et service par rang — CANDIDAT DEV (18/12/2026)
 
 - Base DEV `63d391f`, suite de [#351](https://github.com/DylanL-Dev/RestoManager/pull/351) et réutilisation #350. Enrôlement à usage unique, PIN individuel, vue du rang en Live Floor et Coup de feu, flux borné côté serveur, Passage en suivi pour le poste et parcours Responsable conservé. Activation fermée. Après intégration de DEV `10901735` (#357 et #358), gestion des profils et postes sous Mon établissement → Équipe et accès. [Contrat, recette et repli](audits/RM-RELEASE-05_EMPLOYEE_SERVICE_20261218.md).
