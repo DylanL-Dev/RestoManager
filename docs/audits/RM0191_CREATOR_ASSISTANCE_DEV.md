@@ -37,5 +37,5 @@ Résultats locaux : 363 fichiers analysés sans erreur de syntaxe, 620 tests uni
 ## Intégration par Alfred
 
 - Le ticket et cette PR restent indépendants des #365, #372, #382 et #384. L’entrée du registre est réservée à Alfred. Proposition d’intitulé **RM-019.1 — Finalisation du Centre d’assistance Créateur — CANDIDAT DEV**, lié à ce rapport et à #385.
-- Le CSS et l’import de `creator-admin.js` portent une nouvelle version. L’URL du module d’authentification dans `creator.html` reste celle du shell réservée dans #385. À la recette hébergée, vérifier la revalidation de ce module avec un cache chaud et confirmer qu’il charge la nouvelle version du centre d’assistance.
+- Le CSS et l’import de `creator-admin.js` portent une nouvelle version. À l’intégration DEV, l’URL du module d’authentification dans `creator.html` reçoit également le suffixe `-rm0191-final`, sans modification de l’authentification. Le test Chromium exige cette version exacte sur les dix variantes. À la recette hébergée, vérifier avec un cache chaud que le nouveau module charge bien le centre d’assistance.
 - Le candidat a été testé en Chromium émulé et sur données fictives. La recette d’un compte Créateur autorisé sur Render DEV et sur appareils physiques suit l’intégration et le déploiement autorisés.

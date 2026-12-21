@@ -284,7 +284,7 @@ async function checkConcurrentNavigation(page){
   }
   assert.ok(requests.every(r=>r.startsWith('GET ')));
   assert.equal(authImports.length,10);
-  assert.ok(authImports.every(version=>version==='20261124-rm0191-visible-rm0204-rmauth01'));
+  assert.ok(authImports.every(version=>version==='20261124-rm0191-visible-rm0204-rmauth01-rm0191-final'));
   assert.ok(requests.some(req=>req.includes('/creator-admin.js?v=20261123-rm019-rm0191-final')));
   console.log('PASS RM-019.1 — filtres, statuts, concurrence, lecture dégradée, limite et reprise sur données fictives');
  }catch(error){console.error(error.stack||error);process.exitCode=1;}
