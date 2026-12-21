@@ -1,3 +1,4 @@
+# Relance QA conditionnée à deux connexions PostgreSQL libres.
 # Relance QA après validation de l’étape d’accompagnement sur le lanceur isolé.
 # Inventaire QA confirmé : deux nouveaux postes fictifs sont disponibles avant la relance.
 name: RM365 - prévol du laboratoire DEV
