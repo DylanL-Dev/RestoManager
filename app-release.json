@@ -9,7 +9,8 @@
       "title": "Live Floor : plan plein écran et accueil des clients",
       "changes": [
         "Barre plein écran réorganisée et recherche centrée.",
-        "Réservations attendues regroupées ; Passage directement depuis Live Floor pour les responsables Restaurant."
+        "Réservations attendues regroupées ; Passage directement depuis Live Floor pour les responsables Restaurant.",
+        "Retour au plan après l’accueil : la salle et le cadrage restent en place."
       ],
       "impact": "Lot DEV. Les mentions client persistantes nécessitent une activation serveur distincte.",
       "requiresReload": true
