@@ -2,7 +2,7 @@ name: RM372 - prévol du laboratoire DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
-    paths: [.github/workflows/rm372-qa-preflight.yml]
+    paths: [.github/workflows/rm372-qa-preflight.yml, .github/qa/rm372/hosted-entry.mjs]
 permissions:
   contents: read
 concurrency:

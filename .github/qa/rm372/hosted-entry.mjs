@@ -11,7 +11,7 @@ const QA='https://restomanager-employee-qa-dev.onrender.com';
 const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 let phase='Origine de la recette';
 function need(ok){if(!ok) throw new Error(phase);}
-const request=(origin,path,opts={})=>fetch(origin+path,{...opts,redirect:'error',signal:AbortSignal.timeout(12000)});
+const request=(origin,path,opts={},ms=12000)=>fetch(origin+path,{...opts,redirect:'error',signal:AbortSignal.timeout(ms)});
 const sessions=[];
 try {
   need(process.env.GITHUB_ACTIONS==='true' && process.env.GITHUB_REPOSITORY==='DylanL-Dev/RestoManager' &&
@@ -28,13 +28,20 @@ try {
   const apikey=routing.match(/name:'DEV',url:'https:\/\/lykoybacslvmhtzftqsf\.supabase\.co',publishableKey:'(sb_publishable_[a-zA-Z0-9_-]+)'/)?.[1];
   need(apikey);
   const {createReceptionServerGateway}=await import(pathToFileURL(resolve(root,'ui/reception/server-gateway.mjs')).href);
-  phase='Protection du poste QA';
+  phase='Configuration de l’identifiant QA';
   const basic=process.env.RM355_QA_STATION_BASIC??'';
   need(/^qa:[a-f0-9]{64}$/.test(basic));
-  need((await request(QA,'/healthz')).status===200);
+  phase='Démarrage du poste Render QA';
+  let health;
+  try { health=await request(QA,'/healthz',{},60000); }
+  catch (error) { if(error?.name!=='TimeoutError') throw error; }
+  if(!health || [502,503,504].includes(health.status)) health=await request(QA,'/healthz',{},40000);
+  need(health.status===200);
   const path='/employee-station.html';
+  phase='Refus des accès anonymes au poste QA';
   const deny=await request(QA,path);
   need(deny.status===401 && /^Basic /i.test(deny.headers.get('www-authenticate')??''));
+  phase='Accès HTTP Basic au poste QA';
   const allow=await request(QA,path,{headers:{Authorization:'Basic '+Buffer.from(basic).toString('base64')}});
   need(allow.status===200 && allow.headers.get('cache-control')==='no-store');
   // The protected employee station is a guard only, not the source of the Reception shell.
