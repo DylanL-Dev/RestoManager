@@ -40,7 +40,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.LF_PREVIEW_FTP_PASSWORD }}
         run: |
           python3 - <<'PY'
-          import ftplib, hashlib, io, os, ssl
+          import ftplib, hashlib, io, os, ssl, urllib.request
           from pathlib import Path
           username = os.environ.get("FTP_USERNAME", "")
           password = os.environ.get("FTP_PASSWORD", "")
@@ -52,6 +52,16 @@ jobs:
           digest = hashlib.sha256(content).digest()
           temporary = ".index-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"] + ".html.tmp"
           context = ssl.create_default_context()
+          # The FTP service currently omits its intermediate chain. Complete it
+          # using the CA publisher, while requiring the existing system trust root.
+          context.verify_flags &= ~ssl.VERIFY_X509_PARTIAL_CHAIN
+          for cert_url in (
+              "https://letsencrypt.org/certs/gen-y/int-yr2.pem",
+              "https://letsencrypt.org/certs/gen-y/root-yr-by-x1.pem",
+          ):
+              with urllib.request.urlopen(cert_url, timeout=15) as response:
+                  pem = response.read(16384).decode("ascii")
+              context.load_verify_locations(cadata=pem)
           with ftplib.FTP_TLS(context=context, timeout=30) as ftp:
               ftp.connect("spatule.o2switch.net", 21)
               ftp.login(username, password)
