@@ -73,3 +73,8 @@ jobs:
                   raise RuntimeError("Final index verification failed")
               print("Verified private preview deployment:", digest.hex())
           PY
+      - name: Diagnose FTPS certificate chain without credentials
+        if: failure()
+        run: |
+          set -o pipefail
+          timeout 25 openssl s_client -starttls ftp -connect spatule.o2switch.net:21 -servername spatule.o2switch.net -showcerts -verify_hostname spatule.o2switch.net </dev/null 2>&1 | grep -E 'depth=|verify error|Verify return code| s:| i:|subject=|issuer=|Verification error'
