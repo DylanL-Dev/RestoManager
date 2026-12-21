@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-019.1 — Finalisation du Centre d’assistance Créateur — CANDIDAT DEV (21/12/2026)
+
+- PR [#386](https://github.com/DylanL-Dev/RestoManager/pull/386), issue [#385](https://github.com/DylanL-Dev/RestoManager/issues/385). Reprend RM-019 : urgences ouvertes, filtres, identification des établissements et suivi du statut existant. Aucun changement de droits, de schéma, de connexion ni du formulaire des équipes.
+- Candidat Codex `982c60b` : 21 contrôles GitHub réussis ; 620 tests unitaires et 10 vues Chromium sur données fictives rapportés. La recette authentifiée et la vérification du cache Render DEV restent à faire. [Rapport](audits/RM0191_CREATOR_ASSISTANCE_DEV.md).
+
 ### RM-RECEPTION-370-SERVER — Réception hôtel raccordée au moteur — CANDIDAT DEV (20/12/2026)
 
 - [#372](https://github.com/DylanL-Dev/RestoManager/pull/372), livraison Codex `9807e37` intégrée au candidat après #381 (`18b8cb7`). Shell Réception et cache `rec1`, isolation et disponibilités sur le moteur existant, repli sur l’écran historique si le serveur n’est pas encore raccordé. [Rapport et recette](audits/RM-RECEPTION-370-SERVER_RECEPTION_FONCTIONNELLE_20261220.md#6-reprise-de-la-372-pour-le-pilote-livefloor). Les propositions SQL/retour arrière n’ont pas été appliquées ; validation hébergée encore requise.
