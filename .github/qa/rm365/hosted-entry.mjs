@@ -119,7 +119,18 @@ async function run(){
  check(snap.every(r=>r.status===200&&r.data.rights?.scopes?.length===1&&r.data.rights.scopes[0]==='mine'));
  const rows=snap.map(r=>r.data.reservations);
  check(rows.every(rs=>Array.isArray(rs)&&rs.length===2&&rs.every(r=>fixtures.includes(r.id))));
- const before=fixtures.map(id=>rows[0].find(x=>x.id===id));
+ const initial=fixtures.map(id=>rows[0].find(x=>x.id===id));
+ check(initial.every(r=>UUID.test(r?.edit_version??r?.version??'')));
+ phase='Accompagner chaque réservation fictive depuis son propre poste';
+ const claimed=await Promise.all(stations.map((station,i)=>post('action',{
+  post:station.credential,session:station.token,action:'accompany',reservation:fixtures[i],
+  version:initial[i].edit_version??initial[i].version
+ })));
+ check(claimed.every(r=>r.status===200&&r.data.ok===true));
+ const afterClaim=await snapshots();
+ check(afterClaim.every(r=>r.status===200&&r.data.rights?.scopes?.length===1&&r.data.rights.scopes[0]==='mine'&&
+  r.data.reservations?.length===2&&r.data.reservations.every(item=>fixtures.includes(item.id))));
+ const before=fixtures.map(id=>afterClaim[0].data.reservations.find(x=>x.id===id));
  check(before.every(r=>r?.table_ids?.length===1&&UUID.test(r.table_ids[0])&&UUID.test(r.edit_version??r.version)));
  check(new Set(before.map(r=>r.table_ids[0])).size===2);
  console.log('PRET_GARDE_RM365 '+JSON.stringify({marker,labels:stations.map(s=>s.label),reservations:fixtures}));
