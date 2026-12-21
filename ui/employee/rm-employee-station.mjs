@@ -1,5 +1,5 @@
 import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,renderArrivalsPanel,
-  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2';
+  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
 import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
   renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
@@ -20,7 +20,7 @@ const isHistoricOrigin = location.hostname.endsWith('.github.io') ||
 
 let post, session, generation = 0, pending = false, refreshing = false, snapshot, profiles = [], pad, layout;
 let mode = modes.has(location.hash.slice(1)) ? location.hash.slice(1) : 'floor';
-let selected = null, release = null, message = '';
+let selected = null, release = null, message = '', reassignment = null;
 let floor, rush;
 let floorOpen = false;
 let lastMarkup;
@@ -68,7 +68,7 @@ function clearSnapshot() {
   hideFloor();
   snapshot = null;
   rush?.close();
-  selected = release = null;
+  selected = release = reassignment = null;
   lastMarkup = null;
   root.replaceChildren();
 }
@@ -237,7 +237,8 @@ function draw() {
   const arrival = arrivals.find(row=>row.id === selected && row.proposals.length);
   const menu = `<nav class="employee-modes" aria-label="Modes du service">${[...modes].map(([key,title])=>
     `<button class="rmemp-btn" type="button" data-rmemp-action="mode" data-mode="${key}" ${mode === key ? 'aria-current="page"' : ''}>${title}</button>`).join('')}</nav>`;
-  const arrivalHtml = arrival ? renderAccompanyPanel({arrival,rights,scope}) : renderArrivalsPanel({arrivals,rights,scope});
+  const arrivalHtml = arrival ? renderAccompanyPanel({arrival,rights,scope,
+    extraAction: mode === 'floor' && scope === 'mine' && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
   const visiblePassages = current.reservations.filter(row=>row.walkIn && row.status === 'seated');
   const rooms = mode === 'passage'
     ? `<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
@@ -309,9 +310,50 @@ async function refresh() {
   }
 }
 
+function tableChangePanel(arrival) {
+  const row = snapshot?.reservations.find(item=>item.id === arrival.id);
+  if (!row?.own_claim || row.table_ids.length !== 1) return '';
+  const menu = reassignment?.id === row.id && reassignment.version === row.version ? reassignment : null;
+  if (!menu) return '<button type="button" class="rmemp-btn ghost" data-rmemp-action="offer-reassignment">Changer de table</button>';
+  return `<section aria-label="Changer de table"><p>Tables disponibles dans ton rang</p>
+    ${menu.choices.length ? menu.choices.map(table=>`<button type="button" class="rmemp-btn" data-rmemp-action="confirm-reassignment"
+    data-table-id="${esc(table.id)}">Choisir ${esc(table.label)} · ${esc(table.room)}</button>`).join('') :
+    '<p role="status">Aucune autre table compatible. La table actuelle est conservée.</p>'}
+    <button type="button" class="rmemp-btn ghost" data-rmemp-action="cancel-reassignment">Garder la table actuelle</button></section>`;
+}
+
+async function changeTable(destination = null) {
+  const row = snapshot?.reservations.find(item=>item.id === selected);
+  if (!row?.own_claim || mode !== 'floor' || readServerRights(snapshot?.rights).defaultScope !== 'mine' ||
+      pending || navigator.onLine === false) return;
+  if (destination && !(reassignment?.id === row.id && reassignment.version === row.version &&
+      reassignment.choices.some(item=>item.id === destination))) return;
+  const expected = ++generation;
+  pending = true;
+  message = '';
+  try {
+    const value = await request('reassignment',{post,session,reservation:row.id,version:row.version,destination});
+    if (olderResponse(expected) || mode !== 'floor' || selected !== row.id) return;
+    if (!value.ok) {
+      reassignment = null;
+      message = value.code === 'conflict' ? 'Changement refusé. La table prévue est conservée.' : 'Changement de table indisponible.';
+    } else if (destination) {
+      reassignment = null;
+      message = 'Table modifiée. Le client n’est pas encore installé.';
+    } else {
+      reassignment = {id:row.id,version:row.version,choices:Array.isArray(value.choices) ? value.choices : []};
+    }
+  } finally {
+    pending = false;
+    if (!olderResponse(expected)) draw();
+    void refresh();
+  }
+}
+
 async function action(operation,id) {
   const row = snapshot?.reservations.find(item=>item.id === id);
   if (!row || pending || navigator.onLine === false) return;
+  reassignment = null;
   const expected = ++generation;
   pending = true;
   message = '';
@@ -496,6 +538,7 @@ if (isHistoricOrigin) {
       const next = el.dataset.mode;
       if (!modes.has(next)) return;
       mode = next;
+      reassignment = null;
       selected = release = null;
       history.replaceState(null,'','#'+mode);
       draw();
@@ -503,6 +546,9 @@ if (isHistoricOrigin) {
     },
     accompany:el=>void action('accompany',el.dataset.arrivalId),
     install:()=>void action('install',selected),
+    'offer-reassignment':()=>void changeTable(),
+    'confirm-reassignment':el=>void changeTable(el.dataset.tableId),
+    'cancel-reassignment':()=>{reassignment = null;draw();},
     'accompany-cancel':()=>void action('cancel-claim',selected),
     'offer-release':el=>{release = el.dataset.id;draw();},
     'cancel-release':()=>{release = null;draw();},
