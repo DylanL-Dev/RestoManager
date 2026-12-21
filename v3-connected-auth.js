@@ -2,7 +2,7 @@ import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
 import {installTutorial} from './service-v3-tutorial.js?v=20261117-rm016';
 import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1';
-import {canWrite} from './service-sync.js?v=20261108-tables-display-rm05c1';
+import {canWrite,readServiceState} from './service-sync.js?v=20261108-tables-display-rm05c1';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 function setNotificationContext(context){
  const mount=document.getElementById('liveFloorMount');
@@ -335,6 +335,19 @@ try{
   network.scrollIntoView({block:'center'});
  });
  if(window.lucide?.createIcons)window.lucide.createIcons();
+ if(window.RestoReception){
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=rec1');
+  window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
+   if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
+   else {
+    const writable=canWrite(window.RestoServiceCapabilities);
+    showState(writable?'ok':'readonly',writable?'Synchronisation active':'Consultation seule','Réservations de l’hôtel et notifications actualisées.');
+    lastSync.textContent='Dernière synchronisation : '+new Date().toLocaleString('fr-FR',{timeZone:'Europe/Paris'});
+    window.RestoLastSyncAt=Date.now();
+   }
+  }});
+  if(window.RestoReceptionSpace)window.RestoScreens.activateReception();
+ }
  style.textContent=style.textContent.replace('body{visibility:hidden}','');
  const liveFloorMount=document.getElementById('liveFloorMount');
  if(liveFloorMount){
@@ -349,6 +362,7 @@ try{
  const forbidden=e=>{
   const target=e.target;
   const form=target.closest?.('form');
+  if(window.RestoReceptionSpace && target.closest?.('#rmConnectedReception'))return;
   // Room rename editors are created dynamically, without unique form IDs.
   // Only the Restaurant role may submit them, after shared data is writable.
   const permittedRoomRename=!window.RestoReception&&form?.classList.contains('roomManagerRenameForm');
@@ -510,11 +524,11 @@ try{
   label.textContent='Compte connecté · '+(profile.display_name||profile.role)+' · '+snapshot.reservations.length+' réservations · '+snapshot.tables.length+' tables';
   window.dispatchEvent(new Event('restomanager:supabase-snapshot'));
  };
- window.RestoRefreshSharedService=async()=>{
+ window.RestoRefreshSharedService=window.RestoReceptionSpace?.refresh ?? (async()=>{
   try{const snapshot=await loadSharedService();applySharedSnapshot(snapshot);return snapshot;}
   catch(error){showError(error);throw error;}
- };
- try{
+ });
+ if(!window.RestoReceptionSpace)try{
   await subscribeSharedService(applySharedSnapshot,showError,connected=>{
    channelReady=connected;
    if(connected){

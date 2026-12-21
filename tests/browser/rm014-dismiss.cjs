@@ -49,6 +49,8 @@ async function exercise(page,role,width){
  await page.getByRole('button',{name:'Quoi de neuf ?',exact:true}).click();assert.ok(await page.locator('.rmNcHistoryEntry').count()>=2);assert.match(await page.locator('.rmNcHistoryEntry').first().innerText(),new RegExp(raw.releases[0].title));await page.getByRole('button',{name:'Retour aux notifications',exact:true}).click();
  if(role==='fb_admin'){
   configure(s=>s.changeAlerts.push({id:'swipe-changed',restaurant_id:'fictional-venue',reservation_id:'swipe-booking',event_type:'modified',guest_name:'204',hotel_room:'204',party_size:3,previous_party_size:2,changed_fields:['couverts'],starts_at:'2032-11-08T09:30:00Z',created_at:'2032-11-08T10:00:00Z',read_at:null}));await refresh(page);
+  // An in-flight alert load queues a second refresh. Wait for the new event to reach the DOM.
+  await target.waitFor({state:'visible',timeout:5000});
   assert.equal(await target.count(),1,'A genuine new event reopens the dismissed reservation group');assert.match(await target.innerText(),/Non lue/);
   const remove=target.getByRole('button',{name:'Retirer la notification : Réservation modifiée',exact:true});await remove.focus();await page.keyboard.press('Enter');assert.equal(await target.count(),0);assert.equal(await page.getByRole('button',{name:'Annuler le retrait',exact:true}).evaluate(el=>el===document.activeElement),true,'Keyboard removal moves focus to Undo');
   await page.keyboard.press('Enter');assert.equal(await target.count(),1,'Keyboard undo restores notification');
