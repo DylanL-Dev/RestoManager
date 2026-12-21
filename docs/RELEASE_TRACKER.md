@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-019.1 — Finalisation du Centre d’assistance Créateur — CANDIDAT DEV (21/12/2026)
+
+- PR [#386](https://github.com/DylanL-Dev/RestoManager/pull/386), issue [#385](https://github.com/DylanL-Dev/RestoManager/issues/385). Reprend RM-019 : urgences ouvertes, filtres, identification des établissements et suivi du statut existant. Aucun changement de droits, de schéma, de connexion ni du formulaire des équipes.
+- Candidat Codex `982c60b` : 21 contrôles GitHub réussis ; 620 tests unitaires et 10 vues Chromium sur données fictives rapportés. La recette authentifiée et la vérification du cache Render DEV restent à faire. [Rapport](audits/RM0191_CREATOR_ASSISTANCE_DEV.md).
+
 ### RM-05B-LF-OCCUPATION — Occupation visible dès l’installation — CANDIDAT DEV (20/12/2026)
 
 - Suite de [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), sur DEV `71c93f8` (#380). Une installation déjà confirmée dans la minute affichée est comptée immédiatement, même si son horodatage comporte des secondes. Aucun changement de prévision, règles de placement, droits ou données. Cache renouvelé.
