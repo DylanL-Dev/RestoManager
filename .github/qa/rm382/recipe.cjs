@@ -39,13 +39,15 @@ async function run(root){
  const headers={};let browser, contexts=[], sessions=[], a;
  const route=(path,opts={})=>fetch(BACKEND+path,{...opts,redirect:'error',signal:AbortSignal.timeout(15000)});
  try{
-  const basic=process.env.RM355_QA_STATION_BASIC??'';need(/^qa:[a-f0-9]{64}$/.test(basic),'Protection QA non configurée');
+  phase='Format du secret QA (valeur masquée)';const basic=process.env.RM355_QA_STATION_BASIC??'';need(/^qa:[a-f0-9]{64}$/.test(basic),'Protection QA non configurée');
   const get=path=>fetch(QA+path,{redirect:'error',signal:AbortSignal.timeout(80000)});
-  need((await get('/healthz')).status===200,'Poste QA inaccessible');const deny=await get('/employee-station.html');
+  phase='Disponibilité HTTP du poste QA';const health=await get('/healthz');console.log('Prévol santé HTTP '+health.status);need(health.status===200,'Poste QA inaccessible');await health.arrayBuffer();
+  phase='Refus anonyme sur le poste QA';const deny=await get('/employee-station.html');console.log('Prévol accès anonyme HTTP '+deny.status);
   need(deny.status===401&&/^Basic /i.test(deny.headers.get('www-authenticate')??''),'Poste QA non protégé');
-  need((await get('/v3-connected.html')).status===404,'Le poste QA ne doit pas servir le shell');
-  const protectedPage=await fetch(QA+'/employee-station.html',{headers:{Authorization:'Basic '+Buffer.from(basic).toString('base64')},redirect:'error',signal:AbortSignal.timeout(15000)});
-  need(protectedPage.status===200&&protectedPage.headers.get('cache-control')==='no-store','Accès protégé non vérifié');
+  await deny.arrayBuffer();phase='Absence du shell complet sur le poste QA';const shell=await get('/v3-connected.html');console.log('Prévol shell QA HTTP '+shell.status);need(shell.status===404,'Le poste QA ne doit pas servir le shell');await shell.arrayBuffer();
+  phase='Vérification HTTP Basic authentifiée';const protectedPage=await fetch(QA+'/employee-station.html',{headers:{Authorization:'Basic '+Buffer.from(basic).toString('base64')},redirect:'error',signal:AbortSignal.timeout(15000)});
+  console.log('Prévol HTTP Basic '+protectedPage.status+' ; no-store='+String(protectedPage.headers.get('cache-control')==='no-store'));need(protectedPage.status===200&&protectedPage.headers.get('cache-control')==='no-store','Accès protégé non vérifié');await protectedPage.arrayBuffer();
+  phase='Lecture du routage DEV exact';
   const key=readFileSync(root+'/restomanager-env.js','utf8').match(/name:'DEV',url:'https:\/\/lykoybacslvmhtzftqsf\.supabase\.co',publishableKey:'(sb_publishable_[a-zA-Z0-9_-]+)'/)?.[1];
   need(key,'Routage exact DEV manquant');headers.apikey=key;
   for(const [role,email,env] of roles){
