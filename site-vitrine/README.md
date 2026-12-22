@@ -25,7 +25,7 @@ Si une librairie ne charge pas, ou si l'utilisateur demande « réduire les anim
 | `.marq` | Bandeau défilant (vitesse liée au scroll) | affiché |
 | `#terrain` | « Conçu sur le terrain » + preuves (300 couverts, 30 arrivées) + ligne de temps | affiché |
 | `#pour-qui` | Indépendants / hôtels | affiché |
-| `#reception` | Deux interfaces hôtel (restaurant / réception) | masqué (`.full`) |
+| `#reception` | Côté réception (hôtels), 5 étapes épinglées : tableau de bord, disponibilité immédiate, ajout d'un client de l'hôtel, réception côté restaurant, rôles | affiché |
 | `#en-ligne` | QR code → réservation sur iPhone → notification (épinglée) | affiché |
 | `#arrivees` | Suivi des arrivées + seuil conseillé (curseur utilisable) | masqué |
 | `#coup-de-feu` | Mode Coup de feu, 5 étapes (épinglée) | affiché |

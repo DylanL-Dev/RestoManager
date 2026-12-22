@@ -244,37 +244,100 @@ a{color:inherit}
 </section>
 
 <style>
-.rec{padding:clamp(70px,11vw,140px) max(5vw,16px);max-width:1200px;margin:0 auto}
-.rec h2{font-size:clamp(30px,5vw,60px);margin-bottom:12px}
-.rec>p{color:var(--mut);font-size:17px;max-width:48ch;margin:0 0 34px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.scr{background:var(--deep);border:1px solid var(--line);border-radius:22px;overflow:hidden}
-.scr header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.scr header strong{font-family:Unbounded;font-size:15px}
-.badge{font-size:12px;font-weight:700;border-radius:99px;padding:5px 10px;white-space:nowrap}
-.badge.full{background:var(--mint);color:var(--deep)}.badge.lim{background:#ffe3a3;color:var(--deep)}
-.menu{display:grid;gap:6px;padding:14px}
-.menu div{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--g);border-radius:11px;padding:11px 13px;font-size:14px;font-weight:500}
-.menu div.off{background:transparent;border:1px dashed var(--line);color:rgba(243,246,241,.4)}
-.menu svg{width:18px;height:18px;flex:none}
-.menu .ck{color:var(--mint)}.menu .lk{color:#ffe3a3}
-.rq{margin:0 14px 14px;background:var(--cloth);color:var(--deep);border-radius:14px;padding:13px 15px;font-size:14px}
-.rq b{font-family:Unbounded;font-size:13px;display:block;margin-bottom:4px}
-@media(max-width:760px){.two{grid-template-columns:1fr}}
+.rc{min-height:100svh;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(20px,4vw,60px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.rc .steps{min-height:250px}
+.rcx{position:relative;background:#f3f5f2;color:#1c2b27;border-radius:22px;overflow:visible;box-shadow:0 40px 90px -30px #000;font-size:13px}
+.rc-top{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#134a3c;color:#fff;padding:12px 16px;border-radius:22px 22px 0 0}
+.rc-top .b{display:flex;align-items:center;gap:9px}.rc-top svg{width:24px;height:24px}.rc-top b{font-size:15px;font-weight:800;display:block}.rc-top small{font-size:10.5px;opacity:.85}
+.rc-badge{font-size:11px;font-weight:700;background:#ffe3a3;color:#5a3d00;border-radius:99px;padding:5px 10px;white-space:nowrap}
+.rc-body{position:relative;padding:16px;min-height:390px}
+.rc-v{position:absolute;inset:16px;display:flex;flex-direction:column;gap:10px}
+.rc-v:not(#rDash){opacity:0;visibility:hidden}
+.rc-eb{font-size:11.5px;font-weight:700;color:#1b6b55}
+.rc-h{font-size:20px;font-weight:800;margin:0}.rc-sub{color:#4f625c;margin:-4px 0 2px}
+.rc-q{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc-q span{background:#fff;border:1px solid #e1e8e4;border-radius:10px;padding:9px;text-align:center;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .3s,color .3s}
+.rc-q span.on{background:#1b6b55;border-color:#1b6b55;color:#fff}
+.rc-k{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc-k div{background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px}
+.rc-k small{display:block;font-size:11.5px;color:#4f625c}.rc-k b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.rc-card{background:#fff;border:1px solid #e1e8e4;border-radius:14px;padding:14px}
+.rc-card h4{margin:0 0 10px;font-size:15px}
+.rc-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc-in{border:1.5px solid #d6dfda;border-radius:10px;padding:9px 11px;background:#fff}
+.rc-in small{display:block;font-size:10.5px;color:#4f625c;font-weight:600}
+.rc-in span{font-weight:700;font-size:14px;min-height:1.3em;display:block}
+.rc-in.f{border-color:#1b6b55;box-shadow:0 0 0 3px rgba(27,107,85,.15)}
+.rc-ok{display:flex;align-items:center;gap:10px;background:#e3f4ea;border:1px solid #b9e2cb;border-radius:12px;padding:12px;font-weight:700;color:#1b6b55}
+.rc-ok svg{width:20px;height:20px;flex:none}
+.rc-tb{display:flex;flex-wrap:wrap;gap:6px}
+.rc-tb span{border:1.5px solid #9fd6bb;background:#f1faf4;border-radius:9px;padding:6px 10px;font-weight:700;font-size:12px}
+.rc-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rc-seg b{text-align:center;border:1.5px solid #d6dfda;border-radius:9px;padding:7px;font-size:12px}.rc-seg b.on{background:#1b6b55;color:#fff;border-color:#1b6b55}
+.rc-btn{margin-top:auto;background:#1b6b55;color:#fff;text-align:center;font-weight:800;border-radius:11px;padding:11px}
+.rc-al{display:inline-block;background:#ffe3a3;border-radius:8px;padding:3px 8px;font-weight:700;font-size:12px}
+.rc-notif{position:absolute;right:-40px;top:-30px;width:270px;background:#0c1512;color:#eef3ef;border-radius:16px;padding:12px 14px;box-shadow:0 24px 50px -14px #000;z-index:5;opacity:0;visibility:hidden;border:1px solid rgba(61,220,151,.35)}
+.rc-notif .nh{display:flex;justify-content:space-between;font-size:11px;color:#9fb5ab;margin-bottom:4px}.rc-notif .nh b{color:#3ddc97}
+.rc-notif strong{display:block;font-size:14px}
+.rc-acc{display:grid;gap:7px}
+.rc-acc div{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #e1e8e4;border-radius:11px;padding:10px 12px;font-weight:600}
+.rc-acc div svg{width:18px;height:18px;flex:none;color:#1b6b55}
+.rc-acc div.no{background:transparent;border-style:dashed;color:#7d8f88}.rc-acc div.no svg{color:#b07a00}
+.rc-acc h5{margin:6px 0 0;font-size:11.5px;color:#4f625c;font-weight:700}
+@media(max-width:760px){.rc{grid-template-columns:1fr;gap:12px;padding:64px max(5vw,16px) 16px;align-content:center}.rc .steps{min-height:150px}.rc .step h2{font-size:25px}.rc .step p{font-size:14px;margin:6px 0 0}
+.rc-body{min-height:330px;padding:12px}.rc-v{inset:12px;gap:7px}.rc-h{font-size:16px}.rc-k b{font-size:19px}.rc-k div,.rc-q span{padding:7px 9px}.rc-q span{font-size:11px}.rc-card{padding:10px}.rc-in{padding:6px 8px}.rc-in span{font-size:12.5px}
+.rc-notif{right:-6px;top:-26px;width:230px;padding:9px 11px}.rc-notif strong{font-size:12.5px}.rc-top{padding:9px 12px}.rc-top small{display:none}.rc-acc div{padding:7px 10px;font-size:12px}}
 </style>
-<section class="rec full" id="reception">
-  <h2>Pour les hôtels : deux interfaces.</h2>
-  <p>Le restaurant pilote tout son service. La réception a sa propre interface, avec des accès limités à ce dont elle a besoin : réserver une table pour un client de l'hôtel.</p>
-  <div class="two">
-    <div class="scr"><header><strong>Restaurant</strong><span class="badge full">Accès complet</span></header>
-      <div class="menu" id="mR"></div>
-      <div class="rq"><b>Reçue de la réception</b>Chambre 214 · 2 couverts · ce soir 20h00 · table 5</div></div>
-    <div class="scr"><header><strong>Réception</strong><span class="badge lim">Accès restreint</span></header>
-      <div class="menu" id="mC"></div>
-      <div class="rq"><b>Nouvelle réservation · client de l'hôtel</b>Chambre 214 · 2 couverts · ce soir 20h00</div></div>
+<section class="rc" id="reception">
+  <div class="steps">
+    <div class="step r1"><small>Côté réception</small><h2>Un espace pensé pour l'accueil.</h2><p>Pour les hôtels, la réception a son propre espace : l'état du restaurant en un coup d'œil, pour répondre aux clients sans appeler la salle.</p></div>
+    <div class="step r2"><small>Disponibilité</small><h2>« Une table ce soir ? » Réponse immédiate.</h2><p>Couverts et horaire : les tables compatibles s'affichent tout de suite.</p></div>
+    <div class="step r3"><small>Réservation</small><h2>Réservé depuis le comptoir.</h2><p>Client de l'hôtel, numéro de chambre, couverts, allergies : la réservation est prise en quelques secondes.</p></div>
+    <div class="step r4"><small>Temps réel</small><h2>Le restaurant la reçoit aussitôt.</h2><p>Ni papier ni appel : la réservation apparaît en direct côté restaurant, prête pour le service.</p></div>
+    <div class="step r5"><small>Accès</small><h2>Chacun son rôle.</h2><p>La réception consulte et réserve. Les actions de service sur le plan restent côté restaurant.</p></div>
   </div>
-  <p class="note" style="margin-top:14px">Exemple de répartition des accès.</p>
+  <div class="rcx" aria-label="Aperçu de l'espace Réception">
+    <div class="rc-top"><div class="b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg><div><b>LiveFloor</b><small>Simplifiez votre service</small></div></div><span class="rc-badge">Espace Réception</span></div>
+    <div class="rc-body">
+      <div class="rc-v" id="rDash">
+        <span class="rc-eb">Espace Réception · Hôtel des Halles</span>
+        <p class="rc-h">Votre service, en un coup d'œil</p><p class="rc-sub">Bonjour l'équipe de réception !</p>
+        <div class="rc-q"><span class="on">Voir les tables</span><span id="rcAdd">Ajouter un client</span><span>Suivi du service</span><span>Rechercher</span></div>
+        <div class="rc-k"><div><small>Clients installés</small><b id="rk1">46</b></div><div><small>Clients attendus</small><b id="rk2">28</b></div><div><small>Tables occupées</small><b>14</b></div><div><small>Places sur tables libres</small><b id="rk4">22</b></div></div>
+      </div>
+      <div class="rc-v" id="rDispo">
+        <span class="rc-eb">Disponibilité · nouvelle réservation</span>
+        <p class="rc-h">Disponibilité immédiate</p>
+        <div class="rc-row"><div class="rc-in"><small>Couverts</small><span>2</span></div><div class="rc-in"><small>Horaire</small><span>20:00</span></div></div>
+        <div class="rc-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span>6 tables compatibles disponibles</span></div>
+        <div class="rc-tb"><span>Table 4</span><span>Table 9</span><span>Table 12</span><span>Table 15</span><span>Table 21</span><span>Table 30</span></div>
+      </div>
+      <div class="rc-v" id="rAdd">
+        <span class="rc-eb">Ajouter un client</span>
+        <div class="rc-seg"><b class="on">Client de l'hôtel</b><b>Extérieur</b></div>
+        <div class="rc-row"><div class="rc-in" id="fCh"><small>Chambre</small><span id="vCh"></span></div><div class="rc-in" id="fNm"><small>Nom</small><span id="vNm"></span></div></div>
+        <div class="rc-row"><div class="rc-in"><small>Couverts</small><span>2</span></div><div class="rc-in"><small>Horaire</small><span>20:00</span></div></div>
+        <div class="rc-in"><small>Allergies et demandes</small><span><i class="rc-al" id="vAl" style="font-style:normal;opacity:0">Allergie : gluten</i></span></div>
+        <div class="rc-btn" id="rcSave">Enregistrer la réservation</div>
+      </div>
+      <div class="rc-v" id="rDone">
+        <div class="rc-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span>Réservation enregistrée · Martin · chambre 214</span></div>
+        <div class="rc-card"><h4>Réservations du service · à venir</h4>
+          <div class="ar"><time>19:45</time><span>Nguyen · ch. 118 · 2 couv.</span><span class="t">À venir</span></div>
+          <div class="ar"><time>20:00</time><span>Martin · ch. 214 · 2 couv.</span><span class="t nw">Nouvelle</span></div>
+          <div class="ar"><time>20:30</time><span>Petit · extérieur · 4 couv.</span><span class="t">À venir</span></div>
+        </div>
+      </div>
+      <div class="rc-v" id="rAcc">
+        <span class="rc-eb">Espace Réception · accès</span>
+        <div class="rc-acc"><h5>Consulter et réserver</h5>
+          <div>Voir les tables et l'occupation<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Réservations et recherche par chambre<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Ajouter un client<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Suivi du service<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+          <h5>Côté restaurant</h5><div class="no">Placer, échanger, libérer sur le plan<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+      </div>
+    </div>
+    <div class="rc-notif" id="rcNotif"><span class="nh"><b>Restaurant · LiveFloor</b><i>à l'instant</i></span><strong>Nouvelle réservation · Réception</strong><span>Martin · ch. 214 · 2 couverts · 20:00</span></div>
+  </div>
 </section>
+<p class="note" style="text-align:center;margin:0 0 20px">Hôtel et clients fictifs pour la démo.</p>
 
 <style>
 .ol{min-height:100svh;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:clamp(20px,4vw,60px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
@@ -910,11 +973,6 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
   let heroVis=true;try{new IntersectionObserver(e=>{heroVis=e[0].isIntersecting}).observe(document.querySelector('.mock'))}catch(e){}
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{if(heroVis)liveTick()},2600);
 
-  const ck='<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>';
-  const lk='<svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const M=[['Tables',1],['Réservations',1],['Ajouter un client',1],['Passages',0],['Gestion',0],['Historique et statistiques',0]];
-  document.getElementById('mR').innerHTML=M.map(m=>`<div><span>${m[0]}</span>${ck}</div>`).join('');
-  document.getElementById('mC').innerHTML=M.map(m=>`<div class="${m[1]?'':'off'}"><span>${m[0]}</span>${m[1]?ck:lk}</div>`).join('');
 
   const SA={a1:0,i1:0,a2:0,i2:0,a3:0,i3:0,seuil:25};
   const SL=[['20:00 – 21:00','a1','i1'],['21:00 – 22:00','a2','i2'],['22:00 – 22:30','a3','i3']];
@@ -992,6 +1050,21 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
     gsap.from('.au li',{x:20,autoAlpha:0,stagger:.08,duration:.6,delay:.3,scrollTrigger:{trigger:'.aud',start:'top 80%'}});
 
 
+
+    const rcV=['rDash','rDispo','rAdd','rDone','rAcc'];
+    const rcShow=id=>rcV.forEach(v=>gsap.to('#'+v,{autoAlpha:v===id?1:0,y:v===id?0:10,duration:.3,overwrite:true}));
+    const rcView=(id,prev)=>({onStart:()=>rcShow(id),onReverseComplete:()=>rcShow(prev)});
+    const typeIn=(el,t,f)=>{const o={n:0},e=document.getElementById(el),fe=document.getElementById(f);return gsap.to(o,{n:t.length,duration:.35,ease:'none',onStart:()=>fe.classList.add('f'),onUpdate:()=>e.textContent=t.slice(0,Math.round(o.n)),onComplete:()=>fe.classList.remove('f'),onReverseComplete:()=>{e.textContent='';fe.classList.remove('f')}})};
+    const rc=gsap.timeline({scrollTrigger:{trigger:'#reception',start:'top top',end:'+=480%',pin:true,scrub:1,anticipatePin:1}});
+    rc.from('.rcx',{y:60,rotate:1.5,autoAlpha:0,duration:.4}).from('.rc-k div',{y:16,autoAlpha:0,stagger:.06,duration:.3});
+    step('.r1','.r2',rc);
+    rc.to({},{duration:.3,...rcView('rDispo','rDash')}).from('#rDispo .rc-tb span',{scale:.6,autoAlpha:0,stagger:.05,duration:.25});
+    step('.r2','.r3',rc);
+    rc.to({},{duration:.3,...rcView('rAdd','rDispo')}).add(typeIn('vCh','214','fCh')).add(typeIn('vNm','Martin','fNm')).to('#vAl',{opacity:1,duration:.2}).to('#rcSave',{scale:.95,duration:.1,yoyo:true,repeat:1});
+    step('.r3','.r4',rc);
+    rc.to({},{duration:.3,...rcView('rDone','rAdd')}).fromTo('#rcNotif',{autoAlpha:0,x:40},{autoAlpha:1,x:0,duration:.4,ease:'back.out(1.6)'}).to('#rcNotif',{scale:1.04,duration:.12,yoyo:true,repeat:1}).to({},{duration:.3});
+    step('.r4','.r5',rc);
+    rc.to('#rcNotif',{autoAlpha:0,duration:.2}).to({},{duration:.3,...rcView('rAcc','rDone')}).from('.rc-acc div',{x:-16,autoAlpha:0,stagger:.06,duration:.25}).to({},{duration:.3});
     const d=s=>document.querySelectorAll(s);
     const on=(sel,i)=>({onStart:()=>d(sel).forEach((b,k)=>b.classList.toggle('on',k===i)),onReverseComplete:()=>d(sel).forEach(b=>b.classList.remove('on'))});
     const cov=document.getElementById('cov'),okTxt=document.getElementById('okTxt'),phone=document.getElementById('phone');
@@ -1057,10 +1130,6 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
     gsap.from('.tile',{y:60,autoAlpha:0,stagger:.12,duration:.9,ease:'power3.out',scrollTrigger:{trigger:'.tiles',start:'top 80%'}});
     gsap.utils.toArray('.iqi').forEach(el=>gsap.from(el,{x:-40,autoAlpha:0,duration:.8,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 85%'}}));
 
-    gsap.from('.scr',{y:60,autoAlpha:0,stagger:.15,duration:.9,ease:'power3.out',scrollTrigger:{trigger:'.two',start:'top 80%'}});
-    gsap.from('#mR div,#mC div',{x:-20,autoAlpha:0,stagger:.05,duration:.5,scrollTrigger:{trigger:'.two',start:'top 75%'}});
-    gsap.from('#mC .lk',{scale:0,rotate:-30,stagger:.15,duration:.5,delay:.8,ease:'back.out(3)',scrollTrigger:{trigger:'.two',start:'top 75%'}});
-    gsap.from('.rq',{y:30,autoAlpha:0,duration:.7,delay:1.2,stagger:.3,scrollTrigger:{trigger:'.two',start:'top 75%'}});
 
     gsap.from('.terr h2',{y:60,autoAlpha:0,duration:1,ease:'expo.out',scrollTrigger:{trigger:'#terrain',start:'top 75%'}});
     gsap.from('.terr .lead',{y:30,autoAlpha:0,duration:1,delay:.2,ease:'power3.out',scrollTrigger:{trigger:'#terrain',start:'top 75%'}});
@@ -1176,7 +1245,7 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
     document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
       const t=document.querySelector(a.getAttribute('href'));if(!t)return;e.preventDefault();
       lenis?lenis.scrollTo(t):t.scrollIntoView({behavior:'smooth'})}));
-    let pinTs=[];pinTs=['#en-ligne','#arrivees','#coup-de-feu','#plan','#avant-apres','#partout'].map(id=>ScrollTrigger.create({trigger:id,start:'top 60%',end:'bottom 40%',onToggle:()=>{inPin=pinTs.filter(t=>t.isActive&&t.trigger.offsetParent).length;upSticky()}}));
+    let pinTs=[];pinTs=['#reception','#en-ligne','#arrivees','#coup-de-feu','#plan','#avant-apres','#partout'].map(id=>ScrollTrigger.create({trigger:id,start:'top 60%',end:'bottom 40%',onToggle:()=>{inPin=pinTs.filter(t=>t.isActive&&t.trigger.offsetParent).length;upSticky()}}));
 
     document.querySelectorAll('section.full').forEach(sec=>{const p=sec.parentElement;if(p&&p.classList.contains('pin-spacer'))p.classList.add('full')});
     document.getElementById('moreBtn').addEventListener('click',()=>{if(!document.querySelector('#more').classList.contains('open'))return;gsap.from('.ft',{y:24,autoAlpha:0,stagger:.06,duration:.5,ease:'power3.out',delay:.05})});
