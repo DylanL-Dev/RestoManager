@@ -151,7 +151,10 @@
     }
     return null;
   }
+  /* Remplissage animé des jauges : à l'arrivée dans Disponibilités et à chaque changement de jour. */
+  let fillKey = null;
   function render(focus) {
+    if (!(S.screen === 'app' && S.view === 'dispo')) fillKey = null;
     const root = app();
     const keep = focus === undefined ? focusKey(document.activeElement) : null;
     let body;
@@ -423,6 +426,9 @@
 
   /* Disponibilités */
   function viewDispo() {
+    const fill = fillKey !== S.availDay;
+    fillKey = S.availDay;
+    let order = 0;
     const days = DAYS.map((x) => `<button type="button" data-act="aday" data-v="${x.id}" aria-pressed="${S.availDay === x.id}">${esc(x.short)}</button>`).join('');
     const block = (svc) => {
       const rows = SERVICES[svc].slots.map((t) => {
@@ -432,7 +438,7 @@
         const pct = Math.round((1 - left / CAPACITY) * 100);
         return `<li class="rmrx-av-row" data-st="${st}">
           <span class="rmrx-av-t">${t}</span>
-          <span class="rmrx-meter" role="img" aria-label="${CAPACITY - left} couverts réservés sur ${CAPACITY}"><span style="width:${pct}%"></span></span>
+          <span class="rmrx-meter" role="img" aria-label="${CAPACITY - left} couverts réservés sur ${CAPACITY}"><span style="width:${pct}%;--i:${order++}"></span></span>
           <span class="rmrx-av-s">${st === 'stale' ? 'À revérifier' : st === 'hold' ? SLOT_LABEL.hold : `${left} / ${CAPACITY} libres`}</span>
           ${bookable(st) ? `<button type="button" class="rmemp-btn" data-act="book" data-d="${S.availDay}" data-k="${svc}" data-v="${t}" ${canWrite() ? '' : 'disabled'}>${ic('calendar-plus')}<span>Réserver</span><span class="rmrx-sr"> ${t}</span></button>` : `<span class="rmemp-chip ${st === 'stale' ? 'w' : 'al'}">${esc(st === 'stale' ? 'Hors ligne' : SLOT_LABEL[st])}</span>`}
         </li>`;
@@ -449,7 +455,7 @@
           <button type="button" class="rmemp-btn" data-act="apax" data-d="1" aria-label="Ajouter un couvert" ${S.availPax >= 12 ? 'disabled' : ''}>${ic('plus')}</button></div>
       </div>
       <p class="rmrx-foot">${ic('info')}<span>Places en couverts par créneau de 15 minutes, calculées par le moteur de réservation existant. L’organisation de la salle reste au restaurant.</span></p>
-      <div class="rmrx-dispo">${block('dej')}${block('din')}</div>
+      <div class="rmrx-dispo${fill ? ' rmrx-fill' : ''}">${block('dej')}${block('din')}</div>
     </section>`;
   }
 

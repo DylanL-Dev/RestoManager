@@ -204,6 +204,9 @@
 .rmrx-av-row[data-st="few"] .rmrx-meter span { background: var(--rmemp-warn-ink); }
 .rmrx-av-row[data-st="full"] .rmrx-meter span, .rmrx-av-row[data-st="short"] .rmrx-meter span { background: var(--rmemp-err-ink); }
 .rmrx-av-row[data-st="stale"] .rmrx-meter span { background: var(--rmemp-ink-2); opacity: .5; }
+/* Les jauges se remplissent de gauche à droite, ligne après ligne, à l'arrivée et au changement de jour. */
+.rmrx-fill .rmrx-meter span { animation: rmrx-fill 720ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes rmrx-fill { from { width: 0; } }
 
 /* Notifications */
 .rmrx-notifs { display: grid; gap: 8px; }
@@ -289,6 +292,6 @@
   .rmrx-stage { border-radius: var(--rmds-radius-lg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rmrx-res.is-new, .rmrx-alt, .rmrx-spin { animation: none; }
+  .rmrx-res.is-new, .rmrx-alt, .rmrx-spin, .rmrx-fill .rmrx-meter span { animation: none; }
   .rmrx-stage, .rmrx-toast, .rmrx-tabs [role="tab"], .rmrx-nav-b, .rmrx-slot { transition: none; }
 }
