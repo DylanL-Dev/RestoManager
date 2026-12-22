@@ -218,19 +218,48 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  if(process.env.RM384_LIVE_DEFS){
   const {routes,prepareRoomRouting}=await import('../../service-rooms/server-raccord.mjs');
   const defs=JSON.parse(fs.readFileSync(process.env.RM384_LIVE_DEFS,'utf8'));
-  // Compile the actual DEV function definitions with their targeted changes in
-  // the disposable engine. Do not execute the legacy functions against a stub;
-  // full fixture/multi-post testing is a separate release prerequisite.
-  for(const name of Object.keys(routes)){
-   const d=defs.find(x=>`${x.schema}.${x.name}`===name);
-   const updated=prepareRoomRouting(name,d.definition,d.owner);
-   await db.exec(updated);
-   const canonical=await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[`${name}(${d.args.split(', ').map(x=>x.slice(x.indexOf(' ')+1)).join(',')})`]);
-   check(canonical,updated,name+' compiles with exact canonical body');
-   await db.exec(d.definition); // restore original before testing the rollout/rollback boundary.
-   check(await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[`${name}(${d.args.split(', ').map(x=>x.slice(x.indexOf(' ')+1)).join(',')})`]),d.definition,name+' original body restores exactly');
-   if(name!=='private.rm015_slot')await db.exec(`drop function ${name}(${d.args.split(', ').map(x=>x.slice(x.indexOf(' ')+1)).join(',')})`);
+  const {routingRecords,buildRoomRoutingTransaction}=await import('../../service-rooms/routing-transaction.mjs');
+  const records=routingRecords(defs);
+  // Disposable fixture only: create historic owner roles/ACLs, then drop the grants
+  // used solely to assign fixture ownership. Routing itself never grants/revokes.
+  await db.exec('grant create,usage on schema private,public to resto_service_writer,rm015_public_writer');
+  for(const d of records){
+   await db.exec(d.original);
+   await db.exec(`alter function ${d.signature} owner to ${d.owner}`);
+   await db.exec(`revoke all on function ${d.signature} from public,anon; grant execute on function ${d.signature} to authenticated`);
+   check(await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[d.signature]),d.original,d.name+' fixture original definition');
   }
+  await db.exec('revoke create on schema private,public from resto_service_writer,rm015_public_writer');
+  const metadata=()=>query(`select p.oid::text,p.oid::regprocedure::text as name,p.proowner::regrole::text as owner,p.proacl::text acl,p.prosecdef,p.proconfig from pg_proc p where p.oid=any($1::regprocedure[]::oid[]) order by p.oid`,[records.map(r=>r.signature)]);
+  const originalMetadata=await metadata();
+  const schemaMetadata=()=>query(`select nspname,nspacl::text from pg_namespace where nspname in ('private','public') order by nspname`);
+  const originalSchema=await schemaMetadata();
+  const states=await query(`select restaurant_id,service_day::text as service_day,service_key,room_id,state from private.rm384_room_states order by restaurant_id,service_day,service_key,room_id`);
+  const restoreStates=async()=>{for(const r of states)await db.query(`update private.rm384_room_states set state=$5 where restaurant_id=$1 and service_day=$2 and service_key=$3 and room_id=$4`,[r.restaurant_id,r.service_day,r.service_key,r.room_id,r.state]);};
+  const apply=buildRoomRoutingTransaction(defs),rollbackRouting=buildRoomRoutingTransaction(defs,{rollback:true});
+  await db.exec(`update private.rm384_room_states set state='open'`);
+  // Demonstrate a drift before activation. Nothing should be partly applied.
+  const last=records.at(-1),first=records[0];
+  await db.exec(last.original.replace('AS $function$','AS $function$\n-- isolated drift'));
+  await assert.rejects(db.exec(apply),err=>err.message.includes('drift'));await db.exec('rollback');
+  check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[first.signature]),first.originalHash,'preflight drift stops all 12 routes atomically');
+  await db.exec(last.original);
+  await db.exec(apply);
+  for(const d of records)check(await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[d.signature]),d.candidate,d.name+' exact transactional route compiled');
+  check(await metadata(),originalMetadata,'forward retains OID owner ACL security and search paths');
+  check(await schemaMetadata(),originalSchema,'forward retains historical schema grants');
+  await db.query(`update private.rm384_room_states set state='reserve' where room_id=$1`,[P]);
+  await assert.rejects(db.exec(rollbackRouting),err=>err.message.includes('restrictive service state'));await db.exec('rollback');
+  check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[first.signature]),first.candidateHash,'rollback refuses restrictive state; all route changes retained');
+  await db.exec(`update private.rm384_room_states set state='open'`);
+  await db.exec(rollbackRouting);
+  for(const d of records)check(await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[d.signature]),d.original,d.name+' exact transactional rollback');
+  check(await metadata(),originalMetadata,'rollback retains OID owner ACL and security');
+  check(await schemaMetadata(),originalSchema,'rollback retains historical schema grants');
+  await restoreStates();
+  for(const d of records)if(d.name!=='private.rm015_slot')await db.exec(`drop function ${d.signature}`);
+  // No hosted data or rights altered. This fixture is in-memory and discarded.
+
  }
  await db.exec(fs.readFileSync(aclPath.replace('.PROPOSAL.sql','.ROLLBACK.sql'),'utf8'));
  await db.query(`delete from private.rm384_room_states where service_day='2026-12-26'`);
