@@ -19,6 +19,8 @@ export function receptionBookingRequest(input = {}) {
   const name = String(input.name ?? '').trim().slice(0, 160);
   const room = String(input.room ?? '').trim().slice(0, 40);
   const notes = String(input.notes ?? '').trim().slice(0, 500);
+  // Allergies : champ distinct des consignes, jamais fusionné avec la note libre côté formulaire.
+  const allergies = String(input.allergies ?? '').trim().replace(/\s*\n\s*/g, ', ').slice(0, 200);
   const guests = Number(input.guests);
   const date = String(input.date ?? '');
   const time = String(input.time ?? '');
@@ -26,11 +28,13 @@ export function receptionBookingRequest(input = {}) {
   else if (!/^[\p{L}\p{N} .\-/]+$/u.test(room)) errors.room = 'Numéro de chambre invalide.';
   if (!Number.isInteger(guests) || guests < 1) errors.guests = 'Indiquez au moins 1 couvert.';
   else if (guests > MAX_RECEPTION_GUESTS) errors.guests = 'Au-delà de ' + MAX_RECEPTION_GUESTS + ' couverts, organisez le groupe avec le restaurant.';
+  // Le serveur conserve 500 caractères de consignes : l'allergie ne doit jamais être tronquée.
+  if (allergies && notes.length + allergies.length > 440) errors.notes = 'Consignes trop longues : raccourcissez-les pour conserver l’allergie.';
   if (!realDate(date)) errors.date = 'Choisissez un jour.';
-  if (!TIME.test(time)) errors.time = 'Choisissez une heure.';
+  if (!TIME.test(time)) errors.time = 'Choisissez un créneau.';
   if (Object.keys(errors).length) return { ok: false, errors };
   // Only guest data leaves the form: no table, rank or merge field can be sent from Reception.
-  return { ok: true, request: { name, room, guests, date, time, notes } };
+  return { ok: true, request: { name, room, guests, date, time, notes, ...(allergies ? { allergies } : {}) } };
 }
 
 export function isForbidden(error) {
@@ -83,6 +87,15 @@ export function createReceptionBookingFlow({ adapter, onChange }) {
       if (['confirming', 'retry'].includes(state.phase)) return Promise.resolve(state);
       input = { ...input, ...values };
       return check();
+    },
+    // Consignes et allergies n'influent pas sur la disponibilité : mises à jour sans revérification,
+    // uniquement sur un créneau déjà vérifié (jamais pendant une confirmation ou un réessai).
+    amend(values) {
+      if (state.phase !== 'ready' || !state.request) return state;
+      const parsed = receptionBookingRequest({ ...input, notes: values.notes, allergies: values.allergies });
+      if (!parsed.ok) return emit({ phase: 'invalid', errors: parsed.errors, view: state.view });
+      input = { ...input, notes: values.notes, allergies: values.allergies };
+      return emit({ ...state, request: parsed.request });
     },
     // Choosing an alternative keeps every other field and re-checks; it never confirms.
     choose(slot) {

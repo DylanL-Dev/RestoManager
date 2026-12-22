@@ -29,7 +29,11 @@ function newKey() {
   return globalThis.crypto.randomUUID();
 }
 
-export function createReceptionServerGateway({ rpc, parisInstant, duration = () => 90, key = newKey }) {
+// `encodeNotes(request)` compose les consignes envoyées (ex. encodeBookingDetails : consignes + ligne
+// « ALLERGIES À VÉRIFIER », contrat existant lu par la fiche Restaurant, Live Floor et Coup de feu).
+const plainNotes = request => request.notes;
+
+export function createReceptionServerGateway({ rpc, parisInstant, duration = () => 90, key = newKey, encodeNotes = plainNotes }) {
   if (typeof rpc !== 'function' || typeof parisInstant !== 'function') throw new TypeError('rpc and parisInstant are required');
   const keys = new Map();
 
@@ -54,7 +58,7 @@ export function createReceptionServerGateway({ rpc, parisInstant, duration = () 
     return Number.isInteger(value) && value >= 15 && value <= 360 ? value : 90;
   };
   // Une saisie identique garde sa clé jusqu'au succès : un réessai après coupure ne crée pas de doublon.
-  const signature = r => JSON.stringify([r.name, r.room, r.guests, r.date, r.time, r.notes]);
+  const signature = r => JSON.stringify([r.name, r.room, r.guests, r.date, r.time, r.notes, r.allergies ?? '']);
 
   return {
     canNotify: true,
@@ -78,7 +82,7 @@ export function createReceptionServerGateway({ rpc, parisInstant, duration = () 
         p_guests: request.guests,
         p_start: instant(request.date, request.time),
         p_duration_minutes: minutes(),
-        p_notes: request.notes,
+        p_notes: encodeNotes(request),
       }, signal);
       if (data?.ok) {
         keys.delete(sig);
