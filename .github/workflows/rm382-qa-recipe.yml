@@ -1,0 +1,60 @@
+name: RM382 - recette protégée Live Floor sans mentions
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/rm382-qa-recipe.yml, .github/qa/rm382/**]
+permissions:
+  contents: read
+concurrency:
+  group: rm-qa-render-dev-shared
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == '1' &&
+      startsWith(github.event.head_commit.message, 'test(qa): recette protégée RM382')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          node --check .github/qa/rm382/candidate.cjs
+          node --check .github/qa/rm382/recipe.cjs
+          node .github/qa/rm382/recipe.cjs --self-test
+  hosted:
+    name: Trois sessions réelles, un seul laboratoire Supabase DEV
+    needs: checks
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: eae3e38b17870c9693dc56621f8ead8d0165a615
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          cd candidate
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Recette authentifiée limitée à la table et au dossier fictifs
+        env:
+          RM382_MODE: recipe
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+        run: |
+          unset DEBUG PWDEBUG DEBUG_FILE
+          export NODE_PATH="$PWD/candidate/node_modules"
+          node .github/qa/rm382/recipe.cjs "$PWD/candidate"
