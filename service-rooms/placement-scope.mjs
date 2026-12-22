@@ -9,9 +9,9 @@ const validNumbers=n=>Array.isArray(n)&&n.length>0&&n.every(v=>Number.isSafeInte
 // service key, actor scope and revision to which that response belongs. In an
 // employee station the projection is scoped server-side to the visible rank.
 export function createRoomPlacementScope({enabled,tables=[],context,projection,roomUuidFor=table=>table.roomId}){
- if(enabled!==true)return Object.freeze({enabled:false,ready:true,displayTables:tables,newTables:tables,tableState:()=>null,permitsNew:()=>true,permitsExisting:()=>true,permitsPlan:()=>true});
+ if(enabled===false)return Object.freeze({enabled:false,ready:true,displayTables:tables,newTables:tables,tableState:()=>null,permitsNew:()=>true,permitsExisting:()=>true,permitsPlan:()=>true});
  const tableIndex=new Map(tables.map(t=>[t.number,t]));const roomStates=new Map();
- let ready=Boolean(context?.fresh===true&&typeof context.scope==='string'&&context.scope&&typeof context.revision==='string'&&context.revision&&
+ let ready=Boolean(enabled===true&&context?.fresh===true&&typeof context.scope==='string'&&context.scope&&typeof context.revision==='string'&&context.revision&&
   typeof context.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(context.day)&&['lunch','dinner'].includes(context.key)&&projection?.fresh===true&&projection.scope===context.scope&&projection.day===context.day&&projection.key===context.key&&projection.revision===context.revision&&Array.isArray(projection.rooms)&&tableIndex.size===tables.length);
  if(ready){
   for(const r of projection.rooms){if(typeof r?.room_id!=='string'||!r.room_id||roomStates.has(r.room_id)||!states.has(r.state)||typeof r.active!=='boolean'||(!r.active&&r.state!=='closed')){ready=false;break;}roomStates.set(r.room_id,r.state);}
@@ -33,5 +33,5 @@ export function createRoomPlacementScope({enabled,tables=[],context,projection,r
   // Validate ALL destination groups against the same scope before showing it.
   return plan.changes.every(change=>{const original=rows.find(item=>String(item.id)===String(change.id));return original&&permitsExisting(change.to,original);});
  }
- return Object.freeze({enabled:true,ready,displayTables:tables,newTables:tables.filter(t=>tableState(t.number)==='open'),tableState,permitsNew,permitsExisting,permitsPlan});
+ return Object.freeze({enabled:enabled===true?true:null,ready,displayTables:tables,newTables:tables.filter(t=>tableState(t.number)==='open'),tableState,permitsNew,permitsExisting,permitsPlan});
 }
