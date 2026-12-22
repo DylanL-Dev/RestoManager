@@ -212,6 +212,35 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  check(await scalar(`select count(*)::integer from private.rm384_room_states where service_day='2026-12-26'`),1,'portal writer sees scoped state');
  await assert.rejects(db.query(`update private.rm384_room_states set state='open'`),e=>e.code==='42501');console.log('PASS',++count,'portal writer cannot mutate state');
  await db.exec('reset role');
+ const capacityPath=path.join(path.dirname(proposal),'reception-slot-capacity.PROPOSAL.sql');
+ await db.exec(fs.readFileSync(capacityPath,'utf8'));
+ const slotCapacity=async(stamps=['2026-12-26T18:30Z'])=>scalar(`select public.rm384_reception_slot_capacity_v1($1)`,[stamps]);
+ await actor('reception',A);await db.exec('set role authenticated');
+ const receptionCap=await slotCapacity();
+ check(receptionCap.map(({status,openSeats,freeSeats})=>({status,openSeats,freeSeats})),[{status:'known',openSeats:8,freeSeats:8}],'Reception reads only true open singleton capacity');
+ check(Object.keys(receptionCap[0]).sort(),['start','status','openSeats','freeSeats','observedAt'].sort(),'aggregate contains no room/table or client identities');
+ check((await slotCapacity(['2026-12-26T08:30Z']))[0].status,'unavailable','unknown shift never invents capacity');
+ await assert.rejects(slotCapacity(Array(9).fill('2026-12-26T18:30Z')),e=>e.code==='22023');console.log('PASS',++count,'aggregate request bounded to 8 slots');
+ await db.exec('reset role');await actor('fb_admin',A);await db.exec('set role authenticated');
+ check(await slotCapacity(),receptionCap,'manager and Reception see identical aggregate at the same service');
+ await db.exec('reset role');await actor('reception',B);await db.exec('set role authenticated');
+ check((await slotCapacity())[0].freeSeats,4,'aggregate respects other establishment scope');
+ await db.exec('reset role');await actor('reception',A);
+ await db.query(`insert into public.table_holds(restaurant_id,table_id,starts_at,ends_at,expires_at) values ($1,$2,'2026-12-26T18:00Z','2026-12-26T20:30Z',clock_timestamp()+interval '1 hour')`,[A,rTable]);
+ await db.exec('set role authenticated');check((await slotCapacity())[0].freeSeats,0,'true active holds reduce available physical seats');
+ await db.exec('reset role');await db.query(`delete from public.table_holds where table_id=$1`,[rTable]);
+ const capacityBooking='38400000-0000-4000-8000-000000000057';
+ await db.query(`insert into public.reservations(id,restaurant_id,starts_at,ends_at,status,party_size) values ($1,$2,'2026-12-26T18:00Z','2026-12-26T20:30Z','confirmed',2)`,[capacityBooking,A]);
+ await db.exec('set role authenticated');const missing=(await slotCapacity())[0];check([missing.status,missing.freeSeats],['unknown',null],'unassigned overlapping booking cannot manufacture a numeric gauge');
+ await db.exec('reset role');await db.query(`update public.reservations set status='seated',starts_at='2026-12-26T10:00Z',ends_at='2026-12-26T11:00Z' where id=$1`,[capacityBooking]);
+ await db.query(`insert into public.reservation_tables values ($1,$2,$3)`,[A,capacityBooking,rTable]);
+ await db.exec('set role authenticated');check((await slotCapacity())[0].freeSeats,0,'still seated after scheduled end cannot be shown free');
+ await db.exec('reset role');await db.query(`delete from public.reservation_tables where reservation_id=$1`,[capacityBooking]);await db.query(`delete from public.reservations where id=$1`,[capacityBooking]);
+ await actor('server',A);await db.exec('set role authenticated');await assert.rejects(slotCapacity(),e=>e.code==='42501');console.log('PASS',++count,'server cannot use Reception capacity RPC');
+ await db.exec('reset role');for(const denied of ['anon','service_role','rm_employee_gateway_login','rm_employee_isolation_service'])check(await scalar(`select has_function_privilege($1,'public.rm384_reception_slot_capacity_v1(timestamptz[])','EXECUTE')`,[denied]),false,denied+' cannot call aggregate');
+ await db.exec(fs.readFileSync(capacityPath.replace('.PROPOSAL.sql','.ROLLBACK.sql'),'utf8'));
+ check(await scalar(`select to_regprocedure('public.rm384_reception_slot_capacity_v1(timestamptz[])')::text`),null,'aggregate rollback removes only additive RPC');
+ await db.exec('reset role');
  for(const role of ['anon','service_role','rm_employee_gateway_login','rm_employee_isolation_service']){
   check(await scalar(`select has_function_privilege($1,'public.rm384_set_room_state_v1(date,text,uuid,text,text)','EXECUTE')`,[role]),false,role+' cannot call manager mutation');
  }
