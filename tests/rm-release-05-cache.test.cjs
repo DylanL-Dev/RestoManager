@@ -66,10 +66,10 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
   assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:/-rec1-lf382$/);
   assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
  }
- assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=rec1/);
+ assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=recux2/);
  const files=fs.readdirSync(path.join(root,'ui/reception')).filter(name=>/\.(?:mjs|css)$/.test(name));
  for(const name of files){
-  const exact='ui/reception/'+name+(name==='connected.mjs'?'?v=rec1':'');
+  const exact='ui/reception/'+name+(name==='connected.mjs'?'?v=recux2':'');
   assert.ok(worker.includes('"'+exact+'"'),exact);
  }
  assert.ok(worker.includes('"reservation-details.js?v=20261108-tables-display"'));

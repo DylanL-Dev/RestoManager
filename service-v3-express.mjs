@@ -1,4 +1,4 @@
-import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-lf382';
+import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
 import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
 import {badgesHTML} from './ui/live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';

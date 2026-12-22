@@ -1,7 +1,9 @@
 // RestoManager environment routing — public browser keys ONLY (never a service-role key).
 // Each deployment stays permanently bound to its own Supabase project.
 const hostname=location.hostname.toLowerCase();
-const isDev=hostname.endsWith('.onrender.com')||hostname==='localhost'||hostname==='127.0.0.1';
+// New official DEV alias: exact HTTPS origin only, never another livefloor.fr host.
+const isDevAlias=hostname==='dev.livefloor.fr'&&location.origin==='https://dev.livefloor.fr';
+const isDev=isDevAlias||hostname.endsWith('.onrender.com')||hostname==='localhost'||hostname==='127.0.0.1';
 const isProd=hostname.endsWith('.github.io');
 if(!isDev&&!isProd)throw new Error('Hébergement RestoManager non reconnu : connexion désactivée par sécurité.');
 export const supabaseEnvironment=Object.freeze(isDev

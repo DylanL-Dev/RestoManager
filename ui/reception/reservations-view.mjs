@@ -88,7 +88,9 @@ export function receptionReservationsView(rows, { filter = 'today', query = '', 
 const dayLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 export const formatDay = date => dayLabel.format(new Date(date + 'T12:00:00Z'));
 
-export function createReceptionReservationList(root, { onAction, canNotify = true } = {}) {
+// `badges(row)` (facultatif) renvoie un nœud d'informations client (allergies en premier, puis
+// VIP, Habitué, occasion) construit par l'hôte à partir des données serveur ; aucune table.
+export function createReceptionReservationList(root, { onAction, canNotify = true, badges = null } = {}) {
   const doc = root.ownerDocument;
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
@@ -98,6 +100,7 @@ export function createReceptionReservationList(root, { onAction, canNotify = tru
   root.replaceChildren(status, list);
   let writable = true;
   let last = null;
+  let byId = new Map();
 
   function action(label, kind, item) {
     const button = doc.createElement('button');
@@ -144,7 +147,10 @@ export function createReceptionReservationList(root, { onAction, canNotify = tru
         if (item.canEdit) actions.append(action('Modifier', 'edit', item));
         if (canNotify && item.canNotify) actions.append(action('Prévenir le restaurant', 'notify', item));
         if (item.canCancel) actions.append(action('Annuler', 'cancel', item));
-        li.append(head, meta, badge);
+        li.append(head, meta);
+        const extra = badges?.(byId.get(item.id));
+        if (extra) li.append(extra);
+        li.append(badge);
         if (actions.childElementCount) li.append(actions);
         return li;
       }));
@@ -155,6 +161,7 @@ export function createReceptionReservationList(root, { onAction, canNotify = tru
 
   return {
     render(rows, options) {
+      byId = new Map((Array.isArray(rows) ? rows : []).filter(row => typeof row?.id === 'string').map(row => [row.id, row]));
       last = { view: receptionReservationsView(rows, options) };
       paint();
       return last.view;
