@@ -1,0 +1,114 @@
+/* Reception components (#360). Uses the Design System tokens (ui/tokens.css) with safe fallbacks. */
+.rmReceptionList, .rmReceptionNotifications { display: grid; gap: var(--rmds-space-4, 1rem); }
+.rmReceptionGroup h3 { margin: 0 0 var(--rmds-space-2, .5rem); font-size: 1rem; text-transform: capitalize; }
+.rmReceptionGroup ul, .rmReceptionNotifications { margin: 0; padding: 0; list-style: none; }
+.rmReceptionGroup ul { display: grid; gap: var(--rmds-space-2, .5rem); }
+
+.rmReceptionCard, .rmReceptionNotification {
+  display: grid;
+  gap: var(--rmds-space-1, .25rem);
+  padding: var(--rmds-space-3, .75rem);
+  color: var(--rmds-text, CanvasText);
+  background: var(--rmds-surface, Canvas);
+  border: 1px solid var(--rmds-border, GrayText);
+  border-radius: var(--rmds-radius-lg, .75rem);
+  overflow-wrap: anywhere;
+}
+.rmReceptionCard p, .rmReceptionNotification p { margin: 0; }
+.rmReceptionCardHead { display: flex; gap: var(--rmds-space-2, .5rem); align-items: baseline; flex-wrap: wrap; }
+.rmReceptionCardMeta, .rmReceptionNotification time { color: var(--rmds-text-muted, GrayText); }
+.rmReceptionCard--inactive { opacity: .75; }
+
+.rmReceptionBadge {
+  justify-self: start;
+  padding: .125rem .5rem;
+  border-radius: var(--rmds-radius-pill, 999px);
+  border: 1px solid var(--rmds-border, currentColor);
+  font-size: .875rem;
+}
+.rmReceptionCard[data-status="time_changed"] .rmReceptionBadge {
+  color: var(--rmds-warning-text, CanvasText);
+  background: var(--rmds-warning-bg, Canvas);
+  border-color: var(--rmds-warning-border, currentColor);
+}
+.rmReceptionCard[data-status="cancelled"] .rmReceptionBadge {
+  color: var(--rmds-danger-text, CanvasText);
+  background: var(--rmds-danger-bg, Canvas);
+  border-color: var(--rmds-danger-border, currentColor);
+}
+
+.rmReceptionActions { display: flex; flex-wrap: wrap; gap: var(--rmds-space-2, .5rem); }
+.rmReceptionAction {
+  min-block-size: var(--rmds-tap, 44px);
+  min-inline-size: 44px;
+  padding: .375rem .75rem;
+  font: inherit;
+  color: var(--rmds-text, inherit);
+  background: transparent;
+  border: 1px solid var(--rmds-border-strong, currentColor);
+  border-radius: var(--rmds-radius-md, .5rem);
+  cursor: pointer;
+}
+.rmReceptionAction--danger { color: var(--rmds-danger-text, inherit); border-color: var(--rmds-danger-border, currentColor); }
+.rmReceptionAction:disabled { opacity: .55; cursor: not-allowed; }
+.rmReceptionAction:focus-visible { outline: 2px solid var(--rmds-focus, currentColor); outline-offset: 2px; }
+
+.rmReceptionNotification--unread { border-inline-start: 4px solid var(--rmds-action, currentColor); }
+.rmReceptionNotificationTitle { font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rmReceptionAction { transition: background-color var(--rmds-duration-fast, 120ms) var(--rmds-ease-out, ease-out); }
+}
+
+/* RM-RECEPTION-370-SERVER — espace monté par reception-space.mjs */
+.rmReceptionConnected [data-reception-legacy],
+.rmReceptionConnected .sidebar a:is([href="#reservations"],[href="#reservationForm"],[href="#passages"]),
+.rmReceptionConnected .mobileBottomNav .mobileNavItem:is([data-nav="reservations"],[data-nav="reservationForm"],[data-nav="passages"]) { display: none !important; }
+@media (max-width: 900px) {
+  html.rmReceptionConnected .mobileBottomNav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.rmReceptionDialog {
+  box-sizing: border-box;
+  inline-size: min(28rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  color: var(--rmds-text, CanvasText);
+  background: var(--rmds-surface, Canvas);
+  border: 1px solid var(--rmds-border-strong, GrayText);
+  border-radius: var(--rmds-radius-lg, .75rem);
+}
+.rmReceptionEdit { display: grid; gap: var(--rmds-space-3, .75rem); }
+.rmReceptionSpace { display: grid; gap: var(--rmds-space-6, 1.5rem); max-inline-size: 72rem; }
+.rmReceptionSection { display: grid; gap: var(--rmds-space-3, .75rem); align-content: start; min-inline-size: 0; }
+.rmReceptionSection h2 { margin: 0; font-size: 1.125rem; }
+.rmReceptionFilters { display: flex; flex-wrap: wrap; gap: var(--rmds-space-2, .5rem); }
+.rmReceptionFilters [aria-pressed="true"] { color: var(--rmds-on-action, Canvas); background: var(--rmds-action, CanvasText); border-color: var(--rmds-action, CanvasText); }
+.rmReceptionForm { display: grid; gap: var(--rmds-space-3, .75rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.rmReceptionField { display: grid; gap: var(--rmds-space-1, .25rem); min-inline-size: 0; }
+.rmReceptionField:has(textarea) { grid-column: 1 / -1; }
+.rmReceptionField input, .rmReceptionField textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--rmds-tap, 44px);
+  padding: .5rem .75rem;
+  font: inherit;
+  color: var(--rmds-text, CanvasText);
+  background: var(--rmds-surface, Canvas);
+  border: 1px solid var(--rmds-border-strong, GrayText);
+  border-radius: var(--rmds-radius-md, .5rem);
+}
+.rmReceptionField input:focus-visible, .rmReceptionField textarea:focus-visible { outline: 2px solid var(--rmds-focus, currentColor); outline-offset: 2px; }
+.rmReceptionAction--primary { justify-self: start; color: var(--rmds-on-action, Canvas); background: var(--rmds-action, CanvasText); border-color: var(--rmds-action, CanvasText); }
+.rmReceptionBanner {
+  margin: 0;
+  padding: var(--rmds-space-3, .75rem);
+  color: var(--rmds-danger-text, CanvasText);
+  background: var(--rmds-danger-bg, Canvas);
+  border: 1px solid var(--rmds-danger-border, currentColor);
+  border-radius: var(--rmds-radius-md, .5rem);
+}
+.rmReceptionResult:empty { display: none; }
+@media (min-width: 1100px) {
+  .rmReceptionSpace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .rmReceptionSpace > .rmReceptionBanner { grid-column: 1 / -1; }
+  .rmReceptionSpace > .rmReceptionSection:first-of-type { grid-row: span 2; }
+}

@@ -78,7 +78,10 @@ async function basic(page,role,width){
   assert.equal(await card(page,'late:late-1').count(),1);assert.equal(await card(page,'departure:departure-1').count(),1);assert.equal(await card(page,'event:new-1').count(),1);
   assert.match(await card(page,'event:new-1').innerText(),/Chambre 118/);
  }
- await noOverflow(page);await page.clock.runFor(100);assert.equal(await page.locator('#serviceReminderPanel [data-lucide]').count(),0,'Every notification icon is available in the offline Lucide set');
+ await noOverflow(page);
+ const pendingIcons=page.locator('#serviceReminderPanel [data-lucide]');
+ await pendingIcons.first().waitFor({state:'detached',timeout:5000});
+ assert.equal(await pendingIcons.count(),0,'Every notification icon is available in the offline Lucide set');
  const footer=page.getByRole('button',{name:'Quoi de neuf ?',exact:true});await footer.focus();await page.keyboard.press('Tab');
  assert.ok(await page.evaluate(()=>document.querySelector('#serviceReminderPanel').contains(document.activeElement)),'Native dialog contains keyboard focus');
  await page.keyboard.press('Escape');await page.waitForFunction(()=>document.querySelector('.serviceBell').getAttribute('aria-expanded')==='false');assert.equal(await bell.getAttribute('aria-expanded'),'false');assert.equal(await bell.evaluate(b=>b===document.activeElement),true);

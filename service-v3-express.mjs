@@ -1,5 +1,7 @@
-import {allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-lf382';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
+import {badgesHTML} from './ui/live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
 const symbols=()=>window.lucide?.createIcons();
@@ -15,6 +17,21 @@ function element(tag,text='',className=''){
  node.textContent=text;
  if(className)node.className=className;
  return node;
+}
+
+function appendGuestBadges(container,row,tag){
+ const {mentions}=readGuestMentions(row);
+ if(!hasMentions(mentions)){
+  if(row.allergies)container.append(element(tag,`Allergie : ${row.allergies}`,'rmExpressAllergy'));
+  return;
+ }
+ if(!document.getElementById('rmLiveFloorGuestStyles')){
+  const css=document.createElement('link');css.id='rmLiveFloorGuestStyles';css.rel='stylesheet';
+  css.href=new URL('./ui/live-floor/lf-final.css?v=rm05b-lf382',import.meta.url);document.head.append(css);
+ }
+ const badges=element('div','','lfx-root');
+ badges.innerHTML=badgesHTML(mentions,{allergy:row.allergies,compact:tag==='small'});
+ container.append(badges);
 }
 
 function button(label,action,value){
@@ -92,7 +109,7 @@ export function mountExpress(main,readPlan,{employee}={}){
      <div class="rmExpressHeading rmExpressSheetControls"><h2 tabindex="-1">Passage express</h2><button type="button" class="rmExpressSheetClose" data-action="dismiss-sheet" aria-label="Fermer la fiche" title="Fermer la fiche">${icon('x')}</button></div>
      <p class="rmExpressMuted" data-passage-readonly hidden>Aperçu du passage. Utilisez le mode complet pour l’enregistrer.</p>
      <div class="rmExpressFields">
-      <label>Couverts<input type="number" min="1" max="40" value="2" data-guests></label>
+      <label>Couverts<input type="number" min="1" max="${PASSAGE_MAX_GUESTS}" value="2" data-guests></label>
       <label data-guest-name-field hidden>Nom (facultatif)<input maxlength="120" data-guest-name autocomplete="off"></label>
       <label>Type de client<select data-guest-type><option value="external">Extérieur</option><option value="hotel">Hôtel</option></select></label>
       <label data-room-field hidden>Chambre (facultatif)<input type="text" maxlength="12" data-guest-room></label>
@@ -394,7 +411,7 @@ export function mountExpress(main,readPlan,{employee}={}){
   const card=button('', 'select',row.id);card.className='rmExpressArrival';
   card.setAttribute('aria-pressed',String(row.id===selectedId));
   card.append(element('strong',labelFor(row)),element('span',`${row.date!==today?'Le '+row.date+' · ':''}${row.time} · ${covers(row.guests)}`));
-  if(row.allergies)card.append(element('small',`Allergie : ${row.allergies}`,'rmExpressAllergy'));
+  appendGuestBadges(card,row,'small');
   return card;
  }
 
@@ -542,7 +559,7 @@ export function mountExpress(main,readPlan,{employee}={}){
   }
   const heading=element('h2',labelFor(row));heading.tabIndex=-1;heading.dataset.focusKey='booking-title';
   booking.append(heading,element('p',`${row.time} · ${covers(row.guests)}`,'rmExpressMuted'));
-  if(row.allergies)booking.append(element('p',`Allergie : ${row.allergies}`,'rmExpressAllergy'));
+  appendGuestBadges(booking,row,'p');
   if(row.notes)booking.append(element('p',row.notes,'rmExpressNote'));
   if(employee){
    const tables=tableLabel(row.tables);

@@ -1,4 +1,4 @@
-const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','restomanager:employee-snapshot','online','offline'];
+const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','restomanager:employee-snapshot','restomanager:livefloor-mentions-ready','online','offline'];
 let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
 const clock = () => {
@@ -35,6 +35,7 @@ function after() {
   roomsRender(); kpis(); render(); sideRender(); banner(); srcUI(); layoutUI();
 }
 function resetInteractions() {
+  resetServiceDialog();
   closeRankEditor();
   rankRequest=null;
   catalogFields=renameRoomFields=null;
@@ -43,7 +44,7 @@ function resetInteractions() {
   place = moveRes = sel = selE = hoverId = dragG = tld = gd = act = null;
   pts.clear();
   hist.length = fut.length = 0;
-  q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
+  q.value = ''; sOut = []; searchHits.clear(); sres.replaceChildren(); sres.hidden = true;
   toggleMenu(false);
 }
 function setSource(real) {
@@ -79,7 +80,6 @@ function refresh(event) {
   else T0 = Math.min(T_MAX, Math.max(T_MIN, T0));
   if (revisionChanged) {
     place = sel = hoverId = null;
-    q.value = ''; sOut = []; sres.replaceChildren(); sres.hidden = true;
   }
   let carry=null;
   if (catalogChanged) {
@@ -100,7 +100,10 @@ function refresh(event) {
   }
   $('#svcName').textContent = mode === 'edit' ? 'Gestion · plan de salle' :
     SV.key ? `${SV.name} · ${hm(SV.s)} – ${hm(SV.e)}` : SV.name;
-  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || event?.type==='restomanager:express-ready' || event?.type==='restomanager:placement-ready') { after(); popRender(); }
+  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || ['restomanager:express-ready','restomanager:placement-ready','restomanager:livefloor-mentions-ready'].includes(event?.type)) {
+    after(); popRender();
+    if (q.value && root.activeElement === q) q.dispatchEvent(new Event('input'));
+  }
 }
 function open() {
   if (!host.hidden || !bridge.scope()) return;
@@ -160,6 +163,6 @@ function close({purge = false} = {}) {
 }
 function updateState() {
   const state=persistence?.state;
-  return {dirty:Boolean(state?.dirty || (REAL && mode==='edit' && act)), busy:Boolean(state?.busy)};
+  return {dirty:Boolean(state?.dirty || (REAL && mode==='edit' && act) || serviceDialog.open), busy:Boolean(state?.busy || mentionEdit?.busy || passageFlow?.state().step==='saving')};
 }
 return {open, close, setSource, updateState, focusService, showExpress, layout:() => LAYOUTP ? clone(LAYOUTP) : null};

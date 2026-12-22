@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Floor — barre, attendus, Passage (fixture)</title>
+<!-- RM-LIVEFLOOR-UX-FINAL · page de test uniquement (tests/browser/rm-livefloor-final.cjs).
+     Données FICTIVES, aucun réseau. L'adaptateur de placement ci-dessous est un DOUBLE DE TEST
+     qui expose la même interface que createLiveAdapter ; le moteur réel est couvert par
+     tests/rm-livefloor-final.test.cjs. `?persist=fictif` active une persistance de test des
+     mentions, limitée à la mémoire de cette page : elle ne représente aucun enregistrement réel. -->
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/live-floor/lf-final.css">
+<style>
+  html, body { margin: 0; height: 100%; background: var(--rmds-canvas); color: var(--rmds-text); }
+  .fx { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .fx-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+  .fx[data-layout="phone-portrait"] .fx-main, .fx[data-layout="tablet-portrait"] .fx-main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .fx[data-layout="phone-landscape"] .fx-main { grid-template-columns: minmax(0, 1fr) 280px; }
+  .fx-plan { position: relative; overflow: hidden; min-height: 0; background: var(--rmds-surface-soft); touch-action: none; }
+  .fx-stage { position: absolute; left: 0; top: 0; width: 1000px; height: 520px; transform-origin: 0 0; }
+  .fx-t { position: absolute; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 16px; border: 2px solid var(--rmds-border-strong);
+    background: var(--rmds-surface); font-weight: 800; color: var(--rmds-text); }
+  .fx-t[data-state="seated"] { border-color: #c0802a; background: color-mix(in srgb, #c0802a 14%, var(--rmds-surface)); }
+  .fx-t[data-hit="true"] { outline: 4px solid var(--rmds-focus); outline-offset: 3px; }
+  .fx-t small { display: block; font-size: 11px; font-weight: 650; color: var(--rmds-text-muted); text-align: center; }
+  .fx-side { border-left: 1px solid var(--rmds-border); background: var(--rmds-canvas); min-height: 0; display: flex; flex-direction: column; }
+  .fx[data-layout$="portrait"] .fx-side { border-left: 0; border-top: 1px solid var(--rmds-border); }
+  .fx-planning { padding: 16px; font-weight: 650; }
+  .fx-overlay { position: fixed; inset: 0; z-index: var(--rmds-z-modal); display: grid; place-items: end center; background: #0008; }
+  @media (min-width: 768px) { .fx-overlay { place-items: center; padding: 16px; } }
+  .fx-card { margin: 0; }
+  .fx-toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: var(--rmds-z-toast); padding: 10px 16px; border-radius: 12px; background: var(--rmds-text); color: var(--rmds-surface); font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="fx lfx-root" id="app"></div>
+<p id="live" class="lfx-sr" aria-live="polite"></p>
+<script type="module">
+import {toolbarHTML, toolbarLayout, clampZoom, searchFloor, ZOOM} from '/ui/live-floor/lf-toolbar.mjs';
+import {splitArrivals, expectedPanelHTML} from '/ui/live-floor/lf-expected-panel.mjs';
+import {createPassageFlow, passageSheetHTML} from '/ui/live-floor/lf-passage.mjs';
+import {planMarksHTML, badgesHTML, mentionsFieldsetHTML, bindMentionsFieldset, readMentionsFieldset} from '/ui/live-floor/lf-guest-mentions-ui.mjs';
+import {createMentionsStore, normalizeMentions} from '/ui/live-floor/lf-guest-mentions.mjs';
+import * as fx from '/tests/fixtures/rm-livefloor-final.fixtures.mjs';
+
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+const role = q.get('role') || 'manager';
+const rights = role === 'manager' ? {canWelcome: true, scope: 'all'} : role === 'server' ? {canWelcome: true, scope: 'mine', rankTables: fx.ranks.A.tables} : {canWelcome: false, scope: 'all'};
+const app = document.getElementById('app'), live = document.getElementById('live');
+
+/* État fictif du service */
+const rows = fx.busyRows();
+const tables = fx.tables;
+const ui = {room: 'all', zoom: 1, fullscreen: true, view: 'plan', query: '', searchOpen: false, panX: 0, panY: 0};
+const memory = new Map(); // persistance de TEST (mémoire de la page) — uniquement avec ?persist=fictif
+const store = createMentionsStore(q.get('persist') === 'fictif' ? {persistence: {available: true, write: async ({reservationId, patch}) => { memory.set(reservationId, patch); return {ok: true}; }}} : {});
+let syncCount = 0;
+window.__lfx = {ui, rows, memory, syncs: () => syncCount};
+
+const occupied = () => new Set(rows.filter(r => r.status === 'seated').flatMap(r => r.table ?? []));
+const snapshot = () => ({fresh: true, scope: 'fictif', revision: String(syncCount), reservations:rows.map(r => ({id:r.rid}))});
+/* Double de test : même interface que createLiveAdapter (walkAvailability, walkOptions, previewWalk, walkIn). */
+const adapter = {
+  capabilities: () => ({version: 2}),
+  walkAvailability: (s, g) => (tables.some(t => !occupied().has(t.id) && t.seats >= g) ? {status: 'now'} : {status: 'none'}),
+  walkOptions(s, g, roomId) {
+    const free = tables.filter(t => !occupied().has(t.id) && t.seats >= g && (!roomId || t.room === roomId)).sort((a, b) => a.seats - b.seats || a.num - b.num);
+    const entries = free.map(t => ({table: {number: t.num, capacity: t.seats, roomId: t.room}, plan: {ok: true, changes: []}}));
+    return {primary: entries.slice(0, 2), entries};
+  },
+  previewWalk: (s, g, numbers) => ({ok: numbers.every(n => { const t = tables.find(x => x.num === n); return t && !occupied().has(t.id) && t.seats >= g; }), changes: []}),
+  async walkIn(d) {
+    await new Promise(r => setTimeout(r, 30));
+    const id = 'p' + (rows.length + 1);
+    rows.push({id, rid: id, inService: true, name: d.name || 'Client de passage', guests: d.guests, time: fx.NOW, dur: 90, table: d.tables.map(n => 'T' + n),
+      status: 'seated', seatedAt: fx.NOW, allergy: '', walk: true, present: true, rank: null, mentions: null});
+    return {ok: true, reservationId: id, verified: true};
+  }
+};
+const view = {get: () => ({room: ui.room, zoom: ui.zoom, fullscreen: ui.fullscreen, panX: ui.panX, panY: ui.panY}), set: v => { Object.assign(ui, v); render(); }};
+const flow = createPassageFlow({adapter, read: snapshot, view, rights,
+  synchronize: async () => { syncCount++; ui.zoom = 1; ui.room = 'all'; render(); }, // la synchro réelle recrée le plan : la vue doit être restaurée ensuite
+  mentionsStore: store, onState: () => renderSheet()});
+
+let layout = 'desktop', detail = null;
+function render() {
+  layout = toolbarLayout(innerWidth, innerHeight);
+  const hit = searchFloor(ui.query, {tables, rows});
+  const shown = tables.filter(t => ui.room === 'all' || t.room === ui.room);
+  const byTable = new Map();
+  for (const r of rows) for (const t of r.table ?? []) if (!byTable.has(t) || r.status === 'seated') byTable.set(t, byTable.get(t)?.status === 'seated' ? byTable.get(t) : r);
+  for (const r of rows) for (const t of r.table ?? []) if (r.allergy || r.mentions) byTable.set(t, r); // fixture : montrer les pastilles
+  const plan = ui.view === 'plan' ? `<div class="fx-stage" style="transform:translate(${ui.panX}px,${ui.panY}px) scale(${ui.zoom})">${shown.map(t => {
+    const r = byTable.get(t.id), seated = occupied().has(t.id);
+    return `<div class="fx-t" data-table="${t.id}" data-state="${seated ? 'seated' : 'free'}" data-hit="${hit.tables.includes(t.id)}" style="left:${t.x}px;top:${t.y}px">
+      <span>${t.id}<small>${t.seats} pl.</small></span>${r ? planMarksHTML(r.mentions, {allergy: r.allergy}) : ''}</div>`; }).join('')}</div>`
+    : '<p class="fx-planning">Planning (vue fictive)</p>';
+  const model = splitArrivals(rows, {now: fx.NOW, scope: rights.scope, rankTables: rights.rankTables});
+  app.dataset.layout = layout;
+  app.innerHTML = toolbarHTML({layout, rooms: fx.rooms, room: ui.room, view: ui.view, zoom: ui.zoom, fullscreen: ui.fullscreen, canWelcome: rights.canWelcome, query: ui.query, searchOpen: ui.searchOpen}) +
+    `<div class="fx-main"><div class="fx-plan" data-zoom="${ui.zoom}" data-room="${ui.room}">${plan}</div><aside class="fx-side" aria-label="Arrivées">${
+      expectedPanelHTML(model, {origin: fx.ORIGIN, canWelcome: rights.canWelcome, welcomeReason: 'Réception : consultation uniquement.', scope: rights.scope})}</aside></div>`;
+  const input = app.querySelector('[data-lfx-search]');
+  if (input && document.activeElement === document.body && ui.searchOpen) input.focus();
+  renderSheet();
+}
+
+let overlay = null;
+function renderSheet() {
+  const s = flow.state();
+  if (s.step === 'closed' && !detail) { overlay?.remove(); overlay = null; return; }
+  if (!overlay) { overlay = document.createElement('div'); overlay.className = 'fx-overlay lfx-root'; document.body.append(overlay); }
+  if (detail) return renderDetail();
+  overlay.innerHTML = passageSheetHTML(s, {mentionsNote: store.available ? '' : store.reason});
+  bindMentionsFieldset(overlay, {onChange: m => flow.setMentions(m)});
+}
+function renderDetail() {
+  const r = rows.find(x => x.id === detail);
+  overlay.innerHTML = `<div class="lfx-sheet fx-card" role="dialog" aria-modal="true" aria-labelledby="fx-d-h" data-detail="${r.id}">
+   <div class="lfx-sheet-head"><h2 id="fx-d-h">${r.name}</h2><button type="button" class="lfx-ibtn" data-close aria-label="Fermer la fiche">✕</button></div>
+   <div data-badges>${badgesHTML(r.mentions, {allergy: r.allergy}) || '<p class="lfx-hint">Aucune information client.</p>'}</div>
+   ${mentionsFieldsetHTML(r.mentions, {idPrefix: 'fx-d', note: store.available ? '' : store.reason})}
+   <div class="lfx-sheet-acts"><button type="button" class="lfx-btn" data-close>Fermer</button>
+   <button type="button" class="lfx-btn lfx-btn--primary" data-save${store.available ? '' : ' disabled'}>Enregistrer</button></div></div>`;
+  bindMentionsFieldset(overlay);
+}
+
+/* Intentions de la barre et du panneau */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,[data-open-row]'); if (!t) return;
+  if (t.matches('[data-lfx-zoom]')) { ui.zoom = clampZoom(ui.zoom + Number(t.dataset.lfxZoom) * ZOOM.step); render(); live.textContent = `Zoom ${Math.round(ui.zoom * 100)} %`; }
+  else if (t.matches('[data-lfx-view]')) { ui.view = t.dataset.lfxView; render(); }
+  else if (t.matches('[data-lfx-fullscreen]')) { ui.fullscreen = !ui.fullscreen; render(); }
+  else if (t.matches('[data-lfx-search-open]')) { ui.searchOpen = true; render(); app.querySelector('[data-lfx-search]')?.focus(); }
+  else if (t.matches('[data-lfx-search-clear]')) { ui.query = ''; render(); }
+  else if (t.matches('[data-lfx-welcome]')) { flow.open(); }
+  else if (t.matches('[data-lfx-guests]')) { flow.setGuests(Number(t.dataset.lfxGuests)); }
+  else if (t.matches('[data-lfx-pass-cancel]')) { flow.cancel(); }
+  else if (t.matches('[data-lfx-pass-confirm]')) {
+    flow.setName(overlay.querySelector('[data-lfx-pass-name]')?.value ?? '');
+    const s = await flow.confirm();
+    if (s.step === 'done') { live.textContent = s.message; toast(s.message + (s.mentionsPending ? ' Informations client non enregistrées.' : '')); flow.close(); }
+  }
+  else if (t.matches('[data-open-row]')) { detail = t.dataset.openRow; renderSheet(); }
+  else if (t.matches('[data-close]')) { detail = null; renderSheet(); }
+  else if (t.matches('[data-save]')) {
+    const r = rows.find(x => x.id === detail), after = readMentionsFieldset(overlay);
+    await store.write({reservationId: r.rid, revision: '1', before: r.mentions, after});
+    r.mentions = normalizeMentions(after); detail = null; renderSheet(); render();
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-lfx-room]')) { ui.room = e.target.value; render(); }
+  if (e.target.name === 'lfx-table') flow.choose(e.target.value);
+});
+document.addEventListener('input', e => {
+  if (e.target.matches('[data-lfx-search]')) { ui.query = e.target.value; const pos = e.target.selectionStart; render(); const i = app.querySelector('[data-lfx-search]'); i.focus(); i.setSelectionRange(pos, pos); }
+  if (e.target.matches('[data-lfx-pass-name]')) flow.setName(e.target.value);
+  if (e.target.matches('[data-lfx-guests-input]') && e.target.value) flow.setGuests(Number(e.target.value));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && flow.state().step !== 'closed') flow.cancel(); });
+function toast(text) { const n = document.createElement('div'); n.className = 'fx-toast'; n.setAttribute('role', 'status'); n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 2500); }
+addEventListener('resize', render);
+render();
+document.documentElement.dataset.ready = 'true';
+</script>
+</body>
+</html>

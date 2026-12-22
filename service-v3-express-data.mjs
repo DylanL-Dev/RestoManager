@@ -1,6 +1,7 @@
 const parisClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const PRESENCE_MINUTES=20;
 export const MINUTE=60_000;
+export const PASSAGE_MAX_GUESTS=40;
 const waitingStatuses=new Set(['reserved','confirmed','late','arrived']);
 const simulationHosts=new Set(['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1']);
 

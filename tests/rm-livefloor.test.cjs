@@ -56,10 +56,10 @@ test('La fenêtre traverse minuit et préserve le statut Arrivé et les install�
  const rows = floorReservations([
   {id:'seated',status:'seated',tables:[9],date:'2032-11-07',time:'19:00',seatedAt:'2032-11-07T18:05:00Z'},
   {id:'assigned',status:'arrived',tables:[4],date:'2032-11-09',time:'00:08',duration:45,notes:'vip'},
-  {id:'unassigned',status:'arrived',tables:[],date:'2032-11-09',time:'00:09',isVip:true},
+  {id:'unassigned',status:'arrived',tables:[],date:'2032-11-09',time:'00:09',guestMentions:{v:1,vip:true,regular:false,occasion:null}},
   {id:'terminal',status:'released',tables:[9],date:'2032-11-08',time:'20:00'}
  ],frame,engine,60);
- assert.deepEqual(rows.map(row=>[row.rid,row.status,row.present,row.vip,row.dur]), [
+ assert.deepEqual(rows.map(row=>[row.rid,row.status,row.present,row.mentions.vip,row.dur]), [
   ['seated','seated',false,false,60], ['assigned','booked',true,false,45], ['unassigned','waiting',true,true,60]
  ]);
  assert.ok(rows[0].seatedAt<0);

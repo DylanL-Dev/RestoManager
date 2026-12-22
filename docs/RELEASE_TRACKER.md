@@ -1,5 +1,27 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-SERVICE-ROOMS — Capacité réelle — SOCLE ET CONTRAT SQL ISOLÉ (22/12/2026)
+
+- [#384](https://github.com/DylanL-Dev/RestoManager/pull/384) : état par service, capacité ouverte et vérification des engagements ; 39 contrôles PostgreSQL 17.5 isolés. Proposition non appliquée ; mutation, cheminements du moteur, droits et recette hébergée encore à raccorder. [Rapport](audits/RM-SERVICE-ROOMS_CAPACITE_DEV.md).
+
+### RM-05B-LF-FOCUS — Contour de recherche plein écran — CANDIDAT DEV (22/12/2026)
+
+- Suite de [#378](https://github.com/DylanL-Dev/RestoManager/issues/378). Le focus visible de la saisie est porté par le contour arrondi du champ de recherche complet, sans double rectangle. Recherche, navigation clavier et moteur inchangés. Source CSS et module généré synchronisés ; cache versionné. Chromium isolé : 7 vues PC/tablette/téléphone en clair/sombre, échec avant correction et succès après. Appareil Android physique à vérifier après publication.
+
+### RM-RELEASE-05B — Raccordement Live Floor après Réception et Rangs — CANDIDAT DEV (21/12/2026)
+
+- [#382](https://github.com/DylanL-Dev/RestoManager/pull/382), base DEV `91806c3` (#365 et #372). Barre plein écran, attendus et Passage depuis le plan ; imports et cache alignés sur le lot `lf382`, versions Réception conservées. Aucun nouveau droit ni modification du moteur.
+- Les mentions persistantes restent hors activation : la proposition initiale doit être remplacée par une lecture réservée au profil Restaurant et un retour arrière conservant les données. [Recette et limites du candidat](audits/RM-LIVEFLOOR-UX-FINAL_RELEASE-05B_20261220.md#9-raccord-après-réception-et-changement-de-table).
+
+### RM-019.1 — Finalisation du Centre d’assistance Créateur — CANDIDAT DEV (21/12/2026)
+
+- PR [#386](https://github.com/DylanL-Dev/RestoManager/pull/386), issue [#385](https://github.com/DylanL-Dev/RestoManager/issues/385). Reprend RM-019 : urgences ouvertes, filtres, identification des établissements et suivi du statut existant. Aucun changement de droits, de schéma, de connexion ni du formulaire des équipes.
+- Candidat Codex `982c60b` : 21 contrôles GitHub réussis ; 620 tests unitaires et 10 vues Chromium sur données fictives rapportés. La recette authentifiée et la vérification du cache Render DEV restent à faire. [Rapport](audits/RM0191_CREATOR_ASSISTANCE_DEV.md).
+
+### RM-RECEPTION-370-SERVER — Réception hôtel raccordée au moteur — CANDIDAT DEV (20/12/2026)
+
+- [#372](https://github.com/DylanL-Dev/RestoManager/pull/372), livraison Codex `9807e37` intégrée au candidat après #381 (`18b8cb7`). Shell Réception et cache `rec1`, isolation et disponibilités sur le moteur existant, repli sur l’écran historique si le serveur n’est pas encore raccordé. [Rapport et recette](audits/RM-RECEPTION-370-SERVER_RECEPTION_FONCTIONNELLE_20261220.md#6-reprise-de-la-372-pour-le-pilote-livefloor). Les propositions SQL/retour arrière n’ont pas été appliquées ; validation hébergée encore requise.
+
 ### RM-05B-LF-OCCUPATION — Occupation visible dès l’installation — CANDIDAT DEV (20/12/2026)
 
 - Suite de [#378](https://github.com/DylanL-Dev/RestoManager/issues/378), sur DEV `71c93f8` (#380). Une installation déjà confirmée dans la minute affichée est comptée immédiatement, même si son horodatage comporte des secondes. Aucun changement de prévision, règles de placement, droits ou données. Cache renouvelé.
@@ -16,6 +38,10 @@
 ### RM-RELEASE-05-SESSIONS — Sessions personnelles du poste — CANDIDAT DEV (19/12/2026)
 
 - Base DEV `6c7a648`, issue [#366](https://github.com/DylanL-Dev/RestoManager/issues/366), intègre la maquette #359 sur le socle #355. Poste : écran d’ouverture Restaurant / Réception / Administration, PIN 4 chiffres, verrouillage (bouton, `Alt+V`, inactivité) avec fermeture de session en base, changement rapide d’utilisateur, association de l’appareil via l’accès Responsable existant (QR, lien à fragment à usage unique, code). Gestion → Équipe et accès modernisée (rôles Serveur / Accueil Restaurant, déblocage du PIN, postes). Accueil Restaurant sur tout l’établissement via la proposition SQL additive `employee-sessions-v2` (non appliquée) et la passerelle. Recette isolée : `npm test` 613/0, employés PostgreSQL 6 PASS, navigateur 16 PASS. [Rapport, activation et limites](audits/RM-RELEASE-05-SESSIONS_20261219.md).
+
+### RM364 — Changer de table dans le rang — CANDIDAT DEV (19/12/2026)
+
+- [#364](https://github.com/DylanL-Dev/RestoManager/issues/364) : choix d’une autre table libre du rang avant installation, sans permutation ni nouveau droit administrateur. [Contrat, recette et repli](audits/RM364_CHANGEMENT_TABLE_RANG_20261219.md). Pas de mise en ligne.
 
 ### RM-RELEASE-05-EMPLOYEE-SERVICE — Profils employés et service par rang — CANDIDAT DEV (18/12/2026)
 

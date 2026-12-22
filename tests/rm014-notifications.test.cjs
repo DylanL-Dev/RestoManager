@@ -106,4 +106,8 @@ test('published release identity matches the served entry before an update can b
  const fs=require('node:fs'),manifest=JSON.parse(fs.readFileSync('app-release.json','utf8')),html=fs.readFileSync('v3-connected.html','utf8');
  const version=html.match(/name="restomanager-version" content="([^"]+)"/)[1],channel=html.match(/name="restomanager-channel" content="([^"]+)"/)[1];
  assert.equal(manifest.currentVersion,version);assert.equal(manifest.channel,channel);assert.equal(manifest.releases[0].version,version);
+ for(const release of manifest.releases){
+  assert.ok(Array.isArray(release.changes) && release.changes.length>=3 && release.changes.length<=5,
+   'Le manifeste de publication doit contenir 3 à 5 changements pour '+release.version);
+ }
 });

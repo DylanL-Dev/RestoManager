@@ -56,3 +56,16 @@ npm test
 La matrice fictive couvre déjeuner, dîner, minuit, ouverture de Prestige, salle fermée, seuil d’arrivée, fusions, installations de la veille, promesses, maintiens, données périmées, droits et établissements partageant les mêmes numéros de table. La recette hébergée et la validation de la future écriture serveur dépendent du raccordement. Ce lot ne contient ni migration ni changement de workflow.
 
 Résultats locaux sur DEV `18b8cb7` : 15 scénarios dédiés, 29 tests ciblés avec les suites existantes et 635 tests unitaires au total. Contrôle de syntaxe sur 366 fichiers, sans erreur.
+
+## Reprise Alfred — contrat serveur isolé, 22 décembre 2026
+
+Sur le dernier DEV `9f55f7b`, l'intégration locale du socle est sans conflit. Le nouveau contrat SQL est une **proposition non activable en l'état**, sous `supabase/proposals/rm-service-rooms/`. Il isole l'état par établissement/salle/service/date de début, détermine les horaires en Europe/Paris (minuit et changement d'heure), sépare capacité physique et ouverte et détecte les engagements et maintiens qui interdisent une fermeture. RLS activée, aucun droit direct ni RPC public. Le retour arrière refuse de supprimer un contrat peuplé. Aucune réservation ni donnée réelle consultée, aucune base hébergée touchée.
+
+Vérification : PostgreSQL 17.5 en mémoire (PGlite 0.3.14, installé temporairement hors dépôt), 39 contrôles réussis, échec initial confirmé sur le contrat manquant et sur le contrôle de fermeture manquant. Ces essais ne testent ni la concurrence multi-connexions ni les droits effectifs des propriétaires existants sur Supabase DEV. Reproduction dans un environnement isolé :
+
+```sh
+npm install --prefix /tmp/rm384-pg17 --ignore-scripts --no-audit --no-fund --save-exact @electric-sql/pglite@0.3.14
+RM384_PGLITE_MODULE=/tmp/rm384-pg17/node_modules/@electric-sql/pglite node tests/postgres/rm384-room-state-contract.cjs
+```
+
+**Reste indispensable avant toute activation** : assembler une mutation Responsable idempotente et révisionnée sous le verrou commun par établissement ; reprendre les gardes de sélection et confirmation des chemins historiques, du portail, de Passage, de Réception et des employés (sans déplacer les engagements existants ni élargir les privilèges) ; vérifier les propriétaires, droits RLS et la concurrence sur une copie isolée fidèle ; raccorder les écrans et le cache, puis recette protégée et autorisation DEV. Ce contrat n'ouvre ni ne ferme une salle réelle et ne change pas encore la capacité proposée par le moteur.

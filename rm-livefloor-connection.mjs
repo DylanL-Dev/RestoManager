@@ -1,6 +1,7 @@
-import {allowsExpressSimulation, parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1';
-import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1';
+import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-lf382';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
@@ -41,6 +42,10 @@ function floorApi(scope) {
    {...identity,p_day:day,p_service:service,p_revision:revision,p_sections:sections})),
   createRankTemplate:(name,sections) => result(client => client.rpc('create_live_floor_rank_template_v1',
    {...identity,p_name:name,p_sections:sections})),
+  guestMentionsEnabled:() => result(client => client.from('reservations')
+   .select('guest_mentions').eq('restaurant_id',restaurant).limit(0)).then(() => true),
+  writeGuestMentions:(id,revision,version,mentions) => result(client => client.rpc('set_guest_mentions_v1',
+   {p_revision:revision,p_id:id,p_version:version,p_mentions:mentions})),
   history:() => result(supabase => supabase.from('live_floor_history').select('version,draft_version,published_at')
    .eq('restaurant_id',restaurant).order('version',{ascending:false}).limit(30))
  };
@@ -55,11 +60,37 @@ if (mount && allowsExpressSimulation(window)) {
  const simInput = (frame, rows, plan, links) => ({
   now:frame.origin + frame.now * MINUTE, reservations:rows, tablePlan:plan.tables, fusionLinks:links
  });
+ let passageAdapter, mentionsScope;
+ const readPassage = () => {
+  const clock = Date.now();
+  const state = liveSnapshot(window, () => TableStore.get(), clock);
+  const rooms = window.RestoSharedRoomIds;
+  return {...state, clock, passageService:state.loaded ? passageService(engine, clock) : null,
+   tables:state.tables.map(table => ({...table, roomId:rooms?.get(table.roomId) ?? table.roomId}))};
+ };
  const catalogReady = () => Boolean(restaurant() && window.RestoSupabaseReady &&
   window.RestoSyncState==='ok' && navigator.onLine &&
   typeof window.RestoCreateRestaurantTable==='function' && typeof window.RestoRefreshSharedService==='function');
  const bridge = {
   catalogReady, restaurant,
+  passage() {
+   if (!restaurant() || !window.RestoPlacement) return null;
+   passageAdapter ??= createLiveAdapter({read:readPassage, source:{}, placement:window.RestoPlacement});
+   return {adapter:passageAdapter, read:readPassage, synchronize:() => window.RestoRefreshSharedService()};
+  },
+  canWelcome:() => Boolean(restaurant() && window.RestoSupabaseReady && window.RestoPlacement?.capabilities().walkIn),
+  guestMentionsAvailable:() => Boolean(restaurant() && scope()===mentionsScope),
+  async writeGuestMentions({reservationId,revision,version,patch}) {
+   const expected=scope();
+   if (!bridge.guestMentionsAvailable() || !window.RestoSupabaseReady || !version)
+    throw Object.assign(Error('Informations client indisponibles pour cette fiche.'), {code:'42501'});
+   const receipt=await floorApi(expected).writeGuestMentions(reservationId,revision,version,patch.guest_mentions);
+   if (scope()!==expected || receipt?.id!==reservationId || !receipt.version)
+    throw Error('Enregistrement à vérifier après synchronisation.');
+   // The committed write is explicit. The regular subscription can complete a failed refresh.
+   try { await window.RestoRefreshSharedService(); } catch { /* the existing sync retries */ }
+   return receipt;
+  },
   serviceActions:() => Boolean(restaurant() && window.RestoExpressFloor?.ready()),
   service(request, focus) {
    if (!bridge.serviceActions() || handoff || window.RestoScreens.current() !== 'live-floor') return false;
@@ -249,9 +280,16 @@ if (mount && allowsExpressSimulation(window)) {
   const currentRole=window.RestoNotificationContext?.role;
   if (current !== identity || currentRole !== role) {
    handoff=null;
+   passageAdapter?.close(); passageAdapter=undefined; mentionsScope=undefined;
    ui?.close({purge:true});
    identity = current;
    role=currentRole;
+   if (restaurant()) void floorApi(current).guestMentionsEnabled().then(enabled => {
+    if (enabled === true && scope() === current && restaurant()) {
+     mentionsScope=current;
+     window.dispatchEvent(new Event('restomanager:livefloor-mentions-ready'));
+    }
+   }).catch(() => {});
   }
   desktop.hidden = mobile.hidden = !current;
   if (window.RestoScreens.current() !== 'live-floor') return ui?.close();

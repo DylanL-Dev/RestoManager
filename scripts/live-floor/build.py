@@ -80,7 +80,7 @@ html = R(html, '''    <button class="nav" data-nav="full"><svg class="i" viewBox
 html = R(html, '''      <div class="grow"></div>''', '''      <button class="srcchip" id="srcBtn" data-real="false" title="Basculer entre le service réel et une simulation"></button>
       <div class="grow"></div>''')
 html = R(html, '<button class="ghostbtn demo" id="demo"', '<button class="ghostbtn demo" id="demo" hidden')
-html = '<div class="lf" id="lf"><div class="app">' + html[html.index('<div class="app">')+len('<div class="app">'):] + '</div>'
+html = '<div class="lf lfx-root" id="lf"><div class="app">' + html[html.index('<div class="app">')+len('<div class="app">'):] + '</div>'
 
 # ---------------- JS ----------------
 # section B: data + state init
@@ -224,6 +224,31 @@ s = R(s, "next.time - t <= 45", "next.time - t <= 15")
 s = R(s, "  return S.res.filter(r => (r.status === 'waiting') || (r.status === 'booked' && !r.table && r.time <= NOW + 75) || (r.status === 'booked' && r.table && r.time <= NOW + 20 && r.time >= NOW - 45)).sort((a, b) => a.time - b.time);", "  return S.res.filter(r => r.inService && ['waiting','booked'].includes(r.status)).sort((a,b) => Number(b.present) - Number(a.present) || a.time - b.time);")
 s = R(s, "r.status === 'waiting' ? 'présent'", "r.present || r.status === 'waiting' ? 'Arrivé'")
 s = R(s, "aria-label=\"Placer ${esc(r.name)}\"", "aria-label=\"${REAL ? 'Consulter' : 'Placer'} ${esc(r.name)}\"")
+a = s.index('  h += `<section class="card${side === \'arr\' ? \' show\' : \'\'}" data-sec="arr">')
+b = s.index('\n  h += `<section class="card${side === \'al\'',a)
+s = s[:a] + "  if (REAL) h += `<section class=\"card${side === 'arr' ? ' show' : ''}\" data-sec=\"arr\">${groupedArrivals()}</section>`;\n  else " + s[a:b].lstrip() + s[b:]
+s = R(s, "  const tags = r => `<div class=\"tags\">", "  const tags = r => REAL ? badgesHTML(r.mentions,{allergy:r.allergy}) + (r.note ? `<p class=\"note\">${esc(r.note)}</p>` : '') + rowMentionAction(r) : `<div class=\"tags\">")
+s = R(s, "  if (LAY.alert && mode === 'serve' && st.r) {", """  if (REAL && LAY.alert && mode === 'serve' && st.r) {
+    const marks = planMarksHTML(st.r.mentions,{allergy:st.r.allergy});
+    return o + (marks ? `<foreignObject x="${-bx - 13}" y="${-by - 25}" width="82" height="29" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" class="lfx-svg-marks">${marks}</div></foreignObject>` : '');
+  }
+  if (LAY.alert && mode === 'serve' && st.r) {""")
+s = R(s, "  $('#zpc').textContent = Math.round(scale * 100) + ' %';", "  $('#zpc').textContent = Math.round(scale * 100) + ' %'; patchToolbar();")
+s = R(s, "const q = $('#q'), sres = $('#sres'); let sOut = [];", "const q = $('#q'), sres = $('#sres'); let sOut = [], searchHits = new Set();")
+a = s.index('  const v = q.value.trim().toLowerCase();')
+b = s.index('  sres.innerHTML = ',a)
+s = s[:a] + '''  if (!S) return;
+  const v = q.value.trim().toLowerCase();
+  if (!v) { searchHits.clear(); sres.hidden = true; render(); return; }
+  const tables = TABLES(S), match = searchFloor(v,{rows:S.res,tables});
+  searchHits = new Set(match.tables);
+  sOut = [...S.res.filter(r => match.rows.includes(r.id)).map(r => ({r})),
+    ...tables.filter(t => match.tables.includes(t.id) || t.name.toLowerCase().startsWith(v)).map(t => ({t}))].slice(0,7);
+  render();
+''' + s[b:]
+s = R(s, "const pick = o => { q.value = ''; sres.hidden = true; q.blur();", "const pick = o => { q.value = ''; searchHits.clear(); sres.hidden = true; q.blur(); render();")
+s = R(s, "if (e.key === 'Escape') { q.value = ''; sres.hidden = true; q.blur(); }", "if (e.key === 'Escape') { q.value = ''; searchHits.clear(); sres.hidden = true; q.blur(); render(); }")
+s = R(s, "hoverId === it.id ? 'hover' : '',", "hoverId === it.id ? 'hover' : '', searchHits.has(it.id) ? 'lfx-search-hit' : '',")
 s = R(s, "glissez sur le plan ou touchez", "${REAL ? 'touchez pour consulter' : 'glissez sur le plan ou touchez'}")
 s = R(s, "Math.round(pk[1] / cap * 100)", "(cap ? Math.round(pk[1] / cap * 100) : 0)")
 s = R(s, "Math.min(1, covers(t) / cap)", "cap ? Math.min(1, covers(t) / cap) : 0")
@@ -325,7 +350,8 @@ IC_MIN = '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
 IC_X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
 html = R(html, '<div class="water" id="water" hidden>', '<div class="ovr" id="ovr"><button class="ovbtn" id="drawerBtn" type="button" aria-controls="side" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_USERS + '</svg><span>Arrivées</span><b id="drawerN">0</b></button><button class="ovbtn" id="toolsBtn" type="button" aria-controls="ov planFooter" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Outils du plan</span></button><button class="ovbtn exit" id="fullExit" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MIN + '</svg><span>Quitter le plein écran</span></button></div>\n          <div class="water" id="water" hidden>')
 html = R(html, '<div class="ovr" id="ovr">', '<div class="ovr" id="ovr"><select id="fullRoom" aria-label="Salle affichée" hidden></select><button class="ovbtn" id="fullDisposition" type="button" aria-label="Disposition du plan" hidden>Disposition</button><button class="ovbtn" id="fullService" type="button" hidden>Retour au service</button><button class="ovbtn" id="fullPlan" type="button" aria-pressed="true" hidden>Plan</button><button class="ovbtn" id="fullList" type="button" aria-pressed="false" aria-controls="side" hidden>Liste</button>')
-html = R(html, '<div class="water" id="water" hidden>', '<div id="fullContext" role="status" hidden></div><div id="fullSearch"></div><div class="water" id="water" hidden>')
+html = R(html, '<div class="water" id="water" hidden>', '<div id="fullContext" role="status" hidden></div><div class="water" id="water" hidden>')
+html = R(html, '<div class="body">', '<div id="lfServiceToolbar" hidden></div><dialog id="lfServiceDialog" aria-labelledby="lfx-pass-h"></dialog><div class="body">')
 html = R(html, '<button id="zin" aria-label="Zoomer">+</button></div>', '<button id="zin" aria-label="Zoomer">+</button><button id="zfull" type="button" aria-pressed="false" aria-label="Plan en plein écran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MAX + '</svg></button></div>')
 s = R(s, "const roW = new ResizeObserver(() => fit(false)); roW.observe($('#wrap'));", "const roW = new ResizeObserver(() => wrapResized()); roW.observe($('#wrap'));")
 s = R(s, "function zoomAt(f, cx, cy) { const nw", "function zoomAt(f, cx, cy) { viewManual = true; const nw")
@@ -419,12 +445,13 @@ css += """
 :host([data-express]){visibility:hidden;pointer-events:none}
 .lf[data-full] .app{min-height:0}
 .lf[data-full] .stage>.wrap{min-height:0}
-.lf[data-full]:not([data-tools]) #fullSearch{display:none}
-.lf:not([data-full]) #fullSearch,.lf[data-disposition] #fullSearch{display:none}
 .lf[data-cinema] #fullContext{position:absolute;z-index:4;bottom:12px;left:12px;padding:6px 10px;border-radius:10px;background:var(--panel);color:var(--ink);font-weight:700}
-.lf[data-cinema] #fullSearch{position:absolute;z-index:9;top:66px;left:12px;width:min(330px,calc(100% - 24px))}
-.lf[data-cinema] #fullSearch .search{display:flex;width:100%;min-height:44px;background:var(--panel)}
-.lf[data-cinema] #ov{top:120px}
+.lf[data-cinema] .main{grid-template-rows:minmax(0,1fr)}
+.lf[data-cinema] .main>.body,.lf[data-cinema] #lfServiceToolbar{grid-area:1/1}
+.lf[data-cinema] #lfServiceToolbar{align-self:start}
+.lf[data-cinema] .ovr{top:calc(var(--lf-service-bar,56px) + 10px)}
+.lf[data-cinema] #ov{top:calc(var(--lf-service-bar,56px) + 58px)}
+.lf[data-cinema] #tl{margin-top:var(--lf-service-bar,56px)}
 .lf[data-disposition] .body{padding-top:64px}
 .lf[data-disposition] .stage{border:2px solid #a66300}
 .lf[data-disposition] .ovr{top:8px;isolation:isolate}
@@ -448,7 +475,9 @@ css += """
 }
 @media (prefers-reduced-motion:reduce){.lf .side{transition:none!important}}
 """
-s = R(s, "e.preventDefault(); q.focus(); return;", "e.preventDefault(); if (cinemaLayout()) setTools(true); q.focus(); return;")
+s = R(s, "e.preventDefault(); q.focus(); return;", "e.preventDefault(); if (cinemaLayout()) { searchExpanded = true; updateServiceToolbar(); } q.focus(); return;")
+s = R(s, 'pad = 24, top = 56;', 'pad = 24, top = cinemaLayout() ? serviceToolbar.offsetHeight + 50 : 56;')
+s = R(s, 'pop.style.top = Math.max(60,', 'pop.style.top = Math.max(cinemaLayout() ? serviceToolbar.offsetHeight + 8 : 60,')
 html = R(html, '<div class="toast" id="toast"', '<dialog id="fullPublish" aria-labelledby="fullPublishTitle"><form method="dialog"><h2 id="fullPublishTitle">Publier le brouillon ?</h2><p>Le brouillon enregistré remplacera le plan de salle visible en service.</p><div class="full-publish-actions"><button class="btn" type="submit" value="cancel" autofocus>Continuer à modifier</button><button class="btn main" type="submit" value="publish">Confirmer la publication</button></div></form></dialog><div class="toast" id="toast"')
 css += """
 #fullPublish{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:20px;box-shadow:0 20px 70px #0005}
@@ -472,13 +501,28 @@ EDITOR = open(os.path.join(BASE, 'module', 'plan-editor.js')).read() + open(os.p
 MODES = open(os.path.join(BASE, 'module', 'modes.js')).read()
 INIT = open(os.path.join(BASE, 'module', 'init.js')).read()
 TABLET = open(os.path.join(BASE, 'module', 'tablet.js')).read()
-s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", TABLET + "\n" + (Path(BASE) / "module" / "rank-dialog.js").read_text() + "\n" + INIT)
+FINAL = (Path(BASE) / 'module' / 'final.js').read_text(encoding='utf-8')
+css += (Path(BASE).parent.parent / 'ui/live-floor/lf-final.css').read_text(encoding='utf-8')
+# Le champ historique est déplacé dans la barre plein écran ; garder un seul focus
+# visible, porté par la forme arrondie du composant et non par son input.
+css += """
+#lfServiceToolbar .search input:focus-visible { outline: none; }
+#lfServiceToolbar .search:focus-within { border-color: var(--rec); box-shadow: inset 0 0 0 2px var(--rec); }
+"""
+s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", TABLET + "\n" + (Path(BASE) / "module" / "rank-dialog.js").read_text() + "\n" + FINAL + "\n" + INIT)
 
 import json
 from pathlib import Path
 import sys
 version = '2027.5-lf19'
 out = f"/* RestoManager · Live Floor — v{version}. Generated by scripts/live-floor/build.py. */\n"
+out += """import {toolbarHTML,toolbarLayout,searchFloor} from './ui/live-floor/lf-toolbar.mjs?v=rm05b-lf382';
+import {expectedPanelHTML,splitArrivals} from './ui/live-floor/lf-expected-panel.mjs?v=rm05b-lf382';
+import {createPassageFlow,passageSheetHTML} from './ui/live-floor/lf-passage.mjs?v=rm05b-lf382';
+import {createMentionsStore} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
+import {badgesHTML,bindMentionsFieldset,mentionsFieldsetHTML,planMarksHTML,readMentionsFieldset} from './ui/live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
+import {lfxIcon} from './ui/live-floor/lf-icons.mjs?v=rm05b-lf382';
+"""
 out += (Path(BASE) / 'module' / 'persistence.mjs').read_text(encoding='utf-8') + "\n"
 out += (Path(BASE) / "module" / "ranks.mjs").read_text(encoding="utf-8") + "\n"
 out += f"export const LIVE_FLOOR_VERSION = {json.dumps(version)};\n"

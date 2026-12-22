@@ -1,0 +1,15 @@
+-- Only for the empty, isolated contract. Preserve any configured service states.
+begin;
+set local lock_timeout='3s';
+do $guard$
+begin
+ if exists (select 1 from private.rm384_room_states) then
+  raise exception 'RM384 rollback refused: room service states exist; preserve them before removing the contract.';
+ end if;
+end $guard$;
+drop function private.rm384_closure_conflicts_v1(uuid,date,text,uuid,timestamptz);
+drop function private.rm384_open_capacity_v1(uuid,date,text);
+drop function private.rm384_arrival_window_v1(uuid,timestamptz);
+drop function private.rm384_shift_window_v1(uuid,date,text);
+drop table private.rm384_room_states;
+commit;
