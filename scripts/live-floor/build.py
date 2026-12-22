@@ -503,6 +503,12 @@ INIT = open(os.path.join(BASE, 'module', 'init.js')).read()
 TABLET = open(os.path.join(BASE, 'module', 'tablet.js')).read()
 FINAL = (Path(BASE) / 'module' / 'final.js').read_text(encoding='utf-8')
 css += (Path(BASE).parent.parent / 'ui/live-floor/lf-final.css').read_text(encoding='utf-8')
+# Le champ historique est déplacé dans la barre plein écran ; garder un seul focus
+# visible, porté par la forme arrondie du composant et non par son input.
+css += """
+#lfServiceToolbar .search input:focus-visible { outline: none; }
+#lfServiceToolbar .search:focus-within { border-color: var(--rec); box-shadow: inset 0 0 0 2px var(--rec); }
+"""
 s = s.replace("/*@@DATA@@*/", DATA + "\n" + SERVICE).replace("/*@@EDITOR@@*/", EDITOR).replace("/*@@MODES@@*/", MODES).replace("/*@@INIT@@*/", TABLET + "\n" + (Path(BASE) / "module" / "rank-dialog.js").read_text() + "\n" + FINAL + "\n" + INIT)
 
 import json

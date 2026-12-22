@@ -58,7 +58,7 @@ test('RM-RELEASE-05: offline upgrade resolves the exact candidate import, never 
 
 test('Réception DEV : le cache sert le shell, le parcours et leurs versions exactes',()=>{
  const html=read('v3-connected.html'),worker=read('sw.js'),auth=read('v3-connected-auth.js');
- assert.match(worker,/const CACHE='[^']+-occ1-rec1-boot27v1-lf382'/);
+ assert.match(worker,/const CACHE='[^']+-occ1-rec1-boot27v1-focus1-lf382'/);
  for(const name of ['v3-connected-auth.js','service-v3-screens.js','service-v3-notification-model.js']){
   const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
   assert.ok(refs.length, name);
@@ -96,7 +96,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
  }
  assert.deepEqual([...expected.keys()].sort(),names.sort());
  assert.match(html,/v3-connected-auth\.js\?v=[\w.-]+-rec1-lf382/);
- assert.match(worker,/const CACHE='[^']+-rec1-boot27v1-lf382'/);
+ assert.match(worker,/const CACHE='[^']+-rec1-boot27v1-focus1-lf382'/);
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost', listeners=new Map(), current=new Map();
   const fallback=new Map(names.map(name=>[origin+scope+name,{old:true}]));

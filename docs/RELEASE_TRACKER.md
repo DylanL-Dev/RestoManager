@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-05B-LF-FOCUS — Contour de recherche plein écran — CANDIDAT DEV (22/12/2026)
+
+- Suite de [#378](https://github.com/DylanL-Dev/RestoManager/issues/378). Le focus visible de la saisie est porté par le contour arrondi du champ de recherche complet, sans double rectangle. Recherche, navigation clavier et moteur inchangés. Source CSS et module généré synchronisés ; cache versionné. Chromium isolé : 7 vues PC/tablette/téléphone en clair/sombre, échec avant correction et succès après. Appareil Android physique à vérifier après publication.
+
 ### RM-RELEASE-05B — Raccordement Live Floor après Réception et Rangs — CANDIDAT DEV (21/12/2026)
 
 - [#382](https://github.com/DylanL-Dev/RestoManager/pull/382), base DEV `91806c3` (#365 et #372). Barre plein écran, attendus et Passage depuis le plan ; imports et cache alignés sur le lot `lf382`, versions Réception conservées. Aucun nouveau droit ni modification du moteur.

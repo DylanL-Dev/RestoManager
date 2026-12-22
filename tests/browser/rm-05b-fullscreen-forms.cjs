@@ -338,6 +338,38 @@ const VIEWS=[
  {name:'telephone-paysage',width:844,height:390,touch:true,mobile:true,fullscreen:false,theme:'dark'}
 ];
 
+// Le champ mobile conserve un indicateur sur le contour arrondi du composant,
+ // et non un deuxième rectangle autour de l'input.
+async function searchFocus(){
+ for(const view of [...VIEWS,{...VIEWS[5],theme:'light'}]){
+  state=ops05.service();calls=[];
+  const context=await newContext(view);
+  try{
+   const {page,floor}=await newPage(context,view.theme);
+   await enterFull(page,floor,view.mobile);
+   const toolbar=floor.locator('#lfServiceToolbar');
+   const open=toolbar.locator('[data-lfx-search-open]');
+   if(await open.isVisible())await open.click();
+   const search=toolbar.getByRole('searchbox',{name:'Rechercher'});
+   if(view.touch)await search.tap();else await search.focus();
+   await search.fill('T7');
+   await floor.locator('.lfx-search-hit').first().waitFor({state:'attached'});
+   const focus=await search.evaluate(input=>{
+    const field=input.closest('.search'), a=getComputedStyle(input), b=getComputedStyle(field);
+    return {focused:input.matches(':focus'),visible:input.matches(':focus-visible'),inner:a.outlineStyle,
+     outer:b.boxShadow,radius:b.borderRadius};
+   });
+   assert.ok(focus.focused&&focus.visible,JSON.stringify(focus));
+   assert.equal(focus.inner,'none',JSON.stringify(focus));
+   assert.notEqual(focus.outer,'none',JSON.stringify(focus));
+   assert.ok(parseFloat(focus.radius)>0,JSON.stringify(focus));
+   await search.press('Escape');
+   assert.equal(calls.length,0);
+   console.log('PASS focus recherche '+view.name+' '+view.theme);
+  }finally{await context.close();}
+ }
+}
+
 async function connectedPassage(){
  for(const view of [...VIEWS,{...VIEWS[4],name:'telephone-etroit',width:320}]){
   state=ops05.service();state.clock+=17_000;calls=[];
@@ -453,7 +485,11 @@ async function twoStationsWithMentions(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   const only=process.argv.find(arg=>arg.startsWith('--view='))?.slice(7);
+  if(process.argv.includes('--focus-only')){
+   await searchFocus();assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;
+  }
   if(process.argv.includes('--lf377')){
+   await searchFocus();
    await connectedPassage();
    await twoStationsWithMentions();
    assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
