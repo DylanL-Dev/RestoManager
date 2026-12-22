@@ -299,6 +299,42 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  await db.exec('delete from private.rm384_room_states'); await db.exec(rollback);
  check(await scalar(`select to_regclass('private.rm384_room_states')`),null,'empty contract rolls back without cascade');
  check(await scalar(`select count(*)::integer from public.restaurant_rooms`),4,'catalogue preserved by rollback');
+ if(process.env.RM384_LIVE_DEFS){
+  // Final full-bundle proof: one transaction composed from all four exact tranches.
+  const {routingRecords}=await import('../../service-rooms/routing-transaction.mjs');
+  const {assembleRoomRelease}=await import('../../service-rooms/release-bundle.mjs');
+  const defs=JSON.parse(fs.readFileSync(process.env.RM384_LIVE_DEFS,'utf8')),records=routingRecords(defs);
+  const forward=assembleRoomRelease(),back=assembleRoomRelease({rollback:true});
+  assert.equal(forward,fs.readFileSync(path.join(path.dirname(proposal),'full-release.PROPOSAL.sql'),'utf8'));
+  assert.equal(back,fs.readFileSync(path.join(path.dirname(proposal),'full-release.ROLLBACK.sql'),'utf8'));
+  await db.exec('grant create,usage on schema private,public to resto_service_writer,rm015_public_writer');
+  for(const d of records){await db.exec(d.original);await db.exec(`alter function ${d.signature} owner to ${d.owner}`);await db.exec(`revoke all on function ${d.signature} from public,anon; grant execute on function ${d.signature} to authenticated`);}
+  await db.exec('revoke create on schema private,public from resto_service_writer,rm015_public_writer');
+  const signatures=records.map(r=>r.signature),metadata=()=>query(`select p.oid::text,p.oid::regprocedure::text as name,p.proowner::regrole::text as owner,p.proacl::text acl,p.prosecdef,p.proconfig from pg_proc p where p.oid=any($1::regprocedure[]::oid[]) order by p.oid`,[signatures]);
+  const original=await metadata(),first=records[0],last=records.at(-1);
+  // A drift detected after creation of contract/access must roll everything back.
+  await db.exec(last.original.replace('AS $function$','AS $function$\n-- bundle drift'));
+  await assert.rejects(db.exec(forward),err=>err.message.includes('drift'));await db.exec('rollback');
+  check(await scalar(`select to_regclass('private.rm384_room_states')`),null,'full forward rollback on drift removes even new contract');
+  check(await scalar(`select to_regprocedure('public.rm384_room_states_v1(date,text)')::text`),null,'full forward rollback on drift removes access wrapper');
+  check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[first.signature]),first.originalHash,'full drift rollback preserves legacy route');
+  await db.exec(last.original);await db.exec(forward);
+  check(await metadata(),original,'full forward preserves historical route OIDs owners ACL and security');
+  for(const record of records)check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[record.signature]),record.candidateHash,record.name+' complete-bundle route exact');
+  await actor('reception',A);await db.exec('set role authenticated');
+  check((await scalar(`select public.rm384_reception_slot_capacity_v1(array['2026-12-26T18:30Z'::timestamptz])`))[0].freeSeats,18,'full activation exposes scoped real aggregate (fixture)');
+  await db.exec('reset role');await db.query(`insert into private.rm384_room_states values($1,'2026-12-26','dinner',$2,'reserve')`,[A,P]);
+  await assert.rejects(db.exec(back),err=>err.message.includes('restrictive service state'));await db.exec('rollback');
+  check(await scalar(`select to_regprocedure('public.rm384_reception_slot_capacity_v1(timestamptz[])') is not null`),true,'full rollback refuses reserve and restores previously dropped aggregate');
+  await db.query(`update private.rm384_room_states set state='open' where restaurant_id=$1`,[A]);
+  await assert.rejects(db.exec(back),err=>err.message.includes('rollback refused'));await db.exec('rollback');
+  check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[first.signature]),first.candidateHash,'full rollback cannot silently discard even explicit open state');
+  await db.exec('delete from private.rm384_room_states');await db.exec(back);
+  check(await scalar(`select to_regclass('private.rm384_room_states')`),null,'complete rollback only on empty state');
+  check(await scalar(`select to_regprocedure('public.rm384_reception_slot_capacity_v1(timestamptz[])')::text`),null,'complete rollback removes aggregate');
+  check(await metadata(),original,'complete rollback retains historical owner/grants/OIDs');
+  for(const record of records)check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[record.signature]),record.originalHash,record.name+' complete rollback exact');
+ }
  console.log('OK',count,'isolated PostgreSQL checks');
  } finally {await db.close()}
 })().catch(err=>{console.error(err.message,err.code||'');process.exitCode=1;});
