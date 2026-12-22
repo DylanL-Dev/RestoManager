@@ -1,5 +1,6 @@
 import { createReceptionServerGateway } from './server-gateway.mjs';
 import { mountReceptionSpace } from './reception-space.mjs';
+import { createMentionsGateway } from './mentions-gateway.mjs';
 import { decodeBookingDetails, encodeBookingDetails } from '../../reservation-details.js?v=20261108-tables-display';
 
 const parisClock = new Intl.DateTimeFormat('sv-SE', {
@@ -14,7 +15,11 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     rpc: (name, args) => supabase.rpc(name, args),
     parisInstant: window.ReservationEngine.parisInstant,
     duration: () => window.ReservationEngine.getDefaultDuration(),
+    // Allergies : contrat existant des consignes (ligne « ALLERGIES À VÉRIFIER »), marqueur Hôtel ajouté par le serveur.
+    encodeNotes: request => encodeBookingDetails({ notes: request.notes, allergies: request.allergies }),
   });
+  // Mentions client : stockage privé proposé (#360) ; inactif tant que les RPC n'existent pas.
+  const mentions = createMentionsGateway({ rpc: (name, args) => supabase.rpc(name, args) });
   let first;
   try { first = { rows: await gateway.reservations() }; }
   catch (error) {
@@ -35,6 +40,8 @@ export async function connectReception({ supabase, profile, readServiceState, ca
   screen.append(root);
   screen.setAttribute('aria-label', 'Espace Réception');
   document.documentElement.classList.add('rmReceptionConnected');
+  // Live Floor et Coup de feu ne sont pas des espaces Réception : lanceurs masqués par reception.css,
+  // l'accès reste refusé par RestoScreens et par le serveur (aucun droit modifié).
   for (const file of ['availability-panel.css', 'reception.css']) {
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
@@ -75,7 +82,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     return rows;
   };
   const space = mountReceptionSpace(root, {
-    gateway, availability: window.RestoAvailability,
+    gateway, availability: window.RestoAvailability, engine: window.ReservationEngine, mentions,
     today: () => parisClock.format(new Date()).slice(0, 10),
     now: () => parisClock.format(new Date()).slice(-5),
     online, canWrite: () => canWrite(window.RestoServiceCapabilities), onRefresh,

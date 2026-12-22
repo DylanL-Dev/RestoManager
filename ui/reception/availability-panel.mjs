@@ -70,12 +70,14 @@ export function createReceptionAvailabilityPanel(root, onChoose) {
       current = signature;
       const version = ++revision;
       message.textContent = next.message;
+      root.dataset.state = next.state;
       const focused = options.contains(doc.activeElement) ? doc.activeElement.dataset.slot : null;
       const buttons = next.alternatives.map(({ date, time }) => {
         const button = doc.createElement('button');
         button.type = 'button';
         button.dataset.slot = date + 'T' + time;
-        button.textContent = dayLabel.format(new Date(date + 'T12:00:00Z')) + ' · ' + time;
+        // Heure d'abord (repère principal à l'accueil), jour ensuite (maquette #361).
+        button.textContent = time + ' · ' + dayLabel.format(new Date(date + 'T12:00:00Z'));
         button.addEventListener('click', () => {
           if (revision === version && root.contains(button) && !group.hidden) onChoose({ date, time });
         });

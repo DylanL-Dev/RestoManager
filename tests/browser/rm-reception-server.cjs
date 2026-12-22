@@ -22,6 +22,13 @@ const files = {
   '/ui/reception/server-gateway.mjs': 'text/javascript',
   '/ui/reception/reception-space.mjs': 'text/javascript',
   '/ui/reception/reception.css': 'text/css',
+  '/ui/reception/service-slots.mjs': 'text/javascript',
+  '/ui/reception/slot-board.mjs': 'text/javascript',
+  '/ui/reception/mentions-gateway.mjs': 'text/javascript',
+  '/ui/live-floor/lf-guest-mentions.mjs': 'text/javascript',
+  '/ui/live-floor/lf-guest-mentions-ui.mjs': 'text/javascript',
+  '/ui/live-floor/lf-icons.mjs': 'text/javascript',
+  '/lucide-local.js': 'text/javascript',
 };
 const fixture = `<!doctype html><html lang="fr"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Recette espace Réception raccordé</title>
@@ -29,11 +36,16 @@ const fixture = `<!doctype html><html lang="fr"><meta charset="utf-8">
 <link rel="stylesheet" href="/ui/reception/reception.css">
 <style>body{margin:0;padding:16px;background:var(--rmds-canvas);color:var(--rmds-text);font-family:var(--rmds-font)}</style>
 <main><h1>Réception</h1><div id="space"></div></main>
+<script>window.RestoSharedHours = { duration: 90, weeklySchedule: null, shifts: { lunch: { enabled: true, start: '12:00', end: '14:30' }, dinner: { enabled: true, start: '19:00', end: '21:30' } } };</script>
+<script src="/lucide-local.js"></script>
 <script src="/booking-availability.js"></script>
 <script src="/reservation-engine.js"></script>
 <script type="module">
 import { createReceptionServerGateway } from '/ui/reception/server-gateway.mjs';
 import { mountReceptionSpace } from '/ui/reception/reception-space.mjs';
+import { createMentionsGateway } from '/ui/reception/mentions-gateway.mjs';
+const mentionsOn = !location.search.includes('mentions=off');
+const mentionStore = new Map();
 // Serveur simulé : deux établissements, la Réception connectée appartient à A.
 const db = {
   reservations: [
@@ -47,6 +59,8 @@ const db = {
 };
 const taken = new Set(['20:30', '20:00']);
 window.rpcCalls = [];
+// Autre poste (Restaurant ou seconde Réception) qui prend un créneau entre vérification et confirmation.
+window.takeElsewhere = time => taken.add(time);
 window.forbid = false;
 let online = true;
 const civil = iso => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -56,11 +70,22 @@ const handlers = {
     const time = civil(a.p_start);
     if (taken.has(time)) return { ok: false, state: 'fully_booked' };
     taken.add(time);
-    const row = { id: 'a' + (db.reservations.length + 1), venue: 'A', type: 'hotel', client: a.p_name, hotelRoom: a.p_room, date: '2032-11-08', time, guests: a.p_guests, status: 'reserved', timeChangedByRestaurant: false };
+    const row = { id: 'a' + (db.reservations.length + 1), venue: 'A', type: 'hotel', client: a.p_name, hotelRoom: a.p_room, date: '2032-11-08', time, guests: a.p_guests, status: 'reserved', timeChangedByRestaurant: false, editVersion: 'v1', details: a.p_notes + '\\n[RESTOMANAGER:HOTEL]' };
+    window.confirmedNotes = a.p_notes;
     db.reservations.push(row);
     db.events.push({ id: 'e' + (db.events.length + 1), venue: 'A', kind: 'created', createdAt: '2032-11-08T17:30:00Z', readAt: null, reservationId: row.id, reservation: { hotelRoom: row.hotelRoom, guests: row.guests, date: row.date, time } });
     const { venue, ...visible } = row;
     return { ok: true, reservation: visible };
+  },
+  guest_mentions_read_v1: a => a.p_ids.filter(id => db.reservations.some(r => r.id === id && r.venue === 'A'))
+    .map(id => ({ id, revision: mentionStore.get(id)?.revision ?? 0, mentions: mentionStore.get(id)?.mentions ?? null })),
+  guest_mentions_write_v1: a => {
+    if (!db.reservations.some(r => r.id === a.p_id && r.venue === 'A')) return { error: { code: 'P0002' } };
+    const revision = mentionStore.get(a.p_id)?.revision ?? 0;
+    if (revision !== a.p_revision) return { error: { code: 'RM001' } };
+    if (a.p_mentions === null) { mentionStore.delete(a.p_id); return { id: a.p_id, revision: 0, mentions: null }; }
+    mentionStore.set(a.p_id, { revision: revision + 1, mentions: a.p_mentions });
+    return { id: a.p_id, revision: revision + 1, mentions: a.p_mentions };
   },
   reception_reservations_v1: () => db.reservations.filter(r => r.venue === 'A').map(({ venue, tables, ...r }) => r),
   reception_notifications_v1: () => db.events.filter(e => e.venue === 'A').map(({ venue, ...e }) => e),
@@ -69,12 +94,19 @@ const handlers = {
 const rpc = async (name, args) => {
   window.rpcCalls.push(name);
   if (window.forbid) return { data: null, error: { code: '42501', details: 'FORBIDDEN', message: 'Accès réservé' } };
-  return { data: handlers[name](args), error: null };
+  if (name.startsWith('guest_mentions') && !mentionsOn) return { data: null, error: { code: 'PGRST202' } };
+  const data = handlers[name](args);
+  if (data?.error) return { data: null, error: data.error };
+  return { data, error: null };
 };
-const gateway = createReceptionServerGateway({ rpc, parisInstant: ReservationEngine.parisInstant });
+const gateway = createReceptionServerGateway({ rpc, parisInstant: ReservationEngine.parisInstant,
+  encodeNotes: r => [r.notes, r.allergies ? 'ALLERGIES À VÉRIFIER : ' + r.allergies : ''].filter(Boolean).join('\\n') });
+const decode = (raw = '') => ({ notes: raw.split('\\n').filter(l => !l.startsWith('ALLERGIES') && !l.startsWith('[RESTO')).join('\\n'),
+  allergies: (raw.split('\\n').find(l => l.startsWith('ALLERGIES À VÉRIFIER : ')) ?? '').slice(23) });
 window.actions = [];
 window.space = mountReceptionSpace(document.getElementById('space'), {
-  gateway, availability: RestoAvailability, today: () => '2032-11-08', now: () => '18:00', online: () => online,
+  gateway, availability: RestoAvailability, engine: ReservationEngine, today: () => '2032-11-08', now: () => '18:00', online: () => online,
+  mentions: createMentionsGateway({ rpc }), details: { decode, encode: () => '', validate: (_, __, v) => v },
   onAction: (kind, id) => window.actions.push(kind + ':' + id), refreshMs: 0,
 });
 window.setOnline = value => { online = value; return window.space.setOnline(); };
@@ -86,9 +118,10 @@ async function main() {
   const server = http.createServer(async (req, res) => {
     try {
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'none'");
-      if (req.url === '/') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(fixture);
-      if (!Object.hasOwn(files, req.url)) return res.writeHead(404).end();
-      return res.writeHead(200, { 'Content-Type': files[req.url] }).end(await readFile(path.join(root, req.url.slice(1))));
+      const url = new URL(req.url, 'http://local').pathname;
+      if (url === '/') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(fixture);
+      if (!Object.hasOwn(files, url)) return res.writeHead(404).end();
+      return res.writeHead(200, { 'Content-Type': files[url] }).end(await readFile(path.join(root, url.slice(1))));
     } catch { return res.writeHead(500).end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -108,40 +141,102 @@ async function main() {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', err => errors.push(err.message));
-      await page.goto(origin);
+      if (process.env.RM_DEBUG) { page.on('console', m => console.log('console', m.text())); page.on('pageerror', e => console.log('pageerror', e.message)); page.on('response', r => { if (r.status() >= 400) console.log('http', r.status(), r.url()); }); }
+      // Thème sombre : contrat mentions absent (PGRST202), rien ne doit paraître enregistré.
+      await page.goto(origin + (colorScheme === 'dark' ? '/?mentions=off' : '/'));
       const tap = loc => touch ? loc.tap() : loc.click();
       const space = page.locator('#space');
 
       // Suivi et notifications chargés depuis les RPC Réception, établissement A seulement.
       await space.getByText('Heure modifiée par le restaurant').first().waitFor();
-      await space.getByText('12:00 → 08/11 12:30').waitFor();
+      await space.getByText('12:00 → 08/11 12:30').waitFor({ state: 'attached' });
       assert.equal(await space.locator('[data-reservation]').count(), 1);
 
-      // Saisie : 20:30 complet → alternatives vérifiées par le serveur → choix → confirmation.
-      await space.locator('[name=room]').fill('305');
-      await space.locator('[name=name]').fill('Paul Fictif');
-      await space.locator('[name=time]').fill('20:30');
-      await space.locator('[name=time]').dispatchEvent('change');
-      const alt = space.getByRole('button', { name: /21:00/ });
+      // Navigation dédiée : quatre espaces, badge des notifications non lues.
+      const nav = space.getByRole('navigation', { name: 'Espace Réception' });
+      assert.deepEqual(await nav.getByRole('button').allInnerTexts().then(t => t.map(x => x.replace(/\s+/g, ' ').trim())), ['Suivi', 'Nouvelle réservation', 'Disponibilités', '1 Notifications']);
+      await nav.getByRole('button', { name: 'Notifications, 1 non lue' }).waitFor();
+
+      // Disponibilités dès l'ouverture, sans nombre de couverts : état général par service.
+      await tap(nav.getByRole('button', { name: 'Disponibilités' }));
+      const dinner = space.locator('.rmReceptionAvailCard[data-service="dinner"]');
+      await dinner.getByText(/État général : 9 créneaux disponibles\. Vérifié à/).waitFor();
+      await space.locator('.rmReceptionAvailCard[data-service="lunch"]').getByText('Plus aucun créneau à venir pour ce service.').waitFor();
+      assert.equal(await dinner.locator('[data-time="20:30"] small').innerText(), 'Complet');
+      assert.equal(await dinner.locator('[data-time="18:45"]').count(), 0, 'Aucun créneau passé ou hors service');
+      await tap(dinner.getByRole('button', { name: '19:45 — Disponible — Réserver' }));
+      await space.getByRole('heading', { name: 'Nouvelle réservation' }).waitFor();
+      await space.locator('[data-pane="book"] [data-time="19:45"][aria-pressed="true"]').waitFor();
+
+      // Nouvelle réservation : état général distinct de la compatibilité du groupe ; 20:30 complet → alternatives.
+      const book = space.locator('[data-pane="book"]');
+      await book.locator('[name=room]').fill('305');
+      await book.locator('[name=name]').fill('Paul Fictif');
+      await book.locator('[name=name]').dispatchEvent('change');
+      await book.getByText(/Dîner · 19:00–21:30 — État général : 9 créneaux disponibles/).waitFor();
+      await book.getByText('Pour 2 couverts, chambre 305 : 9 créneaux compatibles.').waitFor();
+      assert.equal(await book.locator('input[type=time]').count(), 0, 'Plus de champ horaire brut');
+      await tap(book.locator('[data-time="20:30"]'));
+      const alt = book.locator('.rmReceptionAlternativeOptions').getByRole('button', { name: /21:00/ });
       await alt.waitFor();
       assert.equal(await space.getByRole('button', { name: 'Confirmer la réservation' }).isDisabled(), true);
       for (const button of await space.locator('button:visible').all()) assert.ok((await button.boundingBox()).height >= 44, 'Cible tactile ≥ 44 px');
       await tap(alt);
       await page.waitForFunction(() => !document.querySelector('.rmReceptionAction--primary').disabled);
-      assert.equal(await space.locator('[name=room]').inputValue(), '305', 'La saisie est conservée');
+      assert.equal(await book.locator('[name=room]').inputValue(), '305', 'La saisie est conservée');
+      await book.locator('[data-time="21:00"][aria-pressed="true"]').waitFor();
+      // Allergies distinctes des consignes ; mentions VIP + Habitué cumulées et Anniversaire.
+      await book.getByLabel('Allergies et intolérances').fill('Arachide fictive');
+      await book.getByLabel('Consignes').fill('Table calme');
+      const fieldset = book.locator('[data-lfx-mentions]');
+      if (colorScheme === 'light') {
+        await tap(fieldset.getByRole('button', { name: 'VIP' }));
+        await tap(fieldset.getByRole('button', { name: 'Habitué' }));
+        await tap(fieldset.getByText('Anniversaire', { exact: true }));
+      } else {
+        assert.equal(await fieldset.getByRole('button', { name: 'VIP' }).isDisabled(), true, 'Mentions désactivées sans contrat serveur');
+        await fieldset.getByText(/en attente d’activation/).waitFor();
+      }
+      await page.waitForFunction(() => !document.querySelector('.rmReceptionAction--primary').disabled);
+      // Multi-postes : 21:00 est pris ailleurs → refus serveur à la confirmation, alternatives vérifiées.
+      await page.evaluate(() => window.takeElsewhere('21:00'));
       await tap(space.getByRole('button', { name: 'Confirmer la réservation' }));
-      await space.getByText('Réservation confirmée pour 21:00.').waitFor();
+      await book.locator('[data-time="21:00"][data-state="fully_booked"]').waitFor();
+      const after = book.locator('.rmReceptionAlternativeOptions').getByRole('button', { name: /21:30/ });
+      await after.waitFor();
+      assert.equal(await book.getByLabel('Allergies et intolérances').inputValue(), 'Arachide fictive', 'Saisie conservée après refus');
+      await tap(after);
+      await page.waitForFunction(() => !document.querySelector('.rmReceptionAction--primary').disabled);
+      await tap(space.getByRole('button', { name: 'Confirmer la réservation' }));
+      await space.getByText('Réservation confirmée pour 21:30.').waitFor();
+      assert.equal(await page.evaluate(() => window.rpcCalls.filter(n => n === 'reception_confirm_booking_v1').length), 2, 'Une seule réservation créée');
+      assert.equal(await page.evaluate(() => window.confirmedNotes), 'Table calme\nALLERGIES À VÉRIFIER : Arachide fictive');
       // Suivi et notifications actualisés après confirmation.
-      await space.locator('[data-reservation]').nth(1).waitFor();
-      await space.getByText('Chambre 305 · 2 couverts · 08/11 21:00.').waitFor();
-      await tap(space.getByRole('button', { name: 'Tout marquer comme lu' }));
+      await tap(nav.getByRole('button', { name: 'Suivi' }));
+      const card = space.locator('[data-reservation="a3"]');
+      await card.waitFor();
+      await card.getByText('Allergies : Arachide fictive').waitFor();
+      if (colorScheme === 'light') {
+        for (const label of ['VIP', 'Habitué', 'Anniversaire']) await card.locator('.lfx-badge').getByText(label, { exact: true }).waitFor();
+        assert.deepEqual(await card.locator('.lfx-badge').evaluateAll(n => n.map(b => b.dataset.mention)), ['allergy', 'vip', 'regular', 'birthday'], 'Allergies toujours en premier');
+      } else assert.equal(await card.locator('[data-mention="vip"]').count(), 0, 'Aucune mention simulée');
+      await tap(nav.getByRole('button', { name: /^Notifications/ }));
+      await space.getByText('Chambre 305 · 2 couverts · 08/11 21:30.').waitFor();
       await page.waitForFunction(() => document.querySelectorAll('.rmReceptionNotification--unread').length === 0);
+      await nav.getByRole('button', { name: 'Notifications' }).waitFor();
+      await tap(nav.getByRole('button', { name: 'Suivi' }));
 
       // Hors connexion : consultation conservée, écritures coupées.
       await page.evaluate(() => window.setOnline(false));
       assert.equal(await space.getByRole('button', { name: /^Annuler/ }).first().isDisabled(), true);
+      await space.getByText(/Hors connexion : consultation seule/).waitFor();
+      await tap(nav.getByRole('button', { name: 'Nouvelle réservation' }));
       assert.equal(await space.getByRole('button', { name: 'Confirmer la réservation' }).isDisabled(), true);
+      await book.locator('[data-state="stale"]').first().waitFor();
+      await book.getByText(/à revérifier hors connexion|Disponibilités à revérifier/).first().waitFor();
       await page.evaluate(() => window.setOnline(true));
+      await book.locator('[data-state="available"]').first().waitFor();
+      await tap(nav.getByRole('button', { name: 'Suivi' }));
 
       // Refus serveur des droits Réception : message explicite, écran figé, plus d'appel.
       await page.evaluate(() => { window.forbid = true; return window.space.refresh(); });

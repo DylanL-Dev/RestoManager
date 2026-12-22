@@ -1,114 +1,268 @@
-/* Reception components (#360). Uses the Design System tokens (ui/tokens.css) with safe fallbacks. */
-.rmReceptionList, .rmReceptionNotifications { display: grid; gap: var(--rmds-space-4, 1rem); }
-.rmReceptionGroup h3 { margin: 0 0 var(--rmds-space-2, .5rem); font-size: 1rem; text-transform: capitalize; }
-.rmReceptionGroup ul, .rmReceptionNotifications { margin: 0; padding: 0; list-style: none; }
-.rmReceptionGroup ul { display: grid; gap: var(--rmds-space-2, .5rem); }
+/* RM-RECEPTION-UX-FINAL (#360) — espace Réception hôtel, fidèle à la maquette validée #361
+ * (docs/design/rm-reception-ux/reception-maquette.css). Jetons du Design System (ui/tokens.css),
+ * thèmes clair/sombre suivis par les jetons ; accent Réception bleu canard (#350/#361).
+ * Portée strictement limitée à .rmReceptionSpace et à html.rmReceptionConnected. */
 
-.rmReceptionCard, .rmReceptionNotification {
+.rmReceptionSpace {
+  --rmrc-rec: #0b6e7e;
+  --rmrc-gold: #7a5200; --rmrc-gold-bg: #fff4d6;
+  --rmrc-blue: #1f5fae; --rmrc-blue-bg: #e4efff;
+  --rmrc-rose: #a8324f; --rmrc-rose-bg: #ffe8ee;
+  --rmrc-violet: #6a3fb0; --rmrc-violet-bg: #f1e9ff;
+  --rmrc-panel: var(--rmds-surface, Canvas);
+  --rmrc-panel-2: var(--rmds-surface-soft, Canvas);
+  --rmrc-line: var(--rmds-border, GrayText);
+  --rmrc-ink: var(--rmds-text, CanvasText);
+  --rmrc-ink-2: var(--rmds-text-muted, GrayText);
+  --rmrc-act: var(--rmds-action, CanvasText);
+  --rmrc-act-ink: var(--rmds-on-action, Canvas);
+  container: rmreception / inline-size;
+  box-sizing: border-box;
   display: grid;
-  gap: var(--rmds-space-1, .25rem);
-  padding: var(--rmds-space-3, .75rem);
-  color: var(--rmds-text, CanvasText);
-  background: var(--rmds-surface, Canvas);
-  border: 1px solid var(--rmds-border, GrayText);
-  border-radius: var(--rmds-radius-lg, .75rem);
-  overflow-wrap: anywhere;
+  gap: var(--rmds-space-3, .75rem);
+  inline-size: 100%;
+  max-inline-size: 80rem;
+  color: var(--rmrc-ink);
+  font-family: var(--rmds-font, inherit);
 }
-.rmReceptionCard p, .rmReceptionNotification p { margin: 0; }
-.rmReceptionCardHead { display: flex; gap: var(--rmds-space-2, .5rem); align-items: baseline; flex-wrap: wrap; }
-.rmReceptionCardMeta, .rmReceptionNotification time { color: var(--rmds-text-muted, GrayText); }
-.rmReceptionCard--inactive { opacity: .75; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rmReceptionSpace {
+    --rmrc-rec: #4fd8e8;
+    --rmrc-gold: #f3c969; --rmrc-gold-bg: #3a2d0c; --rmrc-blue: #9cc4ff; --rmrc-blue-bg: #13294a;
+    --rmrc-rose: #ff9db4; --rmrc-rose-bg: #44162a; --rmrc-violet: #cdb4ff; --rmrc-violet-bg: #2c1d4a;
+  }
+}
+:root[data-theme="dark"] .rmReceptionSpace {
+  --rmrc-rec: #4fd8e8;
+  --rmrc-gold: #f3c969; --rmrc-gold-bg: #3a2d0c; --rmrc-blue: #9cc4ff; --rmrc-blue-bg: #13294a;
+  --rmrc-rose: #ff9db4; --rmrc-rose-bg: #44162a; --rmrc-violet: #cdb4ff; --rmrc-violet-bg: #2c1d4a;
+}
+.rmReceptionSpace *, .rmReceptionSpace *::before, .rmReceptionSpace *::after { box-sizing: border-box; }
+.rmReceptionSpace [hidden] { display: none !important; }
+.rmReceptionSpace :focus-visible { outline: 3px solid var(--rmrc-rec); outline-offset: 2px; }
+.rmReceptionSpace h2 { margin: 0; font-size: var(--rmds-text-xl, 1.25rem); font-weight: 800; letter-spacing: -.01em; outline: none; }
+.rmReceptionSpace h3 { margin: 0; font-size: 1rem; }
+.rmReceptionIcon { inline-size: 20px; block-size: 20px; flex: none; }
 
-.rmReceptionBadge {
-  justify-self: start;
-  padding: .125rem .5rem;
-  border-radius: var(--rmds-radius-pill, 999px);
-  border: 1px solid var(--rmds-border, currentColor);
-  font-size: .875rem;
-}
-.rmReceptionCard[data-status="time_changed"] .rmReceptionBadge {
-  color: var(--rmds-warning-text, CanvasText);
-  background: var(--rmds-warning-bg, Canvas);
-  border-color: var(--rmds-warning-border, currentColor);
-}
-.rmReceptionCard[data-status="cancelled"] .rmReceptionBadge {
-  color: var(--rmds-danger-text, CanvasText);
-  background: var(--rmds-danger-bg, Canvas);
-  border-color: var(--rmds-danger-border, currentColor);
-}
+/* ——— Coquille : navigation + contenu ——— */
+.rmReceptionShell { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 16px; align-items: start; }
+.rmReceptionNav ul { display: grid; gap: 6px; margin: 0; padding: 6px; list-style: none; background: var(--rmrc-panel); border: 1px solid var(--rmrc-line); border-radius: 18px; position: sticky; top: 12px; }
+.rmReceptionNavButton { position: relative; inline-size: 100%; min-block-size: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 0; border-radius: 13px;
+  background: none; color: var(--rmrc-ink-2); font: inherit; font-weight: 700; font-size: 14.5px; text-align: start; cursor: pointer; }
+.rmReceptionNavButton:hover { background: var(--rmrc-panel-2); color: var(--rmrc-ink); }
+.rmReceptionNavButton[aria-current="page"] { background: var(--rmrc-act); color: var(--rmrc-act-ink); }
+.rmReceptionNavIcon { position: relative; display: inline-grid; }
+.rmReceptionCount { position: absolute; top: -7px; right: -10px; min-inline-size: 18px; block-size: 18px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center;
+  background: var(--rmds-danger-solid, #a8322b); color: var(--rmds-on-danger, #fff); font-size: 11px; font-weight: 800; }
+.rmReceptionMain { min-inline-size: 0; }
+.rmReceptionPane { display: grid; gap: 14px; padding: 18px; background: var(--rmrc-panel); border: 1px solid var(--rmrc-line); border-radius: var(--rmds-radius-xl, 1rem); min-inline-size: 0; }
+.rmReceptionPaneHead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.rmReceptionTools { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; justify-content: space-between; }
+.rmReceptionTools > .rmReceptionField { flex: 0 1 260px; }
+.rmReceptionHint { margin: 0; color: var(--rmrc-ink-2); font-size: 13px; }
 
+/* ——— Bandeaux ——— */
+.rmReceptionBanner, .rmReceptionOffline { margin: 0; padding: 10px 12px; border-radius: 12px; font-weight: 700; font-size: 14px; border: 1px solid; }
+.rmReceptionBanner { color: var(--rmds-danger-text, CanvasText); background: var(--rmds-danger-bg, Canvas); border-color: var(--rmds-danger-border, currentColor); }
+.rmReceptionOffline { color: var(--rmds-warning-text, CanvasText); background: var(--rmds-warning-bg, Canvas); border-color: var(--rmds-warning-border, currentColor); }
+.rmReceptionResult { margin: 0; font-weight: 600; }
+.rmReceptionResult:empty { display: none; }
+
+/* ——— Contrôles ——— */
+.rmReceptionSeg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: var(--rmrc-panel-2); border: 1px solid var(--rmrc-line); }
+.rmReceptionSegButton { min-block-size: var(--rmds-tap, 44px); padding: 0 14px; border: 0; border-radius: 10px; background: none; color: var(--rmrc-ink-2); font: inherit; font-weight: 700; cursor: pointer; }
+.rmReceptionSegButton[aria-pressed="true"] { background: var(--rmrc-panel); color: var(--rmrc-ink); box-shadow: 0 1px 3px #0002; }
 .rmReceptionActions { display: flex; flex-wrap: wrap; gap: var(--rmds-space-2, .5rem); }
-.rmReceptionAction {
-  min-block-size: var(--rmds-tap, 44px);
-  min-inline-size: 44px;
-  padding: .375rem .75rem;
-  font: inherit;
-  color: var(--rmds-text, inherit);
-  background: transparent;
-  border: 1px solid var(--rmds-border-strong, currentColor);
-  border-radius: var(--rmds-radius-md, .5rem);
-  cursor: pointer;
+.rmReceptionAction, .rmReceptionChip, .rmReceptionStep {
+  min-block-size: var(--rmds-tap, 44px); min-inline-size: 44px; padding: .375rem .875rem; font: inherit; font-weight: 650;
+  color: var(--rmrc-ink); background: var(--rmrc-panel); border: 1px solid var(--rmds-border-strong, currentColor); border-radius: 12px; cursor: pointer;
 }
+.rmReceptionAction--primary { color: var(--rmrc-act-ink); background: var(--rmrc-act); border-color: transparent; font-weight: 750; }
 .rmReceptionAction--danger { color: var(--rmds-danger-text, inherit); border-color: var(--rmds-danger-border, currentColor); }
-.rmReceptionAction:disabled { opacity: .55; cursor: not-allowed; }
-.rmReceptionAction:focus-visible { outline: 2px solid var(--rmds-focus, currentColor); outline-offset: 2px; }
-
-.rmReceptionNotification--unread { border-inline-start: 4px solid var(--rmds-action, currentColor); }
-.rmReceptionNotificationTitle { font-weight: 600; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .rmReceptionAction { transition: background-color var(--rmds-duration-fast, 120ms) var(--rmds-ease-out, ease-out); }
+.rmReceptionAction--primary.rmReceptionAction--danger { color: var(--rmds-on-danger, #fff); background: var(--rmds-danger-solid, #a8322b); }
+.rmReceptionSpace button:disabled, .rmReceptionDialog button:disabled { opacity: .55; cursor: not-allowed; }
+.rmReceptionField { display: grid; gap: 4px; min-inline-size: 0; font-weight: 700; font-size: 14px; }
+.rmReceptionField > small { font-weight: 600; font-size: 12px; color: var(--rmrc-ink-2); }
+.rmReceptionField input, .rmReceptionField textarea, .rmReceptionStepper input {
+  inline-size: 100%; min-block-size: var(--rmds-tap, 44px); padding: .5rem .75rem; font: inherit; font-weight: 500;
+  color: var(--rmrc-ink); background: var(--rmrc-panel); border: 1px solid var(--rmds-field-border, GrayText); border-radius: var(--rmds-radius-md, .5rem);
 }
+.rmReceptionField textarea { resize: vertical; }
+.rmReceptionField:has(textarea[name="allergies"]) > span { color: var(--rmds-danger-text, inherit); }
+.rmReceptionStepper { display: flex; align-items: center; gap: 6px; }
+.rmReceptionStepper input { text-align: center; font-weight: 800; -moz-appearance: textfield; }
+.rmReceptionStep { inline-size: 44px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+.rmReceptionDay { display: flex; flex-wrap: wrap; gap: 6px; }
+.rmReceptionDay input { flex: 1 1 10rem; }
+.rmReceptionForm { display: grid; gap: 14px; }
+.rmReceptionForm[aria-busy="true"] .rmReceptionSlots { opacity: .6; }
+.rmReceptionCols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.rmReceptionCols--when { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.rmReceptionFieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; min-inline-size: 0; }
+.rmReceptionFieldset legend { padding: 0 0 6px; font-weight: 700; font-size: 14px; }
+.rmReceptionPills { display: flex; flex-wrap: wrap; gap: 8px; }
+.rmReceptionPill { position: relative; }
+.rmReceptionPill input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.rmReceptionPill > span { display: inline-flex; align-items: center; gap: 6px; min-block-size: var(--rmds-tap, 44px); padding: 0 16px; border: 1.5px solid var(--rmrc-line); border-radius: 99px;
+  background: var(--rmrc-panel); font-weight: 700; font-size: 14px; }
+.rmReceptionPill small { font-weight: 600; font-size: 12px; opacity: .85; }
+.rmReceptionPill input:checked + span { background: var(--rmrc-act); color: var(--rmrc-act-ink); border-color: transparent; }
+.rmReceptionPill input:disabled + span { opacity: .55; border-style: dashed; }
+.rmReceptionPill input:focus-visible + span { outline: 3px solid var(--rmrc-rec); outline-offset: 2px; }
 
-/* RM-RECEPTION-370-SERVER — espace monté par reception-space.mjs */
+/* ——— État général / compatibilité du groupe ——— */
+.rmReceptionGeneral { margin: 0; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 700; background: var(--rmrc-panel-2); border-inline-start: 4px solid var(--rmrc-rec); }
+.rmReceptionGeneral[data-state="full"], .rmReceptionGeneral[data-state="conflict"] { border-inline-start-color: var(--rmds-danger-solid, #a8322b); }
+.rmReceptionGeneral[data-state="closed"] { border-inline-start-color: var(--rmrc-line); color: var(--rmrc-ink-2); }
+.rmReceptionGeneral[data-state="stale"], .rmReceptionGeneral[data-state="unknown"] { border-inline-start-color: var(--rmds-warning-border, #e2c99c); }
+.rmReceptionGroupState { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--rmrc-ink-2); }
+.rmReceptionGroupState:empty { display: none; }
+
+/* ——— Créneaux intelligents ——— */
+.rmReceptionSlots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.rmReceptionSlot { display: grid; gap: 2px; justify-items: center; align-content: center; min-block-size: 58px; padding: 8px 4px; border: 1.5px solid var(--rmrc-line); border-radius: 14px;
+  background: var(--rmrc-panel); color: var(--rmrc-ink); font: inherit; text-align: center; cursor: pointer; }
+.rmReceptionSlot b { font-size: 16px; }
+.rmReceptionSlot small { font-size: 12px; font-weight: 700; color: var(--rmds-success-text, inherit); }
+.rmReceptionSlot[data-tone="full"] { background: var(--rmrc-panel-2); border-style: dashed; }
+.rmReceptionSlot[data-tone="full"] small { color: var(--rmds-danger-text, inherit); }
+.rmReceptionSlot[data-tone="closed"], .rmReceptionSlot[data-tone="unknown"] { background: var(--rmrc-panel-2); }
+.rmReceptionSlot[data-tone="closed"] small, .rmReceptionSlot[data-tone="unknown"] small { color: var(--rmrc-ink-2); }
+.rmReceptionSlot[data-state="current"] small { color: var(--rmrc-rec); }
+.rmReceptionSlot[aria-pressed="true"] { border-color: var(--rmrc-act); border-style: solid; box-shadow: inset 0 0 0 1.5px var(--rmrc-act); }
+.rmReceptionSlotCta { font-size: 11.5px; font-weight: 750; color: var(--rmrc-rec); }
+.rmReceptionSlot:disabled { opacity: 1; cursor: default; }
+.rmReceptionSlot:disabled b { opacity: .6; }
+.rmReceptionAvailability:empty { display: none; }
+.rmReceptionAvailability > p { margin: 0; font-weight: 700; }
+.rmReceptionAlternatives { margin: 0; padding: .5rem 0 0; min-inline-size: 0; border: 0; display: grid; gap: 8px; }
+.rmReceptionAlternatives legend { padding: 0; font-weight: 700; }
+.rmReceptionAlternativeOptions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rmReceptionAlternativeOptions button { min-block-size: 44px; padding: .375rem .875rem; font: inherit; font-weight: 700; color: var(--rmrc-ink); background: var(--rmrc-panel);
+  border: 1.5px solid var(--rmrc-rec); border-radius: 12px; cursor: pointer; }
+
+/* ——— Disponibilités ——— */
+.rmReceptionAvailServices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.rmReceptionAvailCard { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--rmrc-line); border-radius: 16px; background: var(--rmrc-panel); min-inline-size: 0; }
+.rmReceptionAvailHead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+.rmReceptionAvailHead h3 { display: inline-flex; align-items: center; gap: 6px; }
+.rmReceptionAvailHours { margin: 0; color: var(--rmrc-ink-2); font-weight: 700; font-size: 13px; }
+
+/* ——— Suivi ——— */
+.rmReceptionList, .rmReceptionNotifications { display: grid; gap: var(--rmds-space-4, 1rem); }
+.rmReceptionListStatus { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--rmrc-ink-2); }
+.rmReceptionGroup h3 { margin: 0 0 8px; text-transform: capitalize; color: var(--rmrc-ink-2); font-size: 14px; }
+.rmReceptionGroup ul, .rmReceptionNotifications { margin: 0; padding: 0; list-style: none; }
+.rmReceptionGroup ul { display: grid; gap: 8px; }
+.rmReceptionCard { display: grid; grid-template-columns: 4em minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 14px; overflow-wrap: anywhere;
+  border: 1px solid var(--rmrc-line); border-inline-start: 4px solid var(--rmrc-rec); border-radius: 14px; background: var(--rmrc-panel-2); }
+.rmReceptionCard > * { grid-column: 2 / -1; margin: 0; }
+.rmReceptionCardHead { grid-column: 1 / 3; display: contents; }
+.rmReceptionCardHead strong { grid-column: 1; grid-row: 1 / span 2; align-self: start; font-size: 18px; font-weight: 800; }
+.rmReceptionCardHead span { grid-column: 2; font-weight: 750; }
+.rmReceptionCard .rmReceptionBadge { grid-column: 3; grid-row: 1; justify-self: end; }
+.rmReceptionCardMeta { color: var(--rmrc-ink-2); font-weight: 600; font-size: 12.5px; }
+.rmReceptionCard[data-status="arrived"], .rmReceptionCard[data-status="seated"] { border-inline-start-color: var(--rmds-success-text, green); }
+.rmReceptionCard[data-status="time_changed"] { border-inline-start-color: var(--rmds-warning-text, orange); }
+.rmReceptionCard--inactive { opacity: .78; border-inline-start-color: var(--rmrc-line); }
+.rmReceptionCard[data-status="cancelled"] .rmReceptionCardHead span { text-decoration: line-through; }
+.rmReceptionBadge { padding: 4px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: var(--rmds-info-bg, Canvas); color: var(--rmds-info-text, inherit); white-space: nowrap; }
+.rmReceptionCard[data-status="time_changed"] .rmReceptionBadge { color: var(--rmds-warning-text, CanvasText); background: var(--rmds-warning-bg, Canvas); }
+.rmReceptionCard[data-status="cancelled"] .rmReceptionBadge, .rmReceptionCard[data-status="no_show"] .rmReceptionBadge { color: var(--rmds-danger-text, CanvasText); background: var(--rmds-danger-bg, Canvas); }
+.rmReceptionCard[data-status="arrived"] .rmReceptionBadge, .rmReceptionCard[data-status="seated"] .rmReceptionBadge { color: var(--rmds-success-text, CanvasText); background: var(--rmds-success-bg, Canvas); }
+.rmReceptionCard .rmReceptionActions .rmReceptionAction { font-size: 13px; padding: 0 10px; }
+
+/* ——— Notifications ——— */
+.rmReceptionNotification { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--rmrc-line); border-radius: 14px; background: var(--rmrc-panel-2); overflow-wrap: anywhere; }
+.rmReceptionNotification p { margin: 0; }
+.rmReceptionNotification time { color: var(--rmrc-ink-2); font-size: 12.5px; }
+.rmReceptionNotification--unread { border-inline-start: 4px solid var(--rmrc-rec); }
+.rmReceptionNotification[data-kind="cancelled"], .rmReceptionNotification[data-kind="time_changed"] { border-inline-start-color: var(--rmds-warning-text, orange); }
+.rmReceptionNotificationTitle { font-weight: 750; }
+.rmReceptionNotification .rmReceptionAction { justify-self: start; }
+.rmReceptionEmpty { margin: 0; color: var(--rmrc-ink-2); }
+
+/* ——— Allergies et mentions (composants lf-guest-mentions #377/#382, portée Réception) ——— */
+.rmReceptionSpace .lfx-i { inline-size: 18px; block-size: 18px; flex: none; }
+.rmReceptionSpace .lfx-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rmReceptionSpace .lfx-badges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rmReceptionSpace .lfx-badge { display: inline-flex; align-items: center; gap: 5px; min-block-size: 26px; padding: 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: var(--c); background: var(--bg); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+.rmReceptionSpace .lfx-badge .lfx-i { inline-size: 15px; block-size: 15px; }
+.rmReceptionSpace [data-tone="gold"] { --c: var(--rmrc-gold); --bg: var(--rmrc-gold-bg); }
+.rmReceptionSpace [data-tone="blue"] { --c: var(--rmrc-blue); --bg: var(--rmrc-blue-bg); }
+.rmReceptionSpace [data-tone="rose"] { --c: var(--rmrc-rose); --bg: var(--rmrc-rose-bg); }
+.rmReceptionSpace [data-tone="violet"] { --c: var(--rmrc-violet); --bg: var(--rmrc-violet-bg); }
+.rmReceptionSpace .lfx-badge[data-tone="danger"] { --c: var(--rmds-on-danger, #fff); --bg: var(--rmds-danger-solid, #a8322b); }
+.rmReceptionSpace :is(.lfx-badge, .lfx-toggle[aria-pressed="true"]):is([data-mention="vip"], [data-mention="regular"], [data-mention-flag]) .lfx-i { fill: currentColor; }
+.rmReceptionSpace .lfx-mentions { border: 1px solid var(--rmrc-line); border-radius: 14px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 10px; min-inline-size: 0; }
+.rmReceptionSpace .lfx-mentions legend { padding: 0 6px; font-weight: 700; }
+.rmReceptionSpace .lfx-flags, .rmReceptionSpace .lfx-occs { display: flex; flex-wrap: wrap; gap: 8px; }
+.rmReceptionSpace .lfx-toggle { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; padding: 0 14px; border: 1px solid var(--rmds-border-strong, currentColor); border-radius: 12px;
+  background: var(--rmrc-panel); color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.rmReceptionSpace .lfx-toggle[aria-pressed="true"] { color: var(--c); background: var(--bg); border-color: var(--c); }
+.rmReceptionSpace .lfx-occ { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0 12px; border: 1px solid var(--rmds-border-strong, currentColor); border-radius: 12px; cursor: pointer; font-weight: 600; }
+.rmReceptionSpace .lfx-occ input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--rmrc-act); }
+.rmReceptionSpace .lfx-occ:has(input:checked) { border-color: var(--rmrc-act); background: var(--rmrc-panel-2); font-weight: 700; }
+.rmReceptionSpace .lfx-occ-note { display: grid; gap: 4px; font-size: 13px; font-weight: 650; }
+.rmReceptionSpace .lfx-occ-note input { min-block-size: 44px; font: inherit; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rmds-field-border, GrayText); background: var(--rmrc-panel); color: inherit; }
+.rmReceptionSpace .lfx-hint { margin: 0; font-size: 12.5px; color: var(--rmrc-ink-2); }
+.rmReceptionSpace .lfx-hint--warn { color: var(--rmds-warning-text, inherit); font-weight: 700; }
+.rmReceptionSpace .lfx-mentions:disabled { opacity: .85; }
+
+/* ——— Dialogue ——— */
+.rmReceptionDialog { box-sizing: border-box; inline-size: min(44rem, calc(100% - 2rem)); max-block-size: calc(100dvh - 2rem); padding: 18px; color: var(--rmds-text, CanvasText);
+  background: var(--rmds-surface, Canvas); border: 1px solid var(--rmds-border-strong, GrayText); border-radius: var(--rmds-radius-xl, 1rem); }
+.rmReceptionDialog::backdrop { background: #0008; }
+.rmReceptionEdit { display: grid; gap: 12px; }
+
+/* ——— Montage dans le shell : seuls les espaces Réception restent accessibles ——— */
 .rmReceptionConnected [data-reception-legacy],
 .rmReceptionConnected .sidebar a:is([href="#reservations"],[href="#reservationForm"],[href="#passages"]),
-.rmReceptionConnected .mobileBottomNav .mobileNavItem:is([data-nav="reservations"],[data-nav="reservationForm"],[data-nav="passages"]) { display: none !important; }
+.rmReceptionConnected .mobileBottomNav .mobileNavItem:is([data-nav="reservations"],[data-nav="reservationForm"],[data-nav="passages"]),
+html.rmReceptionConnected :is(.rmLiveFloorLaunch, .rmExpressLaunch) { display: none !important; }
 @media (max-width: 900px) {
   html.rmReceptionConnected .mobileBottomNav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.rmReceptionDialog {
-  box-sizing: border-box;
-  inline-size: min(28rem, calc(100% - 2rem));
-  max-block-size: calc(100dvh - 2rem);
-  color: var(--rmds-text, CanvasText);
-  background: var(--rmds-surface, Canvas);
-  border: 1px solid var(--rmds-border-strong, GrayText);
-  border-radius: var(--rmds-radius-lg, .75rem);
+
+/* ——— Tablette : navigation en onglets ——— */
+@container rmreception (max-width: 1023px) {
+  .rmReceptionShell { grid-template-columns: minmax(0, 1fr); }
+  .rmReceptionNav ul { grid-template-columns: repeat(4, minmax(0, 1fr)); position: static; }
+  .rmReceptionNavButton { justify-content: center; text-align: center; padding: 0 8px; }
 }
-.rmReceptionEdit { display: grid; gap: var(--rmds-space-3, .75rem); }
-.rmReceptionSpace { display: grid; gap: var(--rmds-space-6, 1.5rem); max-inline-size: 72rem; }
-.rmReceptionSection { display: grid; gap: var(--rmds-space-3, .75rem); align-content: start; min-inline-size: 0; }
-.rmReceptionSection h2 { margin: 0; font-size: 1.125rem; }
-.rmReceptionFilters { display: flex; flex-wrap: wrap; gap: var(--rmds-space-2, .5rem); }
-.rmReceptionFilters [aria-pressed="true"] { color: var(--rmds-on-action, Canvas); background: var(--rmds-action, CanvasText); border-color: var(--rmds-action, CanvasText); }
-.rmReceptionForm { display: grid; gap: var(--rmds-space-3, .75rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-.rmReceptionField { display: grid; gap: var(--rmds-space-1, .25rem); min-inline-size: 0; }
-.rmReceptionField:has(textarea) { grid-column: 1 / -1; }
-.rmReceptionField input, .rmReceptionField textarea {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--rmds-tap, 44px);
-  padding: .5rem .75rem;
-  font: inherit;
-  color: var(--rmds-text, CanvasText);
-  background: var(--rmds-surface, Canvas);
-  border: 1px solid var(--rmds-border-strong, GrayText);
-  border-radius: var(--rmds-radius-md, .5rem);
+/* ——— Téléphone : icône + libellé sous l'icône, colonnes empilées ——— */
+@container rmreception (max-width: 640px) {
+  .rmReceptionNavButton { flex-direction: column; gap: 2px; min-block-size: 56px; padding: 6px 2px; font-size: 11.5px; line-height: 1.15; }
+  .rmReceptionPane { padding: 14px; }
+  .rmReceptionCols, .rmReceptionCols--when, .rmReceptionAvailServices { grid-template-columns: minmax(0, 1fr); }
+  .rmReceptionSlots { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .rmReceptionCard { grid-template-columns: 3.4em minmax(0, 1fr); }
+  .rmReceptionCard .rmReceptionBadge { grid-column: 2; grid-row: auto; justify-self: start; }
+  .rmReceptionTools > .rmReceptionField { flex: 1 1 100%; }
+  .rmReceptionFilters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); inline-size: 100%; }
+  .rmReceptionFilters .rmReceptionSegButton { padding: 0 4px; font-size: 13px; }
+  .rmReceptionCard .rmReceptionActions { grid-column: 1 / -1; }
 }
-.rmReceptionField input:focus-visible, .rmReceptionField textarea:focus-visible { outline: 2px solid var(--rmds-focus, currentColor); outline-offset: 2px; }
-.rmReceptionAction--primary { justify-self: start; color: var(--rmds-on-action, Canvas); background: var(--rmds-action, CanvasText); border-color: var(--rmds-action, CanvasText); }
-.rmReceptionBanner {
-  margin: 0;
-  padding: var(--rmds-space-3, .75rem);
-  color: var(--rmds-danger-text, CanvasText);
-  background: var(--rmds-danger-bg, Canvas);
-  border: 1px solid var(--rmds-danger-border, currentColor);
-  border-radius: var(--rmds-radius-md, .5rem);
+@media (prefers-reduced-motion: no-preference) {
+  .rmReceptionNavButton, .rmReceptionSlot, .rmReceptionAction, .rmReceptionPill > span { transition: background-color var(--rmds-duration-fast, 120ms) ease, border-color var(--rmds-duration-fast, 120ms) ease; }
+  .rmReceptionPane:not([hidden]) { animation: rmReceptionIn var(--rmds-duration-base, 200ms) var(--rmds-ease-out, ease-out); }
+  @keyframes rmReceptionIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }
-.rmReceptionResult:empty { display: none; }
-@media (min-width: 1100px) {
-  .rmReceptionSpace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .rmReceptionSpace > .rmReceptionBanner { grid-column: 1 / -1; }
-  .rmReceptionSpace > .rmReceptionSection:first-of-type { grid-row: span 2; }
-}
+
+/* ——— Fidélité #361 : jour en pastilles, encart des alternatives, légende ——— */
+.rmReceptionChip { border-radius: 99px; padding: 0 16px; font-weight: 700; }
+.rmReceptionChip[aria-pressed="true"] { background: var(--rmrc-act); color: var(--rmrc-act-ink); border-color: transparent; }
+.rmReceptionDay input { flex: 0 1 11rem; border-radius: 99px; }
+.rmReceptionAvailability { display: grid; gap: 10px; }
+.rmReceptionAvailability:not([data-state="available"]):not([data-state="checking"]):not([data-state="invalid"]) > p {
+  padding: 10px 14px; border-radius: 14px; color: var(--rmds-warning-text, inherit); background: var(--rmds-warning-bg, Canvas); border: 1px solid var(--rmds-warning-border, currentColor); }
+.rmReceptionAvailability[data-state="available"] > p { color: var(--rmds-success-text, inherit); }
+.rmReceptionAvailability[data-state="invalid"] { display: none; }
+.rmReceptionAlternativeOptions button { border-radius: 99px; padding: 0 16px; }
+.rmReceptionLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 12px; font-weight: 600; color: var(--rmrc-ink-2); }
+.rmReceptionLegend span { inline-size: 10px; block-size: 10px; border-radius: 3px; margin-inline-start: 6px; }
+.rmReceptionLegend span:first-child { margin-inline-start: 0; }
+.rmReceptionLegend [data-tone="ok"] { background: var(--rmds-success-text, green); }
+.rmReceptionLegend [data-tone="full"] { background: var(--rmds-danger-text, darkred); }
+.rmReceptionLegend [data-tone="unknown"] { background: var(--rmrc-line); }
