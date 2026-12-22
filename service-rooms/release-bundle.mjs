@@ -1,7 +1,7 @@
 // Build the complete #384 bundle as text only. Never executes SQL or connects.
 import {readFileSync} from 'node:fs';
 const base=new URL('../supabase/proposals/rm-service-rooms/',import.meta.url);
-const order=['room-state-contract','room-state-access','room-state-routing','reception-slot-capacity'];
+const order=['room-state-contract','room-state-access','room-state-routing','reception-slot-capacity','room-state-employee-projection'];
 export function transactionBody(sql){
  if(typeof sql!=='string')throw Error('RM384 invalid tranche');
  const begins=[...sql.matchAll(/^begin;[ \t]*$/gim)],ends=[...sql.matchAll(/^commit;[ \t]*$/gim)];

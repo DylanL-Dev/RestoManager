@@ -2,6 +2,11 @@
 -- One atomic transaction: any metadata drift, privilege error or restrictive/nonempty state aborts all changes.
 begin;
 set local lock_timeout='3s';
+-- Tranche room-state-employee-projection.ROLLBACK.sql
+-- Only removes additive projection after the existing snapshot raccord is rolled back.
+set local lock_timeout='3s';
+drop function private.rm384_employee_room_projection_v1(bytea,bytea,timestamptz);
+
 -- Tranche reception-slot-capacity.ROLLBACK.sql
 -- Only removes the aggregate read API; all reservations and room states remain.
 set local lock_timeout='3s';

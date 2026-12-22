@@ -300,7 +300,20 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  check(await scalar(`select to_regclass('private.rm384_room_states')`),null,'empty contract rolls back without cascade');
  check(await scalar(`select count(*)::integer from public.restaurant_rooms`),4,'catalogue preserved by rollback');
  if(process.env.RM384_LIVE_DEFS){
-  // Final full-bundle proof: one transaction composed from all four exact tranches.
+  // Final full-bundle proof: one transaction composed from all exact tranches.
+  // Employee auth is a FICTITIOUS isolated boundary here. These stubs exercise
+  // the helper's projection after the existing validated scoped_tables/work_scope API;
+  // real employee authentication and gateway recipes remain separate.
+  await db.exec(`create schema employee_isolation_private;
+   alter table public.restaurant_rooms add column name text default 'Salle fictive';
+   create function employee_isolation_private.work_scope(p_post bytea,p_token bytea,p_at timestamptz)
+    returns table(restaurant_id uuid,service_day date,service_key text,section jsonb) language sql stable as $w$
+    select v.tenant,'2026-12-26'::date,'dinner'::text,jsonb_build_object('tables',coalesce((select jsonb_agg(t.id) from public.restaurant_tables t
+     where t.restaurant_id=v.tenant and t.active and (p_token<>decode('aa','hex') or t.room_id='${R}'::uuid)),'[]'::jsonb))
+    from (select case when p_token=decode('bb','hex') then '${B}'::uuid else '${A}'::uuid end tenant)v
+    where p_at is not null and p_post=decode('01','hex') and p_token in (decode('aa','hex'),decode('ab','hex'),decode('bb','hex')) $w$;`);
+  const scopedSource=fs.readFileSync(path.resolve(__dirname,'../../supabase/proposals/rm-release-05-employee-isolation/employee-service-v1.PROPOSAL.sql'),'utf8').match(/create function employee_isolation_private\.scoped_tables\([\s\S]*?\$\$;/)[0];
+  await db.exec(scopedSource);
   const {routingRecords}=await import('../../service-rooms/routing-transaction.mjs');
   const {assembleRoomRelease}=await import('../../service-rooms/release-bundle.mjs');
   const defs=JSON.parse(fs.readFileSync(process.env.RM384_LIVE_DEFS,'utf8')),records=routingRecords(defs);
@@ -324,6 +337,13 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
   await actor('reception',A);await db.exec('set role authenticated');
   check((await scalar(`select public.rm384_reception_slot_capacity_v1(array['2026-12-26T18:30Z'::timestamptz])`))[0].freeSeats,18,'full activation exposes scoped real aggregate (fixture)');
   await db.exec('reset role');await db.query(`insert into private.rm384_room_states values($1,'2026-12-26','dinner',$2,'reserve')`,[A,P]);
+  const employeeProjection=async(token,post='01')=>scalar(`select private.rm384_employee_room_projection_v1(decode($1,'hex'),decode($2,'hex'),'2026-12-26T18:30Z')`,[post,token]);
+  check((await employeeProjection('aa')).rooms,[{room_id:R,state:'open',active:true}],'employee rank projection sees only authorized room');
+  check((await employeeProjection('ab')).rooms.sort((a,b)=>a.room_id.localeCompare(b.room_id)),[{room_id:R,state:'open',active:true},{room_id:P,state:'reserve',active:true}].sort((a,b)=>a.room_id.localeCompare(b.room_id)),'host receives allowed room states without other tenant');
+  check((await employeeProjection('bb')).rooms,[{room_id:QB,state:'open',active:true}],'other establishment only sees its own allowed room');
+  check(await employeeProjection('cc'),null,'denied fictitious session has no projection');
+  check(await employeeProjection('aa','02'),null,'wrong device has no projection');
+  for(const role of ['anon','authenticated','service_role','rm_employee_gateway_login','rm_employee_isolation_service'])check(await scalar(`select has_function_privilege($1,'private.rm384_employee_room_projection_v1(bytea,bytea,timestamptz)','EXECUTE')`,[role]),false,role+' cannot call room projection directly');
   await assert.rejects(db.exec(back),err=>err.message.includes('restrictive service state'));await db.exec('rollback');
   check(await scalar(`select to_regprocedure('public.rm384_reception_slot_capacity_v1(timestamptz[])') is not null`),true,'full rollback refuses reserve and restores previously dropped aggregate');
   await db.query(`update private.rm384_room_states set state='open' where restaurant_id=$1`,[A]);
@@ -332,6 +352,7 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
   await db.exec('delete from private.rm384_room_states');await db.exec(back);
   check(await scalar(`select to_regclass('private.rm384_room_states')`),null,'complete rollback only on empty state');
   check(await scalar(`select to_regprocedure('public.rm384_reception_slot_capacity_v1(timestamptz[])')::text`),null,'complete rollback removes aggregate');
+  check(await scalar(`select to_regprocedure('private.rm384_employee_room_projection_v1(bytea,bytea,timestamptz)')::text`),null,'complete rollback removes only additive private employee projection');
   check(await metadata(),original,'complete rollback retains historical owner/grants/OIDs');
   for(const record of records)check(await scalar(`select md5(pg_get_functiondef(to_regprocedure($1)))`,[record.signature]),record.originalHash,record.name+' complete rollback exact');
  }
