@@ -116,6 +116,77 @@ returns table(ids uuid[]) language sql stable security invoker set search_path='
 $ranking$;
 revoke all on function private.rm384_ranked_new_booking_sets_v1(uuid,uuid,uuid[],integer,timestamptz,timestamptz) from public,anon,authenticated,service_role;
 
+-- Final room-state guards complement (never replace) existing holds, fusion,
+-- capacity and conflict checks. Callers must acquire the common tenant lock
+-- BEFORE calling these guards and before any table-level advisory lock.
+create function private.rm384_assert_selection_v1(p_tables uuid[]) returns void
+language plpgsql immutable security invoker set search_path='' as $selection$
+begin
+ if p_tables is null or cardinality(p_tables) not between 1 and 20 or array_position(p_tables,null) is not null
+    or cardinality(p_tables)<>(select count(distinct t) from unnest(p_tables) t) then
+  raise exception 'Sélection de tables invalide.' using errcode='22023',detail='INVALID_INPUT';
+ end if;
+end $selection$;
+revoke all on function private.rm384_assert_selection_v1(uuid[]) from public,anon,authenticated,service_role;
+
+create function private.rm384_assert_new_booking_tables_v1(p_restaurant uuid,p_start timestamptz,p_end timestamptz,p_tables uuid[])
+returns void language plpgsql stable security invoker set search_path='' as $new$
+begin
+ perform private.rm384_assert_selection_v1(p_tables);
+ if p_restaurant is null or p_start is null or p_end is null or p_end<=p_start then
+  raise exception 'Créneau invalide.' using errcode='22023',detail='INVALID_INPUT';
+ end if;
+ if exists(select 1 from unnest(p_tables) i(id) where not exists(
+   select 1 from private.rm384_arrival_window_v1(p_restaurant,p_start) w
+   cross join lateral private.rm384_open_tables_v1(p_restaurant,w.service_day,w.service_key) t where t.table_id=i.id
+ )) then raise exception 'Table ou salle indisponible pour ce service.' using errcode='23P01',detail='ROOM_UNAVAILABLE';end if;
+end $new$;
+revoke all on function private.rm384_assert_new_booking_tables_v1(uuid,timestamptz,timestamptz,uuid[]) from public,anon,authenticated,service_role;
+
+-- Physical installation and moves use the dossier's booked service (not the
+-- clock or the physical seating interval), including after midnight. An exact
+-- prior assignment is not lost solely because its room is no longer open;
+-- indicative, not-yet-seated assignments are not explicit promises.
+create function private.rm384_assert_existing_tables_v1(p_restaurant uuid,p_reservation uuid,p_tables uuid[])
+returns void language plpgsql stable security invoker set search_path='' as $existing$
+declare
+ booking public.reservations%rowtype;
+ added uuid[];
+ revisable boolean;
+begin
+ perform private.rm384_assert_selection_v1(p_tables);
+ select * into booking from public.reservations r where r.restaurant_id=p_restaurant and r.id=p_reservation;
+ if not found or booking.status not in ('reserved','confirmed','late','arrived','seated') then
+  raise exception 'Dossier indisponible.' using errcode='42501',detail='FORBIDDEN';
+ end if;
+ revisable:=booking.status<>'seated' and exists(select 1 from private.rm_release05_capacity_commitments c where c.reservation_id=p_reservation and c.kind='revisable');
+ select array_agg(x.id) into added from unnest(p_tables) x(id)
+ where revisable or not exists(select 1 from public.reservation_tables a where a.restaurant_id=p_restaurant and a.reservation_id=p_reservation and a.table_id=x.id);
+ if added is not null then perform private.rm384_assert_new_booking_tables_v1(p_restaurant,booking.starts_at,booking.ends_at,added);end if;
+end $existing$;
+revoke all on function private.rm384_assert_existing_tables_v1(uuid,uuid,uuid[]) from public,anon,authenticated,service_role;
+
+-- Preserve harmless metadata edits to existing dossiers. A change to date,
+-- duration, covers or table set is a new allocation and must recheck all tables.
+create function private.rm384_assert_edit_tables_v1(p_restaurant uuid,p_reservation uuid,p_guests integer,p_start timestamptz,p_end timestamptz,p_tables uuid[])
+returns void language plpgsql stable security invoker set search_path='' as $edit$
+declare
+ booking public.reservations%rowtype;
+ assigned uuid[];
+begin
+ perform private.rm384_assert_selection_v1(p_tables);
+ select * into booking from public.reservations r where r.restaurant_id=p_restaurant and r.id=p_reservation;
+ if not found or booking.status not in ('reserved','confirmed','late','arrived') then
+  raise exception 'Dossier indisponible.' using errcode='42501',detail='FORBIDDEN';
+ end if;
+ select array_agg(a.table_id order by a.table_id) into assigned from public.reservation_tables a where a.restaurant_id=p_restaurant and a.reservation_id=p_reservation;
+ if p_guests is not distinct from booking.party_size and p_start is not distinct from booking.starts_at
+    and p_end is not distinct from booking.ends_at and assigned is not null
+    and cardinality(assigned)=cardinality(p_tables) and assigned @> p_tables then return;end if;
+ perform private.rm384_assert_new_booking_tables_v1(p_restaurant,p_start,p_end,p_tables);
+end $edit$;
+revoke all on function private.rm384_assert_edit_tables_v1(uuid,uuid,integer,timestamptz,timestamptz,uuid[]) from public,anon,authenticated,service_role;
+
 -- No selection or confirmation is permitted by this calculation alone.
 -- Always retain the existing blocking assignments, holds and arrival count.
 create function private.rm384_open_capacity_v1(p_restaurant uuid,p_day date,p_key text)

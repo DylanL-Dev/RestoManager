@@ -17,7 +17,7 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  const scalar=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0]||{})[0];
  const query=async(sql,args=[]) => (await db.query(sql,args)).rows;
  try {
- await db.exec(`create role anon; create role authenticated; create role service_role; create schema private; create schema auth;
+ await db.exec(`create role anon; create role authenticated; create role service_role; create role resto_service_writer; create role rm015_public_writer; create role rm_employee_gateway_login; create role rm_employee_isolation_service; create schema private; create schema auth;
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('rm384.qa_user',true),'')::uuid$$;
  create function private.staff_restaurant() returns uuid language sql stable as $$select nullif(current_setting('rm384.qa_tenant',true),'')::uuid$$;
  create function private.current_staff_role() returns text language sql stable as $$select nullif(current_setting('rm384.qa_role',true),'')$$;
@@ -25,7 +25,7 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  create table public.restaurant_service_changes(restaurant_id uuid primary key,revision bigint not null default 1);
  create function private.lock_restaurant_mutation_v1() returns uuid language plpgsql as $$declare rid uuid:=private.staff_restaurant();begin if auth.uid() is null or rid is null or private.current_staff_role() not in ('fb_admin','reception') then raise exception 'forbidden' using errcode='42501';end if;perform pg_advisory_xact_lock(hashtextextended('restaurant-mutation-v1:'||rid::text,0)); return rid;end$$;
  create function private.rm012_sync_api() returns jsonb language sql as $$select jsonb_build_object('revision',coalesce((select revision::text from public.restaurant_service_changes where restaurant_id=private.staff_restaurant()),'0'))$$;
- create function private.signal_restaurant_change() returns trigger language plpgsql as $$begin insert into public.restaurant_service_changes(restaurant_id) values(coalesce(new.restaurant_id,old.restaurant_id)) on conflict(restaurant_id) do update set revision=public.restaurant_service_changes.revision+1;return null;end$$;
+ create function private.signal_restaurant_change() returns trigger language plpgsql security definer as $$begin insert into public.restaurant_service_changes(restaurant_id) values(coalesce(new.restaurant_id,old.restaurant_id)) on conflict(restaurant_id) do update set revision=public.restaurant_service_changes.revision+1;return null;end$$;
  create table public.restaurant_hours(restaurant_id uuid primary key, weekly_schedule jsonb, duration int not null, lunch_enabled bool, lunch_start time,lunch_end time,dinner_enabled bool,dinner_start time,dinner_end time,saturday_lunch_closed bool,sunday_lunch_closed bool,arrival_limit_percent integer default 50);
  create table public.service_closures(restaurant_id uuid,service_date date,primary key(restaurant_id,service_date));
  create table public.restaurant_rooms(id uuid primary key, restaurant_id uuid not null, active bool not null,unique(restaurant_id,id));
@@ -106,6 +106,28 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
  await db.query(`delete from private.rm384_room_states where service_day='2026-12-26'`);
  // Revert the isolated writer before testing rollback of the base contract.
  await db.exec(portalSql);
+ const guardNew=(tables,tenant=A,stamp='2026-12-25T18:00:00Z',end='2026-12-25T19:30:00Z')=>scalar(`select private.rm384_assert_new_booking_tables_v1($1,$2,$3,$4)`,[tenant,stamp,end,tables]);
+ await guardNew([rTable]); console.log('PASS',++count,'new hold and confirmation accept open table');
+ await assert.rejects(guardNew([pTable]),e=>e.code==='23P01');console.log('PASS',++count,'new hold and confirmation reject reserved room');
+ await assert.rejects(guardNew([rTable,pTable]),e=>e.code==='23P01');console.log('PASS',++count,'a mixed fusion is rejected as a whole');
+ await assert.rejects(guardNew([rTable],B),e=>e.code==='23P01');console.log('PASS',++count,'foreign table not eligible for booking');
+ await assert.rejects(guardNew([rTable,rTable]),e=>e.code==='22023');console.log('PASS',++count,'duplicate table rejected');
+ await assert.rejects(guardNew([rTable],A,'2026-12-24T18:00Z','2026-12-24T19:00Z'),e=>e.code==='23P01');console.log('PASS',++count,'unknown service denied for new booking');
+ const prior='38400000-0000-4000-8000-000000000033';
+ await db.query(`insert into public.reservations(id,restaurant_id,starts_at,ends_at,status,party_size) values ($1,$2,'2026-12-25T23:00Z','2026-12-26T00:30Z','confirmed',2)`,[prior,A]);
+ await db.query(`insert into public.reservation_tables values ($1,$2,$3)`,[A,prior,pTable]);
+ const guardExisting=tables=>scalar(`select private.rm384_assert_existing_tables_v1($1,$2,$3)`,[A,prior,tables]);
+ const guardEdit=(tables,party=2,start='2026-12-25T23:00Z',end='2026-12-26T00:30Z')=>scalar(`select private.rm384_assert_edit_tables_v1($1,$2,$3,$4,$5,$6)`,[A,prior,party,start,end,tables]);
+ await guardExisting([pTable]);console.log('PASS',++count,'existing assigned booking preserved even in reserve');
+ await guardExisting([rTable]);console.log('PASS',++count,'move from booked dinner to open table after midnight uses original service');
+ await guardEdit([pTable]);console.log('PASS',++count,'metadata-only edit keeps previously assigned table');
+ await assert.rejects(guardEdit([pTable],3),e=>e.code==='23P01');console.log('PASS',++count,'extra covers in reserved room not treated as metadata-only');
+ await assert.rejects(guardEdit([pTable],2,'2026-12-25T23:15Z','2026-12-26T00:45Z'),e=>e.code==='23P01');console.log('PASS',++count,'time edit must use open room');
+ await db.query(`insert into private.rm_release05_capacity_commitments values ($1,'revisable')`,[prior]);
+ await assert.rejects(guardExisting([pTable]),e=>e.code==='23P01');console.log('PASS',++count,'indicative assignment cannot seat customer in reserve');
+ await db.query(`update public.reservations set status='seated' where id=$1`,[prior]);
+ await guardExisting([pTable]);console.log('PASS',++count,'already seated customer may remain at table');
+ await db.query(`delete from private.rm_release05_capacity_commitments where reservation_id=$1`,[prior]);await db.query(`delete from public.reservation_tables where reservation_id=$1`,[prior]);await db.query(`delete from public.reservations where id=$1`,[prior]);
  check(await rank(8),[{ids:[rTable]}],'existing engine ranking filtered to open table only');
  check(await rank(9),[],'no booking proposed in reserved room');
  check(await rank(2,B),[{ids:[await scalar(`select id from public.restaurant_tables where room_id=$1`,[QB])]}],'ranked offer cannot cross tenant');
@@ -161,7 +183,57 @@ const weekly = {friday:{lunch:{enabled:true,start:'12:00',end:'14:30'},dinner:{e
   check(await scalar(`select has_function_privilege($1,'private.rm384_set_room_state_v1(date,text,uuid,text,text)','EXECUTE')`,[role]),false,role+' no direct mutation');
   check(await scalar(`select has_function_privilege($1,'private.rm384_open_tables_v1(uuid,date,text)','EXECUTE')`,[role]),false,role+' no direct table projection');
   check(await scalar(`select has_function_privilege($1,'private.rm384_ranked_new_booking_sets_v1(uuid,uuid,uuid[],integer,timestamptz,timestamptz)','EXECUTE')`,[role]),false,role+' no direct ranking');
+  for(const signature of ['private.rm384_assert_new_booking_tables_v1(uuid,timestamptz,timestamptz,uuid[])','private.rm384_assert_existing_tables_v1(uuid,uuid,uuid[])','private.rm384_assert_edit_tables_v1(uuid,uuid,integer,timestamptz,timestamptz,uuid[])'])check(await scalar(`select has_function_privilege($1,$2,'EXECUTE')`,[role,signature]),false,role+' no direct guard');
  }
+ // Roles reflect the DEV catalogue: employee actions are owned by postgres;
+ // employee gateway/login roles receive no direct table grants. Only writer
+ // roles need access to the private room-state contract.
+ await db.exec(`grant usage on schema private,auth to resto_service_writer,rm015_public_writer;
+ grant select on public.restaurant_hours,public.restaurant_rooms,public.restaurant_tables,public.reservations,public.reservation_tables,public.table_holds,public.service_closures,public.restaurant_service_changes,public.table_fusion_links,private.rm_release05_capacity_commitments to resto_service_writer,rm015_public_writer;
+ grant update on public.restaurant_hours,public.restaurant_rooms to resto_service_writer;
+ grant execute on function private.ranked_booking_sets(uuid,uuid[],integer,timestamptz,timestamptz) to resto_service_writer,rm015_public_writer;`);
+ const aclPath=path.join(path.dirname(proposal),'room-state-access.PROPOSAL.sql');
+ const managerRevision=await scalar(`select revision::text from public.restaurant_service_changes where restaurant_id=$1`,[A]);
+ await db.exec(fs.readFileSync(aclPath,'utf8'));
+ await actor('fb_admin',A);await db.exec('set role authenticated');
+ const manager=await scalar(`select public.rm384_room_states_v1('2026-12-26','dinner')`);
+ check(manager.rooms.map(r=>r.room_id).sort(),[R,P,X].sort(),'manager sees only own catalogue');
+ check(manager.revision,managerRevision,'manager read uses shared revision');
+ check(manager.capacity,{physical_seats:18,open_seats:18},'manager read uses actual private capacity');
+ check(await scalar(`select public.rm384_set_room_state_v1('2026-12-26','dinner',$1,'reserve',$2)`,[P,managerRevision]),{state:'reserve',revision:String(Number(managerRevision)+1),changed:true},'manager exposed wrapper performs guarded write');
+ await assert.rejects(db.query(`select * from private.rm384_room_states`),e=>e.code==='42501');console.log('PASS',++count,'authenticated cannot read private rows directly');
+ await db.exec('reset role');await actor('reception',A);await db.exec('set role authenticated');
+ await assert.rejects(db.query(`select public.rm384_room_states_v1('2026-12-26','dinner')`),e=>e.code==='42501');console.log('PASS',++count,'Reception cannot read raw room catalogue');
+ await assert.rejects(db.query(`select public.rm384_set_room_state_v1('2026-12-26','dinner',$1,'open','0')`,[P]),e=>e.code==='42501');console.log('PASS',++count,'Reception cannot mutate rooms');
+ await db.exec('reset role');await actor('fb_admin',B);await db.exec('set role resto_service_writer');
+ check(await scalar(`select count(*)::integer from private.rm384_room_states`),0,'writer RLS isolates establishments');
+ await assert.rejects(db.query(`insert into private.rm384_room_states values ($1,'2026-12-26','dinner',$2,'closed')`,[A,R]),e=>e.code==='42501');console.log('PASS',++count,'writer RLS rejects cross-tenant state');
+ await db.exec('reset role');await actor('reception',A);await db.exec('set role rm015_public_writer');
+ check(await scalar(`select count(*)::integer from private.rm384_room_states where service_day='2026-12-26'`),1,'portal writer sees scoped state');
+ await assert.rejects(db.query(`update private.rm384_room_states set state='open'`),e=>e.code==='42501');console.log('PASS',++count,'portal writer cannot mutate state');
+ await db.exec('reset role');
+ for(const role of ['anon','service_role','rm_employee_gateway_login','rm_employee_isolation_service']){
+  check(await scalar(`select has_function_privilege($1,'public.rm384_set_room_state_v1(date,text,uuid,text,text)','EXECUTE')`,[role]),false,role+' cannot call manager mutation');
+ }
+ if(process.env.RM384_LIVE_DEFS){
+  const {routes,prepareRoomRouting}=await import('../../service-rooms/server-raccord.mjs');
+  const defs=JSON.parse(fs.readFileSync(process.env.RM384_LIVE_DEFS,'utf8'));
+  // Compile the actual DEV function definitions with their targeted changes in
+  // the disposable engine. Do not execute the legacy functions against a stub;
+  // full fixture/multi-post testing is a separate release prerequisite.
+  for(const name of Object.keys(routes)){
+   const d=defs.find(x=>`${x.schema}.${x.name}`===name);
+   const updated=prepareRoomRouting(name,d.definition,d.owner);
+   await db.exec(updated);
+   const canonical=await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[`${name}(${d.args.split(', ').map(x=>x.slice(x.indexOf(' ')+1)).join(',')})`]);
+   check(canonical,updated,name+' compiles with exact canonical body');
+   await db.exec(d.definition); // restore original before testing the rollout/rollback boundary.
+   check(await scalar(`select pg_get_functiondef(to_regprocedure($1))`,[`${name}(${d.args.split(', ').map(x=>x.slice(x.indexOf(' ')+1)).join(',')})`]),d.definition,name+' original body restores exactly');
+   if(name!=='private.rm015_slot')await db.exec(`drop function ${name}(${d.args.split(', ').map(x=>x.slice(x.indexOf(' ')+1)).join(',')})`);
+  }
+ }
+ await db.exec(fs.readFileSync(aclPath.replace('.PROPOSAL.sql','.ROLLBACK.sql'),'utf8'));
+ await db.query(`delete from private.rm384_room_states where service_day='2026-12-26'`);
  const rollback=fs.readFileSync(proposal.replace('.PROPOSAL.sql','.ROLLBACK.sql'),'utf8');
  await assert.rejects(db.exec(rollback),e=>e.message.includes('rollback refused')); await db.exec('rollback');
  check(await scalar(`select count(*)::integer from private.rm384_room_states`),2,'rollback preserves configured states');

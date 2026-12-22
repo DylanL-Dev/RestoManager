@@ -2,7 +2,7 @@
 
 ### RM-SERVICE-ROOMS — Capacité réelle — SOCLE ET CONTRAT SQL ISOLÉ (22/12/2026)
 
-- [#384](https://github.com/DylanL-Dev/RestoManager/pull/384) : état par service, capacité ouverte, mutation Responsable privée et raccord candidat du portail ; 81 contrôles PostgreSQL 17.5 isolés. Proposition non appliquée ; confirmations, autres chemins moteur, droits effectifs et recette hébergée encore à raccorder. [Rapport](audits/RM-SERVICE-ROOMS_CAPACITE_DEV.md).
+- [#384](https://github.com/DylanL-Dev/RestoManager/pull/384) : état par service, mutation Responsable et accès privés, propositions des 12 gardes serveur et portail ; 142 contrôles PostgreSQL 17.5 isolés avec définitions exactes. Proposition non appliquée ; enveloppe de migration, raccord écrans et recette hébergée restent à finaliser. [Rapport](audits/RM-SERVICE-ROOMS_CAPACITE_DEV.md).
 
 ### RM-05B-LF-FOCUS — Contour de recherche plein écran — CANDIDAT DEV (22/12/2026)
 
