@@ -115,6 +115,8 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
     await page.evaluate(() => window.RestoScreens.show('tables'));
     const root = page.locator('#rmConnectedReception');
     await root.getByRole('heading', { name: 'Réservations de l’hôtel' }).waitFor();
+    assert.equal(await page.title(), 'LiveFloor · Réception');
+    assert.equal(await page.locator('body > header.top > .brand strong').textContent(), 'LiveFloor');
     assert.equal(await page.locator('[data-reception-legacy]:visible').count(), 0);
     assert.equal(await page.locator('.mobileBottomNav [data-nav="passages"]:visible').count(), 0);
     assert.equal(await page.evaluate(() => window.RestoScreens.request('live-floor')), false);

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const test=require('node:test');
 const modules=Promise.all([import('../service-v3-express-data.mjs'),import('../service-v3-express-simulation.mjs')]);
 const simulationEnvironment=(hostname='127.0.0.1',channel='dev')=>({
- location:{hostname},
+ location:{hostname,origin:`https://${hostname}`},
  document:{querySelector:()=>channel?{content:channel}:null}
 });
 
@@ -12,11 +12,15 @@ test('Coup de feu simulation requires the DEV channel and a trusted development 
  assert.equal(data.allowsExpressSimulation(simulationEnvironment('restomanager-v3-supabase-integration.onrender.com')),true);
  assert.equal(data.allowsExpressSimulation(simulationEnvironment('localhost')),true);
  assert.equal(data.allowsExpressSimulation(simulationEnvironment()),true);
+ assert.equal(data.allowsExpressSimulation(simulationEnvironment('dev.livefloor.fr')),true);
  for(const source of [
   simulationEnvironment('dylanl-dev.github.io','main'),
   simulationEnvironment('dylanl-dev.github.io','dev'),
   simulationEnvironment('restomanager-v3.onrender.com','dev'),
   simulationEnvironment('localhost','main'),
+  simulationEnvironment('dev.livefloor.fr','main'),
+  {...simulationEnvironment('dev.livefloor.fr'),location:new URL('http://dev.livefloor.fr')},
+  {...simulationEnvironment('dev.livefloor.fr'),location:new URL('https://dev.livefloor.fr:8443')},
   simulationEnvironment('localhost','')
  ]){
   assert.equal(data.allowsExpressSimulation(source),false);
@@ -33,7 +37,7 @@ test('only the development PWA precaches the simulation module',async()=>{
   const paths=[];
   let installed;
   vm.runInNewContext(script,{
-   URL,self:{location:{hostname},registration:{scope:`https://${hostname}/`},addEventListener(type,listener){
+   URL,self:{location:new URL(`https://${hostname}`),registration:{scope:`https://${hostname}/`},addEventListener(type,listener){
     if(type==='install')listener({waitUntil:result=>{installed=result;}});
    }},
    fetch:async()=>({ok:true}),
@@ -46,6 +50,8 @@ test('only the development PWA precaches the simulation module',async()=>{
  const module='/service-v3-express-simulation.mjs';
  assert.ok((await cachedPaths('restomanager-v3-supabase-integration.onrender.com',worker)).includes(module));
  assert.ok(!(await cachedPaths('dylanl-dev.github.io',worker)).includes(module));
+ assert.ok((await cachedPaths('dev.livefloor.fr',worker)).includes(module));
+ assert.ok(!(await cachedPaths('dev.livefloor.fr.evil.test',worker)).includes(module));
  const packagedWorker=worker.replace(/restomanager-shell-[^'\s]+/,'restomanager-shell-2026.11.28-main');
  assert.ok(!(await cachedPaths('localhost',packagedWorker)).includes(module));
 });

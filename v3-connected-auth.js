@@ -233,7 +233,7 @@ try{
  installTutorial({user:authUser,profile,management});
  const employeeChannel=document.querySelector('meta[name="restomanager-channel"]')?.content;
  if(profile.role==='fb_admin'&&employeeChannel==='dev'&&
-    ['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)){
+    (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
   void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
  }
@@ -336,7 +336,7 @@ try{
  });
  if(window.lucide?.createIcons)window.lucide.createIcons();
  if(window.RestoReception){
-  const {connectReception}=await import('./ui/reception/connected.mjs?v=rec1');
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2');
   window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
    if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
    else {

@@ -2,8 +2,14 @@
 
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
-- Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux1`.
+- Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
 - Mentions VIP/Habitué/occasions : proposition **non activée** `supabase/proposals/rm-reception-ux-final/guest-mentions-private-v1` (stockage privé, RPC autorisées, repli) ; champ désactivé tant qu’elle n’est pas appliquée. Tests : 656 unitaires, PostgreSQL jetable 6/6 + 9/9, Chromium montage réel 10/10 et composant 6/6. [Rapport, preuves et limites](audits/RM-RECEPTION-UX-FINAL_RECEPTION_20261222.md).
+
+- Raccord Alfred #391 : alias DEV HTTPS exact dans Gestion, simulation et PWA ; identité LiveFloor limitée à la Réception ; correction du créneau conservant une date/une taille de groupe périmée après changement. Régression reproduite puis corrigée. Le commit maquette `37650fe` (~700 ms, décalage 35 ms) nécessite encore les données chiffrées de capacité réelle de #384 : aucune jauge fictive publiée. Les mentions sont inactives en attendant une recette de leur contrat privé et leur projection Restaurant/Live Floor/Coup de feu. Aucun changement de base dans ce lot.
+
+### RM-DEV-DOMAIN — Alias HTTPS DEV — CANDIDAT (22/12/2026)
+
+- [#389](https://github.com/DylanL-Dev/RestoManager/issues/389) : dev.livefloor.fr reconnu uniquement en HTTPS dans le routeur DEV, origine manager CORS exacte et refus comme poste personnel ; ancienne adresse conservée. 9 tests Node ciblés et 5 vérifications Chromium isolées. Publication Render et Edge DEV à autoriser ; parité des fichiers partagés coordonnée avec #360. [Rapport](audits/RM-DEV-DOMAIN_20261222.md).
 
 ### RM-05B-LF-FOCUS — Contour de recherche plein écran — CANDIDAT DEV (22/12/2026)
 

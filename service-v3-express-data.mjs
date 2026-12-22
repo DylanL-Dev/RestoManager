@@ -7,7 +7,7 @@ const simulationHosts=new Set(['restomanager-v3-supabase-integration.onrender.co
 
 export function allowsExpressSimulation(source){
  const channel=source.document?.querySelector('meta[name="restomanager-channel"]')?.content;
- return channel==='dev'&&simulationHosts.has(source.location?.hostname);
+ return channel==='dev'&&(simulationHosts.has(source.location?.hostname)||source.location?.origin==='https://dev.livefloor.fr');
 }
 
 export function parisTime(stamp){

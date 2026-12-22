@@ -164,6 +164,25 @@ async function main() {
       await space.locator('.rmReceptionAvailCard[data-service="lunch"]').getByText('Plus aucun créneau à venir pour ce service.').waitFor();
       assert.equal(await dinner.locator('[data-time="20:30"] small').innerText(), 'Complet');
       assert.equal(await dinner.locator('[data-time="18:45"]').count(), 0, 'Aucun créneau passé ou hors service');
+      if (width === 390 && colorScheme === 'light') {
+        // Refresh of an existing card must never reuse the date/party of its first render.
+        const dateControl = space.locator('#rmReceptionAvailDate');
+        const guestControl = space.locator('#rmReceptionAvailGuests');
+        await dateControl.fill('2032-11-09');
+        await dateControl.dispatchEvent('change');
+        await guestControl.fill('5');
+        await guestControl.dispatchEvent('change');
+        await dinner.getByText(/^Pour 5 couverts : .*Vérifié à/).waitFor();
+        await tap(dinner.getByRole('button', { name: '19:45 — Disponible — Réserver' }));
+        assert.equal(await space.locator('[data-pane="book"] [name=date]').inputValue(), '2032-11-09');
+        assert.equal(await space.locator('[data-pane="book"] [name=guests]').inputValue(), '5');
+        await tap(nav.getByRole('button', { name: 'Disponibilités' }));
+        await dateControl.fill('2032-11-08');
+        await dateControl.dispatchEvent('change');
+        await guestControl.fill('2');
+        await guestControl.dispatchEvent('change');
+        await dinner.getByText(/^Pour 2 couverts : .*Vérifié à/).waitFor();
+      }
       await tap(dinner.getByRole('button', { name: '19:45 — Disponible — Réserver' }));
       await space.getByRole('heading', { name: 'Nouvelle réservation' }).waitFor();
       await space.locator('[data-pane="book"] [data-time="19:45"][aria-pressed="true"]').waitFor();

@@ -40,6 +40,14 @@ export async function connectReception({ supabase, profile, readServiceState, ca
   screen.append(root);
   screen.setAttribute('aria-label', 'Espace Réception');
   document.documentElement.classList.add('rmReceptionConnected');
+  // Identité LiveFloor uniquement dans l'espace Réception connecté (pas de changement global).
+  const brandTitle = document.querySelector('body > header.top > .brand strong');
+  const brandSubtitle = document.querySelector('body > header.top > .brand small');
+  const originalBrand = [brandTitle?.textContent, brandSubtitle?.textContent, document.title];
+  if (brandTitle) brandTitle.textContent = 'LiveFloor';
+  if (brandSubtitle) brandSubtitle.textContent = 'Espace Réception';
+  document.title = 'LiveFloor · Réception';
+
   // Live Floor et Coup de feu ne sont pas des espaces Réception : lanceurs masqués par reception.css,
   // l'accès reste refusé par RestoScreens et par le serveur (aucun droit modifié).
   for (const file of ['availability-panel.css', 'reception.css']) {
@@ -106,6 +114,9 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     window.dispatchEvent(new Event('restomanager:hours'));
     listeners.abort();
     space.destroy();
+    if (brandTitle) brandTitle.textContent = originalBrand[0];
+    if (brandSubtitle) brandSubtitle.textContent = originalBrand[1];
+    document.title = originalBrand[2];
   }, { signal });
   return space;
 }

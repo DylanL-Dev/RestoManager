@@ -460,6 +460,7 @@ export function mountReceptionSpace(root, {
   // ——— Disponibilités ———
   let availBoard = { key: null, results: new Map() };
   let availRevision = 0;
+  const availabilityKey = () => JSON.stringify([availDate.value || today(), Number(availGuests.value) || 1]);
   const availGrids = new Map();
   function paintAvailability() {
     const date = availDate.value || today();
@@ -475,9 +476,11 @@ export function mountReceptionSpace(root, {
           label: 'Créneaux ' + service.label.toLowerCase(),
           actionLabel: 'Réserver',
           onPick: ({ time, state }) => {
-            if (state !== 'available') return;
-            dateInput.value = date;
-            guestsInput.value = String(guests ?? (Number(guestsInput.value) || 2));
+            const current = availBoard.results.get(service.key);
+            if (state !== 'available' || !writable() || availBoard.key !== availabilityKey() || evaluator.isStale(current)
+                || !current?.slots.some(slot => slot.time === time && slot.state === 'available')) return;
+            dateInput.value = availDate.value || today();
+            guestsInput.value = String(Number(availGuests.value) || Number(guestsInput.value) || 2);
             currentService = service.key;
             timeInput.value = time;
             show('book', { focus: true });
@@ -491,7 +494,7 @@ export function mountReceptionSpace(root, {
       const card = availServices.querySelector(`[data-service="${service.key}"]`);
       card.querySelector('.rmReceptionAvailHours').textContent = service.enabled ? service.start + '–' + service.end : 'Fermé ce jour';
       const times = serviceSlots({ date, service: service.key, engine, availability, today: today(), now: now() });
-      const found = availBoard.results.get(service.key) ?? null;
+      const found = availBoard.key === availabilityKey() ? availBoard.results.get(service.key) ?? null : null;
       const stale = evaluator.isStale(found);
       const summary = serviceSummary(found?.slots ?? [], { stale });
       const line = card.querySelector('.rmReceptionGeneral');
@@ -510,29 +513,34 @@ export function mountReceptionSpace(root, {
     const date = availDate.value || today();
     const guests = Number(availGuests.value) || 1;
     const key = JSON.stringify([date, guests]);
-    if (availBoard.key !== key) availBoard = { key, results: new Map() };
+    if (availBoard.key !== key) { ++availRevision; availBoard = { key, results: new Map() }; }
     paintAvailability();
     if (!online() || !available) return;
     const stale = [...availBoard.results.values()].some(found => evaluator.isStale(found)) || availBoard.results.size === 0;
     if (!stale && !force) return;
     const version = ++availRevision;
+    const isCurrent = () => !stopped && online() && available && pane === 'availability' && version === availRevision && key === availabilityKey();
     try {
       const services = servicesForDate(date, engine).filter(s => s.enabled);
       const results = await Promise.all(services.map(async service => {
         const times = serviceSlots({ date, service: service.key, engine, availability, today: today(), now: now() });
         return [service.key, times.length ? await evaluator.evaluate({ date, times, guests, room: '' }) : null];
       }));
-      if (stopped || version !== availRevision) return;
+      if (!isCurrent()) return;
       availBoard = { key, results: new Map(results.filter(([, found]) => found)) };
     } catch (error) {
-      if (stopped || version !== availRevision) return;
+      if (!isCurrent()) return;
       if (isForbidden(error)) { fail(error); return; }
     }
     paintAvailability();
   }
   availDate.addEventListener('change', () => void refreshAvailability());
   let availTyping = null;
-  availGuests.addEventListener('input', () => { clearTimeout(availTyping); availTyping = setTimeout(() => void refreshAvailability(), 500); });
+  availGuests.addEventListener('input', () => {
+    clearTimeout(availTyping);
+    if (availBoard.key !== availabilityKey()) { ++availRevision; availBoard = { key: availabilityKey(), results: new Map() }; paintAvailability(); }
+    availTyping = setTimeout(() => void refreshAvailability(), 500);
+  });
   availGuests.addEventListener('change', () => { clearTimeout(availTyping); void refreshAvailability(); });
 
   // ——— Suivi : filtres et actions ———
@@ -817,7 +825,7 @@ export function mountReceptionSpace(root, {
     // À appeler sur les événements online/offline du shell : consultation conservée, écritures coupées.
     setOnline() {
       if (stopped) return;
-      if (!online()) available = false;
+      if (!online()) { available = false; ++availRevision; }
       list.setWritable(writable());
       syncControls();
       paintOffline();
