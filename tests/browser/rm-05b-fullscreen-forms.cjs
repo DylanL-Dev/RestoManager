@@ -12,7 +12,7 @@ let state,calls=[],revision=0,origin,browser;
 const errors=[],external=[];
 
 const bridge=`
-export async function requireStaff(){return {user:{id:'fixture-user'},profile:{role:'fb_admin',active:true,display_name:'Équipe fictive',restaurant_id:'${tenant}'}}}
+export async function requireStaff(){return {user:{id:'fixture-user'},profile:{role:'fb_admin',active:true,display_name:'Équipe fictive',restaurant_id:window.__fixtureVenue||'${tenant}'}}}
 export async function loadSharedService(){return window.__snapshot()}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){const apply=async()=>onSnapshot(await loadSharedService());window.addEventListener('fixture:push',apply);onConnection(true);await apply();return ()=>{}}
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
@@ -20,6 +20,7 @@ export const supabase={from:query,rpc:async(name,args)=>{
  if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};
  if(name==='express_placement_v3')return window.__operational(args);
  if(name==='express_named_walkin_v1')return window.__operational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});
+ if(name==='set_guest_mentions_v1')return window.__writeMentions(args);
  throw Error('Unexpected write '+name);
 },auth:{getUser:async()=>({data:{user:{id:'fixture-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
@@ -72,11 +73,21 @@ async function newContext({width,height,touch,mobile,fullscreen=true}){
  },{fullscreen});
  return context;
 }
-async function newPage(context,theme){
+async function newPage(context,theme,{venue=tenant, source=state, writeMentions}={}){
  const page=await context.newPage();
  page.on('pageerror',error=>errors.push(error.message));
- await page.exposeFunction('__snapshot',()=>ops05.connectedSnapshot(state,tenant,++revision));
+ await page.exposeFunction('__snapshot',()=>{
+  const snapshot=ops05.connectedSnapshot(source,venue,++revision);
+  if(writeMentions)for(const item of snapshot.reservations){
+   const row=source.reservations.find(row=>row.id===item.id);
+   item.guest_mentions=row.mentions??null;
+   item.edit_version=row.mentionVersion??item.edit_version;
+  }
+  return snapshot;
+ });
  await page.exposeFunction('__operational',operational);
+ if(writeMentions)await page.exposeFunction('__writeMentions',writeMentions);
+ await page.addInitScript(venue=>{window.__fixtureVenue=venue;},venue);
  await page.addInitScript(theme=>{try{localStorage.setItem('restomanager-theme',theme);}catch{}},theme);
  await page.clock.setFixedTime(new Date(state.clock));
  await page.goto(origin+'/v3-connected.html#live-floor');
@@ -93,14 +104,25 @@ const settle=page=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>re
 // Un bouton est utilisable sans défilement automatique : entièrement dans la zone visible et non recouvert.
 async function reachable(page,locator,label){
  await settle(page);
- const result=await locator.evaluate(el=>{
-  const vv=window.visualViewport,r=el.getBoundingClientRect(),bottom=vv.offsetTop+vv.height;
-  const x=Math.min(Math.max(r.left+r.width/2,1),innerWidth-1),y=Math.min(Math.max(r.top+r.height/2,1),innerHeight-1);
-  const hit=document.elementFromPoint(x,y);
-  return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,visible:bottom,width:innerWidth,hit:Boolean(hit&&(hit===el||el.contains(hit))),at:hit?hit.tagName+"."+hit.className+"["+[...hit.attributes].map(a=>a.name).join(",")+"]":null};
+ const result=await locator.evaluate(async el=>{
+  // Le module des fiches applique son cadrage au prochain rendu. Attendre la géométrie
+  // et le hit-test, sans déplacer le document ni le corps de la fiche.
+  const end=performance.now()+4000;
+  let geometry;
+  do{
+   const vv=window.visualViewport,r=el.getBoundingClientRect(),bottom=vv.offsetTop+vv.height;
+   const x=Math.min(Math.max(r.left+r.width/2,1),innerWidth-1),y=Math.min(Math.max(r.top+r.height/2,1),innerHeight-1);
+   const hit=document.elementFromPoint(x,y);
+   const clickable=Boolean(hit&&(hit===el||el.contains(hit)));
+   const ready=r.top>=0&&r.bottom<=bottom+0.5&&r.left>=0&&r.right<=innerWidth+0.5&&clickable;
+   geometry={ready,top:r.top,bottom:r.bottom,left:r.left,right:r.right,visible:bottom,width:innerWidth,hit:clickable,
+    at:hit?hit.tagName+'.'+hit.className:null,forms:document.documentElement.classList.contains('rmFsForms')};
+   if(ready)return geometry;
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+  }while(performance.now()<end);
+  return geometry;
  });
- assert.ok(result.top>=0&&result.bottom<=result.visible+0.5&&result.left>=0&&result.right<=result.width+0.5&&result.hit,
-  label+' doit être visible et cliquable sans défilement : '+JSON.stringify(result));
+ assert.ok(result.ready,label+' doit être visible et cliquable sans défilement : '+JSON.stringify(result));
  return result;
 }
 async function noHorizontalScroll(page,label){
@@ -140,7 +162,7 @@ async function tableSilhouettes(floor,label){
 async function enterFull(page,floor,mobile){
  await floor.locator('#zfull').click();
  await floor.locator('#fullExit').waitFor();
- if(mobile)await floor.locator('#rooms [data-room]').filter({hasText:'Salle principale'}).first().click().catch(()=>{});
+ if(mobile)await floor.locator('#fullRoom').selectOption({label:'Salle principale'});
  await settle(page);
 }
 async function openTableAction(page,floor,name,action){
@@ -316,12 +338,127 @@ const VIEWS=[
  {name:'telephone-paysage',width:844,height:390,touch:true,mobile:true,fullscreen:false,theme:'dark'}
 ];
 
+async function connectedPassage(){
+ for(const view of [...VIEWS,{...VIEWS[4],name:'telephone-etroit',width:320}]){
+  state=ops05.service();state.clock+=17_000;calls=[];
+  const context=await newContext(view);
+  try{
+   const {page,floor,express}=await newPage(context,view.theme);
+   await enterFull(page,floor,view.mobile);
+   const toolbar=floor.locator('#lfServiceToolbar');
+   const open=toolbar.locator('[data-lfx-search-open]');
+   if(await open.isVisible())await open.click();
+   const search=toolbar.getByRole('searchbox',{name:'Rechercher'});
+   await search.fill('T7');
+   await floor.locator('.lfx-search-hit').first().waitFor({state:'attached'});
+   const bounds=await toolbar.evaluate(node=>{
+    const b=node.getBoundingClientRect(), q=node.querySelector('.search').getBoundingClientRect();
+    return {overflow:node.scrollWidth-node.clientWidth, center:Math.abs((b.left+b.right-q.left-q.right)/2)};
+   });
+   assert.ok(bounds.overflow<=1,JSON.stringify(bounds));
+   if(view.width>=1024)assert.ok(bounds.center<=2,JSON.stringify(bounds));
+   await search.press('Escape');
+   await toolbar.locator('[data-lfx-view=planning]').click();
+   await floor.locator('#tl').waitFor();
+   await toolbar.locator('[data-lfx-view=plan]').click();
+   await toolbar.locator('[data-lfx-zoom="1"]').click();
+   const viewport=await floor.locator('#plan').getAttribute('viewBox');
+   const room=await toolbar.locator('#fullRoom').inputValue();
+   await floor.locator('#drawerBtn').click();
+   await floor.getByRole('heading',{name:/Réservations attendues/}).waitFor();
+   await floor.getByRole('heading',{name:/Clients sans réservation/}).waitFor();
+   await toolbar.locator('[data-lfx-welcome]').click();
+   const sheet=floor.locator('#lfServiceDialog');
+   await sheet.locator('[data-lfx-guests="2"]').click();
+   assert.equal(await express.isVisible(),false);
+   await sheet.getByRole('button',{name:'Annuler',exact:true}).click();
+   assert.equal(calls.length,0);
+   assert.equal(await floor.locator('#plan').getAttribute('viewBox'),viewport);
+   assert.equal(await toolbar.locator('#fullRoom').inputValue(),room);
+   if(view.name==='pc'){
+    await toolbar.locator('[data-lfx-welcome]').click();
+    await sheet.locator('[data-lfx-guests="2"]').click();
+    await sheet.locator('[data-lfx-pass-name]').fill('Passage fictif sans bascule');
+    await sheet.locator('[data-lfx-pass-confirm]').evaluate(button=>{button.click();button.click();});
+    await sheet.waitFor({state:'hidden'});
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].p_walkin.name,'Passage fictif sans bascule');
+    assert.equal(await express.isVisible(),false);
+    assert.equal(await floor.locator('#plan').getAttribute('viewBox'),viewport);
+    await floor.getByText('Passage fictif sans bascule',{exact:true}).first().waitFor({state:'attached'});
+   }
+   await tableSilhouettes(floor,view.name);
+   console.log(`PASS raccord #377 ${view.width}×${view.height} ${view.theme}`);
+  }finally{await context.close();}
+ }
+}
+
+async function twoStationsWithMentions(){
+ state=ops05.service();calls=[];
+ const row=state.reservations.find(row=>row.status==='seated');
+ const other=structuredClone(state);
+ other.reservations=other.reservations.filter(item=>item.id!==row.id);
+ const table='T'+row.tables[0];
+ let writes=0;
+ const writeMentions=args=>{
+  assert.equal(args.p_revision,String(state.revision));
+  assert.equal(args.p_id,row.id);
+  if(row.mentionVersion)assert.equal(args.p_version,row.mentionVersion);
+  row.mentions=args.p_mentions;
+  writes++;
+  state.revision++;
+  row.mentionVersion='00000000-0000-4000-8000-00000000000'+writes;
+  return {data:{id:row.id,version:row.mentionVersion,guest_mentions:row.mentions},error:null};
+ };
+ const contexts=await Promise.all([0,1,2].map(()=>newContext(VIEWS[0])));
+ try{
+  const [a,b,c]=await Promise.all(contexts.map((context,i)=>newPage(context,i?'dark':'light',i===2?{venue:'fixture-ops-b',source:other}:{writeMentions})));
+  const details=station=>station.floor.getByRole('button',{name:new RegExp('^'+table+' · ')});
+  await details(a).press('Enter');
+  await a.floor.locator('#pop [data-lfx-edit]').click();
+  const sheet=a.floor.locator('#lfServiceDialog');
+  await sheet.getByRole('button',{name:'VIP',exact:true}).click();
+  await sheet.getByRole('button',{name:'Habitué',exact:true}).click();
+  await sheet.getByLabel('Anniversaire',{exact:true}).check();
+  await sheet.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await sheet.waitFor({state:'hidden'});
+  await Promise.all([b,c].map(station=>station.page.evaluate(()=>dispatchEvent(new Event('fixture:push')))));
+  await details(b).press('Enter');
+  await b.floor.locator('#pop [data-mention=vip]').waitFor();
+  assert.equal(await b.floor.locator('#pop [data-mention=regular]').count(),1);
+  assert.equal(await b.floor.locator('#pop [data-mention=birthday]').count(),1);
+  assert.equal(await c.floor.locator('[data-mention=vip]').count(),0);
+  await b.page.reload();
+  await b.floor.locator('#plan [data-mention=vip]').waitFor();
+  await details(b).press('Enter');
+  await b.floor.locator('#pop [data-mention=vip]').waitFor();
+  await b.floor.locator('#pop [data-lfx-edit]').click();
+  const edit=b.floor.locator('#lfServiceDialog');
+  await edit.getByRole('button',{name:'VIP',exact:true}).click();
+  await edit.getByRole('button',{name:'Habitué',exact:true}).click();
+  await edit.getByLabel('Aucune occasion',{exact:true}).check();
+  await edit.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await edit.waitFor({state:'hidden'});
+  await a.page.evaluate(()=>dispatchEvent(new Event('fixture:push')));
+  await a.floor.locator('#plan [data-mention=vip]').waitFor({state:'detached'});
+  assert.equal(writes,2);
+  assert.equal(row.mentions,null);
+  console.log('PASS mentions entre deux contextes et après recharge, création, effacement et isolation d’un autre établissement');
+ }finally{await Promise.all(contexts.map(context=>context.close()));}
+}
+
 (async()=>{
  try{
   fs.mkdirSync(out,{recursive:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   const only=process.argv.find(arg=>arg.startsWith('--view='))?.slice(7);
+  if(process.argv.includes('--lf377')){
+   await connectedPassage();
+   await twoStationsWithMentions();
+   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+   return;
+  }
   if(!process.argv.includes('--sync-only'))for(const view of VIEWS.filter(v=>!only||v.name===only))await scenario(view);
   if(!only)await twoStations();
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);

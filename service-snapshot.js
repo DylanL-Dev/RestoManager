@@ -30,6 +30,7 @@ export function prepareServiceSnapshot(snapshot,decodeBookingDetails){
   const details=decodeBookingDetails(r.notes,r.hotel_room);
   const tableIds=assigned.get(r.id)||[];
   return {id:r.id,client:r.guest_name||r.hotel_room||'Client',date:parts.year+'-'+parts.month+'-'+parts.day,time,guests:r.party_size,
+   ...(scopedRestaurantId && Object.hasOwn(r,'guest_mentions') ? {guestMentions:r.guest_mentions} : {}),
    ...(promised.has(r.id)?{capacityPromised:true}:{}),
    ...(revisable.has(r.id)&&['confirmed','late','arrived'].includes(r.status)?{capacityRevisable:true}:{}),
    tableIds,tables:tableIds.map(number).filter(n=>Number.isInteger(n)&&n>0),status:r.status==='departed'?'released':r.status,

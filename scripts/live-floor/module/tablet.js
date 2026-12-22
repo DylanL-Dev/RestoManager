@@ -10,7 +10,7 @@ const toolsBtn = $('#toolsBtn'), fullSearch = $('.search'), searchParent = fullS
 const fullDisposition = $('#fullDisposition'), fullService = $('#fullService');
 const planList = $('#fullList'), planView = $('#fullPlan'), fullRoom = $('#fullRoom');
 const tabletFocus = matchMedia('(any-pointer:coarse) and (orientation:landscape) and (min-width:900px) and (max-width:1440px) and (min-height:600px)');
-const focusRooms = () => cinemaLayout() && view==='plan' && tabletFocus.matches;
+const focusRooms = () => cinemaLayout();
 let roomOptions = '';
 function syncFullRooms() {
   const available = S?.rooms ?? [];
@@ -72,11 +72,6 @@ function layoutUI() {
   planList.hidden = planView.hidden = !cinema || !phoneLayout.matches;
   planList.setAttribute('aria-pressed', String(drawerOpen));
   planView.setAttribute('aria-pressed', String(!drawerOpen));
-  const searchTarget = cinema ? $('#fullSearch') : searchParent;
-  if (fullSearch.parentNode !== searchTarget) {
-    if (cinema) searchTarget.append(fullSearch);
-    else searchParent.insertBefore(fullSearch, searchNext);
-  }
   fullBtn.setAttribute('aria-pressed', String(planFull));
   fullBtn.setAttribute('aria-label', planFull ? 'Quitter le plein écran du plan' : 'Plan en plein écran');
   fullExit.hidden = !planFull;
@@ -86,6 +81,7 @@ function layoutUI() {
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
+  updateServiceToolbar();
 }
 function setDrawer(open, focus = true) {
   if (!overlayDrawer()) return;
@@ -120,6 +116,7 @@ function setFull(on) {
   }
   if (!on) exitNativeFloor();
   if (!on && !compactLayout()) drawerOpen = false;
+  sideRender();
   layoutUI();
   requestAnimationFrame(() => { if (!host.hidden) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
 }
@@ -183,7 +180,7 @@ root.addEventListener('click', e => {
   }
 });
 root.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || host.hidden || $('#fullPublish').open || !$('#menu').hidden) return;
+  if (e.key !== 'Escape' || host.hidden || serviceDialog.open || $('#fullPublish').open || !$('#menu').hidden) return;
   if (e.target === q && (!sres.hidden || q.value)) return;
   if (drawerOpen && overlayDrawer()) { e.preventDefault(); e.stopImmediatePropagation(); return setDrawer(false); }
   if (toolsOpen && cinemaLayout()) { e.preventDefault(); e.stopImmediatePropagation(); return setTools(false); }

@@ -16,7 +16,9 @@ const apiModule=`export const supabase={
  rpc:(name,args)=>window.fixture(name,args)
 };`;
 const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
-  '/service-v3-express-data.mjs','/rm-livefloor.js']);
+  '/service-v3-express-data.mjs','/placement-express-adapter.mjs','/rm-livefloor.js',
+  '/ui/live-floor/lf-toolbar.mjs','/ui/live-floor/lf-expected-panel.mjs','/ui/live-floor/lf-passage.mjs',
+  '/ui/live-floor/lf-guest-mentions.mjs','/ui/live-floor/lf-guest-mentions-ui.mjs','/ui/live-floor/lf-icons.mjs']);
 let head=null,publishedCount=0;
 const serviceRanks=new Map(), rankTemplates=[];
 const catalogueTables=[{id:table,number:1,roomId:room,capacity:2}];

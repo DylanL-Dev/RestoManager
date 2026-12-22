@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RELEASE-05B — Raccordement Live Floor après Réception et Rangs — CANDIDAT DEV (21/12/2026)
+
+- [#382](https://github.com/DylanL-Dev/RestoManager/pull/382), base DEV `91806c3` (#365 et #372). Barre plein écran, attendus et Passage depuis le plan ; imports et cache alignés sur le lot `lf382`, versions Réception conservées. Aucun nouveau droit ni modification du moteur.
+- Les mentions persistantes restent hors activation : la proposition initiale doit être remplacée par une lecture réservée au profil Restaurant et un retour arrière conservant les données. [Recette et limites du candidat](audits/RM-LIVEFLOOR-UX-FINAL_RELEASE-05B_20261220.md#9-raccord-après-réception-et-changement-de-table).
+
 ### RM-019.1 — Finalisation du Centre d’assistance Créateur — CANDIDAT DEV (21/12/2026)
 
 - PR [#386](https://github.com/DylanL-Dev/RestoManager/pull/386), issue [#385](https://github.com/DylanL-Dev/RestoManager/issues/385). Reprend RM-019 : urgences ouvertes, filtres, identification des établissements et suivi du statut existant. Aucun changement de droits, de schéma, de connexion ni du formulaire des équipes.
