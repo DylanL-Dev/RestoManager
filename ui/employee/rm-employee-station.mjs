@@ -16,7 +16,8 @@ const themeKey = 'restomanager.employee.theme';
 const links = managerLinks(managerOrigin(document,location));
 const modes = new Map([['floor','Live Floor'],['rush','Coup de feu'],['passage','Passage']]);
 const isHistoricOrigin = location.hostname.endsWith('.github.io') ||
-  location.hostname === 'restomanager-v3-supabase-integration.onrender.com';
+  location.hostname === 'restomanager-v3-supabase-integration.onrender.com' ||
+  location.hostname === 'dev.livefloor.fr';
 
 let post, session, generation = 0, pending = false, refreshing = false, snapshot, profiles = [], pad, layout;
 let mode = modes.has(location.hash.slice(1)) ? location.hash.slice(1) : 'floor';

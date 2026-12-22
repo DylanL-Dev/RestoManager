@@ -1,3 +1,6 @@
+// Both manager origins point to the same DEV application. The station must
+// remain independent of either manager address.
+const DEV_MANAGER_ALIAS = 'https://dev.livefloor.fr';
 const keyPattern = /^[a-f0-9]{64}$/;
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const management = new Set(['list','enroll','rotate-post','revoke-post','create-profile','rename-profile','reset-pin','revoke-profile','assign-rank',
@@ -26,8 +29,8 @@ export function employeeConfig(env, devProject) {
   const project = 'https://' + devProject + '.supabase.co';
   if (env('RM_EMPLOYEE_GATEWAY') !== 'protected-dev' || env('SUPABASE_URL') !== project ||
       managerOrigin !== 'https://restomanager-v3-supabase-integration.onrender.com' || !stationOrigin ||
-      managerOrigin === stationOrigin || !keyPattern.test(pepper ?? '')) return null;
-  return {managerOrigin,stationOrigin,pepper,project};
+      (managerOrigin === stationOrigin || stationOrigin === DEV_MANAGER_ALIAS) || !keyPattern.test(pepper ?? '')) return null;
+  return {managerOrigin,managerOrigins:Object.freeze([managerOrigin,DEV_MANAGER_ALIAS]),stationOrigin,pepper,project};
 }
 
 async function parseBody(request) {
@@ -67,7 +70,7 @@ export function employeeHandler({config, managerId, database}) {
 
   return async request => {
     const origin = request.headers.get('Origin');
-    const manager = config && origin === config.managerOrigin;
+    const manager = config && (origin === config.managerOrigin || config.managerOrigins?.includes(origin));
     const station = config && origin === config.stationOrigin;
     const headers = {
       'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin',
