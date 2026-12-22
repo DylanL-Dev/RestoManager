@@ -1,7 +1,7 @@
 # Site vitrine LiveFloor (ex-RestoManager) — prototype motion design
 
 Page unique et autonome (`index.html`) qui présente LiveFloor (nouveau nom de RestoManager) aux restaurateurs.
-Aucune donnée réelle, aucun appel à Supabase : tous les noms, chiffres et réservations sont fictifs et le disent à l'écran.
+Aucune donnée réelle, aucun appel à Supabase : tous les noms, chiffres et réservations des écrans sont fictifs (choix de Dylan : pas de mention « fictif » ou « démo » à l'écran, pour un rendu professionnel).
 
 Aperçu en ligne (privé, côté Claude) : https://claude.ai/artifact/Vq3x4Vi1ARsTotxbN3mdL1
 
