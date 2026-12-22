@@ -244,97 +244,116 @@ a{color:inherit}
 </section>
 
 <style>
-.rc{min-height:100svh;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(20px,4vw,60px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
-.rc .steps{min-height:250px}
-.rcx{position:relative;background:#f3f5f2;color:#1c2b27;border-radius:22px;overflow:visible;box-shadow:0 40px 90px -30px #000;font-size:13px}
-.rc-top{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#134a3c;color:#fff;padding:12px 16px;border-radius:22px 22px 0 0}
-.rc-top .b{display:flex;align-items:center;gap:9px}.rc-top svg{width:24px;height:24px}.rc-top b{font-size:15px;font-weight:800;display:block}.rc-top small{font-size:10.5px;opacity:.85}
-.rc-badge{font-size:11px;font-weight:700;background:#ffe3a3;color:#5a3d00;border-radius:99px;padding:5px 10px;white-space:nowrap}
-.rc-body{position:relative;padding:16px;min-height:390px}
-.rc-v{position:absolute;inset:16px;display:flex;flex-direction:column;gap:10px}
-.rc-v:not(#rDash){opacity:0;visibility:hidden}
-.rc-eb{font-size:11.5px;font-weight:700;color:#1b6b55}
-.rc-h{font-size:20px;font-weight:800;margin:0}.rc-sub{color:#4f625c;margin:-4px 0 2px}
-.rc-q{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.rc-q span{background:#fff;border:1px solid #e1e8e4;border-radius:10px;padding:9px;text-align:center;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .3s,color .3s}
-.rc-q span.on{background:#1b6b55;border-color:#1b6b55;color:#fff}
-.rc-k{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.rc-k div{background:#fff;border:1px solid #e1e8e4;border-radius:12px;padding:10px 12px}
-.rc-k small{display:block;font-size:11.5px;color:#4f625c}.rc-k b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
-.rc-card{background:#fff;border:1px solid #e1e8e4;border-radius:14px;padding:14px}
-.rc-card h4{margin:0 0 10px;font-size:15px}
-.rc-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.rc-in{border:1.5px solid #d6dfda;border-radius:10px;padding:9px 11px;background:#fff}
-.rc-in small{display:block;font-size:10.5px;color:#4f625c;font-weight:600}
-.rc-in span{font-weight:700;font-size:14px;min-height:1.3em;display:block}
-.rc-in.f{border-color:#1b6b55;box-shadow:0 0 0 3px rgba(27,107,85,.15)}
-.rc-ok{display:flex;align-items:center;gap:10px;background:#e3f4ea;border:1px solid #b9e2cb;border-radius:12px;padding:12px;font-weight:700;color:#1b6b55}
-.rc-ok svg{width:20px;height:20px;flex:none}
-.rc-tb{display:flex;flex-wrap:wrap;gap:6px}
-.rc-tb span{border:1.5px solid #9fd6bb;background:#f1faf4;border-radius:9px;padding:6px 10px;font-weight:700;font-size:12px}
-.rc-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rc-seg b{text-align:center;border:1.5px solid #d6dfda;border-radius:9px;padding:7px;font-size:12px}.rc-seg b.on{background:#1b6b55;color:#fff;border-color:#1b6b55}
-.rc-btn{margin-top:auto;background:#1b6b55;color:#fff;text-align:center;font-weight:800;border-radius:11px;padding:11px}
-.rc-al{display:inline-block;background:#ffe3a3;border-radius:8px;padding:3px 8px;font-weight:700;font-size:12px}
-.rc-notif{position:absolute;right:-40px;top:-30px;width:270px;background:#0c1512;color:#eef3ef;border-radius:16px;padding:12px 14px;box-shadow:0 24px 50px -14px #000;z-index:5;opacity:0;visibility:hidden;border:1px solid rgba(61,220,151,.35)}
-.rc-notif .nh{display:flex;justify-content:space-between;font-size:11px;color:#9fb5ab;margin-bottom:4px}.rc-notif .nh b{color:#3ddc97}
-.rc-notif strong{display:block;font-size:14px}
-.rc-acc{display:grid;gap:7px}
-.rc-acc div{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #e1e8e4;border-radius:11px;padding:10px 12px;font-weight:600}
-.rc-acc div svg{width:18px;height:18px;flex:none;color:#1b6b55}
-.rc-acc div.no{background:transparent;border-style:dashed;color:#7d8f88}.rc-acc div.no svg{color:#b07a00}
-.rc-acc h5{margin:6px 0 0;font-size:11.5px;color:#4f625c;font-weight:700}
-@media(max-width:760px){.rc{grid-template-columns:1fr;gap:12px;padding:64px max(5vw,16px) 16px;align-content:center}.rc .steps{min-height:150px}.rc .step h2{font-size:25px}.rc .step p{font-size:14px;margin:6px 0 0}
-.rc-body{min-height:330px;padding:12px}.rc-v{inset:12px;gap:7px}.rc-h{font-size:16px}.rc-k b{font-size:19px}.rc-k div,.rc-q span{padding:7px 9px}.rc-q span{font-size:11px}.rc-card{padding:10px}.rc-in{padding:6px 8px}.rc-in span{font-size:12.5px}
-.rc-notif{right:-6px;top:-26px;width:230px;padding:9px 11px}.rc-notif strong{font-size:12.5px}.rc-top{padding:9px 12px}.rc-top small{display:none}.rc-acc div{padding:7px 10px;font-size:12px}}
+.rx{min-height:100svh;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(20px,4vw,56px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.rx .steps{min-height:250px}
+.rxx{position:relative;background:#f4f6f3;color:#18261f;border-radius:20px;box-shadow:0 40px 90px -30px #000;font-size:13px;overflow:visible}
+.rx-top{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border-bottom:1px solid #e2e8e4;padding:10px 14px;border-radius:20px 20px 0 0}
+.rx-top .l{display:flex;align-items:center;gap:10px;min-width:0}
+.rx-top .lg2{width:28px;height:28px;border-radius:8px;background:#134a3c;color:#fff;display:grid;place-items:center;flex:none}.rx-top .lg2 svg{width:17px;height:17px}
+.rx-top b{font-size:13px;display:block;white-space:nowrap}.rx-top small{font-size:10.5px;color:#5b6c65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rx-on{font-size:10.5px;font-weight:700;color:#1b6b55;background:#e3f4ea;border-radius:99px;padding:3px 8px;white-space:nowrap}
+.rx-me{display:flex;align-items:center;gap:8px}.rx-me i{width:28px;height:28px;border-radius:50%;background:#cfe9dc;color:#134a3c;font:700 11px Inter;display:grid;place-items:center;font-style:normal;flex:none}
+.rx-me b{font-size:12px}.rx-me small{font-size:10px;color:#5b6c65}
+.rx-lk{display:flex;align-items:center;gap:5px;border:1px solid #d9e1dc;border-radius:9px;padding:5px 9px;font-size:11.5px;font-weight:600;background:#fff}.rx-lk svg{width:14px;height:14px}
+.rx-b{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:12px}
+.rx-nav{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid #e2e8e4;border-radius:14px;padding:8px;align-self:start}
+.rx-nav span{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:9px;font-weight:600;font-size:12px;color:#33463f;position:relative;transition:background .3s,color .3s}
+.rx-nav span svg{width:15px;height:15px;flex:none}
+.rx-nav span.on{background:#134a3c;color:#fff}
+.rx-nav .bd{position:absolute;left:18px;top:3px;min-width:15px;height:15px;border-radius:8px;background:#b3261e;color:#fff;font:700 9.5px/15px Inter;text-align:center;padding:0 3px}
+.rx-main{position:relative;background:#fff;border:1px solid #e2e8e4;border-radius:14px;min-height:380px}
+.rx-v{position:absolute;inset:14px;display:flex;flex-direction:column;gap:8px}
+.rx-v:not(#xSuivi){opacity:0;visibility:hidden}
+.rx-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.rx-h b{font-size:16px;font-weight:800}
+.rx-cta{background:#134a3c;color:#fff;border-radius:9px;padding:6px 10px;font-weight:700;font-size:11.5px;white-space:nowrap}
+.rx-tabs{display:flex;gap:4px;align-items:center}.rx-tabs span{font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:8px;color:#4c5e57}.rx-tabs span.on{background:#fff;box-shadow:0 0 0 1px #d9e1dc;color:#18261f}
+.rx-sr{margin-left:auto;display:flex;align-items:center;gap:6px;border:1px solid #d9e1dc;border-radius:9px;padding:5px 9px;color:#7a8a84;font-size:11.5px;min-width:120px}.rx-sr svg{width:13px;height:13px}
+.rx-grp{font-size:10.5px;font-weight:700;color:#5b6c65;letter-spacing:.02em;margin-top:2px}
+.rx-r{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid #e2e8e4;border-radius:11px;padding:8px 10px;transition:border-color .3s,box-shadow .3s}
+.rx-r time{font-weight:800;font-size:14px}.rx-r b{display:block;font-size:12.5px}.rx-r small{font-size:11px;color:#5b6c65}
+.rx-r .st{font-size:10.5px;font-weight:700;border-radius:99px;padding:3px 8px;white-space:nowrap;background:#e3f4ea;color:#1b6b55}
+.rx-r .st.in{background:#e6eefb;color:#2f4f9e}.rx-r .st.mv{background:#fff1d6;color:#8a5a00}
+.rx-r.new{border-color:#1b6b55;box-shadow:0 0 0 3px rgba(27,107,85,.14)}
+.rx-f{display:grid;grid-template-columns:1.4fr .8fr 1fr;gap:8px}
+.rx-in{border:1.5px solid #d6dfda;border-radius:9px;padding:6px 9px}.rx-in small{display:block;font-size:10px;color:#5b6c65;font-weight:600}.rx-in span{font-weight:700;font-size:13px;display:block;min-height:1.3em}
+.rx-in.f{border-color:#1b6b55;box-shadow:0 0 0 3px rgba(27,107,85,.15)}
+.rx-pills{display:flex;gap:5px;flex-wrap:wrap}.rx-pills b{font-size:11px;border:1.5px solid #d6dfda;border-radius:99px;padding:4px 10px}.rx-pills b.on{background:#134a3c;color:#fff;border-color:#134a3c}
+.rx-lbl{font-size:11px;font-weight:700;color:#33463f}
+.rx-sl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.rx-s{border:1.5px solid #cfe6d8;border-radius:9px;padding:5px 2px;text-align:center;line-height:1.15;transition:box-shadow .3s,border-color .3s}
+.rx-s b{display:block;font-size:12px}.rx-s small{font-size:9px;color:#1b6b55}
+.rx-s.lw{border-color:#efd9a6}.rx-s.lw small{color:#8a5a00}.rx-s.no{background:#f6f2f2;border-color:#ebdada}.rx-s.no small{color:#b3261e}
+.rx-s.sel{box-shadow:0 0 0 2.5px #134a3c;border-color:#134a3c}
+.rx-alt{background:#fff7e6;border:1px solid #f1d9a3;border-radius:10px;padding:8px 10px;opacity:0}
+.rx-alt p{margin:0 0 6px;font-size:11.5px;font-weight:700;color:#6b4700}
+.rx-alt div{display:flex;gap:5px;flex-wrap:wrap}.rx-alt span{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border:1.5px solid #d9e1dc;background:#fff;border-radius:99px;padding:4px 9px;transition:background .3s,color .3s}.rx-alt span svg{width:12px;height:12px}
+.rx-alt span.on{background:#134a3c;color:#fff;border-color:#134a3c}
+.rx-go{margin-top:auto;align-self:flex-end;display:flex;align-items:center;gap:6px;background:#134a3c;color:#fff;border-radius:10px;padding:8px 14px;font-weight:800;font-size:12.5px}.rx-go svg{width:15px;height:15px}
+.rx-toast{position:absolute;left:50%;bottom:10px;translate:-50% 0;background:#134a3c;color:#fff;font-weight:700;font-size:12px;border-radius:9px;padding:8px 12px;white-space:nowrap;opacity:0;z-index:3}
+.rx-av{display:grid;grid-template-columns:42px minmax(0,1fr) 78px;gap:8px;align-items:center;font-size:11.5px}
+.rx-av time{font-weight:700}.rx-av em{height:7px;border-radius:4px;background:#e8eee9;overflow:hidden}.rx-av em i{display:block;height:100%;border-radius:4px;transform-origin:left}
+.rx-av span{text-align:right;color:#33463f;font-weight:600}.rx-av span.no{color:#b3261e}
+.rx-n{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;border:1px solid #d6e9df;background:#f3faf6;border-radius:11px;padding:9px 10px}
+.rx-n svg{width:17px;height:17px;color:#1b6b55;margin-top:1px}.rx-n b{display:block;font-size:12px}.rx-n small{font-size:10.5px;color:#5b6c65}
+.rx-n.mv{background:#fff7e6;border-color:#f1d9a3}.rx-n.mv svg{color:#8a5a00}.rx-n.wr svg{color:#b3261e}
+.rx-acc{display:grid;gap:6px}.rx-acc div{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #e2e8e4;border-radius:10px;padding:8px 11px;font-weight:600;font-size:12px}
+.rx-acc div svg{width:16px;height:16px;flex:none;color:#1b6b55}.rx-acc div.no{border-style:dashed;color:#7a8a84}.rx-acc div.no svg{color:#8a5a00}
+.rx-acc h5{margin:4px 0 0;font-size:11px;color:#5b6c65}
+@media(max-width:900px){.rx{grid-template-columns:1fr;align-content:center;gap:14px;padding:64px max(5vw,16px) 16px}.rx .steps{min-height:160px}.rx .step h2{font-size:clamp(25px,5vw,34px)}.rx .step p{font-size:14px;margin:6px 0 0}}
+@media(max-width:600px){.rx-b{grid-template-columns:1fr;padding:8px;gap:8px}.rx-nav{flex-direction:row;padding:4px;gap:2px;order:2}.rx-nav span{flex:1;justify-content:center;padding:7px 2px;font-size:0;gap:0}.rx-nav span svg{width:18px;height:18px}.rx-nav .bd{left:auto;right:8px;font-size:9px}
+.rx-me div,.rx-lk span,.rx-top small{display:none}.rx-main{min-height:430px}.rx-alt span:nth-child(4){display:none}.rx-pills b:nth-child(3){display:none}.rx-n:nth-child(5){display:none}.rx-v{inset:10px;gap:6px}.rx-sr{display:none}.rx-f{grid-template-columns:1fr 1fr}.rx-f .rx-in:first-child{grid-column:1/-1}.rx-sl{grid-template-columns:repeat(5,minmax(0,1fr))}.rx-s small{font-size:8px}.rx-r{padding:6px 8px}.rx-av{grid-template-columns:38px minmax(0,1fr) 66px;font-size:10.5px}.rx-alt span{font-size:10px;padding:3px 7px}}
 </style>
-<section class="rc" id="reception">
+<section class="rx" id="reception">
   <div class="steps">
-    <div class="step r1"><small>Côté réception</small><h2>Un espace pensé pour l'accueil.</h2><p>Pour les hôtels, la réception a son propre espace : l'état du restaurant en un coup d'œil, pour répondre aux clients sans appeler la salle.</p></div>
-    <div class="step r2"><small>Disponibilité</small><h2>« Une table ce soir ? » Réponse immédiate.</h2><p>Couverts et horaire : les tables compatibles s'affichent tout de suite.</p></div>
-    <div class="step r3"><small>Réservation</small><h2>Réservé depuis le comptoir.</h2><p>Client de l'hôtel, numéro de chambre, couverts, allergies : la réservation est prise en quelques secondes.</p></div>
-    <div class="step r4"><small>Temps réel</small><h2>Le restaurant la reçoit aussitôt.</h2><p>Ni papier ni appel : la réservation apparaît en direct côté restaurant, prête pour le service.</p></div>
-    <div class="step r5"><small>Accès</small><h2>Chacun son rôle.</h2><p>La réception consulte et réserve. Les actions de service sur le plan restent côté restaurant.</p></div>
+    <div class="step r1"><small>Côté réception</small><h2>Un espace fait pour l'accueil.</h2><p>Pour les hôtels, la réception a son propre espace : les réservations restaurant des clients, par service, avec leur statut en direct.</p></div>
+    <div class="step r2"><small>Nouvelle réservation</small><h2>Un créneau complet ? Une autre proposition.</h2><p>Nom, chambre, couverts, créneau de 15 minutes avec les places restantes. Si c'est complet, LiveFloor propose les créneaux les plus proches.</p></div>
+    <div class="step r3"><small>Disponibilités</small><h2>Les places, créneau par créneau.</h2><p>Combien de couverts restent à 20 h ? La réponse est là, et la réservation part d'un geste.</p></div>
+    <div class="step r4"><small>Notifications</small><h2>Toujours au courant.</h2><p>Le restaurant décale une heure, accueille un client, affiche presque complet : la réception le sait aussitôt.</p></div>
+    <div class="step r5"><small>Accès</small><h2>Chacun son métier.</h2><p>La réception parle en créneaux et en couverts. Le plan, les tables et le service restent au restaurant.</p></div>
   </div>
-  <div class="rcx" aria-label="Aperçu de l'espace Réception">
-    <div class="rc-top"><div class="b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg><div><b>LiveFloor</b><small>Simplifiez votre service</small></div></div><span class="rc-badge">Espace Réception</span></div>
-    <div class="rc-body">
-      <div class="rc-v" id="rDash">
-        <span class="rc-eb">Espace Réception · Hôtel des Halles</span>
-        <p class="rc-h">Votre service, en un coup d'œil</p><p class="rc-sub">Bonjour l'équipe de réception !</p>
-        <div class="rc-q"><span class="on">Voir les tables</span><span id="rcAdd">Ajouter un client</span><span>Suivi du service</span><span>Rechercher</span></div>
-        <div class="rc-k"><div><small>Clients installés</small><b id="rk1">46</b></div><div><small>Clients attendus</small><b id="rk2">28</b></div><div><small>Tables occupées</small><b>14</b></div><div><small>Places sur tables libres</small><b id="rk4">22</b></div></div>
-      </div>
-      <div class="rc-v" id="rDispo">
-        <span class="rc-eb">Disponibilité · nouvelle réservation</span>
-        <p class="rc-h">Disponibilité immédiate</p>
-        <div class="rc-row"><div class="rc-in"><small>Couverts</small><span>2</span></div><div class="rc-in"><small>Horaire</small><span>20:00</span></div></div>
-        <div class="rc-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span>6 tables compatibles disponibles</span></div>
-        <div class="rc-tb"><span>Table 4</span><span>Table 9</span><span>Table 12</span><span>Table 15</span><span>Table 21</span><span>Table 30</span></div>
-      </div>
-      <div class="rc-v" id="rAdd">
-        <span class="rc-eb">Ajouter un client</span>
-        <div class="rc-seg"><b class="on">Client de l'hôtel</b><b>Extérieur</b></div>
-        <div class="rc-row"><div class="rc-in" id="fCh"><small>Chambre</small><span id="vCh"></span></div><div class="rc-in" id="fNm"><small>Nom</small><span id="vNm"></span></div></div>
-        <div class="rc-row"><div class="rc-in"><small>Couverts</small><span>2</span></div><div class="rc-in"><small>Horaire</small><span>20:00</span></div></div>
-        <div class="rc-in"><small>Allergies et demandes</small><span><i class="rc-al" id="vAl" style="font-style:normal;opacity:0">Allergie : gluten</i></span></div>
-        <div class="rc-btn" id="rcSave">Enregistrer la réservation</div>
-      </div>
-      <div class="rc-v" id="rDone">
-        <div class="rc-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span>Réservation enregistrée · Martin · chambre 214</span></div>
-        <div class="rc-card"><h4>Réservations du service · à venir</h4>
-          <div class="ar"><time>19:45</time><span>Nguyen · ch. 118 · 2 couv.</span><span class="t">À venir</span></div>
-          <div class="ar"><time>20:00</time><span>Martin · ch. 214 · 2 couv.</span><span class="t nw">Nouvelle</span></div>
-          <div class="ar"><time>20:30</time><span>Petit · extérieur · 4 couv.</span><span class="t">À venir</span></div>
+  <div class="rxx" aria-label="Aperçu de l'espace Réception">
+    <div class="rx-top"><div class="l"><span class="lg2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg></span><div><b>Hôtel Les Tilleuls</b><small>Poste Réception · Hall</small></div><span class="rx-on">En ligne</span></div><div class="rx-me"><i>SL</i><div><b>Sarah L.</b><small>Réceptionniste</small></div><span class="rx-lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Verrouiller</span></span></div></div>
+    <div class="rx-b">
+      <nav class="rx-nav" aria-hidden="true"><span class="on" id="nS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>Réservations</span><span id="nN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M12 14v4M10 16h4"/></svg>Nouvelle</span><span id="nD"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg>Disponibilités</span><span id="nA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications<b class="bd" id="nBd">2</b></span></nav>
+      <div class="rx-main">
+        <div class="rx-v" id="xSuivi">
+          <div class="rx-h"><b>Réservations restaurant des clients</b><span class="rx-cta">+ Nouvelle</span></div>
+          <div class="rx-tabs"><span class="on">Aujourd'hui</span><span>Demain</span><span>À venir</span><span class="rx-sr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Client ou chambre</span></div>
+          <span class="rx-grp">DÎNER · CE SOIR</span>
+          <div class="rx-r"><time>19:30</time><div><b>Famille Roussel</b><small>Ch. 305 · 4 couverts · chaise haute</small></div><span class="st in">Arrivée au restaurant</span></div>
+          <div class="rx-r"><time>20:00</time><div><b>M. Haddad</b><small>Ch. 214 · 2 couverts</small></div><span class="st">Confirmée</span></div>
+          <div class="rx-r" id="xOk"><time>20:30</time><div><b>Mme Okafor</b><small>Ch. 207 · 1 couvert</small></div><span class="st" id="xOkSt">Confirmée</span></div>
+          <div class="rx-r new" id="xNew" style="display:none"><time>20:45</time><div><b>Mme Fontaine</b><small>Ch. 209 · 3 couverts</small></div><span class="st">Confirmée</span></div>
+        </div>
+        <div class="rx-v" id="xNew2">
+          <div class="rx-h"><b>Nouvelle réservation</b></div>
+          <div class="rx-f"><div class="rx-in" id="fN"><small>Nom du client</small><span id="vN"></span></div><div class="rx-in" id="fC"><small>Chambre</small><span id="vC"></span></div><div class="rx-in"><small>Couverts</small><span>3 couverts</span></div></div>
+          <div class="rx-pills"><b class="on">Aujourd'hui</b><b>Demain</b><b>Déjeuner</b><b class="on">Dîner</b></div>
+          <span class="rx-lbl">Créneau · dîner ce soir pour 3 couverts</span>
+          <div class="rx-sl" id="xSl"><span class="rx-s " data-t="19:00"><b>19:00</b><small>12 places</small></span><span class="rx-s " data-t="19:15"><b>19:15</b><small>8 places</small></span><span class="rx-s lw" data-t="19:30"><b>19:30</b><small>4 places</small></span><span class="rx-s no" data-t="19:45"><b>19:45</b><small>Bloqué un instant</small></span><span class="rx-s lw" data-t="20:00"><b>20:00</b><small>3 places</small></span><span class="rx-s no" data-t="20:15"><b>20:15</b><small>Complet</small></span><span class="rx-s no" data-t="20:30"><b>20:30</b><small>Complet</small></span><span class="rx-s " data-t="20:45"><b>20:45</b><small>5 places</small></span><span class="rx-s " data-t="21:00"><b>21:00</b><small>9 places</small></span></div>
+          <div class="rx-alt" id="xAlt"><p>Ce créneau est complet. Propositions pour 3 couverts :</p><div><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>19:30</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>20:00</span><span id="xA3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>20:45</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>20:15 · dimanche</span></div></div>
+          <span class="rx-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Vérifier et réserver</span>
+          <span class="rx-toast" id="xToast">Réservation confirmée · le restaurant est prévenu.</span>
+        </div>
+        <div class="rx-v" id="xDispo">
+          <div class="rx-h"><b>Disponibilités du restaurant</b><span class="rx-on">Pour 2 couverts</span></div>
+          <span class="rx-grp">DÎNER · CE SOIR · PLACES EN COUVERTS</span>
+          <div class="rx-av"><time>19:00</time><em><i style="width:25.0%;background:#1b6b55"></i></em><span class="">12/16 libres</span></div><div class="rx-av"><time>19:15</time><em><i style="width:68.75%;background:#c98a00"></i></em><span class="">5/16 libres</span></div><div class="rx-av"><time>19:30</time><em><i style="width:75.0%;background:#c98a00"></i></em><span class="">4/16 libres</span></div><div class="rx-av"><time>19:45</time><em><i style="width:55%;background:#c98a00"></i></em><span class="no">Bloqué</span></div><div class="rx-av"><time>20:00</time><em><i style="width:100.0%;background:#b3261e"></i></em><span class="no">Complet</span></div><div class="rx-av"><time>20:15</time><em><i style="width:100.0%;background:#b3261e"></i></em><span class="no">Complet</span></div><div class="rx-av"><time>20:30</time><em><i style="width:100.0%;background:#b3261e"></i></em><span class="no">Complet</span></div><div class="rx-av"><time>20:45</time><em><i style="width:68.75%;background:#c98a00"></i></em><span class="">5/16 libres</span></div><div class="rx-av"><time>21:00</time><em><i style="width:43.75%;background:#1b6b55"></i></em><span class="">9/16 libres</span></div>
+        </div>
+        <div class="rx-v" id="xNotif">
+          <div class="rx-h"><b>Notifications</b><span class="rx-on">Essentielles uniquement</span></div>
+          <div class="rx-n mv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>Le restaurant décale Mme Okafor (ch. 207) de 20:30 à 20:45.</b><small>Pensez à prévenir la cliente · à l'instant</small></div></div>
+          <div class="rx-n"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><div><b>Le restaurant a accueilli la famille Roussel (ch. 305).</b><small>19:34</small></div></div>
+          <div class="rx-n wr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><b>Dîner de ce soir presque complet.</b><small>Plus de place à 20:15 et 20:30 · 19:20</small></div></div>
+          <div class="rx-n"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><div><b>Réservation confirmée : Mme Fontaine (ch. 209), 3 couverts, 20:45.</b><small>19:12</small></div></div>
+        </div>
+        <div class="rx-v" id="xAcc">
+          <div class="rx-h"><b>Espace Réception</b></div>
+          <div class="rx-acc"><h5>La réception</h5><div>Suit les réservations des clients de l'hôtel<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Réserve, modifie, annule, prévient le restaurant<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Consulte les places par créneau<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Reçoit les notifications essentielles<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+          <h5>Le restaurant</h5><div class="no">Plan, tables, placement et service<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
         </div>
       </div>
-      <div class="rc-v" id="rAcc">
-        <span class="rc-eb">Espace Réception · accès</span>
-        <div class="rc-acc"><h5>Consulter et réserver</h5>
-          <div>Voir les tables et l'occupation<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Réservations et recherche par chambre<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Ajouter un client<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><div>Suivi du service<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
-          <h5>Côté restaurant</h5><div class="no">Placer, échanger, libérer sur le plan<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
-      </div>
     </div>
-    <div class="rc-notif" id="rcNotif"><span class="nh"><b>Restaurant · LiveFloor</b><i>à l'instant</i></span><strong>Nouvelle réservation · Réception</strong><span>Martin · ch. 214 · 2 couverts · 20:00</span></div>
   </div>
 </section>
 <p class="note" style="text-align:center;margin:0 0 20px">Hôtel et clients fictifs pour la démo.</p>
@@ -625,6 +644,86 @@ a{color:inherit}
   </div>
 </section>
 <p class="note" style="text-align:center;margin:0 0 20px">Clients fictifs pour la démo.</p>
+
+<style>
+.eq{min-height:100svh;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center;padding:80px max(5vw,16px) 40px;max-width:1200px;margin:0 auto}
+.eq .steps{min-height:250px}
+.eqx{position:relative;background:#f4f6f3;color:#18261f;border-radius:20px;box-shadow:0 40px 90px -30px #000;font-size:13px;overflow:hidden}
+.eq-top{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border-bottom:1px solid #e2e8e4;padding:10px 14px}
+.eq-top .l{display:flex;align-items:center;gap:9px}.eq-top .lg2{width:28px;height:28px;border-radius:8px;background:#134a3c;color:#fff;display:grid;place-items:center;font:800 11px Inter}
+.eq-top b{font-size:13px;display:block}.eq-top small{font-size:10.5px;color:#5b6c65}
+.eq-on{font-size:10.5px;font-weight:700;color:#1b6b55;background:#e3f4ea;border-radius:99px;padding:3px 8px}
+.eq-me{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;opacity:0}.eq-me i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 10px Inter;font-style:normal;color:#18261f}
+.eq-lk{display:flex;align-items:center;gap:5px;border:1px solid #d9e1dc;border-radius:9px;padding:5px 9px;font-size:11.5px;font-weight:600;background:#fff}.eq-lk svg{width:14px;height:14px}
+.eq-body{position:relative;min-height:470px}
+.eq-v{position:absolute;inset:16px;display:flex;flex-direction:column;gap:9px}
+.eq-v:not(#qWho){opacity:0;visibility:hidden}
+.eq-h{font-size:22px;font-weight:800;margin:0}.eq-sub{color:#5b6c65;margin:-4px 0 4px;font-size:12px}
+.eq-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:4px}
+.eq-tabs span{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 4px;border-radius:9px;font-weight:600;font-size:12px;color:#4c5e57}.eq-tabs span svg{width:14px;height:14px}
+.eq-tabs span.on{background:#134a3c;color:#fff}
+.eq-ps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.eq-p{display:grid;grid-template-columns:34px minmax(0,1fr) 16px;gap:9px;align-items:center;background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:9px 10px;transition:box-shadow .3s,border-color .3s}
+.eq-p i,.eq-pin i,.eq-c i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 11.5px Inter;font-style:normal;color:#18261f}
+.eq-p b{font-size:13px;display:block}.eq-p small{font-size:10.5px;color:#5b6c65;display:block;line-height:1.3}.eq-p svg{width:15px;height:15px;color:#9aa8a2}
+.eq-p.hl{border-color:#134a3c;box-shadow:0 0 0 3px rgba(19,74,60,.14)}
+.eq-hint{font-size:11px;color:#5b6c65;display:flex;gap:6px;align-items:center}.eq-hint svg{width:14px;height:14px;flex:none}
+.eq-pin{align-items:center;justify-content:center;text-align:center;gap:8px}
+.eq-pin .eq-who{display:flex;align-items:center;gap:9px}.eq-pin .eq-who b{display:block;font-size:14px;text-align:left}.eq-pin .eq-who small{font-size:11px;color:#5b6c65}
+.eq-dots{display:flex;gap:12px;margin:4px 0}.eq-dots i{width:13px;height:13px;border-radius:50%;border:2px solid #4c5e57;transition:background .2s}.eq-dots i.on{background:#134a3c;border-color:#134a3c}
+.eq-pad{display:grid;grid-template-columns:repeat(3,64px);gap:7px}.eq-pad b{height:40px;border-radius:11px;background:#fff;border:1px solid #e2e8e4;display:grid;place-items:center;font-size:16px}.eq-pad b:empty{visibility:hidden}
+.eq-pad b.pr{background:#cfe9dc}
+.eq-sc{display:flex;gap:4px;background:#fff;border:1px solid #e2e8e4;border-radius:10px;padding:3px;align-self:flex-start}.eq-sc span{padding:5px 12px;border-radius:8px;font-weight:700;font-size:11.5px;color:#4c5e57}.eq-sc span.on{background:#134a3c;color:#fff}
+.eq-tb{display:flex;gap:7px}.eq-tb div{flex:1;background:#fff;border:1px solid #e2e8e4;border-left:4px solid #6ec1ff;border-radius:10px;padding:8px 10px}.eq-tb b{display:block;font-size:13px}.eq-tb small{font-size:10.5px;color:#5b6c65}
+.eq-arr{background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:10px 12px;display:grid;gap:7px}
+.eq-arr .t{display:flex;justify-content:space-between;font-weight:700}.eq-arr .m{display:flex;gap:6px;flex-wrap:wrap}.eq-arr .m span{font-size:10.5px;font-weight:700;border-radius:99px;padding:3px 8px;background:#eef2ef;color:#33463f}.eq-arr .m .al{background:#ffe3a3;color:#5a3d00}
+.eq-go{display:flex;align-items:center;justify-content:center;gap:7px;background:#134a3c;color:#fff;border-radius:10px;padding:9px;font-weight:800;font-size:12.5px}.eq-go svg{width:15px;height:15px}
+.eq-prop{display:grid;grid-template-columns:1fr 1fr;gap:7px;opacity:0}.eq-prop div{border:1.5px solid #d6dfda;border-radius:10px;padding:8px;text-align:center;background:#fff}.eq-prop div b{display:block;font-size:16px}.eq-prop div small{font-size:10.5px;color:#5b6c65}.eq-prop div.on{border-color:#134a3c;box-shadow:0 0 0 3px rgba(19,74,60,.14)}
+.eq-ok{background:#e3f4ea;color:#1b6b55;border-radius:10px;padding:9px 11px;font-weight:700;opacity:0}
+.eq-lock{align-items:center;justify-content:center;text-align:center}
+.eq-lock .badge{display:flex;align-items:center;gap:6px;color:#1b6b55;font-weight:700}.eq-lock .badge svg{width:16px;height:16px}
+.eq-lock p{margin:0;color:#5b6c65;font-size:12px;max-width:30ch}
+.eq-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.eq-c{background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:10px;display:grid;gap:6px}
+.eq-c .hd{display:flex;align-items:center;gap:8px}.eq-c .hd b{font-size:13px}
+.eq-c .tg{display:flex;gap:5px;flex-wrap:wrap}.eq-c .tg span{font-size:10px;font-weight:700;border-radius:99px;padding:3px 7px;background:#eef2ef;color:#33463f}.eq-c .tg .gr{background:#e3f4ea;color:#1b6b55}.eq-c .tg .rd{background:#fde8e6;color:#b3261e}
+.eq-c .bt{display:flex;gap:5px;flex-wrap:wrap}.eq-c .bt span{font-size:10.5px;font-weight:600;border:1px solid #d9e1dc;border-radius:8px;padding:4px 8px}.eq-c .bt span.pri{background:#134a3c;color:#fff;border-color:#134a3c}
+@media(max-width:900px){.eq{grid-template-columns:1fr;align-content:center;gap:14px;padding:64px max(5vw,16px) 16px}.eq .steps{min-height:160px}}
+@media(max-width:600px){.eq-ps,.eq-cards{grid-template-columns:1fr}.eq-p:nth-child(4){display:none}.eq-pad{grid-template-columns:repeat(3,54px)}.eq-pad b{height:34px}.eq-body{min-height:420px}.eq-top small{display:none}.eq-v{inset:10px}.eq-tabs span svg{display:none}.eq-c:nth-child(n+3){display:none}}
+</style>
+<section class="eq full" id="equipe">
+  <div class="steps">
+    <div class="step e1"><small>Profils de l'équipe</small><h2>Qui prend le service ?</h2><p>Sur la tablette ou le téléphone du restaurant, chacun choisit son profil : accueil, serveur, rang. Un appareil partagé, une session par personne.</p></div>
+    <div class="step e2"><small>Code personnel</small><h2>Quatre chiffres, et c'est parti.</h2><p>Chaque employé a son code personnel. Il n'est jamais enregistré sur l'appareil.</p></div>
+    <div class="step e3"><small>Mon rang</small><h2>Chacun voit son rang.</h2><p>Le serveur voit ses tables et ses arrivées. « Il est là, je l'accompagne » : LiveFloor propose la table, il installe. L'accueil, lui, voit tout l'établissement.</p></div>
+    <div class="step e4"><small>Sécurité</small><h2>On passe le relais en un geste.</h2><p>Verrouiller, changer d'utilisateur : le poste se verrouille aussi tout seul après quelques minutes sans activité.</p></div>
+    <div class="step e5"><small>Gestion</small><h2>Le responsable garde la main.</h2><p>Créer un profil, attribuer un rang, débloquer un code, révoquer un accès : l'équipe se gère depuis un seul écran.</p></div>
+  </div>
+  <div class="eqx" aria-label="Aperçu des profils de l'équipe">
+    <div class="eq-top"><div class="l"><span class="lg2">LF</span><div><b>LiveFloor</b><small>Poste du service · tablette salle</small></div><span class="eq-on">En ligne</span></div><span class="eq-me" id="eqMe"><i style="background:#6ec1ff">IN</i>Inès · rang B</span></div>
+    <div class="eq-body">
+      <div class="eq-v" id="qWho"><p class="eq-h">Qui prend le service ?</p><p class="eq-sub">Choisissez votre espace, puis votre profil.</p>
+        <div class="eq-tabs"><span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>Restaurant</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01"/></svg>Réception</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>Administration</span></div>
+        <div class="eq-ps"><div class="eq-p" id="eqP0"><i style="background:#3ddc97">CL</i><div><b>Claire</b><small>Accueil restaurant · tout l'établissement</small></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div><div class="eq-p" id="eqP1"><i style="background:#ffb547">HU</i><div><b>Hugo</b><small>Serveur · rang A</small></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div><div class="eq-p" id="eqP2"><i style="background:#6ec1ff">IN</i><div><b>Inès</b><small>Serveur · rang B</small></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div><div class="eq-p" id="eqP3"><i style="background:#c79bff">YA</i><div><b>Yanis</b><small>Serveur · rang C</small></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div></div><span class="eq-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Code personnel à 4 chiffres. Il n'est jamais enregistré sur cet appareil.</span></div>
+      <div class="eq-v eq-pin" id="qPin"><div class="eq-who"><i style="background:#6ec1ff">IN</i><div><b>Inès</b><small>Serveur · rang B</small></div></div><b style="font-size:16px">Code personnel</b>
+        <div class="eq-dots" id="eqDots"><i></i><i></i><i></i><i></i></div><div class="eq-pad" id="eqPad"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b></b><b> 0</b><b>⌫</b></div></div>
+      <div class="eq-v" id="qSvc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">Dîner · salle B</b><div class="eq-sc"><span class="on">Mon rang</span><span>Tout</span></div></div>
+        <div class="eq-tb"><div><b>Table 22</b><small>Prévue · 19:30</small></div><div><b>Table 23</b><small>Installée</small></div><div><b>Table 24</b><small>Libre</small></div></div>
+        <div class="eq-arr"><div class="t"><span>Famille Roussel</span><span>19:30</span></div><div class="m"><span>Attendue</span><span>4 pers.</span><span>Hôtel · ch. 305</span><span class="al">Chaise haute</span></div><div class="eq-go" id="eqAcc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 2v6M7 11l3-3 4 1 3 3M10 8l-2 6"/></svg>Il est là · Je l'accompagne</div>
+          <div class="eq-prop" id="eqProp"><div class="on"><b>Table 22</b><small>Prévue · 4 places</small></div><div><b>Table 24</b><small>Libre · 4 places</small></div></div></div>
+        <div class="eq-ok" id="eqOk">✓ Famille Roussel installée à la table 22</div></div>
+      <div class="eq-v eq-lock" id="qLock"><span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Poste verrouillé</span><div class="eq-who" style="display:flex;align-items:center;gap:9px"><i style="background:#6ec1ff;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 11.5px Inter;font-style:normal">IN</i><b>Inès · serveur</b></div><p>Verrouillé automatiquement après quelques minutes sans activité. Les informations du service sont masquées.</p><span class="eq-lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Changer d'utilisateur</span></span></div>
+      <div class="eq-v" id="qTeam"><b style="font-size:15px">Gestion · équipe et accès</b>
+        <div class="eq-cards">
+          <div class="eq-c"><div class="hd"><i style="background:#3ddc97">CL</i><b>Claire</b></div><div class="tg"><span class="gr">Accueil restaurant</span><span>Tout l'établissement</span><span class="gr">Connectée</span></div><div class="bt"><span>Changer le rôle</span><span>Renommer</span></div></div>
+          <div class="eq-c"><div class="hd"><i style="background:#ffb547">HU</i><b>Hugo</b></div><div class="tg"><span>Serveur</span><span>Rang A</span><span class="rd" id="eqLk">Code verrouillé</span></div><div class="bt"><span class="pri" id="eqUn">Débloquer le code</span><span>Réinitialiser</span></div></div>
+          <div class="eq-c"><div class="hd"><i style="background:#6ec1ff">IN</i><b>Inès</b></div><div class="tg"><span>Serveur</span><span>Rang B</span></div><div class="bt"><span>Attribuer un rang</span><span>Révoquer</span></div></div>
+          <div class="eq-c"><div class="hd"><i style="background:#c79bff">YA</i><b>Yanis</b></div><div class="tg"><span>Serveur</span><span>Rang C</span></div><div class="bt"><span>Attribuer un rang</span><span>Révoquer</span></div></div>
+        </div></div>
+    </div>
+  </div>
+</section>
+<p class="note full" style="text-align:center;margin:0 0 20px">Équipe et clients fictifs pour la démo.</p>
 
 <style>
 .rt{padding:clamp(70px,11vw,140px) max(5vw,16px);max-width:1200px;margin:0 auto}
@@ -930,7 +1029,7 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
 @media(max-width:760px){.full{display:none!important}.more{display:block}}
 </style>
 <div class="more" id="more"><p>Réservations, plan de salle, suivi des arrivées, statistiques et bien plus.</p><button class="btn s" type="button" id="moreBtn" aria-expanded="false" aria-controls="feat"><span id="moreTxt">Voir toutes les fonctionnalités</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
-<div class="feat" id="feat"><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><h3>Plan de salle, plusieurs salles</h3><p>Toutes vos salles et leurs tables : libres, attendues, présentes, en un coup d'œil.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg></span><div><h3>Réservations</h3><p>Liste, recherche et filtre par date. Clients de l'hôtel ou extérieurs, allergies et demandes notées.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><div><h3>Suivi des arrivées et seuil conseillé</h3><p>Les couverts attendus et installés par créneau, comparés au seuil que vous réglez.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span><div><h3>Deux interfaces pour les hôtels</h3><p>Une interface réception dédiée, avec ses propres accès, qui réserve pour les clients de l'hôtel.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M19 8v6M22 11h-6"/></svg></span><div><h3>Passages</h3><p>Un client sans réservation est placé automatiquement sur une table libre, pour 1 h 30.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 12h8"/></svg></span><div><h3>Fusion de tables</h3><p>Les tables voisines se réunissent pour un grand groupe, sur votre accord.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><div><h3>Disponibilité immédiate</h3><p>Un appel en plein service ? Les tables compatibles s'affichent tout de suite.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg></span><div><h3>Clôture automatique et statistiques</h3><p>Le service se clôture tout seul. Activité par jour, semaine ou mois, rapport PDF.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><div><h3>Temps réel sur tous vos écrans</h3><p>Tablette, ordinateur, téléphone : ce qui change sur l'un change partout.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span><div><h3>S'installe sans magasin d'applications</h3><p>LiveFloor s'ouvre dans le navigateur et s'ajoute à l'écran d'accueil.</p></div></div></div></div>
+<div class="feat" id="feat"><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><div><h3>Plan de salle, plusieurs salles</h3><p>Toutes vos salles et leurs tables : libres, attendues, présentes, en un coup d'œil.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg></span><div><h3>Réservations</h3><p>Liste, recherche et filtre par date. Clients de l'hôtel ou extérieurs, allergies et demandes notées.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><div><h3>Suivi des arrivées et seuil conseillé</h3><p>Les couverts attendus et installés par créneau, comparés au seuil que vous réglez.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span><div><h3>Un espace Réception pour les hôtels</h3><p>Réservations des clients de l'hôtel, places par créneau et notifications essentielles.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><div><h3>Un profil par employé</h3><p>Code personnel à 4 chiffres, chacun son rang, verrouillage du poste en un geste.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M19 8v6M22 11h-6"/></svg></span><div><h3>Passages</h3><p>Un client sans réservation est placé automatiquement sur une table libre, pour 1 h 30.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 12h8"/></svg></span><div><h3>Fusion de tables</h3><p>Les tables voisines se réunissent pour un grand groupe, sur votre accord.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span><div><h3>Disponibilité immédiate</h3><p>Un appel en plein service ? Les tables compatibles s'affichent tout de suite.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/></svg></span><div><h3>Clôture automatique et statistiques</h3><p>Le service se clôture tout seul. Activité par jour, semaine ou mois, rapport PDF.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><div><h3>Temps réel sur tous vos écrans</h3><p>Tablette, ordinateur, téléphone : ce qui change sur l'un change partout.</p></div></div><div class="ft"><span class="fti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span><div><h3>S'installe sans magasin d'applications</h3><p>LiveFloor s'ouvre dans le navigateur et s'ajoute à l'écran d'accueil.</p></div></div></div></div>
 <section class="end"><h2>Ce soir,<br><em>sans le cahier.</em></h2><p>Ouvrez LiveFloor et préparez votre prochain service en quelques minutes.</p><a class="btn p mag" href="https://dylanl-dev.github.io/RestoManager/">Essayer LiveFloor</a></section>
 <footer><span>LiveFloor · Simplifiez votre service</span><a href="https://dylanl-dev.github.io/RestoManager/login.html" style="color:var(--cloth);font-weight:600">Se connecter</a><span>Prototype de site vitrine</span></footer>
 <div class="sticky" id="sticky"><span>Simplifiez votre service</span><a class="btn" href="https://dylanl-dev.github.io/RestoManager/">Essayer</a></div>
@@ -1039,6 +1138,7 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
     gsap.to('.hero h1',{yPercent:-28,autoAlpha:.15,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
 
 
+    const d=s=>document.querySelectorAll(s);
     const step=(a,b,tl)=>tl.to(a,{autoAlpha:0,y:-20,duration:.3}).fromTo(b,{autoAlpha:0,y:20},{autoAlpha:1,y:0,duration:.3},'<');
     gsap.fromTo('.frame',{rotateX:26,scale:.9,y:30},{rotateX:0,scale:1,y:0,ease:'none',scrollTrigger:{trigger:'.mock',start:'top 95%',end:'top 25%',scrub:1}});
     gsap.from('.mock',{y:80,autoAlpha:0,duration:1.2,delay:.9,ease:'expo.out'});
@@ -1051,21 +1151,27 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
 
 
 
-    const rcV=['rDash','rDispo','rAdd','rDone','rAcc'];
-    const rcShow=id=>rcV.forEach(v=>gsap.to('#'+v,{autoAlpha:v===id?1:0,y:v===id?0:10,duration:.3,overwrite:true}));
-    const rcView=(id,prev)=>({onStart:()=>rcShow(id),onReverseComplete:()=>rcShow(prev)});
+    const rxV=['xSuivi','xNew2','xDispo','xNotif','xAcc'],rxN={xSuivi:'nS',xNew2:'nN',xDispo:'nD',xNotif:'nA',xAcc:'nS'};
+    const rxShow=id=>{rxV.forEach(v=>gsap.to('#'+v,{autoAlpha:v===id?1:0,y:v===id?0:10,duration:.3,overwrite:true}));d('.rx-nav span').forEach(n=>n.classList.toggle('on',n.id===rxN[id]))};
+    const rxView=(id,prev)=>({onStart:()=>rxShow(id),onReverseComplete:()=>rxShow(prev)});
     const typeIn=(el,t,f)=>{const o={n:0},e=document.getElementById(el),fe=document.getElementById(f);return gsap.to(o,{n:t.length,duration:.35,ease:'none',onStart:()=>fe.classList.add('f'),onUpdate:()=>e.textContent=t.slice(0,Math.round(o.n)),onComplete:()=>fe.classList.remove('f'),onReverseComplete:()=>{e.textContent='';fe.classList.remove('f')}})};
-    const rc=gsap.timeline({scrollTrigger:{trigger:'#reception',start:'top top',end:'+=480%',pin:true,scrub:1,anticipatePin:1}});
-    rc.from('.rcx',{y:60,rotate:1.5,autoAlpha:0,duration:.4}).from('.rc-k div',{y:16,autoAlpha:0,stagger:.06,duration:.3});
+    const selSlot=t=>({onStart:()=>d('#xSl .rx-s').forEach(x=>x.classList.toggle('sel',x.dataset.t===t)),onReverseComplete:()=>d('#xSl .rx-s').forEach(x=>x.classList.remove('sel'))});
+    const tog=(sel,c,on)=>({onStart:()=>d(sel).forEach(x=>x.classList.toggle(c,on)),onReverseComplete:()=>d(sel).forEach(x=>x.classList.toggle(c,!on))});
+    const rc=gsap.timeline({scrollTrigger:{trigger:'#reception',start:'top top',end:'+=520%',pin:true,scrub:1,anticipatePin:1}});
+    rc.from('.rxx',{y:60,rotate:1.5,autoAlpha:0,duration:.4}).from('#xSuivi .rx-r',{y:14,autoAlpha:0,stagger:.06,duration:.25});
     step('.r1','.r2',rc);
-    rc.to({},{duration:.3,...rcView('rDispo','rDash')}).from('#rDispo .rc-tb span',{scale:.6,autoAlpha:0,stagger:.05,duration:.25});
+    rc.to({},{duration:.3,...rxView('xNew2','xSuivi')}).add(typeIn('vN','Mme Fontaine','fN')).add(typeIn('vC','209','fC'))
+      .to({},{duration:.25,...selSlot('20:15')}).to('#xAlt',{opacity:1,y:0,duration:.3})
+      .to({},{duration:.25,...tog('#xA3','on',true)}).to({},{duration:.01,...tog('#xSl .rx-s','sel',false)})
+      .to('.rx-go',{scale:.95,duration:.1,yoyo:true,repeat:1}).to('#xToast',{opacity:1,duration:.25})
+      .to({},{duration:.01,onStart:()=>{document.getElementById('xNew').style.display='grid'},onReverseComplete:()=>{document.getElementById('xNew').style.display='none'}});
     step('.r2','.r3',rc);
-    rc.to({},{duration:.3,...rcView('rAdd','rDispo')}).add(typeIn('vCh','214','fCh')).add(typeIn('vNm','Martin','fNm')).to('#vAl',{opacity:1,duration:.2}).to('#rcSave',{scale:.95,duration:.1,yoyo:true,repeat:1});
+    rc.to('#xToast',{opacity:0,duration:.15}).to({},{duration:.3,...rxView('xDispo','xNew2')}).from('#xDispo .rx-av em i',{scaleX:0,stagger:.04,duration:.35});
     step('.r3','.r4',rc);
-    rc.to({},{duration:.3,...rcView('rDone','rAdd')}).fromTo('#rcNotif',{autoAlpha:0,x:40},{autoAlpha:1,x:0,duration:.4,ease:'back.out(1.6)'}).to('#rcNotif',{scale:1.04,duration:.12,yoyo:true,repeat:1}).to({},{duration:.3});
+    rc.to({},{duration:.3,...rxView('xNotif','xDispo')}).from('#xNotif .rx-n',{x:20,autoAlpha:0,stagger:.08,duration:.3}).to('#nBd',{scale:0,duration:.2})
+      .to({},{duration:.01,onStart:()=>{const st=document.getElementById('xOkSt');st.textContent='Heure modifiée';st.classList.add('mv')},onReverseComplete:()=>{const st=document.getElementById('xOkSt');st.textContent='Confirmée';st.classList.remove('mv')}});
     step('.r4','.r5',rc);
-    rc.to('#rcNotif',{autoAlpha:0,duration:.2}).to({},{duration:.3,...rcView('rAcc','rDone')}).from('.rc-acc div',{x:-16,autoAlpha:0,stagger:.06,duration:.25}).to({},{duration:.3});
-    const d=s=>document.querySelectorAll(s);
+    rc.to({},{duration:.3,...rxView('xAcc','xNotif')}).from('.rx-acc div',{x:-16,autoAlpha:0,stagger:.06,duration:.25}).to({},{duration:.3});
     const on=(sel,i)=>({onStart:()=>d(sel).forEach((b,k)=>b.classList.toggle('on',k===i)),onReverseComplete:()=>d(sel).forEach(b=>b.classList.remove('on'))});
     const cov=document.getElementById('cov'),okTxt=document.getElementById('okTxt'),phone=document.getElementById('phone');
     const vf=document.querySelector('.vf'),hint=document.getElementById('camHint');
@@ -1180,6 +1286,25 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
       .to(cfLoad,{v:84,duration:.3,onUpdate:drawLoad},'<');
     const sw1=document.getElementById('sw1'),sw2=document.getElementById('sw2');
 
+    const eqV=['qWho','qPin','qSvc','qLock','qTeam'];
+    const eqShow=id=>eqV.forEach(v=>gsap.to('#'+v,{autoAlpha:v===id?1:0,y:v===id?0:10,duration:.3,overwrite:true}));
+    const eqView=(id,prev)=>({onStart:()=>eqShow(id),onReverseComplete:()=>eqShow(prev)});
+    const dots=d('#eqDots i'),pad=d('#eqPad b');const pin=[1,4,0,7].map(n=>n===0?10:n-1);
+    const press=i=>({onStart:()=>{dots[i].classList.add('on');pad[pin[i]].classList.add('pr');setTimeout(()=>pad[pin[i]].classList.remove('pr'),180)},onReverseComplete:()=>dots[i].classList.remove('on')});
+    const eq=gsap.timeline({scrollTrigger:{trigger:'#equipe',start:'top top',end:'+=500%',pin:true,scrub:1,anticipatePin:1}});
+    eq.from('.eqx',{y:60,rotate:-1.5,autoAlpha:0,duration:.4}).from('.eq-p',{y:14,autoAlpha:0,stagger:.06,duration:.25})
+      .to({},{duration:.2,...tog('#eqP2','hl',true)});
+    step('.e1','.e2',eq);
+    eq.to({},{duration:.3,...eqView('qPin','qWho')}).to({},{duration:.15,...press(0)}).to({},{duration:.15,...press(1)}).to({},{duration:.15,...press(2)}).to({},{duration:.15,...press(3)});
+    step('.e2','.e3',eq);
+    eq.to({},{duration:.3,...eqView('qSvc','qPin')}).to('#eqMe',{opacity:1,duration:.2},'<')
+      .to('#eqAcc',{scale:.96,duration:.1,yoyo:true,repeat:1}).to('#eqProp',{opacity:1,duration:.3}).to('#eqOk',{opacity:1,duration:.3});
+    step('.e3','.e4',eq);
+    eq.to('#eqMe',{opacity:0,duration:.2}).to({},{duration:.3,...eqView('qLock','qSvc')},'<').from('#qLock > *',{y:14,autoAlpha:0,stagger:.06,duration:.25});
+    step('.e4','.e5',eq);
+    eq.to({},{duration:.3,...eqView('qTeam','qLock')}).from('.eq-c',{y:14,autoAlpha:0,stagger:.06,duration:.25})
+      .to('#eqUn',{scale:.94,duration:.1,yoyo:true,repeat:1}).to({},{duration:.01,onStart:()=>{const t=document.getElementById('eqLk');t.textContent='Code débloqué';t.className='gr'},onReverseComplete:()=>{const t=document.getElementById('eqLk');t.textContent='Code verrouillé';t.className='rd'}}).to({},{duration:.3});
+
     const tl=gsap.timeline({scrollTrigger:{trigger:'#plan',start:'top top',end:'+=560%',pin:true,scrub:1,anticipatePin:1}});
     tl.from('.tb',{scale:0,rotate:-90,stagger:.07,duration:.5,ease:'back.out(2)'});
     step('.s1','.s2',tl);
@@ -1245,7 +1370,7 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,16px) 90px;display:
     document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
       const t=document.querySelector(a.getAttribute('href'));if(!t)return;e.preventDefault();
       lenis?lenis.scrollTo(t):t.scrollIntoView({behavior:'smooth'})}));
-    let pinTs=[];pinTs=['#reception','#en-ligne','#arrivees','#coup-de-feu','#plan','#avant-apres','#partout'].map(id=>ScrollTrigger.create({trigger:id,start:'top 60%',end:'bottom 40%',onToggle:()=>{inPin=pinTs.filter(t=>t.isActive&&t.trigger.offsetParent).length;upSticky()}}));
+    let pinTs=[];pinTs=['#reception','#en-ligne','#arrivees','#coup-de-feu','#equipe','#plan','#avant-apres','#partout'].map(id=>ScrollTrigger.create({trigger:id,start:'top 60%',end:'bottom 40%',onToggle:()=>{inPin=pinTs.filter(t=>t.isActive&&t.trigger.offsetParent).length;upSticky()}}));
 
     document.querySelectorAll('section.full').forEach(sec=>{const p=sec.parentElement;if(p&&p.classList.contains('pin-spacer'))p.classList.add('full')});
     document.getElementById('moreBtn').addEventListener('click',()=>{if(!document.querySelector('#more').classList.contains('open'))return;gsap.from('.ft',{y:24,autoAlpha:0,stagger:.06,duration:.5,ease:'power3.out',delay:.05})});

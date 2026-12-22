@@ -25,10 +25,11 @@ Si une librairie ne charge pas, ou si l'utilisateur demande « réduire les anim
 | `.marq` | Bandeau défilant (vitesse liée au scroll) | affiché |
 | `#terrain` | « Conçu sur le terrain » + preuves (300 couverts, 30 arrivées) + ligne de temps | affiché |
 | `#pour-qui` | Indépendants / hôtels | affiché |
-| `#reception` | Côté réception (hôtels), 5 étapes épinglées : tableau de bord, disponibilité immédiate, ajout d'un client de l'hôtel, réception côté restaurant, rôles | affiché |
+| `#reception` | Côté réception, d'après la maquette RM-RECEPTION-UX #360 (5 étapes épinglées : suivi, nouvelle réservation avec créneaux et alternatives, disponibilités, notifications, rôles). Aucune table côté réception. | affiché |
 | `#en-ligne` | QR code → réservation sur iPhone → notification (épinglée) | affiché |
 | `#arrivees` | Suivi des arrivées + seuil conseillé (curseur utilisable) | masqué |
 | `#coup-de-feu` | Mode Coup de feu, 5 étapes (épinglée) | affiché |
+| `#equipe` | Profils de l'équipe d'après RM-RELEASE-05-SESSIONS #366 (qui prend le service, code personnel, mon rang / je l'accompagne, verrouillage, gestion équipe et accès) | masqué |
 | `#temps-reel`, `#intelligence`, `#plan`, `#avant-apres`, `#fonctions`, `.fill`, `#stats`, `#partout`, `#demarrer` | Détails | masqués |
 | `#more` | Mobile uniquement : bouton « Voir toutes les fonctionnalités » → liste de 10 cartes | mobile seulement |
 | `.end` + barre `#sticky` | Appel à l'action « Essayer » | affiché |
