@@ -1,6 +1,13 @@
 import { createReceptionServerGateway } from './server-gateway.mjs';
 import { mountReceptionSpace } from './reception-space.mjs';
 import { createMentionsGateway } from './mentions-gateway.mjs';
+import { createCapacityGateway } from './capacity-gateway.mjs';
+
+// Jauges « Places libres sur tables ouvertes » : consommation prête et testée, mais le raccord du
+// contrat #384 (rm384_reception_slot_capacity_v1) appartient à Alfred. Tant qu'il n'est pas validé
+// et autorisé sur DEV, aucune jauge n'est montrée dans le produit (décision Dylan, #360, 22/12).
+// Même activé, l'absence de la RPC ou un refus laisse la Réception sans jauge (fail-closed).
+export const RM384_CAPACITY_RACCORD = false;
 import { decodeBookingDetails, encodeBookingDetails } from '../../reservation-details.js?v=20261108-tables-display';
 
 const parisClock = new Intl.DateTimeFormat('sv-SE', {
@@ -20,6 +27,9 @@ export async function connectReception({ supabase, profile, readServiceState, ca
   });
   // Mentions client : stockage privé proposé (#360) ; inactif tant que les RPC n'existent pas.
   const mentions = createMentionsGateway({ rpc: (name, args) => supabase.rpc(name, args) });
+  const capacity = RM384_CAPACITY_RACCORD
+    ? createCapacityGateway({ rpc: (name, args) => supabase.rpc(name, args), parisInstant: window.ReservationEngine.parisInstant, online: () => live && navigator.onLine !== false })
+    : null;
   let first;
   try { first = { rows: await gateway.reservations() }; }
   catch (error) {
@@ -90,7 +100,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     return rows;
   };
   const space = mountReceptionSpace(root, {
-    gateway, availability: window.RestoAvailability, engine: window.ReservationEngine, mentions,
+    gateway, availability: window.RestoAvailability, engine: window.ReservationEngine, mentions, capacity,
     today: () => parisClock.format(new Date()).slice(0, 10),
     now: () => parisClock.format(new Date()).slice(-5),
     online, canWrite: () => canWrite(window.RestoServiceCapabilities), onRefresh,

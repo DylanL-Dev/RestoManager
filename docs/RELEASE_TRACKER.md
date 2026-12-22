@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-RECEPTION-UX-FINAL-SUITE — Jauges #384 prêtes (non raccordées), mentions privées durables et projetées — CANDIDAT DEV (22/12/2026)
+
+- Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0, reste ouvert), base DEV `5df2f3a` (#391), branche `claude/rm-reception-ux-final-suite` (PR brouillon). Jauges « Places libres sur tables ouvertes » consommant `rm384_reception_slot_capacity_v1` (lots de 8, valeurs `known` cohérentes et fraîches seulement, sinon « Places à revérifier ») avec le remplissage de la maquette `37650fe` (720 ms, 35 ms par ligne, ouverture/changement de jour, glissement sans rejeu au changement de couverts, `prefers-reduced-motion`) ; **non montrées dans le produit** tant que le raccord #384 d'Alfred n'est pas validé (`RM384_CAPACITY_RACCORD = false`).
+- Mentions privées : révision monotone (pierre tombale, plus d'ABA), aucun accès historique, signal par la révision partagée existante, repli qui conserve les mentions ; projection lecture seule dans l'instantané pour Restaurant / Live Floor / Coup de feu. Proposition **non appliquée**. [Rapport, preuves et limites](audits/RM-RECEPTION-UX-FINAL-SUITE_20261222.md)
+
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
 - Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
