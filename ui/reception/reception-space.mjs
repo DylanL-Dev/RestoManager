@@ -470,9 +470,11 @@ export function mountReceptionSpace(root, {
   // ——— Disponibilités ———
   let availBoard = { key: null, results: new Map() };
   let availRevision = 0;
+  let availPending = null;
   // Capacité physique : par jour seulement (le nombre de couverts ne la change jamais).
   let capBoard = { date: null, result: null };
   let capRevision = 0;
+  let capPending = null;
   let capFillKey = null;
   const capacityOn = () => Boolean(capacity) && capacity.active === true;
   const availabilityKey = () => JSON.stringify([availDate.value || today(), Number(availGuests.value) || 1]);
@@ -543,22 +545,28 @@ export function mountReceptionSpace(root, {
     const capacityTask = refreshCapacity({ force });
     const stale = [...availBoard.results.values()].some(found => evaluator.isStale(found)) || availBoard.results.size === 0;
     if (!stale && !force) return capacityTask;
+    const requests = servicesForDate(date, engine).filter(s => s.enabled).map(service =>
+      [service.key, serviceSlots({ date, service: service.key, engine, availability, today: today(), now: now() })]);
+    const requestKey = JSON.stringify([key, requests]);
+    if (availPending?.key === requestKey && availPending.version === availRevision) return availPending.task;
     const version = ++availRevision;
     const isCurrent = () => !stopped && online() && available && pane === 'availability' && version === availRevision && key === availabilityKey();
-    try {
-      const services = servicesForDate(date, engine).filter(s => s.enabled);
-      const results = await Promise.all(services.map(async service => {
-        const times = serviceSlots({ date, service: service.key, engine, availability, today: today(), now: now() });
-        return [service.key, times.length ? await evaluator.evaluate({ date, times, guests, room: '' }) : null];
-      }));
-      if (!isCurrent()) return;
-      availBoard = { key, results: new Map(results.filter(([, found]) => found)) };
-    } catch (error) {
-      if (!isCurrent()) return;
-      if (isForbidden(error)) { fail(error); return; }
-    }
-    paintAvailability();
-    await capacityTask;
+    const task = (async () => {
+      try {
+        const results = await Promise.all(requests.map(async ([service, times]) =>
+          [service, times.length ? await evaluator.evaluate({ date, times, guests, room: '' }) : null]));
+        if (!isCurrent()) return;
+        availBoard = { key, results: new Map(results.filter(([, found]) => found)) };
+      } catch (error) {
+        if (!isCurrent()) return;
+        if (isForbidden(error)) { fail(error); return; }
+      }
+      paintAvailability();
+      await capacityTask;
+    })();
+    availPending = { key: requestKey, version, task };
+    try { await task; }
+    finally { if (availPending?.task === task) availPending = null; }
   }
 
   // Jauges #384 : lecture agrégée par lots de 8 instants ; une réponse obsolète (autre jour, autre
@@ -570,16 +578,25 @@ export function mountReceptionSpace(root, {
     const times = servicesForDate(date, engine).filter(s => s.enabled)
       .flatMap(service => serviceSlots({ date, service: service.key, engine, availability, today: today(), now: now() }));
     if (!times.length) return;
+    const key = JSON.stringify([date, times]);
+    // The date input, hours event and initial load can request the same data in one turn.
+    // Share that read; otherwise a later duplicate failure can invalidate a valid earlier result.
+    if (capPending?.key === key && capPending.version === capRevision) return capPending.task;
     const version = ++capRevision;
-    const isCurrent = () => !stopped && pane === 'availability' && version === capRevision && (availDate.value || today()) === date;
-    try {
-      const found = await capacity.read({ date, times });
-      if (!isCurrent()) return;
-      capBoard = { date, result: found };
-    } catch {
-      if (!isCurrent()) return;
-    }
-    paintAvailability();
+    const isCurrent = () => !stopped && online() && available && pane === 'availability' && version === capRevision && (availDate.value || today()) === date;
+    const task = (async () => {
+      try {
+        const found = await capacity.read({ date, times });
+        if (!isCurrent()) return;
+        capBoard = { date, result: found };
+      } catch {
+        if (!isCurrent()) return;
+      }
+      paintAvailability();
+    })();
+    capPending = { key, version, task };
+    try { await task; }
+    finally { if (capPending?.task === task) capPending = null; }
   }
   availDate.addEventListener('change', () => void refreshAvailability());
   // Jour en jauges : la capacité ne dépend pas des couverts ; seuls les verdicts sont revérifiés.

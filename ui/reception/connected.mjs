@@ -1,6 +1,6 @@
 import { RM384_ROOM_STATE_RACCORD, RM393_MENTIONS_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 import { createReceptionServerGateway } from './server-gateway.mjs';
-import { mountReceptionSpace } from './reception-space.mjs';
+import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1';
 import { createMentionsGateway } from './mentions-gateway.mjs';
 import { createCapacityGateway } from './capacity-gateway.mjs';
 
