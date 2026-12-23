@@ -1,13 +1,16 @@
-import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1';
-import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382';
+import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
+import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r1';
+import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r1';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r1';
+
+import {privateMentionsWriteArgs} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
  const identity = {p_restaurant:restaurant,p_user:user};
  const result = async run => {
-  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1');
+  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions1');
   if (!canManageLiveFloor(window) || liveFloorScope(window)!==scope) throw Object.assign(Error(),{code:'42501'});
   const {data,error} = await run(supabase);
   if (error) throw error;
@@ -42,10 +45,8 @@ function floorApi(scope) {
    {...identity,p_day:day,p_service:service,p_revision:revision,p_sections:sections})),
   createRankTemplate:(name,sections) => result(client => client.rpc('create_live_floor_rank_template_v1',
    {...identity,p_name:name,p_sections:sections})),
-  guestMentionsEnabled:() => result(client => client.from('reservations')
-   .select('guest_mentions').eq('restaurant_id',restaurant).limit(0)).then(() => true),
-  writeGuestMentions:(id,revision,version,mentions) => result(client => client.rpc('set_guest_mentions_v1',
-   {p_revision:revision,p_id:id,p_version:version,p_mentions:mentions})),
+  guestMentionsEnabled:() => result(client=>client.rpc('guest_mentions_read_v1',{p_ids:[]})).then(data=>Array.isArray(data)&&data.length===0),
+  writeGuestMentions:args => result(client=>client.rpc('guest_mentions_write_v1',args)),
   history:() => result(supabase => supabase.from('live_floor_history').select('version,draft_version,published_at')
    .eq('restaurant_id',restaurant).order('version',{ascending:false}).limit(30))
  };
@@ -80,12 +81,15 @@ if (mount && allowsExpressSimulation(window)) {
   },
   canWelcome:() => Boolean(restaurant() && window.RestoSupabaseReady && window.RestoPlacement?.capabilities().walkIn),
   guestMentionsAvailable:() => Boolean(restaurant() && scope()===mentionsScope),
-  async writeGuestMentions({reservationId,revision,version,patch}) {
+  async writeGuestMentions(input) {
    const expected=scope();
-   if (!bridge.guestMentionsAvailable() || !window.RestoSupabaseReady || !version)
+   if (!bridge.guestMentionsAvailable() || !window.RestoSupabaseReady)
     throw Object.assign(Error('Informations client indisponibles pour cette fiche.'), {code:'42501'});
-   const receipt=await floorApi(expected).writeGuestMentions(reservationId,revision,version,patch.guest_mentions);
-   if (scope()!==expected || receipt?.id!==reservationId || !receipt.version)
+   const snapshot=readPassage();
+   if(snapshot.scope!==expected)throw Object.assign(Error('Accès refusé.'),{code:'42501'});
+   const args=privateMentionsWriteArgs(input,snapshot);
+   const receipt=await floorApi(expected).writeGuestMentions(args);
+   if (scope()!==expected || receipt?.id!==input.reservationId || receipt.revision!==args.p_revision+1)
     throw Error('Enregistrement à vérifier après synchronisation.');
    // The committed write is explicit. The regular subscription can complete a failed refresh.
    try { await window.RestoRefreshSharedService(); } catch { /* the existing sync retries */ }
@@ -171,6 +175,7 @@ if (mount && allowsExpressSimulation(window)) {
    catch { return false; }
    return scope()===expected && readFloorSnapshot(window,TableStore.get())?.tables.some(t=>t.number===number && t.roomId===room);
   },
+  roomStateLabel,
   scope, floorApi, minute:MINUTE, presence:PRESENCE_MINUTES, time:stamp => parisTime(stamp).time,
   read:() => readFloorSnapshot(window, TableStore.get()),
   frame(real, date, now) {
@@ -194,8 +199,8 @@ if (mount && allowsExpressSimulation(window)) {
    for (const choice of result?.choices ?? []) {
     if (real && !choice.targetTables.every(number => drawnTables.has(number))) continue;
     const checked = real ? preview(choice.targetTables) : choice;
-    if (safeFloorPlan(checked, rows)) options.push({...checked, label:choice.label});
-    else message ??= checked?.message || 'Ce changement touche une réservation déjà arrivée ou installée.';
+    if (safeFloorPlan(checked, rows) && (!real || guardRoomPlan(snapshot,checked,rows.find(r=>String(r.id)===String(id))).ok)) options.push({...checked, label:choice.label});
+    else message ??= (real&&checked?.ok ? guardRoomPlan(snapshot,checked,rows.find(r=>String(r.id)===String(id)))?.message:null)||checked?.message||'Ce changement touche une réservation déjà arrivée ou installée.';
     if (options.length===2) break;
    }
    const assigned = rows.find(row => String(row.id) === id)?.tables ?? [];
@@ -211,7 +216,7 @@ if (mount && allowsExpressSimulation(window)) {
      gateway.walkInTables(guests).map(table => ({numbers:[table.number]}));
     return groups.filter(group => {
      const preview = gateway.preview(null, group.numbers, {mode:'walk-in', guests});
-     return safeFloorPlan(preview, rows);
+     return safeFloorPlan(preview, rows) && snapshotRoomPlacement(snapshot).permitsNew(group.numbers) && guardRoomPlan(snapshot,preview).ok;
     });
    }
    return window.RestoSmartPlacement.walkInGroups({...simInput(frame, rows, plan, links), guests});

@@ -61,7 +61,7 @@ function passageAvailable() {
     bridge.canWelcome?.() && (context.scope !== 'mine' || context.rankTables.size));
 }
 function mentionsEditable(row) {
-  return Boolean(REAL && live() && snapshot?.fresh && row?.inService && row.rid && row.editVersion &&
+  return Boolean(REAL && live() && snapshot?.fresh && row?.inService && row.rid && Number.isSafeInteger(row.guestMentionsRevision) && row.guestMentionsRevision>=0 &&
     bridge.guestMentionsAvailable?.() && rankContext().scope === 'all');
 }
 function rowMentionAction(row) {
@@ -157,14 +157,14 @@ async function saveGuestMentions(button) {
   button.disabled = true;
   const after = readMentionsFieldset(serviceDialog);
   try {
-    await edit.store.write({reservationId:edit.row.rid, revision:edit.revision, version:edit.row.editVersion, before:edit.row.mentions, after});
+    await edit.store.write({reservationId:edit.row.rid, revision:edit.revision, mentionsRevision:edit.row.guestMentionsRevision, before:edit.row.mentions, after});
     if (mentionEdit !== edit) return;
     mentionEdit = null;
     closeServiceDialog();
     toast('Informations client enregistrées.');
   } catch (error) {
     if (mentionEdit !== edit) return;
-    serviceDialog.querySelector('[data-lfx-feedback]').textContent = error?.code === '40001'
+    serviceDialog.querySelector('[data-lfx-feedback]').textContent = ['40001','RM001'].includes(error?.code)
       ? 'La fiche a changé. Fermez-la puis rouvrez-la avant de réessayer.'
       : 'Enregistrement non confirmé. Vérifiez la connexion et les droits.';
   } finally { edit.busy = false; if (button.isConnected) button.disabled = false; }

@@ -2,7 +2,7 @@ import {supabaseEnvironment} from './restomanager-env.js?v=20261109-twins1';
 // RestoManager V3 — read-only Supabase bridge, staged for integration.
 // Import only on the authenticated development preview; never on published V3.
 // No localStorage fallback and no direct reservation writes.
-import {readRevisionSnapshot} from './service-sync.js?v=20261108-tables-display-rm05c1';
+import {readRevisionSnapshot} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions1';
 import { createClient } from './vendor/supabase-js.mjs?v=20261125-rmsec03';
 export const supabase=createClient(
  supabaseEnvironment.url,

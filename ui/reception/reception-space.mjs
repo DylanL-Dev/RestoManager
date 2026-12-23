@@ -3,7 +3,9 @@
 //   mountReceptionSpace(root, { gateway, availability, engine, mentions, today, now, online, ... })
 // `gateway` : RPC Réception #372 (server-gateway.mjs). `availability` / `engine` : moteur existant
 // (RestoAvailability, ReservationEngine) pour les services du jour et l'exclusion des créneaux passés.
-// Les états des créneaux viennent du serveur ; aucune capacité, place restante, table, rang ou fusion.
+// Les états des créneaux viennent du serveur ; aucune table, rang ou fusion. Les jauges « Places
+// libres sur tables ouvertes » (Disponibilités) ne s'affichent qu'avec des valeurs serveur #384
+// vérifiées et fraîches (`capacity`, capacity-gateway.mjs) ; sans contrat actif, aucune jauge.
 import { createReceptionAvailabilityPanel } from './availability-panel.mjs';
 import { createReceptionBookingFlow, isForbidden, MAX_RECEPTION_GUESTS, receptionBookingRequest } from './booking-flow.mjs';
 import { createReceptionNotificationList, receptionNotifications } from './notifications.mjs';
@@ -11,7 +13,7 @@ import { addDays, createReceptionReservationList, formatDay } from './reservatio
 import { createReceptionServerAdapter } from './server-gateway.mjs';
 import { defaultServiceKey, serviceOf, servicesForDate, serviceSlots } from './service-slots.mjs';
 import { createSlotEvaluator, createSlotGrid, serviceSummary } from './slot-board.mjs';
-import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
+import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
 import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
 const FILTERS = [['today', 'Aujourd’hui'], ['tomorrow', 'Demain'], ['upcoming', 'À venir'], ['all', 'Tout']];
@@ -54,7 +56,7 @@ const fromHTML = (doc, html) => {
 };
 
 export function mountReceptionSpace(root, {
-  gateway, availability, engine = globalThis.ReservationEngine, mentions = null, today, now,
+  gateway, availability, engine = globalThis.ReservationEngine, mentions = null, capacity = null, today, now,
   online = () => navigator.onLine !== false, canWrite = () => true, onAction, refreshMs = 30000, onRefresh, details,
   staleMs = 120000,
 }) {
@@ -173,6 +175,11 @@ export function mountReceptionSpace(root, {
   const availDate = el(doc, 'input', { type: 'date', name: 'availabilityDate', value: today(), min: today(), id: 'rmReceptionAvailDate' });
   const availGuests = el(doc, 'input', { type: 'number', name: 'availabilityGuests', min: '1', max: String(MAX_RECEPTION_GUESTS), inputMode: 'numeric', placeholder: 'Tous', id: 'rmReceptionAvailGuests' });
   const availServices = el(doc, 'div', { className: 'rmReceptionAvailServices' });
+  // Légende des jauges : visible seulement quand le contrat de capacité #384 répond.
+  const capLegend = el(doc, 'p', { className: 'rmReceptionCapLegend', hidden: true }, [
+    el(doc, 'span', { className: 'rmReceptionMeter', 'aria-hidden': 'true' }, [el(doc, 'span', { className: 'rmReceptionMeterFill' })]),
+    el(doc, 'span', { text: (capacity?.label ?? 'Places libres sur tables ouvertes') + ' : état physique à l’instant indiqué, sans garantie de réservation. La compatibilité du groupe et de la chambre est vérifiée à part.' }),
+  ]);
   const availPane = el(doc, 'section', { className: 'rmReceptionPane', dataset: { pane: 'availability' }, 'aria-labelledby': 'rmReceptionAvailTitle' }, [
     el(doc, 'div', { className: 'rmReceptionPaneHead' }, [el(doc, 'h2', { id: 'rmReceptionAvailTitle', text: 'Disponibilités' })]),
     el(doc, 'div', { className: 'rmReceptionTools' }, [
@@ -180,6 +187,7 @@ export function mountReceptionSpace(root, {
       field(doc, 'Couverts', availGuests, 'Vide : état général du service.'),
     ]),
     availServices,
+    capLegend,
     el(doc, 'p', { className: 'rmReceptionHint', text: 'États vérifiés par le serveur à l’instant indiqué. La confirmation revérifie toujours le créneau.' }),
   ]);
 
@@ -198,6 +206,8 @@ export function mountReceptionSpace(root, {
 
   function show(next, { focus = false } = {}) {
     pane = PANES.some(item => item.key === next) ? next : 'follow';
+    // Maquette 37650fe : le remplissage des jauges se rejoue à chaque arrivée dans Disponibilités.
+    if (pane !== 'availability') capFillKey = null;
     for (const [key, button] of navButtons) {
       if (key === pane) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -460,6 +470,11 @@ export function mountReceptionSpace(root, {
   // ——— Disponibilités ———
   let availBoard = { key: null, results: new Map() };
   let availRevision = 0;
+  // Capacité physique : par jour seulement (le nombre de couverts ne la change jamais).
+  let capBoard = { date: null, result: null };
+  let capRevision = 0;
+  let capFillKey = null;
+  const capacityOn = () => Boolean(capacity) && capacity.active === true;
   const availabilityKey = () => JSON.stringify([availDate.value || today(), Number(availGuests.value) || 1]);
   const availGrids = new Map();
   function paintAvailability() {
@@ -490,6 +505,12 @@ export function mountReceptionSpace(root, {
         return card;
       }));
     }
+    const capReady = capacityOn() && capBoard.date === date && Boolean(capBoard.result);
+    const seats = capacityOn() ? time => (capReady ? capacity.entry(capBoard.result, time) : null) : null;
+    // Ouverture ou changement de jour : remplissage 720 ms, 35 ms par ligne, tous services confondus.
+    let fillFrom = capReady && capFillKey !== date ? 0 : null;
+    if (fillFrom !== null) capFillKey = date;
+    capLegend.hidden = !capReady;
     for (const service of services) {
       const card = availServices.querySelector(`[data-service="${service.key}"]`);
       card.querySelector('.rmReceptionAvailHours').textContent = service.enabled ? service.start + '–' + service.end : 'Fermé ce jour';
@@ -503,7 +524,9 @@ export function mountReceptionSpace(root, {
         : (guests ? 'Pour ' + guests + ' couvert' + (guests > 1 ? 's' : '') + ' : ' : 'État général : ')
           + (found ? summary.label : online() ? 'vérification…' : 'à revérifier hors connexion.')
           + (found && !stale ? ' Vérifié à ' + clock.format(found.at) + '.' : '');
-      availGrids.get(service.key).render({ times, result: found, stale, selected: undefined, pending: !found && online() && available });
+      const grid = availGrids.get(service.key);
+      grid.render({ times, result: found, stale, selected: undefined, pending: !found && online() && available, capacity: seats, fill: fillFrom });
+      if (fillFrom !== null) fillFrom += grid.meters;
     }
   }
 
@@ -514,10 +537,12 @@ export function mountReceptionSpace(root, {
     const guests = Number(availGuests.value) || 1;
     const key = JSON.stringify([date, guests]);
     if (availBoard.key !== key) { ++availRevision; availBoard = { key, results: new Map() }; }
+    if (capBoard.date !== date) { ++capRevision; capBoard = { date, result: null }; }
     paintAvailability();
     if (!online() || !available) return;
+    const capacityTask = refreshCapacity({ force });
     const stale = [...availBoard.results.values()].some(found => evaluator.isStale(found)) || availBoard.results.size === 0;
-    if (!stale && !force) return;
+    if (!stale && !force) return capacityTask;
     const version = ++availRevision;
     const isCurrent = () => !stopped && online() && available && pane === 'availability' && version === availRevision && key === availabilityKey();
     try {
@@ -533,8 +558,31 @@ export function mountReceptionSpace(root, {
       if (isForbidden(error)) { fail(error); return; }
     }
     paintAvailability();
+    await capacityTask;
+  }
+
+  // Jauges #384 : lecture agrégée par lots de 8 instants ; une réponse obsolète (autre jour, autre
+  // demande plus récente, espace quitté) est ignorée. Une erreur réseau ne crée aucun chiffre.
+  async function refreshCapacity({ force = false } = {}) {
+    if (!capacity || capacity.active === false || stopped || pane !== 'availability' || !online() || !available) return;
+    const date = availDate.value || today();
+    if (!force && capBoard.date === date && !capacity.shouldRefresh(capBoard.result)) return;
+    const times = servicesForDate(date, engine).filter(s => s.enabled)
+      .flatMap(service => serviceSlots({ date, service: service.key, engine, availability, today: today(), now: now() }));
+    if (!times.length) return;
+    const version = ++capRevision;
+    const isCurrent = () => !stopped && pane === 'availability' && version === capRevision && (availDate.value || today()) === date;
+    try {
+      const found = await capacity.read({ date, times });
+      if (!isCurrent()) return;
+      capBoard = { date, result: found };
+    } catch {
+      if (!isCurrent()) return;
+    }
+    paintAvailability();
   }
   availDate.addEventListener('change', () => void refreshAvailability());
+  // Jour en jauges : la capacité ne dépend pas des couverts ; seuls les verdicts sont revérifiés.
   let availTyping = null;
   availGuests.addEventListener('input', () => {
     clearTimeout(availTyping);
@@ -825,7 +873,7 @@ export function mountReceptionSpace(root, {
     // À appeler sur les événements online/offline du shell : consultation conservée, écritures coupées.
     setOnline() {
       if (stopped) return;
-      if (!online()) { available = false; ++availRevision; }
+      if (!online()) { available = false; ++availRevision; ++capRevision; }
       list.setWritable(writable());
       syncControls();
       paintOffline();

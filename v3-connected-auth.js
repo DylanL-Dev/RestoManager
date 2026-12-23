@@ -1,8 +1,9 @@
-import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1';
+import {RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
+import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions1';
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
 import {installTutorial} from './service-v3-tutorial.js?v=20261117-rm016';
-import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1-lf382';
-import {canWrite,readServiceState} from './service-sync.js?v=20261108-tables-display-rm05c1';
+import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1-lf382-mentions1';
+import {canWrite,readServiceState} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions1';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 function setNotificationContext(context){
  const mount=document.getElementById('liveFloorMount');
@@ -335,8 +336,15 @@ try{
   network.scrollIntoView({block:'center'});
  });
  if(window.lucide?.createIcons)window.lucide.createIcons();
+ // #384: separate Gestion category, only the authenticated Restaurant manager.
+ // The module remains dark until the complete capacity release is approved.
+ if(RM384_ROOM_STATE_RACCORD&&profile.role==='fb_admin'&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
+  const {connectRoomManagerHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm384-host1');
+  connectRoomManagerHost({source:window,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  connectManagerRoomProjection({source:window,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+ }
  if(window.RestoReception){
-  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2');
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r1');
   window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
    if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
    else {

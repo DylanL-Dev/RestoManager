@@ -15,10 +15,10 @@
 //    tables du rang sont proposées et acceptées ;
 //  - changement de poste / d'établissement pendant la saisie (scopeKey) : abandon sans écriture.
 
-import {hasMentions, normalizeMentions} from './lf-guest-mentions.mjs?v=rm05b-lf382';
+import {hasMentions, normalizeMentions} from './lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
 import {mentionsFieldsetHTML} from './lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import {esc, lfxIcon} from './lf-icons.mjs?v=rm05b-lf382';
-import {PASSAGE_MAX_GUESTS} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382';
+import {PASSAGE_MAX_GUESTS} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
 
 const MESSAGES = Object.freeze({
   STALE: 'Le plan a changé : cette table n’est plus compatible. Choisissez de nouveau.',
@@ -129,9 +129,12 @@ export function createPassageFlow({adapter, read, synchronize = async () => {}, 
         if (hasMentions(st.mentions)) {
           if (mentionsStore?.available && result?.reservationId) {
             try {
-              const {revision, reservations} = read();
+              await synchronize();
+              if(!sameScope())return emit({step:'closed'});
+              const {revision, reservations, fresh} = read();
               const row = reservations.find(row => row.id === result.reservationId);
-              await mentionsStore.write({reservationId: result.reservationId, revision, version:row?.editVersion, before: null, after: st.mentions});
+              if(!fresh || row?.guestMentionsRevision!==0 || row.guestMentions!==null)throw Error('Mentions à vérifier.');
+              await mentionsStore.write({reservationId: result.reservationId, revision, mentionsRevision:row.guestMentionsRevision, before: null, after: st.mentions});
               mentionsSaved = true;
             }
             catch { mentionsPending = true; }

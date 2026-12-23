@@ -3,7 +3,7 @@
 // Contrat de forme : ui/live-floor/lf-guest-mentions.mjs (toStorage / fromStorage), sans duplication.
 // Tant que les RPC ne sont pas activées (PGRST202), `available` reste faux : rien n'est conservé en
 // mémoire ni en stockage local pour faire croire à un enregistrement.
-import { EMPTY_MENTIONS, fromStorage, normalizeMentions, sameMentions, toStorage } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
+import { EMPTY_MENTIONS, fromStorage, normalizeMentions, sameMentions, toStorage } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
 
 export const MENTIONS_RPC = Object.freeze({ read: 'guest_mentions_read_v1', write: 'guest_mentions_write_v1' });
 const MAX_READ = 200;

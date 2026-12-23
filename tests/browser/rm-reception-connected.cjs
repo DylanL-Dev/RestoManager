@@ -86,9 +86,9 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
         case 'guest_mentions_write_v1': {
           const revision = mentionRows.get(args.p_id)?.revision ?? 0;
           if (revision !== args.p_revision) return { error: { code: 'RM001' } };
-          if (args.p_mentions === null) mentionRows.delete(args.p_id);
-          else mentionRows.set(args.p_id, { revision: revision + 1, mentions: args.p_mentions });
-          return { data: { id: args.p_id, revision: args.p_mentions === null ? 0 : revision + 1, mentions: args.p_mentions } };
+          // Pierre tombale : la révision reste monotone après effacement (contrat #360 suite).
+          mentionRows.set(args.p_id, { revision: revision + 1, mentions: args.p_mentions });
+          return { data: { id: args.p_id, revision: revision + 1, mentions: args.p_mentions } };
         }
         case 'service_sync_state_v1': return { data: { revision: '1', server_time: day + 'T09:00:00Z', capabilities } };
         case 'reception_reservations_v1': return { data: rows };
@@ -192,13 +192,14 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
     if (venue === 'A') {
       await card.getByText('Autre occasion : Fiançailles fictives').waitFor();
       assert.deepEqual(await card.locator('.lfx-badge').evaluateAll(n => n.map(b => b.dataset.mention)), ['allergy', 'regular', 'other']);
-      // Suppression : toutes les mentions retirées → plus aucune ligne côté serveur.
+      // Suppression : toutes les mentions retirées → pierre tombale (aucune mention, révision conservée).
       await tap(card.getByRole('button', { name: /^Modifier/ }));
       await tap(dialog.getByRole('button', { name: 'Habitué' }));
       await tap(dialog.getByText('Aucune occasion', { exact: true }));
       await tap(dialog.getByRole('button', { name: 'Enregistrer' }));
       await root.getByText('Mentions client enregistrées.').waitFor();
-      assert.equal(mentionRows.has(rows[0].id), false);
+      assert.equal(mentionRows.get(rows[0].id)?.mentions, null);
+      assert.ok(mentionRows.get(rows[0].id).revision > 1, 'révision monotone après effacement');
       assert.equal(await card.locator('[data-mention="regular"]').count(), 0);
     }
     await tap(card.getByRole('button', { name: /^Prévenir/ }));

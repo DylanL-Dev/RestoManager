@@ -35,3 +35,37 @@ export function createRoomPlacementScope({enabled,tables=[],context,projection,r
  }
  return Object.freeze({enabled:enabled===true?true:null,ready,displayTables:tables,newTables:tables.filter(t=>tableState(t.number)==='open'),tableState,permitsNew,permitsExisting,permitsPlan});
 }
+
+// Single inactive release gate. Only an authorized full server migration and
+// hosted recipe may deliberately flip this, with the employee adapter wired.
+export const RM384_ROOM_STATE_RACCORD=false;
+
+// Derive the projection from a verified snapshot ONLY. No dependence on DOM
+// or manager selection, and no guessing that an absent RPC means inactive.
+export function roomPlacementForSnapshot(source,snapshot,frame,roomUuidFor=table=>table.roomId,enabled=RM384_ROOM_STATE_RACCORD){
+ const context={scope:snapshot?.scope,revision:snapshot?.revision,day:frame?.day,key:frame?.key,fresh:snapshot?.fresh===true};
+ let projection=null;
+ if(enabled===true)try{projection=source.RestoRoomPlacementProjection?.()??null;}catch{ /* Unavailable projection: keep plan, suppress new placements. */ }
+ return createRoomPlacementScope({enabled,tables:snapshot?.tables??[],context,projection,roomUuidFor});
+}
+export function snapshotRoomPlacement(snapshot,enabled=RM384_ROOM_STATE_RACCORD){
+ // The employee and manager snapshots must supply a server-scoped projection
+ // when enabled. The absence of that field is intentionally a fail-closed state.
+ const supplied=snapshot?.roomPlacement;
+ if(supplied&&(enabled===false||enabled===true&&supplied.enabled===true))return supplied;
+ return createRoomPlacementScope({enabled,tables:snapshot?.tables??[]});
+}
+export function guardRoomPlan(snapshot,plan,row=null,enabled=RM384_ROOM_STATE_RACCORD){
+ if(!plan?.ok||snapshotRoomPlacement(snapshot,enabled).permitsPlan(plan,row,snapshot?.reservations??[]))return plan;
+ return {ok:false,code:'ROOM_STATE_BLOCKED',message:'Disponibilité des salles à vérifier. Choisissez une salle ouverte.',changes:[]};
+}
+
+export function roomStateLabel(snapshot,roomId){
+ const placement=snapshot?.roomPlacement;
+ if(!placement||placement.enabled===false)return '';
+ if(!placement.ready)return 'État à vérifier';
+ const tables=(snapshot.tables??[]).filter(t=>t.active!==false&&t.roomId===roomId);
+ const states=new Set(tables.map(t=>placement.tableState(t.number)));
+ if(states.size!==1)return 'État à vérifier';
+ return {open:'Ouverte',reserve:'En réserve',closed:'Fermée'}[[...states][0]]??'État à vérifier';
+}

@@ -35,7 +35,8 @@ export function createRoomManager({rpc,authorized,online=()=>true,onChange=()=>{
  }
  const run=async(name,args)=>{const response=await rpc(name,args);if(response?.error)throw response.error;if(!response||!Object.hasOwn(response,'data'))throw Error('INVALID_RESPONSE');return response.data;};
  async function read({notice=''}={}){
-  if(!invalidate()||!view.day||!view.key)return false;
+  if(!invalidate())return false;
+  if(!view.day||!view.key){emit({status:'idle',data:null,notice:''});return false;}
   const version=++epoch,day=view.day,key=view.key;
   emit({status:'loading',data:null,notice});
   try{

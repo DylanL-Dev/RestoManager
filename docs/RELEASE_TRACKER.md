@@ -1,5 +1,14 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-SERVICE-ROOMS + RM-RECEPTION-UX-FINAL-SUITE — CANDIDAT COMBINÉ INACTIF (23/12/2026)
+
+- #384 `8456a9a` et #393 `0c8b375` : 17/17 workflows réussis pour chaque tête avant raccord ; la relance du seul job en échec de #384 a réussi sans changement de code. Base DEV `5df2f3a` (#391 en ligne). Le candidat combiné n'est pas publié. Les gates restent fermées, aucune migration ou activation SQL/Edge. 723 tests Node du candidat local (721 réussis, deux ignorés, zéro échec), rendu navigateur fictif de la capacité, de la projection et des mentions privées (aucune donnée réelle). Les contrôles GitHub exacts du candidat combiné et la recette hébergée restent obligatoires. [Raccord et limites](audits/RM384-RM393_RACCORD_INACTIF_20261223.md).
+
+### RM-RECEPTION-UX-FINAL-SUITE — Jauges #384 prêtes (non raccordées), mentions privées durables et projetées — CANDIDAT DEV (22/12/2026)
+
+- Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0, reste ouvert), base DEV `5df2f3a` (#391), branche `claude/rm-reception-ux-final-suite` (PR brouillon). Jauges « Places libres sur tables ouvertes » consommant `rm384_reception_slot_capacity_v1` (lots de 8, valeurs `known` cohérentes et fraîches seulement, sinon « Places à revérifier ») avec le remplissage de la maquette `37650fe` (720 ms, 35 ms par ligne, ouverture/changement de jour, glissement sans rejeu au changement de couverts, `prefers-reduced-motion`) ; **non montrées dans le produit** tant que le raccord #384 d'Alfred n'est pas validé (`RM384_CAPACITY_RACCORD = false`).
+- Mentions privées : révision monotone (pierre tombale, plus d'ABA), aucun accès historique, signal par la révision partagée existante, repli qui conserve les mentions ; projection lecture seule dans l'instantané pour Restaurant / Live Floor / Coup de feu. Proposition **non appliquée**. [Rapport, preuves et limites](audits/RM-RECEPTION-UX-FINAL-SUITE_20261222.md)
+
 ### RM-SERVICE-ROOMS — Capacité réelle — SOCLE ET CONTRAT SQL ISOLÉ (22/12/2026)
 
 - [#384](https://github.com/DylanL-Dev/RestoManager/pull/384) : état par service, mutation Responsable et accès privés, propositions des 12 gardes serveur et portail ; 209 contrôles PostgreSQL 17.5 isolés avec définitions exactes, paquet transactionnel complet avec repli protégé, contrat agrégé de capacité et composant Responsable testé (23 Node, 10 vues Chromium, deux postes fixtures). Proposition non appliquée et composant non monté ; raccord des écrans opérationnels, concurrence PostgreSQL réelle et recette hébergée restent à finaliser. [Rapport](audits/RM-SERVICE-ROOMS_CAPACITE_DEV.md).

@@ -20,7 +20,8 @@ export const supabase={from:query,rpc:async(name,args)=>{
  if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};
  if(name==='express_placement_v3')return window.__operational(args);
  if(name==='express_named_walkin_v1')return window.__operational({p_revision:args.p_revision,p_tables:args.p_tables,p_mode:'walk-in',p_changes:[],p_walkin:{guests:args.p_guests,name:args.p_name||'Passage fictif'}});
- if(name==='set_guest_mentions_v1')return window.__writeMentions(args);
+ if(name==='guest_mentions_read_v1')return typeof window.__writeMentions==='function'?{data:[],error:null}:{data:null,error:{code:'PGRST202'}};
+ if(name==='guest_mentions_write_v1')return window.__writeMentions(args);
  throw Error('Unexpected write '+name);
 },auth:{getUser:async()=>({data:{user:{id:'fixture-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
@@ -81,7 +82,7 @@ async function newPage(context,theme,{venue=tenant, source=state, writeMentions}
   if(writeMentions)for(const item of snapshot.reservations){
    const row=source.reservations.find(row=>row.id===item.id);
    item.guest_mentions=row.mentions??null;
-   item.edit_version=row.mentionVersion??item.edit_version;
+   item.guest_mentions_revision=row.mentionRevision??0;
   }
   return snapshot;
  });
@@ -433,14 +434,14 @@ async function twoStationsWithMentions(){
  const table='T'+row.tables[0];
  let writes=0;
  const writeMentions=args=>{
-  assert.equal(args.p_revision,String(state.revision));
+  if(args.p_revision!==(row.mentionRevision??0))return {data:null,error:{code:'RM001'}};
   assert.equal(args.p_id,row.id);
-  if(row.mentionVersion)assert.equal(args.p_version,row.mentionVersion);
+  assert.equal(Object.hasOwn(args,"p_version"),false);
   row.mentions=args.p_mentions;
   writes++;
   state.revision++;
-  row.mentionVersion='00000000-0000-4000-8000-00000000000'+writes;
-  return {data:{id:row.id,version:row.mentionVersion,guest_mentions:row.mentions},error:null};
+  row.mentionRevision=(row.mentionRevision??0)+1;
+  return {data:{id:row.id,revision:row.mentionRevision,mentions:row.mentions},error:null};
  };
  const contexts=await Promise.all([0,1,2].map(()=>newContext(VIEWS[0])));
  try{
@@ -487,6 +488,9 @@ async function twoStationsWithMentions(){
   const only=process.argv.find(arg=>arg.startsWith('--view='))?.slice(7);
   if(process.argv.includes('--focus-only')){
    await searchFocus();assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;
+  }
+  if(process.argv.includes('--mentions-only')){
+   await twoStationsWithMentions();assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;
   }
   if(process.argv.includes('--lf377')){
    await searchFocus();
