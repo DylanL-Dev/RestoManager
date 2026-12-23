@@ -123,8 +123,15 @@ function checkLayout(g,{width,expectLaunchers=true}){
    await page.locator('#rmExpress').waitFor({state:'hidden'});
    if(mobile)await page.locator('#mobileAccountToggle').click();
    await live.click();await page.waitForFunction(()=>window.RestoScreens.current()==='live-floor');
+   // Live Floor intentionally overlays the Restaurant account menu on every device.
+   // Assert the underlying navigation state, then use browser Back to verify restoration.
+   const liveButton=menu.locator('.rmLiveFloorLaunch');
+   assert.equal(await liveButton.getAttribute('aria-current'),'page');
+   await page.goBack();
+   await page.waitForFunction(()=>window.RestoScreens.current()==='tables');
+   assert.equal(await liveButton.getAttribute('aria-current'),null);
    if(mobile)await page.locator('#mobileAccountToggle').click();
-   assert.equal(await live.getAttribute('aria-current'),'page');
+   await live.waitFor({state:'visible',timeout:5000});
    await context.close();
   }
   const denied=await openPage({width:390,role:'reception',devAlias:true});
