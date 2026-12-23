@@ -39,6 +39,8 @@ export function createRoomPlacementScope({enabled,tables=[],context,projection,r
 // Single inactive release gate. Only an authorized full server migration and
 // hosted recipe may deliberately flip this, with the employee adapter wired.
 export const RM384_ROOM_STATE_RACCORD=false;
+// Independent, privacy-sensitive contract: do not probe or write until explicit activation.
+export const RM393_MENTIONS_RACCORD=false;
 
 // Derive the projection from a verified snapshot ONLY. No dependence on DOM
 // or manager selection, and no guessing that an absent RPC means inactive.

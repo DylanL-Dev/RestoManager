@@ -83,7 +83,7 @@ async function open(browser,origin,width,role,options={}){
  if(options.storage)await context.exposeFunction('__rmStorage',options.storage);
  await context.exposeFunction('__rmSnapshot',options.snapshot?async()=>({...await options.snapshot(),syncSequence:++sequence}):snapshot);await context.exposeFunction('__rmQuery',options.query?spec=>options.query(spec,query):query);await context.exposeFunction('__rmRpc',options.rpc?async(name,args)=>(name.startsWith('rm012_')||name.startsWith('rm015_')||options.rpcNames?.includes(name))?options.rpc(name,args):rpc(name,args):rpc);
  // Other suites reuse open() with a server of their own.
- await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();if(u.pathname.endsWith('/supabase-service-bridge.js'))return route.fulfill({contentType:'text/javascript',body:bridge});return route.continue()});
+ await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();if(options.activateMentions===true&&u.pathname.endsWith('/service-rooms/placement-scope.mjs'))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'service-rooms/placement-scope.mjs'),'utf8').replace('RM393_MENTIONS_RACCORD=false','RM393_MENTIONS_RACCORD=true')});if(u.pathname.endsWith('/supabase-service-bridge.js'))return route.fulfill({contentType:'text/javascript',body:bridge});return route.continue()});
  await context.routeWebSocket('**/*',ws=>ws.close());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.clock.install({time:new Date(options.time||'2032-11-08T10:00:00Z')});

@@ -1,4 +1,4 @@
-import { RM384_ROOM_STATE_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement1';
+import { RM384_ROOM_STATE_RACCORD, RM393_MENTIONS_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement1';
 import { createReceptionServerGateway } from './server-gateway.mjs';
 import { mountReceptionSpace } from './reception-space.mjs';
 import { createMentionsGateway } from './mentions-gateway.mjs';
@@ -27,7 +27,9 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     encodeNotes: request => encodeBookingDetails({ notes: request.notes, allergies: request.allergies }),
   });
   // Mentions client : stockage privé proposé (#360) ; inactif tant que les RPC n'existent pas.
-  const mentions = createMentionsGateway({ rpc: (name, args) => supabase.rpc(name, args) });
+  const mentions = RM393_MENTIONS_RACCORD
+    ? createMentionsGateway({ rpc: (name, args) => supabase.rpc(name, args) })
+    : null;
   const capacity = RM384_CAPACITY_RACCORD
     ? createCapacityGateway({ rpc: (name, args) => supabase.rpc(name, args), parisInstant: window.ReservationEngine.parisInstant, online: () => live && navigator.onLine !== false })
     : null;

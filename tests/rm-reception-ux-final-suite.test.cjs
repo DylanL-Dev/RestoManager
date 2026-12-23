@@ -113,6 +113,30 @@ test('Mentions : projection serveur dans l’instantané, fail-closed, par lots 
   assert.equal(await readGuestMentionsProjection(client, []), null, 'aucun identifiant : aucun appel');
 });
 
+test('Mentions : verrou fermé, aucune RPC privée même si des mentions historiques existent', async () => {
+  const { readRevisionSnapshot } = await load('service-sync.js');
+  const calls = [];
+  const client = {
+    rpc: async name => {
+      calls.push(name);
+      if (name === 'service_sync_state_v1') return { data: { revision: '7', server_time: '2030-01-01T00:00:00Z', capabilities: {} } };
+      return { data: [{ id: 'a', revision: 3, mentions: { v: 1, vip: true } }] };
+    },
+    from(name) {
+      const rows = name === 'reservations' ? [{ id: 'a', guest_mentions: { v: 1, vip: true }, guest_mentions_revision: 99 }] : name === 'restaurant_hours' ? [{ id: 'h' }] : [];
+      const query = { select() { return query; }, order() { return query; }, range: async () => ({ data: rows, count: rows.length }) };
+      return query;
+    },
+  };
+  const snapshot = await readRevisionSnapshot(client);
+  assert.deepEqual(calls, ['service_sync_state_v1', 'service_sync_state_v1']);
+  assert.deepEqual(snapshot.reservations, [{ id: 'a' }]);
+  assert.match(read('service-rooms/placement-scope.mjs'), /export const RM393_MENTIONS_RACCORD=false;/);
+  assert.match(read('supabase-service-bridge.js'), /readRevisionSnapshot\(supabase,\{mentionsEnabled:RM393_MENTIONS_RACCORD\}\)/);
+  assert.match(read('ui/reception/connected.mjs'), /RM393_MENTIONS_RACCORD\s*\?\s*createMentionsGateway/);
+  assert.match(read('rm-livefloor-connection.mjs'), /RM393_MENTIONS_RACCORD && restaurant\(\)\) void floorApi\(current\).guestMentionsEnabled/);
+});
+
 test('Mentions : lecture dans la même barrière de révision que l’instantané', async () => {
   const { readRevisionSnapshot } = await load('service-sync.js');
   let revision = 7, order = [];
@@ -130,7 +154,7 @@ test('Mentions : lecture dans la même barrière de révision que l’instantan�
       return query;
     },
   };
-  const snapshot = await readRevisionSnapshot(client);
+  const snapshot = await readRevisionSnapshot(client,{mentionsEnabled:true});
   assert.deepEqual(order, ['service_sync_state_v1', 'guest_mentions_read_v1', 'service_sync_state_v1', 'service_sync_state_v1', 'guest_mentions_read_v1', 'service_sync_state_v1']);
   assert.equal(snapshot.revision, '8');
   assert.deepEqual(snapshot.reservations[0].guest_mentions, { v: 1, vip: false, regular: true, occasion: null });

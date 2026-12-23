@@ -77,12 +77,12 @@ export function projectGuestMentions(reservations,mentions){
   return entry?{...clean,guest_mentions:entry.mentions,guest_mentions_revision:entry.revision}:clean;
  });
 }
-export async function readRevisionSnapshot(client,{attempts=3,pageSize=500}={}){
+export async function readRevisionSnapshot(client,{attempts=3,pageSize=500,mentionsEnabled=false}={}){
  for(let attempt=0;attempt<attempts;attempt++){
   const before=await readServiceState(client);
   const rows=await Promise.all(collections.map(([name,columns,orders])=>readCollection(client,name,columns,orders,pageSize)));
   // Inside the same revision fence: a mention written meanwhile bumps the revision and retries.
-  rows[0]=projectGuestMentions(rows[0],await readGuestMentionsProjection(client,rows[0]));
+  rows[0]=projectGuestMentions(rows[0],mentionsEnabled===true?await readGuestMentionsProjection(client,rows[0]):null);
   const after=await readServiceState(client);
   const capacityState=state=>[state.rm_release05_first_install,state.revisable_reservations,state.promised_reservations];
   if(before.revision!==after.revision||JSON.stringify(before.capabilities)!==JSON.stringify(after.capabilities)

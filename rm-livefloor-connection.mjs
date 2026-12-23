@@ -1,4 +1,4 @@
-import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
+import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel,RM393_MENTIONS_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
 import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r1';
 import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r1';
@@ -80,7 +80,7 @@ if (mount && allowsExpressSimulation(window)) {
    return {adapter:passageAdapter, read:readPassage, synchronize:() => window.RestoRefreshSharedService()};
   },
   canWelcome:() => Boolean(restaurant() && window.RestoSupabaseReady && window.RestoPlacement?.capabilities().walkIn),
-  guestMentionsAvailable:() => Boolean(restaurant() && scope()===mentionsScope),
+  guestMentionsAvailable:() => Boolean(RM393_MENTIONS_RACCORD && restaurant() && scope()===mentionsScope),
   async writeGuestMentions(input) {
    const expected=scope();
    if (!bridge.guestMentionsAvailable() || !window.RestoSupabaseReady)
@@ -289,7 +289,7 @@ if (mount && allowsExpressSimulation(window)) {
    ui?.close({purge:true});
    identity = current;
    role=currentRole;
-   if (restaurant()) void floorApi(current).guestMentionsEnabled().then(enabled => {
+   if (RM393_MENTIONS_RACCORD && restaurant()) void floorApi(current).guestMentionsEnabled().then(enabled => {
     if (enabled === true && scope() === current && restaurant()) {
      mentionsScope=current;
      window.dispatchEvent(new Event('restomanager:livefloor-mentions-ready'));

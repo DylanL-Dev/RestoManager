@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM384-RM393 — Fermer les appels de mentions avant activation — CANDIDAT DEV (23/12/2026)
+
+- #395 premier SHA `d56beaa` : 15/18 workflows verts, trois échecs navigateur liés aux appels privés non attendus. Correctif ciblé : verrou indépendant des mentions fermé et projection nettoyée ; préserver les tests de sécurité et de contrat actif. [Rapport](audits/RM384-RM393_RACCORD_INACTIF_20261223.md). Aucun changement Supabase ni publication.
+
 ### RM-SERVICE-ROOMS + RM-RECEPTION-UX-FINAL-SUITE — CANDIDAT COMBINÉ INACTIF (23/12/2026)
 
 - #384 `8456a9a` et #393 `0c8b375` : 17/17 workflows réussis pour chaque tête avant raccord ; la relance du seul job en échec de #384 a réussi sans changement de code. Base DEV `5df2f3a` (#391 en ligne). Le candidat combiné n'est pas publié. Les gates restent fermées, aucune migration ou activation SQL/Edge. 723 tests Node du candidat local (721 réussis, deux ignorés, zéro échec), rendu navigateur fictif de la capacité, de la projection et des mentions privées (aucune donnée réelle). Les contrôles GitHub exacts du candidat combiné et la recette hébergée restent obligatoires. [Raccord et limites](audits/RM384-RM393_RACCORD_INACTIF_20261223.md).

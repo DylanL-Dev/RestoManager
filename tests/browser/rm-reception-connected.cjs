@@ -49,7 +49,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
 
   const { page, context, errors } = await open(browser, origin, width, 'reception', {
     height, colorScheme: theme, isMobile: touch && width < 900, hasTouch: touch,
-    restaurantId: venue, rpcNames,
+    restaurantId: venue, rpcNames, activateMentions: true,
     snapshot: () => { throw new Error('Restaurant snapshot requested from Reception'); },
     rpc(name, args) {
       calls.push({ name, args });
