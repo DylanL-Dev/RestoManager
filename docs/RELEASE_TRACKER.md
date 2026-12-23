@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-ADD-CLIENT-UX — Maquettes de refonte « Ajouter un client » (Restaurant) — PROPOSITION (23/12/2026)
+
+- Lot documentaire approuvé par Dylan pour transmission à Alfred (identifiant provisoire). Base DEV `5df2f3a`. Constat de l’écran actuel (dont l’affichage « undefined » de la charge des arrivées, `service-v3.js:952`), maquettes téléphone/PC clair/sombre avec mentions VIP/Habitué/occasion, découpage d’intégration en 4 lots après #384/#393. Aucun fichier applicatif modifié. [Rapport et captures](audits/RM-ADD-CLIENT-UX_MAQUETTES_20261223.md).
+
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
 - Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
