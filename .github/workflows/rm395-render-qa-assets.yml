@@ -1,0 +1,89 @@
+name: RM395 - parité du poste Render QA protégé
+on:
+  push:
+    branches: [alfred/rm367-isolated-qa]
+    paths: [.github/workflows/rm395-render-qa-assets.yml]
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+jobs:
+  station:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm367-isolated-qa' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): parité Render RM395')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 9c29b93d8426b71be845f7d544736aeb2bb8f689
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: test "$(git rev-parse HEAD)" = '9c29b93d8426b71be845f7d544736aeb2bb8f689'
+      - name: Parité 28 actifs, sans appel Supabase
+        env:
+          RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFile} from 'node:fs/promises';
+          const origin='https://restomanager-employee-qa-dev.onrender.com';
+          const cred=process.env.RM355_QA_STATION_BASIC??'';
+          delete process.env.RM355_QA_STATION_BASIC;
+          if(!/^qa:[a-f0-9]{64}$/.test(cred))throw Error('Secret QA absent ou mal formé.');
+          const auth={Authorization:'Basic '+Buffer.from(cred).toString('base64')};
+          const req=(path,headers)=>fetch(origin+'/'+path,{headers,redirect:'error',signal:AbortSignal.timeout(45000)});
+          const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+          const paths=[
+            "employee-station.html",
+            "lucide-local.js",
+            "placement-express-adapter.mjs",
+            "reservation-details.js",
+            "reservation-engine.js",
+            "rm-livefloor-data.mjs",
+            "rm-livefloor.js",
+            "service-rooms/employee-placement-projection.mjs",
+            "service-rooms/placement-scope.mjs",
+            "service-v3-express-data.mjs",
+            "service-v3-express-simulation.mjs",
+            "service-v3-express.css",
+            "service-v3-express.mjs",
+            "smart-placement-engine.js",
+            "ui/employee/rm-employee-api.mjs",
+            "ui/employee/rm-employee-floor.mjs",
+            "ui/employee/rm-employee-session.mjs",
+            "ui/employee/rm-employee-station.css",
+            "ui/employee/rm-employee-station.mjs",
+            "ui/employee/rm-employee-ui.css",
+            "ui/employee/rm-employee-ui.mjs",
+            "ui/live-floor/lf-expected-panel.mjs",
+            "ui/live-floor/lf-guest-mentions-ui.mjs",
+            "ui/live-floor/lf-guest-mentions.mjs",
+            "ui/live-floor/lf-icons.mjs",
+            "ui/live-floor/lf-passage.mjs",
+            "ui/live-floor/lf-toolbar.mjs",
+            "ui/tokens.css"
+          ];
+          assert.equal(paths.length,28);
+          assert.equal((await req('healthz')).status,200);
+          assert.equal((await req('v3-connected.html',auth)).status,404,'Gestion hors poste QA');
+          for(const path of paths){
+            const anon=await req(path);
+            assert.equal(anon.status,401,path+' : anonyme refuse');
+            assert.match(anon.headers.get('www-authenticate')??'',/^Basic /i);
+            const r=await req(path+'?v=rm395-qa-proof',auth);
+            assert.equal(r.status,200,path);
+            assert.equal(r.headers.get('cache-control'),'no-store',path);
+            assert.equal(r.headers.get('x-frame-options'),'DENY',path);
+            assert.equal(sha(Buffer.from(await r.arrayBuffer())),sha(await readFile(path)),path+' : parité au SHA candidat');
+          }
+          console.log('RM395: 28 refus anonymes, 28 actifs exacts, administration absente. Aucun appel Supabase.');
+          JS
