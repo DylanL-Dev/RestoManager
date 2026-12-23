@@ -1,0 +1,322 @@
+// RM-ADD-CLIENT-UX — écran « Ajouter un client » (Restaurant) : montage DOM.
+// Modèle : ./add-client-model.mjs. Styles : ./add-client.css (classes `rmac-`, jetons `--rmds-*`).
+// Mentions : champ partagé ui/live-floor/lf-guest-mentions-ui.mjs (même contrat que la Réception).
+//
+// Le module n'appelle aucune RPC lui-même. L'intégrateur fournit un adaptateur :
+//   adapter.services(date)                          -> [{ key, label, enabled }]
+//   adapter.slotTimes(date, service)                -> ['19:00', …] (ex. ui/reception/service-slots.mjs)
+//   adapter.evaluateSlots({ date, service, guests, room, times }, { signal })
+//                                                   -> Promise<[{ time, state, limited?, rush? }]>
+//   adapter.suggestTable?({ date, time, guests }, { signal }) -> Promise<{ label } | null>
+//   adapter.mentions?                               -> { available: boolean|null, reason: string }
+//   adapter.submit(request)                         -> Promise<{ ok: true } | { ok: false, message }>
+// `state` des créneaux : available | full | closed | stale | unknown, ou les états serveur de la
+// Réception (fully_booked, out_of_service…). Aucune capacité n'est calculée ici.
+import { alertFor, buildRequest, createState, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, visibleSlots } from './add-client-model.mjs?v=rmac1';
+import { bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
+import { esc, lfxIcon } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
+
+const SVG = body => `<svg class="rmac-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+const ICONS = {
+  back: SVG('<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'),
+  hotel: SVG('<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/>'),
+  user: SVG('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>'),
+  table: SVG('<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>'),
+};
+const reduceMotion = win => win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+const pressed = on => ` aria-pressed="${on ? 'true' : 'false'}"`;
+
+export function mountAddClient(root, { adapter, today, initial = {}, onDone = () => {}, onCancel = null, onBack = null, onChangeTable = null } = {}) {
+  if (!root) throw new TypeError('root is required');
+  if (!adapter || typeof adapter.evaluateSlots !== 'function' || typeof adapter.submit !== 'function') throw new TypeError('adapter.evaluateSlots and adapter.submit are required');
+  const doc = root.ownerDocument, win = doc.defaultView;
+  // « Pour le service » : replié sur téléphone et tablette, ouvert sur PC (maquettes).
+  let state = { ...createState({ today, ...initial }), infoOpen: initial.infoOpen ?? win?.matchMedia?.('(min-width: 1024px)').matches === true };
+  let slots = [], slotsStatus = 'idle', table = null, busy = false, errors = {}, failure = '';
+  let request = null, tableRequest = null, destroyed = false;
+  const id = 'rmac' + Math.random().toString(36).slice(2, 8);
+  const mentionsReady = () => adapter.mentions?.available === true;
+
+  root.classList.add('rmac');
+  root.innerHTML = `
+<div class="rmac-head">
+ ${onBack ? `<button type="button" class="rmac-back" data-act="back" aria-label="Retour">${ICONS.back}</button>` : ''}
+ <h1 class="rmac-title">Ajouter un client</h1>
+</div>
+<div class="rmac-layout">
+ <form class="rmac-form" novalidate>
+  <section class="rmac-card" aria-labelledby="${id}-who">
+   <h2 class="rmac-step" id="${id}-who">1 · Qui</h2>
+   <div class="rmac-who">
+    <div class="rmac-seg" role="group" aria-label="Type de client" data-r="kind"></div>
+    <div class="rmac-who-fields">
+     <label class="rmac-field rmac-room" data-r="room"><span>Chambre</span><input name="room" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Ex. : 225" aria-describedby="${id}-err-room"><small class="rmac-err" id="${id}-err-room"></small></label>
+     <label class="rmac-field"><span>Nom <em>(facultatif)</em></span><input name="name" autocomplete="off" maxlength="160" placeholder="Nom du client"></label>
+    </div>
+   </div>
+  </section>
+  <section class="rmac-card rmac-when" aria-labelledby="${id}-when">
+   <div class="rmac-when-col">
+    <h2 class="rmac-step" id="${id}-when">2 · Quand</h2>
+    <div class="rmac-days" role="group" aria-label="Jour" data-r="days"></div>
+   </div>
+   <div class="rmac-when-col">
+    <h2 class="rmac-step" id="${id}-guests">Combien</h2>
+    <div class="rmac-guests" role="group" aria-labelledby="${id}-guests" data-r="guests"></div>
+    <label class="rmac-field rmac-exact" data-r="exact" hidden><span>Nombre exact de couverts</span><input name="exact" type="number" inputmode="numeric" min="8" max="50" aria-describedby="${id}-err-guests"></label>
+    <small class="rmac-err" id="${id}-err-guests"></small>
+   </div>
+  </section>
+  <section class="rmac-card" aria-labelledby="${id}-slot">
+   <div class="rmac-slot-head">
+    <h2 class="rmac-step" id="${id}-slot">3 · Créneau <span class="rmac-hint" data-r="for"></span></h2>
+    <div class="rmac-pills" role="group" aria-label="Service" data-r="services"></div>
+   </div>
+   <div class="rmac-slots" data-r="slots" aria-live="polite"></div>
+   <p class="rmac-hint">${esc(SLOT_LEGEND)}</p>
+   <button type="button" class="rmac-more" data-act="more" data-r="more" hidden></button>
+   <small class="rmac-err" id="${id}-err-time"></small>
+  </section>
+  <section class="rmac-card rmac-table" data-r="table" aria-live="polite" hidden></section>
+  <section class="rmac-card rmac-info" aria-labelledby="${id}-info">
+   <button type="button" class="rmac-info-toggle" data-act="info" aria-expanded="false" aria-controls="${id}-info-body">
+    <span><span class="rmac-step" id="${id}-info">4 · Pour le service</span><span class="rmac-info-sum" data-r="infosum"></span></span>
+    <span class="rmac-link" data-r="infolabel">Ajouter</span>
+   </button>
+   <div class="rmac-info-body" id="${id}-info-body" data-r="info">
+    <label class="rmac-field"><span>Allergies signalées</span><textarea name="allergies" rows="2" maxlength="200" placeholder="Ex. : fruits à coque, à confirmer avec la cuisine"></textarea></label>
+    <div data-r="mentions"></div>
+    <label class="rmac-field"><span>Demandes et notes</span><textarea name="notes" rows="2" maxlength="500" placeholder="Ex. : anniversaire, près de la fenêtre, chaise bébé" aria-describedby="${id}-err-notes"></textarea><small class="rmac-err" id="${id}-err-notes"></small></label>
+   </div>
+  </section>
+ </form>
+ <aside class="rmac-recap" aria-label="Récapitulatif">
+  <h2 class="rmac-step rmac-wide">Récapitulatif</h2>
+  <dl class="rmac-rows rmac-wide" data-r="rows"></dl>
+  <div class="rmac-compact"><strong data-r="main"></strong><small data-r="sub"></small></div>
+  <div data-r="alert"></div>
+  <button type="button" class="rmac-submit" data-act="submit">Ajouter la réservation</button>
+  ${onCancel ? '<button type="button" class="rmac-cancel rmac-wide" data-act="cancel">Annuler la saisie</button>' : ''}
+ </aside>
+</div>`;
+
+  const $ = sel => root.querySelector(sel);
+  const R = name => root.querySelector(`[data-r="${name}"]`);
+  const form = $('.rmac-form');
+  // Champs déjà saisis par l'intégrateur (brouillon) : remis dans le formulaire.
+  for (const name of ['name', 'room', 'allergies', 'notes']) form.elements[name].value = state[name];
+
+  R('mentions').innerHTML = mentionsFieldsetHTML(state.mentions, { idPrefix: id + '-m', disabled: !mentionsReady(), note: mentionsReady() ? '' : adapter.mentions?.reason ?? '' });
+  const unbindMentions = bindMentionsFieldset(R('mentions'), { onChange: m => { if (mentionsReady()) set({ type: 'mentions', value: m }); } });
+
+  function swap(region, html) {
+    const node = R(region);
+    const key = doc.activeElement && node.contains(doc.activeElement) ? doc.activeElement.dataset.key : null;
+    node.innerHTML = html;
+    if (key) node.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
+  }
+
+  function views() { return slots.map(s => slotView(s, state.time)); }
+
+  function renderChoices() {
+    swap('kind', [['hotel', 'Client hôtel', ICONS.hotel], ['exterior', 'Extérieur', ICONS.user]].map(([k, label, icon]) =>
+      `<button type="button" data-act="kind" data-value="${k}" data-key="kind-${k}"${pressed(state.kind === k)}>${icon}<span>${label}</span></button>`).join(''));
+    R('room').hidden = state.kind !== 'hotel';
+    const days = quickDays(today);
+    const custom = state.date && !days.some(d => d.date === state.date);
+    swap('days', days.map(d => `<button type="button" data-act="date" data-value="${d.date}" data-key="day-${d.date}"${pressed(state.date === d.date)}><small>${esc(d.top)}</small><strong>${esc(d.day)}</strong></button>`).join('')
+      + `<label class="rmac-cal${custom ? ' is-on' : ''}"><small>Autre</small><strong>${custom ? esc(shortDayLabel(state.date)) : 'Choisir'}</strong><input type="date" name="day" data-key="day-cal" min="${esc(today)}" value="${custom ? esc(state.date) : ''}" aria-label="Choisir une autre date"></label>`);
+    const big = state.guests > QUICK_GUESTS;
+    swap('guests', Array.from({ length: QUICK_GUESTS + 1 }, (_, i) => i + 1).map(n => {
+      const plus = n === QUICK_GUESTS + 1;
+      return `<button type="button" data-act="guests" data-value="${plus ? Math.max(state.guests, n) : n}" data-key="g-${n}" aria-label="${plus ? '8 couverts ou plus' : guestsLabel(n)}"${pressed(plus ? big : state.guests === n)}>${plus ? '8+' : n}</button>`;
+    }).join(''));
+    R('exact').hidden = !big;
+    if (big && form.elements.exact.value !== String(state.guests)) form.elements.exact.value = String(state.guests);
+    const services = adapter.services?.(state.date) ?? [];
+    swap('services', services.map(s => `<button type="button" data-act="service" data-value="${esc(s.key)}" data-key="s-${esc(s.key)}"${pressed(state.service === s.key)}${s.enabled ? '' : ' disabled'}>${esc(s.label)}</button>`).join(''));
+    R('for').textContent = '· places pour ' + guestsLabel(state.guests);
+  }
+
+  function renderSlots() {
+    const all = views();
+    const { shown, hidden } = visibleSlots(all, { showAll: state.showAllSlots || !win?.matchMedia?.('(max-width: 719px)').matches });
+    let html;
+    if (slotsStatus === 'loading' && !slots.length) html = '<p class="rmac-hint">Vérification des créneaux…</p>';
+    else if (slotsStatus === 'error') html = '<p class="rmac-hint" role="alert">Vérification impossible. <button type="button" class="rmac-link" data-act="retry">Réessayer</button></p>';
+    else if (!all.length) html = '<p class="rmac-hint">Aucun créneau ouvert pour ce service.</p>';
+    else html = shown.map(v => `<button type="button" class="rmac-slot" data-act="time" data-value="${esc(v.time)}" data-key="t-${esc(v.time)}" data-tone="${v.tone}"${pressed(v.selected)}${v.pickable ? '' : ' disabled'} aria-label="${esc(v.time + ', ' + v.label)}"><strong>${esc(v.time)}</strong><span><i aria-hidden="true"></i>${esc(v.label)}</span></button>`).join('');
+    swap('slots', html);
+    R('slots').setAttribute('aria-busy', String(slotsStatus === 'loading'));
+    const more = R('more');
+    more.hidden = !(hidden || state.showAllSlots) || !win?.matchMedia?.('(max-width: 719px)').matches;
+    more.textContent = state.showAllSlots ? 'Moins d’horaires' : 'Voir ' + hidden + ' autres horaires';
+  }
+
+  function renderTable() {
+    const box = R('table');
+    box.hidden = !state.time;
+    if (!state.time) return;
+    const label = table === 'loading' ? 'Recherche d’une table…' : table?.label ?? 'Table attribuée à l’enregistrement';
+    box.innerHTML = `<span class="rmac-badge">${ICONS.table}</span><span class="rmac-grow"><span class="rmac-step">Table proposée</span><strong>${esc(label)}</strong></span>${onChangeTable && table?.label ? '<button type="button" class="rmac-ghost" data-act="table">Changer</button>' : ''}`;
+  }
+
+  function renderRecap() {
+    const all = views();
+    const r = recap(state, { tableLabel: table && table !== 'loading' ? table.label?.split(' · ')[0] : '' });
+    R('rows').innerHTML = r.rows.map(x => `<div><dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd></div>`).join('');
+    R('main').textContent = r.main;
+    R('sub').textContent = r.sub;
+    const alert = alertFor(all, state.time);
+    R('alert').innerHTML = failure
+      ? `<div class="rmac-alert" role="alert">${lfxIcon('triangle-alert')}<span>${esc(failure)}</span></div>`
+      : alert ? `<div class="rmac-alert" role="status">${lfxIcon('triangle-alert')}<span>${esc(alert.text)}</span>${alert.alternative ? `<button type="button" data-act="time" data-value="${esc(alert.alternative)}">Proposer ${esc(alert.alternative)} au client</button>` : ''}</div>` : '';
+    const submit = $('.rmac-submit');
+    submit.disabled = busy;
+    submit.textContent = busy ? 'Enregistrement…' : 'Ajouter la réservation';
+    R('infosum').textContent = infoSummary(state);
+    R('infolabel').textContent = state.infoOpen ? 'Masquer' : 'Ajouter';
+    $('.rmac-info-toggle').setAttribute('aria-expanded', String(state.infoOpen));
+    root.classList.toggle('rmac-info-open', state.infoOpen);
+    for (const [key, field] of [['room', 'room'], ['guests', 'exact'], ['notes', 'notes']]) {
+      const input = form.elements[field];
+      if (input) input.setAttribute('aria-invalid', String(Boolean(errors[key])));
+    }
+    for (const key of ['room', 'guests', 'time', 'notes']) root.querySelector('#' + id + '-err-' + key).textContent = errors[key] ?? '';
+  }
+
+  function render() { renderChoices(); renderSlots(); renderTable(); renderRecap(); }
+
+  async function loadSlots() {
+    request?.abort();
+    const ctrl = request = new AbortController();
+    const times = adapter.slotTimes?.(state.date, state.service) ?? [];
+    slotsStatus = 'loading';
+    slots = slots.length ? slots.map(s => ({ ...s, state: 'pending' })) : times.map(time => ({ time, state: 'pending' }));
+    renderSlots(); renderRecap();
+    try {
+      const out = times.length ? await adapter.evaluateSlots({ date: state.date, service: state.service, guests: state.guests, room: state.room.trim(), times }, { signal: ctrl.signal }) : [];
+      if (ctrl.signal.aborted || destroyed) return;
+      slots = Array.isArray(out) ? out : [];
+      slotsStatus = 'ready';
+      // Une heure devenue non réservable est retirée plutôt que gardée en silence.
+      if (state.time && !views().some(v => v.selected)) { state = reduce(state, { type: 'time', value: null }); table = null; }
+    } catch (error) {
+      if (ctrl.signal.aborted || destroyed) return;
+      slots = []; slotsStatus = 'error';
+    }
+    renderSlots(); renderTable(); renderRecap();
+  }
+
+  async function loadTable() {
+    tableRequest?.abort();
+    if (!state.time || typeof adapter.suggestTable !== 'function') { table = null; renderTable(); renderRecap(); return; }
+    const ctrl = tableRequest = new AbortController();
+    table = 'loading'; renderTable();
+    try {
+      const out = await adapter.suggestTable({ date: state.date, time: state.time, guests: state.guests }, { signal: ctrl.signal });
+      if (!ctrl.signal.aborted && !destroyed) table = out?.label ? out : null;
+    } catch { if (!ctrl.signal.aborted) table = null; }
+    if (!ctrl.signal.aborted && !destroyed) { renderTable(); renderRecap(); }
+  }
+
+  function set(action) {
+    const before = state;
+    state = reduce(state, action);
+    if (state === before) return;
+    failure = '';
+    if (errors[action.type === 'field' ? action.field : action.type]) errors = { ...errors, [action.type === 'field' ? action.field : action.type]: undefined };
+    const reload = before.date !== state.date || before.service !== state.service || before.guests !== state.guests;
+    if (reload) { table = null; render(); loadSlots(); return; }
+    if (before.time !== state.time) { errors = { ...errors, time: undefined }; renderSlots(); loadTable(); }
+    if (action.type === 'kind') renderChoices();
+    if (action.type === 'toggleSlots') renderSlots();
+    renderRecap();
+  }
+
+  function openInfo() {
+    set({ type: 'toggleInfo' });
+    if (!state.infoOpen) return;
+    const body = R('info');
+    win?.requestAnimationFrame?.(() => body.scrollIntoView?.({ block: 'start', behavior: reduceMotion(win) ? 'auto' : 'smooth' }));
+    body.querySelector('textarea')?.focus({ preventScroll: true });
+  }
+
+  async function submit() {
+    if (busy) return;
+    const all = views();
+    const out = buildRequest(state, { selected: all.find(v => v.time === state.time) ?? null, mentionsEnabled: mentionsReady() });
+    if (!out.ok) {
+      errors = out.errors;
+      renderRecap();
+      const first = ['room', 'guests', 'time', 'notes'].find(k => errors[k]);
+      if (first === 'notes' && !state.infoOpen) openInfo();
+      ({ room: () => form.elements.room, guests: () => form.elements.exact, notes: () => form.elements.notes, time: () => R('slots').querySelector('button:not(:disabled)') })[first]?.()?.focus();
+      return;
+    }
+    busy = true; failure = ''; renderRecap();
+    try {
+      const result = await adapter.submit(out.request);
+      if (destroyed) return;
+      if (result?.ok) { busy = false; renderRecap(); onDone(result, out.request); return; }
+      failure = result?.message || 'La réservation n’a pas été enregistrée. Vérifiez le créneau puis réessayez.';
+      loadSlots();
+    } catch (error) {
+      failure = error?.code === 'OFFLINE' ? 'Hors connexion : la réservation n’a pas été envoyée.' : 'La réservation n’a pas été enregistrée. Réessayez.';
+    }
+    busy = false; renderRecap();
+  }
+
+  const onClick = event => {
+    const t = event.target.closest('[data-act]');
+    if (!t || !root.contains(t) || t.disabled) return;
+    const v = t.dataset.value;
+    switch (t.dataset.act) {
+      case 'kind': set({ type: 'kind', value: v }); break;
+      case 'date': set({ type: 'date', value: v }); break;
+      case 'guests': set({ type: 'guests', value: Number(v) }); if (Number(v) > QUICK_GUESTS) form.elements.exact.focus(); break;
+      case 'service': set({ type: 'service', value: v }); break;
+      case 'time': set({ type: 'time', value: v }); break;
+      case 'more': set({ type: 'toggleSlots' }); break;
+      case 'retry': loadSlots(); break;
+      case 'info': openInfo(); break;
+      case 'table': onChangeTable?.({ date: state.date, time: state.time, guests: state.guests }); break;
+      case 'submit': submit(); break;
+      case 'cancel': onCancel?.(); break;
+      case 'back': onBack?.(); break;
+    }
+  };
+  const onPicker = event => { const input = event.target.closest('.rmac-cal input'); if (input) { try { input.showPicker?.(); } catch { /* navigateur sans showPicker : saisie clavier */ } } };
+  const onInput = event => {
+    const t = event.target;
+    if (['name', 'room', 'allergies', 'notes'].includes(t.name)) set({ type: 'field', field: t.name, value: t.value });
+    else if (t.name === 'exact' && t.value) set({ type: 'guests', value: Number(t.value) });
+  };
+  const onChange = event => { if (event.target.name === 'day') set({ type: 'date', value: event.target.value }); };
+  const onSubmit = event => { event.preventDefault(); submit(); };
+  const onResize = () => renderSlots();
+  root.addEventListener('click', onClick);
+  root.addEventListener('click', onPicker);
+  root.addEventListener('input', onInput);
+  root.addEventListener('change', onChange);
+  form.addEventListener('submit', onSubmit);
+  const media = win?.matchMedia?.('(max-width: 719px)');
+  media?.addEventListener?.('change', onResize);
+
+  if (!state.service || !(adapter.services?.(state.date) ?? []).some(s => s.key === state.service && s.enabled)) {
+    state = { ...state, service: (adapter.services?.(state.date) ?? []).find(s => s.enabled)?.key ?? state.service };
+  }
+  render();
+  loadSlots();
+
+  return {
+    get state() { return state; },
+    refresh: loadSlots,
+    destroy() {
+      destroyed = true; request?.abort(); tableRequest?.abort(); unbindMentions();
+      root.removeEventListener('click', onClick); root.removeEventListener('click', onPicker); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange);
+      form.removeEventListener('submit', onSubmit); media?.removeEventListener?.('change', onResize);
+      root.innerHTML = ''; root.classList.remove('rmac', 'rmac-info-open');
+    },
+  };
+}
