@@ -1,0 +1,17 @@
+{
+  "name": "livefloor-emails",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LF-EMAIL-DESIGN-01 — bibliothèque d'e-mails LiveFloor (MJML, HTML compilé, texte). Aucun envoi.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "icons": "node scripts/build-icons.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "captures": "node scripts/capture.mjs"
+  },
+  "devDependencies": {
+    "mjml": "4.18.0"
+  }
+}

@@ -1,0 +1,29 @@
+LiveFloor — LiveFloor
+
+VOUS ÊTES INVITÉ(E) À PILOTER LIVEFLOOR
+
+Bonjour Camille, nous ouvrons un nombre limité de places pilotes et nous serions ravis d’accueillir La Table des Halles.
+
+Le programme en bref
+- Démarrage : Lundi 1 février 2027
+- Accompagnement : Installation guidée et suivi dédié
+- Votre rôle : Utiliser LiveFloor en service et partager vos retours
+
+[Réponse souhaitée] Merci de nous répondre avant le Mercredi 20 janvier 2027. Les conditions détaillées vous seront transmises avant tout engagement.
+
+Accepter l’invitation : https://exemple.invalid/pilote/accepter
+
+Lire le programme : https://exemple.invalid/pilote/programme
+
+À très vite,
+L’équipe LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez cette invitation car votre établissement a été proposé pour le programme pilote LiveFloor.
+Se désabonner : https://exemple.invalid/desabonnement?jeton=EXEMPLE
+Gérer mes préférences : https://exemple.invalid/preferences?jeton=EXEMPLE
+Web Labs · Adresse postale de l’éditeur (à compléter après validation)
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu
