@@ -22,11 +22,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 9c29b93d8426b71be845f7d544736aeb2bb8f689
+          ref: 6994004e699ceb14464fdd5cf9e884d7915a20bb
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: test "$(git rev-parse HEAD)" = '9c29b93d8426b71be845f7d544736aeb2bb8f689'
+      - run: test "$(git rev-parse HEAD)" = '6994004e699ceb14464fdd5cf9e884d7915a20bb'
       - name: Parité 28 actifs, sans appel Supabase
         env:
           RM355_QA_STATION_BASIC: ${{ secrets.RM355_QA_STATION_BASIC }}
