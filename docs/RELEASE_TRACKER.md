@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-ADD-CLIENT-UX — Module intégrable « Ajouter un client » (non raccordé) — CANDIDAT DEV (23/12/2026)
+
+- Suite des maquettes approuvées par Dylan (#398). Base DEV `5df2f3a`. Nouveau module autonome `ui/add-client/` (modèle sans DOM, vue, styles sur `--rmds-*`), mentions via le contrat existant `lf-guest-mentions`, aucune capacité calculée. Aucun fichier existant modifié ; raccordement à faire après #384/#393. Tests : `npm test` 651/653 (2 échecs RM015 identiques sur DEV), Chromium 6/6 (téléphone, tablette, PC × clair/sombre). [Guide d’intégration et limites](audits/RM-ADD-CLIENT-UX_MODULE_20261223.md).
+
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
 - Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
