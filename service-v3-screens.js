@@ -283,8 +283,12 @@ history.replaceState(stateFor(initial,depth),'',location.href);
 show(initial,{keepScroll:Boolean(initialHash||restoring),force:true});
 
 // Express is an optional DEV presentation over the existing screen tree.
-if(document.currentScript?.src&&/^(localhost|127\.0\.0\.1)$|\.onrender\.com$/i.test(location.hostname)){
- import(new URL('./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382',document.currentScript.src))
+function mayMountRestaurantExpress(location,channel){
+ return /^(localhost|127\.0\.0\.1)$|\.onrender\.com$/i.test(location.hostname)||
+  (channel==='dev'&&location.origin==='https://dev.livefloor.fr');
+}
+if(document.currentScript?.src&&mayMountRestaurantExpress(location,document.querySelector('meta[name="restomanager-channel"]')?.content)){
+ import(new URL('./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-lf382',document.currentScript.src))
   .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))
   .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));
 }

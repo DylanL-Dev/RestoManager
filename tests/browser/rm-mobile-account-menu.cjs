@@ -24,9 +24,19 @@ const server=http.createServer((req,res)=>{
 const writes=[],external=[],errors=[];
 let origin,browser;
 
-async function openPage({width,height=width<700?740:950,role='fb_admin',theme='light',name='Équipe fictive'}){
+async function openPage({width,height=width<700?740:950,role='fb_admin',theme='light',name='Équipe fictive',devAlias=false}){
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block',hasTouch:width<1100,isMobile:width<700,timezoneId:'Europe/Paris'});
- await context.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin!==origin||route.request().method()!=='GET'){external.push(url.pathname);return route.abort();}return route.continue();});
+ const pageOrigin=devAlias?'https://dev.livefloor.fr':origin;
+ await context.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==pageOrigin||route.request().method()!=='GET'){external.push(url.pathname);return route.abort();}
+  if(!devAlias)return route.continue();
+  // Serve the exact DEV hostname entirely from local fixtures; never contact the live host.
+  const file=decodeURIComponent(url.pathname).slice(1);
+  if(file.split('/').some(part=>part.startsWith('.')))return route.fulfill({status:404});
+  if(file==='supabase-service-bridge.js')return route.fulfill({contentType:'text/javascript',body:bridge});
+  return route.fulfill({path:path.join(root,file),contentType:mime[path.extname(file)]||'application/octet-stream'}).catch(()=>route.fulfill({status:404}));
+ });
  await context.routeWebSocket('**/*',ws=>ws.close());
  const page=await context.newPage();page.setDefaultTimeout(20000);page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(({role,tenant,theme,name})=>{
@@ -36,7 +46,7 @@ async function openPage({width,height=width<700?740:950,role='fb_admin',theme='l
  await page.exposeFunction('__menuSnapshot',()=>{const s=ops05.connectedSnapshot(ops05.service(),tenant,1);s.capabilities.express_operations=1;return s;});
  await page.exposeFunction('__menuWrite',name=>writes.push(name));
  await page.clock.setFixedTime(new Date(ops05.clock));
- await page.goto(origin+'/v3-connected.html');
+ await page.goto(pageOrigin+'/v3-connected.html');
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
  const welcome=page.locator('#restoTourWelcome');
@@ -93,6 +103,37 @@ function checkLayout(g,{width,expectLaunchers=true}){
  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const report=[];
  try{
+  // DEV custom domain, not only localhost: both original launchers must mount.
+  for(const theme of ['light','dark'])for(const width of [390,834,1280]){
+   const {context,page}=await openPage({width,theme,devAlias:true});
+   const mobile=width<=900;
+   if(mobile)await page.locator('#mobileAccountToggle').click();
+   const menu=page.locator(mobile?'#mobileAccountMenu':'.sidebar');
+   const live=menu.getByRole('button',{name:'Live Floor',exact:true});
+   const rush=menu.getByRole('button',{name:'Mode Coup de feu',exact:true});
+   await live.waitFor({state:'visible',timeout:5000});
+   await rush.waitFor({state:'visible',timeout:5000});
+   for(const entry of [live,rush]){
+    const g=await entry.evaluate(el=>{const icon=el.querySelector('svg'),text=el.querySelector('span');return {width:icon?.getBoundingClientRect().width,height:icon?.getBoundingClientRect().height,iconY:icon?.getBoundingClientRect().y+icon?.getBoundingClientRect().height/2,textY:text?.getBoundingClientRect().y+text?.getBoundingClientRect().height/2,iconRight:icon?.getBoundingClientRect().right,textLeft:text?.getBoundingClientRect().left,display:getComputedStyle(el).display}});
+    assert.ok(g.width>=20&&g.width<=22&&g.height>=20&&g.height<=22,JSON.stringify(g));
+    assert.ok(Math.abs(g.iconY-g.textY)<=2&&g.iconRight<g.textLeft,'icon and text not horizontal');
+   }
+   assert.equal(await page.locator('.sidebarMeta').textContent().then(t=>t.includes('RestoManager')),false);
+   await rush.click();await page.locator('#rmExpress').waitFor({state:'visible'});await page.locator('#rmExpress [data-action="close"]').click();
+   await page.locator('#rmExpress').waitFor({state:'hidden'});
+   if(mobile)await page.locator('#mobileAccountToggle').click();
+   await live.click();await page.waitForFunction(()=>window.RestoScreens.current()==='live-floor');
+   if(mobile)await page.locator('#mobileAccountToggle').click();
+   assert.equal(await live.getAttribute('aria-current'),'page');
+   await context.close();
+  }
+  const denied=await openPage({width:390,role:'reception',devAlias:true});
+  await denied.page.locator('#mobileAccountToggle').click();
+  assert.ok(await denied.page.locator('#mobileAccountMenu .rmLiveFloorLaunch').isHidden());
+  assert.ok(await denied.page.locator('#mobileAccountMenu .rmExpressLaunch').isHidden());
+  await denied.context.close();
+  console.log('PASS DEV alias restaurant navigation 390/834/1280 light/dark; Reception denied');
+
   for(const theme of ['light','dark'])for(const width of [320,360,390,430]){
    const {context,page}=await openPage({width,theme});
    const toggle=page.locator('#mobileAccountToggle');
