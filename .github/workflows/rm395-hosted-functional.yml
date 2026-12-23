@@ -1,0 +1,50 @@
+name: RM395 - recette fonctionnelle authentifiée DEV (laboratoire)
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/rm395-hosted-functional.yml]
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+jobs:
+  hosted:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): RM395 functional exact')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 6994004e699ceb14464fdd5cf9e884d7915a20bb
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate, fixture-only guards, no network
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = '6994004e699ceb14464fdd5cf9e884d7915a20bb'
+          node --check qa/tests/browser/rm395-hosted-functional.cjs
+          node qa/tests/browser/rm395-hosted-functional.cjs --self-test
+      - name: Recette RPC authentifiée et nettoyage du laboratoire
+        timeout-minutes: 8
+        env:
+          RM395_QA_LIVE: '1'
+          RM395_SHA: 6994004e699ceb14464fdd5cf9e884d7915a20bb
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node qa/tests/browser/rm395-hosted-functional.cjs
