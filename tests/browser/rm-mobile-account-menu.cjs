@@ -12,8 +12,12 @@ const bridge=`
 export async function requireStaff(){return {user:{id:window.__menuTenant+'-user'},profile:{role:window.__menuRole,active:true,display_name:window.__menuName,restaurant_id:window.__menuTenant}}}
 export async function loadSharedService(){return window.__menuSnapshot()}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){onConnection(true);onSnapshot(await loadSharedService());return ()=>{}}
-function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
-export const supabase={from:query,rpc:async name=>{if(name==='reception_reservations_v1')return {data:null,error:{code:'PGRST202'}};await window.__menuWrite(name);throw Error('Unexpected write')},auth:{getUser:async()=>({data:{user:{id:window.__menuTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+function query(table){let single=false;const hours={duration:90,weekly_schedule:null,lunch_enabled:true,lunch_start:'12:00',lunch_end:'14:30',dinner_enabled:true,dinner_start:'19:00',dinner_end:'21:30'};const q={then:(yes,no)=>Promise.resolve({data:window.__menuDedicatedReception&&table==='restaurant_hours'?(single?hours:[hours]):[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','gte','lte'])q[name]=()=>q;q.single=q.maybeSingle=()=>{single=true;return q};return q}
+export const supabase={from:query,rpc:async name=>{if(name==='reception_reservations_v1')return window.__menuDedicatedReception?{data:[],error:null}:{data:null,error:{code:'PGRST202'}};
+if(window.__menuDedicatedReception&&name==='reception_notifications_v1')return {data:[],error:null};
+if(window.__menuDedicatedReception&&name==='service_sync_state_v1')return {data:{revision:'1',server_time:new Date().toISOString(),capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1}},error:null};
+if(window.__menuDedicatedReception&&name==='guest_mentions_read_v1')return {data:null,error:{code:'PGRST202'}};
+await window.__menuWrite(name);throw Error('Unexpected write')},auth:{getUser:async()=>({data:{user:{id:window.__menuTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
  const file=decodeURIComponent(new URL(req.url,'http://localhost').pathname).slice(1);
@@ -24,7 +28,7 @@ const server=http.createServer((req,res)=>{
 const writes=[],external=[],errors=[];
 let origin,browser;
 
-async function openPage({width,height=width<700?740:950,role='fb_admin',theme='light',name='Équipe fictive',devAlias=false}){
+async function openPage({width,height=width<700?740:950,role='fb_admin',theme='light',name='Équipe fictive',devAlias=false,dedicatedReception=false}){
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block',hasTouch:width<1100,isMobile:width<700,timezoneId:'Europe/Paris'});
  const pageOrigin=devAlias?'https://dev.livefloor.fr':origin;
  await context.route('**/*',route=>{
@@ -39,15 +43,18 @@ async function openPage({width,height=width<700?740:950,role='fb_admin',theme='l
  });
  await context.routeWebSocket('**/*',ws=>ws.close());
  const page=await context.newPage();page.setDefaultTimeout(20000);page.on('pageerror',error=>errors.push(error.message));
- await page.addInitScript(({role,tenant,theme,name})=>{
-  window.__menuRole=role;window.__menuTenant=tenant;window.__menuName=name;
+ await page.addInitScript(({role,tenant,theme,name,dedicatedReception})=>{
+  window.__menuRole=role;window.__menuTenant=tenant;window.__menuName=name;window.__menuDedicatedReception=dedicatedReception;
   try{localStorage.setItem('restomanager_v3_theme',theme);}catch{}
- },{role,tenant,theme,name});
+ },{role,tenant,theme,name,dedicatedReception});
  await page.exposeFunction('__menuSnapshot',()=>{const s=ops05.connectedSnapshot(ops05.service(),tenant,1);s.capabilities.express_operations=1;return s;});
  await page.exposeFunction('__menuWrite',name=>writes.push(name));
  await page.clock.setFixedTime(new Date(ops05.clock));
  await page.goto(pageOrigin+'/v3-connected.html');
- await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
+ if(dedicatedReception){
+  await page.waitForFunction(()=>Boolean(window.RestoReceptionSpace)&&!document.getElementById('integrationLoading'));
+  await page.locator('#rmConnectedReception').waitFor({state:'visible'});
+ }else await page.waitForFunction(()=>window.RestoSharedDataLoaded===true);
  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
  const welcome=page.locator('#restoTourWelcome');
  if(await welcome.isVisible()&&await welcome.getAttribute('inert')===null)await page.getByRole('button',{name:'Plus tard',exact:true}).click();
@@ -134,7 +141,8 @@ function checkLayout(g,{width,expectLaunchers=true}){
    await live.waitFor({state:'visible',timeout:5000});
    await context.close();
   }
-  const denied=await openPage({width:390,role:'reception',devAlias:true});
+  // The legacy fallback deliberately retains consultation; only the real dedicated Reception must hide both launchers.
+ const denied=await openPage({width:390,role:'reception',devAlias:true,dedicatedReception:true});
   await denied.page.locator('#mobileAccountToggle').click();
   assert.ok(await denied.page.locator('#mobileAccountMenu .rmLiveFloorLaunch').isHidden());
   assert.ok(await denied.page.locator('#mobileAccountMenu .rmExpressLaunch').isHidden());
