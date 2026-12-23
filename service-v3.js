@@ -460,7 +460,19 @@ function setup(){
  });
  show();box.append(header,p,label,slider,markers,hint,status);section.append(box);
 }
-window.RestoRush={evaluate,suggestions,confirm,dashboard,settings,capacity,count,windowFor,timeline:arrivalTimeline};setup();
+// RM-ADD-CLIENT-UX-LOT0: wording for the booking form. Never print numbers an
+// invalid evaluation does not carry, never claim the threshold is exceeded when
+// it is unknown, and never turn a missing service window into a closure.
+function describeLoad(rush){
+ if(!rush||typeof rush!=='object')return null;
+ if(rush.invalid){
+  if(rush.reason==='shared_limit_pending')return {kind:'pending',hint:'Charge des arrivées en attente : le seuil conseillé partagé n’est pas encore synchronisé. Les tables proposées restent valables ; la charge sera vérifiée avant l’enregistrement.',warning:''};
+  return {kind:'unavailable',hint:'Charge des arrivées non calculée pour cet horaire : aucune période de service ne correspond. Les tables proposées ne sont pas modifiées par ce message.',warning:''};
+ }
+ if(![rush.current,rush.limit].every(Number.isFinite)||typeof rush.range!=='string')return null;
+ return {kind:rush.blocked?'blocked':'ok',hint:'Charge des arrivées : '+rush.current+' / '+rush.limit+' déjà attendus entre '+rush.range+'.',warning:rush.blocked?'Seuil conseillé d’arrivées dépassé : ce n’est pas une fermeture du service. Une explication et des horaires alternatifs seront proposés à la validation.':''};
+}
+window.RestoRush={evaluate,suggestions,confirm,dashboard,settings,capacity,count,windowFor,timeline:arrivalTimeline,describeLoad};setup();
 })();
 (function(){const k=document.getElementById('kpis');if(k&&!document.getElementById('rushDashboard')){const section=document.createElement('section');section.id='rushDashboard';section.className='rushDashboard';section.setAttribute('aria-label','Affluence des réservations');k.after(section)}})();
 'use strict';
@@ -909,7 +921,7 @@ function refreshAvailability(){
  if(!dateValue||!time||!Number.isInteger(guests)||guests<1){applyState('invalid','Renseignez la date, l’heure et le nombre de couverts.');return;}
  // Explain a closed booking slot instead of pretending that every table is occupied.
  const bookingMinutes=value=>Number(String(value).slice(0,2))*60+Number(String(value).slice(3,5));
- const allowedShifts=Object.values(ReservationEngine.getShifts()).filter(shift=>shift.enabled);
+ const allowedShifts=Object.values((ReservationEngine.getShiftsForDate||ReservationEngine.getShifts)(dateValue)).filter(shift=>shift.enabled);
  const inBookingHours=ReservationEngine.isServiceOpen(dateValue,time);
  if(!inBookingHours){
   if(insight)insight.append(node('p','availabilityWarning','L’heure d’arrivée choisie ('+time+') n’est pas réservable : '+(ReservationEngine.closedWeekendLunch(dateValue,time)?'restaurant fermé le samedi et dimanche midi. ':'aucun service ouvert à cet horaire. ')+'Choisissez un horaire parmi les services réellement ouverts : '+(allowedShifts.map(shift=>shift.start+'–'+shift.end).join(' et ')||'aucun service configuré')+'. Modifiez l’heure ou les horaires dans Gestion.'));
@@ -949,7 +961,7 @@ function refreshAvailability(){
   if(held?.length)insight.append(node('p','availabilityWarning','Saisie sur un autre appareil : '+held.map(h=>'table '+h.number+' · '+h.team).join(', ')+'.'));
  }
  if(best)insight.append(node('p','availabilitySummary',best.label+' recommandée'+(best.numbers.length>1?'s':'')+' · '+best.capacity+' places pour '+guests+' couvert(s).'));
- if(previewTables.length&&window.RestoRush){const preview=candidate(time,previewTables),rush=window.RestoRush.evaluate(preview,reservationsAll);insight.append(node('p','rushAvailabilityHint','Charge des arrivées : '+rush.current+' / '+rush.limit+' déjà attendus entre '+rush.range+'.'));if(rush.blocked){insight.append(node('p','availabilityWarning','Seuil conseillé d’arrivées dépassé : ce n’est pas une fermeture du service. Une explication et des horaires alternatifs seront proposés à la validation.'))}}
+ if(previewTables.length&&window.RestoRush){const preview=candidate(time,previewTables),rush=window.RestoRush.evaluate(preview,reservationsAll),load=window.RestoRush.describeLoad?.(rush);if(load){insight.append(node('p','rushAvailabilityHint',load.hint));if(load.warning)insight.append(node('p','availabilityWarning',load.warning))}}
  if(!total){
   insight.append(node('p','availabilityWarning',evaluated.message));
   const current=Number(time.slice(0,2))*60+Number(time.slice(3,5)),alternatives=[];
@@ -1071,7 +1083,7 @@ $('bookingForm').addEventListener('submit',async event=>{
   feedback.textContent='Nouvel horaire sélectionné : '+newTime+'. Vérifiez la table proposée, puis confirmez la réservation.';
   return;
  }
- if(!ok){feedback.textContent='Réservation non enregistrée. Choisissez un autre horaire ou revenez au formulaire.';return}
+ if(!ok){feedback.textContent=loadState.reason==='shared_limit_pending'?'Réservation non enregistrée : le seuil conseillé des arrivées est en cours de synchronisation. Réessayez dans un instant.':'Réservation non enregistrée. Choisissez un autre horaire ou revenez au formulaire.';return}
  const fresh=readReservations();if((!window.RestoReception&&!ReservationEngine.validate(candidate,fresh).valid)||window.RestoRush.evaluate(candidate,fresh).current!==loadState.current){feedback.textContent='Situation modifiée : réessayez.';return}candidate.rushOverride={confirmedAt:new Date().toISOString(),range:loadState.range}}
  if(window.RestoSharedReservations){
   if(typeof window.RestoCreateSharedBooking!=='function')throw (window.RestoErrors?.business||Error)('Connexion en cours. Réessayez dans un instant.');

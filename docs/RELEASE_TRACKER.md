@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-ADD-CLIENT-UX-LOT0 — « Charge des arrivées » sans `undefined` dans « Ajouter un client » — CANDIDAT DEV (23/12/2026)
+
+- Lot 0 seul de RM-ADD-CLIENT-UX, base DEV `5df2f3a`. `service-v3.js` : charge invalide (`RestoRush.evaluate` → `invalid:true`) expliquée au lieu de « undefined / undefined », plus de faux « seuil dépassé » quand le seuil partagé n’est pas synchronisé, message hors service listant les services du jour réel. Moteur et règles inchangés, formulaire actuel conservé. Tests : ciblé 5/5 (5/5 en échec avant), `npm test` 650/652 (2 échecs RM015 identiques sur DEV), Chromium 12/12. Entrées #398/#399 à conserver à l’intégration. [Rapport](audits/RM-ADD-CLIENT-UX-LOT0_20261223.md).
+
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
 - Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
