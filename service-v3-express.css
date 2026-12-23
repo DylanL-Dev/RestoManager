@@ -156,10 +156,17 @@ html body #rmExpress[data-cf27] .rmExpressRoomTabs>button[data-express-free]::af
 }
 
 .sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch),.mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch){
- justify-content:flex-start;width:100%;gap:9px;box-shadow:none;
- color:inherit;background:transparent;border:1px solid transparent;font-size:13px;
+ display:flex;align-items:center;justify-content:flex-start;width:100%;gap:12px;box-shadow:none;
+ min-height:48px;padding:10px 12px;color:inherit;background:transparent;border:1px solid transparent;font-size:13.5px;line-height:1.25;
 }
 .sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch):hover,.mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch):hover{background:rgba(98,159,125,.2)}
+.sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch) svg,.mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch) svg{
+ width:22px;height:22px;flex:0 0 22px;stroke-width:1.9;
+}
+.sidebar .rmLiveFloorLaunch[aria-current="page"]{background:#b8e4ca;color:#163c33;border-color:transparent;font-weight:700}
+.mobileAccountMenu .rmLiveFloorLaunch[aria-current="page"]{background:#e2f5e9;color:#164b36;border-color:#a7d7ba;font-weight:700}
+html[data-theme="dark"] .mobileAccountMenu .rmLiveFloorLaunch[aria-current="page"]{background:#244c3d;color:#e5faec;border-color:#5d9077}
+
 @media(max-width:900px){
  .sidebar :is(.rmExpressLaunch,.rmLiveFloorLaunch){display:none!important}
  .mobileAccountMenu :is(.rmExpressLaunch,.rmLiveFloorLaunch){padding:7px 4px;font-size:12px}
@@ -217,7 +224,7 @@ html body #rmExpress[data-cf27] button.rmExpressUnavailable:disabled {
   box-sizing:border-box;flex:none;width:100%;min-height:48px;margin:0;padding:10px 12px;gap:11px;
   border-radius:12px;font-size:13.5px;line-height:1.25;text-align:start;white-space:normal;overflow-wrap:anywhere;
  }
- .mobileAccountMenu :is(.rmLiveFloorLaunch,.rmExpressLaunch,.mobileAccountRefresh,.mobileAccountLogout) svg{width:19px;height:19px;flex:none}
+ .mobileAccountMenu :is(.rmLiveFloorLaunch,.rmExpressLaunch,.mobileAccountRefresh,.mobileAccountLogout) svg{width:21px;height:21px;flex:0 0 21px}
  /* Groupe « écrans » : aéré, posé sur une bordure discrète. */
  .mobileAccountMenu :is(.rmLiveFloorLaunch,.rmExpressLaunch){margin-top:8px}
  .mobileAccountMenu .rmLiveFloorLaunch{border:1px solid #d9e8de}
