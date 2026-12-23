@@ -292,6 +292,10 @@ if (mount && allowsExpressSimulation(window)) {
    }).catch(() => {});
   }
   desktop.hidden = mobile.hidden = !current;
+  const active=Boolean(current&&window.RestoScreens.current()==='live-floor');
+  for(const entry of [desktop,mobile]){
+   if(active)entry.setAttribute('aria-current','page');else entry.removeAttribute('aria-current');
+  }
   if (window.RestoScreens.current() !== 'live-floor') return ui?.close();
   if (!current) {
    if (window.RestoNotificationContext || mount.dataset.authResolved === 'true') window.RestoScreens.rejectLiveFloor();

@@ -221,7 +221,7 @@ export function mountExpress(main,readPlan,{employee}={}){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2-menu1-arr1-cfux1',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2-menu1-arr1-menualias1-cfux1',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false,openAfterStyle=false;style.addEventListener('load',()=>{
   styled=true;update();if(openAfterStyle)setOpen(true);window.dispatchEvent(new Event('restomanager:express-ready'));
