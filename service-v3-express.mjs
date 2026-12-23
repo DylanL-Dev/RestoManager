@@ -614,6 +614,22 @@ export function mountExpress(main,readPlan,{employee}={}){
     notes.append(outOfServiceBanner(snapshot,row));
     return;
    }
+   // LF-OPS-P0 (#404) : prise en charge partagée uniquement via le contrat serveur
+   // (express_claim_v1). Sans lui, aucun bouton : un verrou local ne protège aucun autre poste.
+   if(writesAvailable('escortHold')){
+    const claim=live.claimOf(row.id);
+    if(claim&&!claim.own){
+     booking.append(element('p',claim.holder==='post'?'Un poste employé accompagne ce client.':'Un autre poste accompagne ce client.','rmExpressClaimOther'));
+     selectedTable=selectedPlan=null;
+     return;
+    }
+    const control=button(claim?.own?'Je ne l’accompagne plus':'Je l’accompagne','live-claim',row.id);
+    control.dataset.claimAction=claim?.own?'cancel-claim':'accompany';
+    control.setAttribute('aria-pressed',String(Boolean(claim?.own)));
+    control.disabled=claim===undefined||!canAct('escortHold');
+    booking.append(control);
+    if(claim?.own)booking.append(element('p','Vous l’accompagnez · les autres postes le voient.','rmExpressMuted'));
+   }else if(writesAvailable('seat'))booking.append(element('p','Prise en charge partagée « Je l’accompagne » non activée : installez directement.','rmExpressMuted'));
   }else{
    const handoff=button(handoffs.has(row.id)?'Retirer de « À reprendre »':'Je l’accompagne','handoff',row.id);
    handoff.disabled=!canAct();booking.append(handoff);
@@ -1144,6 +1160,19 @@ export function mountExpress(main,readPlan,{employee}={}){
     }
    })();
    return;
+  }
+  if(action==='live-claim'&&!demo&&canAct('escortHold')){
+   const row=snapshot().reservations.find(item=>item.id===value);
+   const operation=target.dataset.claimAction;
+   if(!row||!['accompany','cancel-claim'].includes(operation))return;
+   void run('escortHold',async(active,sameContext)=>{
+    try{
+     const result=await active.claim({reservationId:row.id,version:row.editVersion,action:operation});
+     if(sameContext())message(result.own?'Prise en charge enregistrée · visible sur les autres postes.':'Prise en charge annulée.');
+    }catch(error){
+     if(sameContext())message(error.message||'Prise en charge indisponible.');
+    }
+   });return;
   }
   if(action==='handoff'&&canAct()){
    if(handoffs.has(selectedId))handoffs.delete(selectedId);else handoffs.add(selectedId);

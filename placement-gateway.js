@@ -23,6 +23,7 @@
   ROOM_CONFLICT:'Une réservation existe déjà pour cette chambre.',
   ROOM_LIMIT:'Deux occupants sont déjà enregistrés pour cette chambre sur ce créneau.',
   CAPABILITY_REQUIRED:'Le service de réservation doit être mis à jour par le responsable.',
+  CLAIMED_ELSEWHERE:'Un autre poste accompagne déjà ce client. Aucune modification enregistrée.',
   SEATED_ELSEWHERE:'Un collègue venait de changer la table de ce client : il est enregistré sur une autre table. Vérifiez en salle et corrigez si besoin.'
  };
  class RestoEngineError extends Error{
@@ -40,6 +41,7 @@
   if(!error)return 'RESULT_UNKNOWN';
   if(error instanceof RestoEngineError)return error.code;
   const code=String(error.code||''),detail=String(error.details||error.detail||''),msg=String(error.message||'');
+  if(detail==='CLAIMED_ELSEWHERE')return 'CLAIMED_ELSEWHERE';
   if(detail==='FORBIDDEN'||code==='42501')return 'FORBIDDEN';
   if(code==='PGRST202'||code==='42883')return 'RPC_MISSING';
   if(code==='40001'||code==='RM001'||detail==='STALE_VERSION')return 'STALE';
@@ -60,6 +62,9 @@
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
   const operations=()=>installed()&&serverFeatures().expressOperations===true;
+  // LF-OPS-P0 (#404) : prise en charge « Je l’accompagne » partagée. Inactive tant que le
+  // serveur n’annonce pas le contrat express_claim_v1 ; aucun verrou local de remplacement.
+  const escortHold=()=>v2()&&serverFeatures().escortHold===true;
   const firstSeat=()=>operations()&&serverFeatures().expressFirstSeat===true;
   const capacityInstall=()=>v2()&&serverFeatures().capacityFirstInstall===true;
 
@@ -362,10 +367,85 @@
    return {ok:true,verified};
   }
 
-  function capabilities(){
-   return {version:v2()?2:1,capacityFirstInstall:capacityInstall(),seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
+  // Prises en charge du service, lues sur le serveur et attachées à sa révision :
+  // une liste d’une autre révision est « inconnue » (null), jamais réutilisée.
+  let claimState={scope:null,revision:null,at:0,rows:new Map()},claimLoad=null;
+  // Une prise en charge employé expire sans changer la révision : relecture au-delà de 20 s.
+  const claimFresh=state=>claimState.scope===state.scope&&claimState.revision===state.revision&&now()-claimState.at<20000;
+  function claims(){
+   const state=getState();
+   if(!escortHold()||!state?.scope||!claimFresh(state))return null;
+   return claimState.rows;
   }
-  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
+  function loadClaims(){
+   const state=getState();
+   if(!escortHold()||!isOnline()||!state?.scope||typeof state.revision!=='string')return Promise.resolve(null);
+   if(claimFresh(state))return Promise.resolve(claimState.rows);
+   if(claimLoad?.key===state.scope+'|'+state.revision)return claimLoad.promise;
+   const key=state.scope+'|'+state.revision;
+   const device=deviceId();
+   if(!device)return Promise.resolve(null);
+   const promise=rpc('express_claims_v1',{p_revision:state.revision,p_device:device}).then(value=>{
+    const latest=getState();
+    if(!latest||latest.scope!==state.scope||latest.revision!==state.revision||value?.revision!==state.revision)return null;
+    const rows=new Map();
+    for(const item of Array.isArray(value.claims)?value.claims:[]){
+     if(typeof item?.reservation_id!=='string')continue;
+     rows.set(item.reservation_id,Object.freeze({own:item.own===true,holder:item.holder==='post'?'post':'staff'}));
+    }
+    claimState={scope:state.scope,revision:state.revision,at:now(),rows};
+    return rows;
+   },()=>null).finally(()=>{if(claimLoad?.key===key)claimLoad=null;});
+   claimLoad={key,promise};
+   return promise;
+  }
+  function deviceId(){
+   try{
+    const store=root.sessionStorage;let value=store.getItem('rm-express-device');
+    if(!/^[0-9a-f-]{36}$/.test(value||'')){value=root.crypto.randomUUID();store.setItem('rm-express-device',value);}
+    return value;
+   }catch(_){return null}
+  }
+  async function claimRun(draft){
+   const action=draft?.action;
+   if(!['accompany','cancel-claim'].includes(action)||typeof draft?.version!=='string')throw new RestoEngineError('INVALID_INPUT');
+   if(!escortHold())throw new RestoEngineError('CAPABILITY_REQUIRED');
+   if(!isOnline())throw new RestoEngineError('OFFLINE');
+   const scope=getState()?.scope;
+   try{requireWrite()}catch(error){throw new RestoEngineError('NOT_SYNCED',null,{cause:error})}
+   if(await getRole()!=='fb_admin')throw new RestoEngineError('FORBIDDEN');
+   requireExpressScope(scope);
+   await refresh();
+   const state=requireExpressScope(scope);
+   const current=findRecord(draft.reservationId);
+   if(!current||current.editVersion!==draft.version||!['reserved','confirmed','late','arrived'].includes(current.status))
+    throw new RestoEngineError('STALE',null,{refreshed:true});
+   const device=deviceId();
+   if(!device)throw new RestoEngineError('NOT_SYNCED');
+   let response;
+   try{
+    response=await rpc('express_claim_v1',{p_revision:state.revision,p_reservation_id:current.id,p_version:current.editVersion,
+     p_action:action,p_device:device});
+   }catch(error){
+    try{await refresh();await loadClaims()}catch(_){}
+    throw new RestoEngineError(classify(error),null,{refreshed:true,cause:error});
+   }
+   try{await refresh();await loadClaims()}catch(_){}
+   if(response?.reservation_id!==current.id||!['claimed','released'].includes(response?.status))throw new RestoEngineError('RESULT_UNKNOWN');
+   return {ok:true,reservationId:current.id,own:response.status==='claimed'};
+  }
+  function claim(draft){
+   const key='claim:'+String(draft?.reservationId);
+   if(inflight.has(key))return inflight.get(key);
+   const promise=claimRun(draft).finally(()=>inflight.delete(key));
+   inflight.set(key,promise);
+   return promise;
+  }
+
+  function capabilities(){
+   return {version:v2()?2:1,capacityFirstInstall:capacityInstall(),seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:escortHold()};
+  }
+  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,claim,claims,loadClaims,capabilities,classify};
  }
  const api={createPlacementGateway,RestoEngineError,classify,MESSAGES};
  root.RestoPlacementGateway=api;

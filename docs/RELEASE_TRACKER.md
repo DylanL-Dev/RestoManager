@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-OPS-P0 — « Je l’accompagne » partagé dans le Coup de feu réel — CANDIDAT INACTIF (23/12/2026)
+
+- [#404](https://github.com/DylanL-Dev/RestoManager/issues/404) : cause démontrée (aucun titulaire « Restaurant partagé » dans `employee_claims`, bouton absent côté réel, `Set` local en simulation, installations Restaurant ignorant les prises en charge PIN). Contrat serveur proposé **non appliqué** sur la table existante (exclusivité atomique, version/révision, garde unique d’installation, synchronisation), interface conditionnée à la capacité `express_escort_hold` (inactive). Base #395 `6994004`. Tests : 8 Node ciblés, suite Node sans nouvel échec, 4 scénarios Chromium à deux appareils, 32 contrôles SQL + course réelle sur PostgreSQL jetable. Recette réelle et harnais complet restent à faire. [Rapport](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
+
 ### RM384-RM393 — Fermer les appels de mentions avant activation — CANDIDAT DEV (23/12/2026)
 
 - #395 premier SHA `d56beaa` : 15/18 workflows verts, trois échecs navigateur liés aux appels privés non attendus. Correctif ciblé : verrou indépendant des mentions fermé et projection nettoyée ; préserver les tests de sécurité et de contrat actif. [Rapport](audits/RM384-RM393_RACCORD_INACTIF_20261223.md). Aucun changement Supabase ni publication.

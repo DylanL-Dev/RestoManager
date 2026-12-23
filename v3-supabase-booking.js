@@ -239,7 +239,8 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
    expressInstalled:expressService()&&window.RestoServiceCapabilities?.express_installed===1,
    expressOperations:expressService()&&window.RestoServiceCapabilities?.express_operations===1,
    expressFirstSeat:window.RestoServiceCapabilities?.express_first_seat===1,
-   capacityFirstInstall:window.RestoServiceCapabilities?.rm_release05_first_install===1}),
+   capacityFirstInstall:window.RestoServiceCapabilities?.rm_release05_first_install===1,
+   escortHold:expressService()&&window.RestoServiceCapabilities?.express_escort_hold===1}),
   requireWrite,
   getRole:async()=>{
    if(window.RestoReception)return 'reception';

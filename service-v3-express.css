@@ -289,3 +289,5 @@ html[data-theme="dark"] .rmNoticeExpress p.rmNoticeMessage{color:#c2d5cb}
  .rmNoticeExpressHandle::before{content:'';width:36px;height:4px;border-radius:4px;background:currentColor;opacity:.38}
  .rmNoticeExpress .rmNoticeActions{gap:7px;margin-top:12px}
 }
+/* LF-OPS-P0 (#404) : dossier pris en charge par un autre poste (lecture seule). */
+.rmExpressClaimOther{margin:.5rem 0 0;padding:.5rem .75rem;border-radius:6px;background:var(--express-amber);color:var(--express-amber-text);font-weight:600}
