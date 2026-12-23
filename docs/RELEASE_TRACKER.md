@@ -2,6 +2,8 @@
 
 ### RM384-RM393 — Activation DEV ciblée des salles et mentions privées — CANDIDAT (23/12/2026)
 
+- Recette UI authentifiée 51446644449 : montée des deux interfaces et jauge réelle OK ; action réserve non envoyée au serveur, nettoyage 0/0/0/0. Cause démontrée : `TableStore` est un `const` lexical du shell, pas `window.TableStore`; la liste pouvait afficher des salles à nom non identifié et désactiver le choix. Injecter explicitement le catalogue dans l'hôte, maintenir les gardes rôle/scope/révision, test de régression lexical, versions hôte/cache ajustées. Nouvelle CI/recette UI protégée obligatoire avant publication.
+
 - #395 : recette RPC protégée du SHA `6994004` réussie, run `51436976742` attempt 2. Deux rôles Auth dans le laboratoire fictif ; réserve/réouverture, agrégat de capacité, maintien refusé, réservation fictive, mentions privées à deux rôles et révision protégée, nettoyage indépendant 0/0/0/0 confirmé. Migrations DEV `20261223205321` et `20261223205347` déjà appliquées ; ne pas les rejouer.
 - Candidat d'activation autorisé par Dylan : deux verrous indépendants, limités aux origines HTTPS exactes du DEV manager et de son poste QA protégé ; aucune activation des origines officielles ou localhost. Incrément des versions des modules et du shell PWA, manifeste correspondant. Le test d'activation échouait avant le raccord puis passe ; contrôles d'origine, projections, droits et repli fail-closed conservés. Une recette UI protégée du candidat final reste obligatoire avant publication. Aucun changement SQL/Edge, permissions, données réelles ou MAIN/V3/PROD.
 

@@ -339,9 +339,9 @@ try{
  // #384: separate Gestion category, only the authenticated Restaurant manager.
  // The module remains dark until the complete capacity release is approved.
  if(RM384_ROOM_STATE_RACCORD&&profile.role==='fb_admin'&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
-  const {connectRoomManagerHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm384-host2');
-  connectRoomManagerHost({source:window,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
-  connectManagerRoomProjection({source:window,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  const {connectRoomManagerHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm384-host3');
+  connectRoomManagerHost({source:window,tableStore:TableStore,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  connectManagerRoomProjection({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
  }
  if(window.RestoReception){
   const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r2');

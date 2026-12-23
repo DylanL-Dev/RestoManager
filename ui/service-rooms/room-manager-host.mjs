@@ -5,7 +5,7 @@ import { createRoomProjectionController } from '../../service-rooms/placement-pr
 import { serviceFrame } from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
 
-export function managerRoomHostInputs(source, identity, stamp = Date.now()) {
+export function managerRoomHostInputs(source, identity, stamp = Date.now(), tableStore = source.TableStore) {
  const context = source.RestoNotificationContext;
  const authorized = !!identity?.restaurantId && !!identity?.userId &&
   context?.role === 'fb_admin' && context.restaurantId === identity.restaurantId &&
@@ -15,7 +15,7 @@ export function managerRoomHostInputs(source, identity, stamp = Date.now()) {
   source.RestoLiveFloorSnapshotScope === JSON.stringify([identity.restaurantId,identity.userId]);
  const online = ready && source.navigator?.onLine !== false && source.RestoSupabaseReady === true;
  const roomNames = new Map();
- if (ready) for (const room of source.TableStore?.get()?.rooms ?? []) {
+ if (ready) for (const room of tableStore?.get()?.rooms ?? []) {
   const uuid = source.RestoSharedRoomIds?.get(room.id);
   if (uuid && typeof room.name === 'string') roomNames.set(uuid, room.name);
  }
@@ -29,10 +29,10 @@ export function managerRoomHostInputs(source, identity, stamp = Date.now()) {
 // Register a native category like the existing Gestion modules; the service
 // category organizer takes over the details element. No writes on mount, and
 // no render/room names after sign-out, venue change or a role change.
-export function connectRoomManagerHost({ source = window, root, rpc, identity, enabled, now = Date.now }) {
+export function connectRoomManagerHost({ source = window, tableStore = source.TableStore, root, rpc, identity, enabled, now = Date.now }) {
  if (enabled !== true || !root || typeof rpc !== 'function') return null;
  let mounted = null, details = null, stylesheet = null, snapshotRevision = null, wasOnline = false, listening = true;
- const get = () => managerRoomHostInputs(source, identity, now());
+ const get = () => managerRoomHostInputs(source, identity, now(), tableStore);
  const events = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:notification-context','offline','online'];
  const clear = () => { mounted?.destroy(); mounted = null; details?.remove(); details = null; stylesheet?.remove(); stylesheet = null; snapshotRevision = null; wasOnline = false; };
  function update() {
@@ -66,10 +66,10 @@ export function connectRoomManagerHost({ source = window, root, rpc, identity, e
 
 // Independent from the form's selected day. Only the exact active authenticated
 // service projection is supplied to actual placement consumers.
-export function connectManagerRoomProjection({source=window,rpc,identity,enabled,now=Date.now}) {
+export function connectManagerRoomProjection({source=window,tableStore=source.TableStore,rpc,identity,enabled,now=Date.now}) {
  if(enabled!==true||typeof rpc!=='function')return null;
  const readContext=()=>{
-  const state=managerRoomHostInputs(source,identity,now());
+  const state=managerRoomHostInputs(source,identity,now(),tableStore);
   return {fresh:state.online,scope:JSON.stringify([identity.restaurantId,identity.userId]),
    revision:source.RestoServiceRevision,day:state.initial?.day,key:state.initial?.key};
  };

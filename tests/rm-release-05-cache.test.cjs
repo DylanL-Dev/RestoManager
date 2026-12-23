@@ -58,12 +58,12 @@ test('RM-RELEASE-05: offline upgrade resolves the exact candidate import, never 
 
 test('Réception DEV : le cache sert le shell, le parcours et leurs versions exactes',()=>{
  const html=read('v3-connected.html'),worker=read('sw.js'),auth=read('v3-connected-auth.js');
- assert.match(worker,/const CACHE='[^']+-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord2-mentions2'/);
+ assert.match(worker,/const CACHE='[^']+-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord3-mentions2'/);
  for(const name of ['v3-connected-auth.js','service-v3-screens.js','service-v3-notification-model.js']){
   const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
   assert.ok(refs.length, name);
   assert.equal(new Set(refs).size,1,name+' : preload et import doivent rester alignés');
-  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:/-rec1-lf382-rm384r2$/);
+  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r3$/:/-rec1-lf382-rm384r2$/);
   assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
  }
  assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=recux2/);
@@ -86,7 +86,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
  for(const file of sources){
   for(const [,value] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=[\w.-]+)['"]/g)){
    const joined=file.endsWith('.html')?value:path.posix.normalize(path.posix.join(path.posix.dirname(file),value));
-   if(!joined.endsWith('-lf382')&&!joined.endsWith('-lf382-rm384r2')&&!joined.endsWith('-lf382-mentions2'))continue;
+   if(!joined.endsWith('-lf382')&&!joined.endsWith('-lf382-rm384r2')&&!joined.endsWith('-lf382-rm384r3')&&!joined.endsWith('-lf382-mentions2'))continue;
    const name=joined.split('?')[0];
    assert.ok(names.includes(name),name);
    assert.ok(fs.existsSync(path.join(root,name)),name);
@@ -96,7 +96,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
  }
  assert.deepEqual([...expected.keys()].sort(),names.sort());
  assert.match(html,/v3-connected-auth\.js\?v=[\w.-]+-rec1-lf382/);
- assert.match(worker,/const CACHE='[^']+-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord2-mentions2'/);
+ assert.match(worker,/const CACHE='[^']+-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord3-mentions2'/);
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost', listeners=new Map(), current=new Map();
   const fallback=new Map(names.map(name=>[origin+scope+name,{old:true}]));
@@ -124,7 +124,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
 });
 
 test('RM384 inactive candidate: exact room-state helper assets in current DEV shell; no authenticated data cache',async()=>{
- const paths=['service-rooms/placement-scope.mjs?v=rm384-placement2','service-rooms/placement-projection.mjs?v=rm384-placement2','service-rooms/employee-placement-projection.mjs?v=rm384-placement2','ui/service-rooms/room-manager-host.mjs?v=rm384-host2','ui/service-rooms/room-manager.mjs','ui/service-rooms/room-manager.css'];
+ const paths=['service-rooms/placement-scope.mjs?v=rm384-placement2','service-rooms/placement-projection.mjs?v=rm384-placement2','service-rooms/employee-placement-projection.mjs?v=rm384-placement2','ui/service-rooms/room-manager-host.mjs?v=rm384-host3','ui/service-rooms/room-manager.mjs','ui/service-rooms/room-manager.css'];
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost', listeners=new Map(), current=new Map();let offline=false, pending;
   const key=x=>new URL(typeof x==='string'?x:x.url,origin).href;
