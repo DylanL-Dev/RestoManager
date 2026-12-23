@@ -1,0 +1,109 @@
+'use strict';
+// Protected authentic UI DEV synthetic lab only. No raw API bodies, tokens, credentials or customer records in logs.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {createHash}=require('node:crypto');
+const BACKEND='https://lykoybacslvmhtzftqsf.supabase.co';
+const TENANT='6a750000-0000-4000-8000-000000000001';
+const DAY='2027-01-05', SERVICE='dinner', START='2027-01-05T17:00:00.000Z', END='2027-01-05T18:30:00.000Z';
+const candidate='257dfee2cc01e2c26cc0e5e611a2dff97d48aa0f';
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const run=process.env.GITHUB_RUN_ID||'',attempt=process.env.GITHUB_RUN_ATTEMPT||'';
+const stageName=(s)=>{stage=s;};let stage='preflight';
+function check(ok,msg){if(!ok)throw new Error(msg);}
+const sessions=new Map();
+const allowed=new Set(['rm384_room_states_v1','rm384_set_room_state_v1','rm384_reception_slot_capacity_v1','booking_draft_v3','guest_mentions_read_v1','guest_mentions_write_v1','cancel_reservation_v3','delete_cancelled_reservation_v3']);
+const keyFor=(r,a)=>{const h=createHash('sha256').update('RM395HOSTEDUI\0'+r+':'+a).digest('hex');return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-8${h.slice(17,20)}-${h.slice(20,32)}`;};
+function cfg(src){const m=src.match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);check(m&&m[1]===BACKEND&&m[2].length>20,'DEV configuration mismatch');return m[2];}
+if(process.argv.includes('--self-test')){
+ assert.match(keyFor('123','1'),uuid);assert.notEqual(keyFor('123','1'),keyFor('123','2'));assert.equal(allowed.has('guest_mentions_write_v1'),true);assert.equal(allowed.has('arbitrary'),false);
+ assert.throws(()=>cfg("{name:'DEV',url:'https://prod.invalid',publishableKey:'abcdefghijklmnopqrstuvw'}"));console.log('PASS synthetic guard self-test; no network');process.exit(0);
+}
+check(process.env.RM395_QA_LIVE==='1'&&process.env.RM395_SHA===candidate&&/^\d{1,20}$/.test(run)&&/^\d{1,8}$/.test(attempt),'activation/ref/run missing');
+check(process.env.RM_QA_RESTAURANT_PASSWORD&&process.env.RM_QA_RECEPTION_PASSWORD,'QA credentials missing');
+const apikey=cfg(fs.readFileSync('candidate/restomanager-env.js','utf8'));
+const marker='RM395UI-'+run+'-'+attempt, draft=keyFor(run,attempt), hotel='990395';
+async function req(path,token,body){
+ check(/^\/(auth\/v1\/token\?grant_type=password|auth\/v1\/logout|rest\/v1\/(rpc\/[a-z_0-9]+|staff_profiles\?|restaurant_tables\?|reservations\?))/.test(path),'route allowlist');
+ const r=await fetch(BACKEND+path,{method:body===undefined?'GET':'POST',headers:{apikey,...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',signal:AbortSignal.timeout(20000)});
+ let result=null;try{result=await r.json();}catch{}return {ok:r.ok,status:r.status,result};
+}
+async function rpc(name,token,args,expected){
+ check(allowed.has(name),'RPC allowlist'); const r=await req('/rest/v1/rpc/'+name,token,args);
+ if(expected){check(!r.ok&&r.result?.code===expected,'expected exact server refusal');return;}
+ check(r.ok,'RPC failed'); return r.result;
+}
+async function login(email,password,role){const r=await req('/auth/v1/token?grant_type=password',null,{email,password}); check(r.ok&&r.result?.access_token&&uuid.test(r.result?.user?.id),'auth failed');const access=r.result.access_token,id=r.result.user.id;
+ const p=await req('/rest/v1/staff_profiles?select=user_id,restaurant_id,role,active&user_id=eq.'+id,access);
+ check(p.ok&&p.result.length===1&&p.result[0].user_id===id&&p.result[0].restaurant_id===TENANT&&p.result[0].role===role&&p.result[0].active===true,'QA tenant/role mismatch');sessions.set(role,r.result);return access;}
+const args={p_day:DAY,p_key:SERVICE};const slot={p_starts:[START]};const mentions={v:1,vip:true,regular:false,occasion:null};
+let admin=null,reception=null,room=null,reservation=null,roomTouched=false,draftTouched=false;
+const rooms=()=>rpc('rm384_room_states_v1',admin,args);
+async function setRoom(state){const r=await rooms();check(r.rooms.some(x=>x.room_id===room&&x.active),'QA room absent');return rpc('rm384_set_room_state_v1',admin,{...args,p_room:room,p_state:state,p_expected_revision:r.revision});}
+async function capacity(token){const a=await rpc('rm384_reception_slot_capacity_v1',token,slot);check(Array.isArray(a)&&a.length===1&&a[0].status==='known'&&Number.isInteger(a[0].openSeats)&&Number.isInteger(a[0].freeSeats)&&a[0].freeSeats>=0&&a[0].freeSeats<=a[0].openSeats&&Date.parse(a[0].start)===Date.parse(START),'real aggregate unknown or invalid');return a[0];}
+async function verifyFixture(id){check(uuid.test(id),'fixture id invalid');const p=await req('/rest/v1/reservations?select=id,restaurant_id,guest_name,hotel_room,status&id=eq.'+id+'&restaurant_id=eq.'+TENANT,admin);check(p.ok&&Array.isArray(p.result),'fixture verification unavailable');if(p.result.length===0)return null;check(p.result.length===1&&p.result[0].restaurant_id===TENANT&&p.result[0].guest_name===marker&&p.result[0].hotel_room===hotel,'fixture identity mismatch, no deletion');return p.result[0];}
+async function cleanup(){let clean=true;stageName('cleanup');if(!admin)return false;
+ if(draftTouched){try{const d=await rpc('booking_draft_v3',admin,{p_key:draft,p_action:'release'});const id=reservation||d?.reservation_id||d?.booking;if(id){const f=await verifyFixture(id);if(f){if(f.status!=='cancelled')await rpc('cancel_reservation_v3',admin,{p_reservation_id:id});await rpc('delete_cancelled_reservation_v3',admin,{p_reservation_id:id});check(await verifyFixture(id)===null,'fixture not deleted');}}}catch{clean=false;}}
+ if(roomTouched&&room){try{await setRoom('open');const r=await rooms();check(r.rooms.find(x=>x.room_id===room)?.state==='open','room not restored');}catch{clean=false;}}
+ if(reception)await req('/auth/v1/logout?scope=local',reception,{}).catch(()=>{});await req('/auth/v1/logout?scope=local',admin,{}).catch(()=>{});return clean;
+}
+// Authentic browser UI from exact candidate bytes served in-memory at the approved DEV origin.
+// This does not publish to Render. The browser uses real Auth sessions and real DEV RPCs.
+const path=require('node:path'), {execFileSync}=require('node:child_process');
+const {chromium}=require(require.resolve('playwright',{paths:[path.resolve('candidate')]}));
+const ORIGIN='https://dev.livefloor.fr';
+const store='sb-lykoybacslvmhtzftqsf-auth-token';
+const root=path.resolve('candidate');
+const assets=new Set(execFileSync('git',['-C',root,'ls-files','-z']).toString().split('\0').filter(Boolean));
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
+const readRpcs=new Set(['service_sync_state_v1','rm384_room_states_v1','rm384_reception_slot_capacity_v1','reception_reservations_v1','reception_notifications_v1','reception_availability_v1','guest_mentions_read_v1']);
+let browser, contexts=[];
+async function openUI(role,width,height){
+ const session=sessions.get(role);check(session?.access_token&&session?.refresh_token,'verified session absent');
+ const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
+ await context.addInitScript(({key,value,origin})=>{if(location.origin===origin)localStorage.setItem(key,JSON.stringify(value));},{key:store,value:session,origin:ORIGIN});
+ let blocked=[];
+ await context.route('**/*',async route=>{
+  const u=new URL(route.request().url()),method=route.request().method();
+  if(u.origin===ORIGIN){const asset=u.pathname.slice(1)||'login.html';if(method!=='GET'||!assets.has(asset)||!path.resolve(root,asset).startsWith(root+path.sep))return route.abort();const file=path.join(root,asset);return route.fulfill({status:200,contentType:mime[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});}
+  if(u.origin!==BACKEND){return route.abort();}
+  if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();
+  const name=u.pathname.split('/').pop();
+  if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')){
+   if(readRpcs.has(name))return route.continue();
+   let body;try{body=route.request().postDataJSON();}catch{return route.abort();}
+   if(name==='rm384_set_room_state_v1'&&role==='fb_admin'&&roomTouched&&body.p_day===DAY&&body.p_key===SERVICE&&body.p_room===room&&['reserve','open'].includes(body.p_state))return route.continue();
+   if(name==='guest_mentions_write_v1'&&role==='reception'&&reservation&&body.p_id===reservation&&Number.isInteger(body.p_revision))return route.continue();
+   // The edit dialog uses the existing reservation-management contract; only the
+   // synthetic fixture may be edited, never cancelled/notification-sent by UI here.
+   if(name==='reception_manage_booking_v1'&&role==='reception'&&reservation&&body.p_id===reservation&&body.p_action==='edit')return route.continue();
+  }
+  if(method==='POST'&&u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='refresh_token')return route.continue();
+  if(method==='POST'&&u.pathname==='/auth/v1/logout'&&u.searchParams.get('scope')==='local')return route.continue();
+  blocked.push({method,path:u.pathname});return route.abort();
+ });
+ await context.routeWebSocket('**/*',ws=>{const u=new URL(ws.url());if(u.origin==='wss://lykoybacslvmhtzftqsf.supabase.co'&&u.pathname.startsWith('/realtime/v1/'))ws.connectToServer();else ws.close();});
+ const page=await context.newPage();page.setDefaultTimeout(25000);await page.goto(ORIGIN+'/v3-connected.html');
+ await page.waitForFunction(({tenant,role})=>window.RestoNotificationContext?.restaurantId===tenant&&window.RestoNotificationContext?.role===role&&window.RestoSupabaseReady===true,{tenant:TENANT,role});
+ const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
+ return {page,context,blocked};
+}
+const mgr=async(page)=>{await page.evaluate(()=>window.RestoScreens.show('administration'));const panel=page.locator('#manageServiceRooms');await panel.waitFor();if(!(await panel.evaluate(e=>e.open)))await panel.locator('summary').click();await panel.getByLabel('Jour du service').fill(DAY);await panel.getByLabel('Jour du service').dispatchEvent('change');await panel.getByLabel('Service',{exact:true}).selectOption(SERVICE);await panel.locator(`[data-room="${room}"] .rmRoomState`).waitFor();return panel;};
+const rev=async(page)=>{await page.evaluate(()=>window.RestoScreens.show('tables'));const r=page.locator('#rmConnectedReception');await r.getByRole('heading',{name:'Réservations de l’hôtel'}).waitFor();check(await page.locator('#manageServiceRooms').count()===0,'Reception manager UI leaked');await r.getByRole('button',{name:'Disponibilités',exact:true}).click();await r.locator('#rmReceptionAvailDate').fill(DAY);await r.locator('#rmReceptionAvailDate').dispatchEvent('change');return r;};
+async function expectCapacity(root,expected){const locator=root.locator('[data-service="dinner"] [data-time="18:00"] .rmReceptionSeats[data-state="known"]');await locator.waitFor();const expectedText=`${expected.freeSeats} / ${expected.openSeats} libres`;for(let i=0;i<60;i++){if(await locator.textContent()===expectedText)return;await new Promise(r=>setTimeout(r,250));}throw Error('real capacity gauge differs');}
+async function uiSet(panel,state){const row=panel.locator(`[data-room="${room}"]`);await row.locator('select').selectOption(state);await row.getByRole('button',{name:/Appliquer/}).click();await row.locator(`.rmRoomState[data-state="${state}"]`).waitFor();}
+(async()=>{let passed=false;try{
+ stageName('two verified Auth roles in lab');admin=await login('qa.restaurant.a@example.com',process.env.RM_QA_RESTAURANT_PASSWORD,'fb_admin');reception=await login('qa.reception@example.com',process.env.RM_QA_RECEPTION_PASSWORD,'reception');
+ const base=await rooms();check(base.rooms.length>=2&&base.rooms.filter(x=>x.active).every(x=>x.state==='open'),'initial room state mismatch');room=base.rooms.filter(x=>x.active).map(x=>x.room_id).sort()[0];check(uuid.test(room),'room invalid');const c0=await capacity(reception);check(c0.openSeats===base.capacity.open_seats,'capacity differs from manager');
+ stageName('initialize synthetic booking for UI read and edit');const t=await req('/rest/v1/restaurant_tables?select=id&restaurant_id=eq.'+TENANT+'&room_id=eq.'+room+'&active=eq.true&limit=1',admin);check(t.ok&&t.result.length===1&&uuid.test(t.result[0].id),'fixture table absent');
+ // Use a different active room for the guest fixture, so the selected room can be put in reserve.
+ const other=base.rooms.filter(x=>x.active&&x.room_id!==room).map(x=>x.room_id).sort()[0];const ot=await req('/rest/v1/restaurant_tables?select=id&restaurant_id=eq.'+TENANT+'&room_id=eq.'+other+'&active=eq.true&limit=1',admin);check(ot.ok&&ot.result.length===1&&uuid.test(ot.result[0].id),'other fixture table absent');
+ draftTouched=true;const h=await rpc('booking_draft_v3',admin,{p_key:draft,p_action:'hold',p_start:START,p_end:END,p_guests:1,p_tables:[ot.result[0].id]});check(h?.tables?.length===1&&h.tables[0]===ot.result[0].id,'fixture hold mismatch');const b=await rpc('booking_draft_v3',admin,{p_key:draft,p_action:'confirm',p_name:marker,p_room:hotel,p_notes:null});check(uuid.test(b?.booking),'fixture confirm failed');reservation=b.booking;check(await verifyFixture(reservation),'fixture unavailable');await rpc('guest_mentions_write_v1',reception,{p_id:reservation,p_revision:0,p_mentions:mentions});
+ const pre=await capacity(reception);console.log('PASS Auth identity and synthetic booking preflight');
+ stageName('mount exact authenticated manager and Reception UI');browser=await chromium.launch();const M=await openUI('fb_admin',1440,900),R=await openUI('reception',834,1194);const panel=await mgr(M.page),rc=await rev(R.page);await expectCapacity(rc,pre);console.log('PASS authenticated UI: manager rooms and real aggregate on Reception');
+ stageName('reserve room from manager UI and verify other role');roomTouched=true;await uiSet(panel,'reserve');const reserved=await rooms();check(reserved.capacity.physical_seats===base.capacity.physical_seats&&reserved.capacity.open_seats<base.capacity.open_seats,'room state failed');const cr=await capacity(reception);await R.page.reload();await R.page.waitForFunction(()=>window.RestoSupabaseReady===true);const r2=await rev(R.page);await expectCapacity(r2,cr);console.log('PASS manager UI reserve propagated to real Reception gauge');
+ stageName('reopen room and verify restored capacity');await uiSet(panel,'open');check((await capacity(reception)).openSeats===pre.openSeats,'reopen did not restore capacity');console.log('PASS manager UI reopen');
+ stageName('private mention rendered from real server');await r2.getByRole('button',{name:'Suivi',exact:true}).click();const card=r2.locator(`[data-reservation="${reservation}"]`);await card.getByText(marker,{exact:false}).waitFor();await card.locator('[data-mention="vip"]').waitFor();await card.getByRole('button',{name:/^Modifier/}).click();const dlg=r2.getByRole('dialog');await dlg.getByRole('button',{name:'Habitué'}).click();await dlg.getByRole('button',{name:'Enregistrer'}).click();await card.locator('[data-mention="regular"]').waitFor();const val=await rpc('guest_mentions_read_v1',admin,{p_ids:[reservation]});check(val?.length===1&&val[0].revision>=2&&val[0].mentions?.regular===true,'UI mention not persisted');console.log('PASS real UI mention change read by manager');
+ check(M.blocked.length===0&&R.blocked.length===0,'unexpected write blocked by allowlist');passed=true;
+ }catch{console.error('FAIL controlled UI step: '+stage);}
+ finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});const clean=await cleanup();if(clean)console.log('PASS fixture removed and room reopened; verify DB cleanup separately');else console.error('CLEANUP NOT VERIFIED; inspect only this UI QA marker');if(!passed||!clean)process.exitCode=1;}})().catch(()=>{console.error('FAIL unexpected guard; no raw details');process.exitCode=1});
