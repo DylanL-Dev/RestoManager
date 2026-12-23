@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 257dfee2cc01e2c26cc0e5e611a2dff97d48aa0f
+          ref: a24d140b757e22e6cde8470e5a2afd221ece6381
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -34,7 +34,7 @@ jobs:
       - name: Exact candidate, fixture-only guards, no network in self-test
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = '257dfee2cc01e2c26cc0e5e611a2dff97d48aa0f'
+          test "$(git -C candidate rev-parse HEAD)" = 'a24d140b757e22e6cde8470e5a2afd221ece6381'
           node --check qa/tests/browser/rm395-hosted-ui.cjs
           node qa/tests/browser/rm395-hosted-ui.cjs --self-test
       - name: Install candidate-locked browser test tools
@@ -46,7 +46,7 @@ jobs:
         timeout-minutes: 10
         env:
           RM395_QA_LIVE: '1'
-          RM395_SHA: 257dfee2cc01e2c26cc0e5e611a2dff97d48aa0f
+          RM395_SHA: a24d140b757e22e6cde8470e5a2afd221ece6381
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
