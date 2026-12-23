@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-LF-BRAND-VITRINE — Vitrine LiveFloor : nom public, signature et métadonnées — CANDIDAT DEV (23/12/2026)
+
+- [#394](https://github.com/DylanL-Dev/RestoManager/issues/394) (LF-BRAND-01), base DEV `5df2f3a`, dossier `site-vitrine/` repris de #379 (`a488459`, branche d’origine non modifiée). Graphie LiveFloor uniformisée, signature « LiveFloor, une solution Web Labs », « Informations légales en préparation » sans lien, `noindex`, icône d’onglet ; liens Essayer/Se connecter historiques conservés. Débordement horizontal préexistant supprimé jusqu’à 1200 px (113 px tablette, 75 px téléphone). Chromium : PC/tablette/téléphone, clair/sombre, réduction d’animations, 9 sections épinglées, « Voir toutes les fonctionnalités » OK, 0 erreur. Aucun fichier applicatif, aucun déploiement. [Rapport, inventaire applicatif et limites](audits/RM-LF-BRAND-VITRINE_LIVEFLOOR_20261223.md).
+
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
 - Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
