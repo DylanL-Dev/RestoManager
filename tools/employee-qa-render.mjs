@@ -11,6 +11,8 @@ reservation-details.js
 reservation-engine.js
 rm-livefloor-data.mjs
 rm-livefloor.js
+service-rooms/employee-placement-projection.mjs
+service-rooms/placement-scope.mjs
 service-v3-express-data.mjs
 service-v3-express-simulation.mjs
 service-v3-express.css
@@ -23,6 +25,12 @@ ui/employee/rm-employee-station.css
 ui/employee/rm-employee-station.mjs
 ui/employee/rm-employee-ui.css
 ui/employee/rm-employee-ui.mjs
+ui/live-floor/lf-expected-panel.mjs
+ui/live-floor/lf-guest-mentions-ui.mjs
+ui/live-floor/lf-guest-mentions.mjs
+ui/live-floor/lf-icons.mjs
+ui/live-floor/lf-passage.mjs
+ui/live-floor/lf-toolbar.mjs
 ui/tokens.css`.split('\n'));
 const headers = {
   'Cache-Control': 'no-store',

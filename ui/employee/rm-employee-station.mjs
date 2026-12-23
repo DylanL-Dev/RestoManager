@@ -1,10 +1,11 @@
+import {employeeRoomPlacement} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement1';
 import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,renderArrivalsPanel,
   renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
 import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
   renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
-import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-passage1-rm05c1';
+import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
 
 const root = document.getElementById('employeeRoot');
 const request = employeeRequest(location);
@@ -16,7 +17,8 @@ const themeKey = 'restomanager.employee.theme';
 const links = managerLinks(managerOrigin(document,location));
 const modes = new Map([['floor','Live Floor'],['rush','Coup de feu'],['passage','Passage']]);
 const isHistoricOrigin = location.hostname.endsWith('.github.io') ||
-  location.hostname === 'restomanager-v3-supabase-integration.onrender.com';
+  location.hostname === 'restomanager-v3-supabase-integration.onrender.com' ||
+  location.hostname === 'dev.livefloor.fr';
 
 let post, session, generation = 0, pending = false, refreshing = false, snapshot, profiles = [], pad, layout;
 let mode = modes.has(location.hash.slice(1)) ? location.hash.slice(1) : 'floor';
@@ -205,7 +207,7 @@ function model(value) {
       seatedAt:row.seated_at,duration:(Date.parse(row.ends_at)-Date.parse(row.starts_at))/MINUTE,
       tables:row.table_ids.map(id=>byId.get(id)?.number).filter(Number.isInteger)};
   });
-  return {tables,byId,rooms:[...roomMap.values()],reservations,links:(value.links ?? []).map(pair=>pair.map(id=>byId.get(id)?.number)).filter(pair=>pair.every(Number.isInteger)),now:parisTime(new Date(value.at))};
+  return {tables,byId,roomPlacement:employeeRoomPlacement(value,tables),rooms:[...roomMap.values()],reservations,links:(value.links ?? []).map(pair=>pair.map(id=>byId.get(id)?.number)).filter(pair=>pair.every(Number.isInteger)),now:parisTime(new Date(value.at))};
 }
 
 function arrivalsFor(current,rights) {
@@ -243,7 +245,7 @@ function draw() {
   const rooms = mode === 'passage'
     ? `<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
         ${visiblePassages.length ? '' : '<p>Aucun passage installé dans ce rang.</p>'}`
-    : roomViews(current).map(room=>`<section><h3>${esc(room.name)}</h3><ul class="employee-table-list">${room.tables.map(({table,state})=>{
+    : roomViews(current).map(room=>`<section><h3>${esc(room.name)}${room.serviceRoomState?` · ${esc(room.serviceRoomState)}`:''}</h3><ul class="employee-table-list">${room.tables.map(({table,state})=>{
         const occupied = current.reservations.find(row=>row.status === 'seated' && row.tables.includes(table.number));
         const button = occupied ? release === occupied.id
           ? `<button class="rmemp-btn p" type="button" data-rmemp-action="release" data-id="${occupied.id}">Confirmer le départ</button>
@@ -326,8 +328,10 @@ async function changeTable(destination = null) {
   const row = snapshot?.reservations.find(item=>item.id === selected);
   if (!row?.own_claim || mode !== 'floor' || readServerRights(snapshot?.rights).defaultScope !== 'mine' ||
       pending || navigator.onLine === false) return;
+  const current=model(snapshot);
   if (destination && !(reassignment?.id === row.id && reassignment.version === row.version &&
-      reassignment.choices.some(item=>item.id === destination))) return;
+      reassignment.choices.some(item=>item.id === destination)&&current.roomPlacement.permitsNew([current.byId.get(destination)?.number]))) return;
+  if(!destination&&!current.roomPlacement.ready){message='Disponibilité des salles à vérifier.';draw();return;}
   const expected = ++generation;
   pending = true;
   message = '';
@@ -341,7 +345,7 @@ async function changeTable(destination = null) {
       reassignment = null;
       message = 'Table modifiée. Le client n’est pas encore installé.';
     } else {
-      reassignment = {id:row.id,version:row.version,choices:Array.isArray(value.choices) ? value.choices : []};
+      reassignment = {id:row.id,version:row.version,choices:Array.isArray(value.choices) ? value.choices.filter(item=>current.roomPlacement.permitsNew([current.byId.get(item.id)?.number])) : []};
     }
   } finally {
     pending = false;
@@ -393,7 +397,7 @@ function openReservation(id) {
 
 async function openFloor() {
   const expected = generation;
-  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs');
+  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r1');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'floor') return;
   floor ??= createEmployeeFloor({
     read:()=>snapshot ? {...snapshot, ...model(snapshot)} : null,
@@ -410,7 +414,7 @@ const emptyRush = ()=>({
 
 async function openRush() {
   const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1');
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r1');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'rush') return;
   rush ??= mountExpress(document.body,null,{employee:{
     empty:emptyRush,

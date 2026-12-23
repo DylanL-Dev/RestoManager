@@ -1,12 +1,14 @@
+import {roomPlacementForSnapshot,RM384_ROOM_STATE_RACCORD,roomStateLabel} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
 const parisClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const PRESENCE_MINUTES=20;
 export const MINUTE=60_000;
+export const PASSAGE_MAX_GUESTS=40;
 const waitingStatuses=new Set(['reserved','confirmed','late','arrived']);
 const simulationHosts=new Set(['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1']);
 
 export function allowsExpressSimulation(source){
  const channel=source.document?.querySelector('meta[name="restomanager-channel"]')?.content;
- return channel==='dev'&&simulationHosts.has(source.location?.hostname);
+ return channel==='dev'&&(simulationHosts.has(source.location?.hostname)||source.location?.origin==='https://dev.livefloor.fr');
 }
 
 export function parisTime(stamp){
@@ -161,7 +163,8 @@ export function roomViews(snapshot){
    if(['occupied','departure'].includes(state.kind))counts.installed++;
    if(state.kind==='departure')counts.departures++;
   }
-  return {...room,tables,counts};
+  const serviceRoomState=roomStateLabel(snapshot,room.id);
+  return {...room,tables,counts,...(serviceRoomState?{serviceRoomState}:{})};
  });
 }
 
@@ -190,9 +193,12 @@ export function liveSnapshot(source,readPlan,stamp=Date.now()){
    .filter(window=>window.start<=stamp).at(-1)??null:undefined;
  if(capacityService)Object.assign(capacityService,{stamp,duration,engine});
  const charge=fresh&&service&&tables.length?source.RestoRush?.evaluate({date:now.date,time:now.time,guests:0},reservations):null;
- return {now,service,capacityService,reservations,tables,rooms,inactiveTables,loaded,fresh,updatedAt:loaded?source.RestoLastSyncAt??null:null,
+ const snapshot={now,service,capacityService,reservations,tables,rooms,inactiveTables,loaded,fresh,updatedAt:loaded?source.RestoLastSyncAt??null:null,
   catalogInactive:loaded?source.RestoUnavailablePlacementTables??[]:[],fusionLinks:loaded?source.RestoFusionLinks??[]:[],
   revision:loaded?source.RestoServiceRevision??null:null,
   scope:loaded?JSON.stringify([context.restaurantId,context.userId]):null,
   charge:charge?.limit?charge:null};
+ const frame=RM384_ROOM_STATE_RACCORD&&loaded&&engine?serviceFrame(engine,stamp):null;
+ snapshot.roomPlacement=roomPlacementForSnapshot(source,snapshot,frame,table=>source.RestoSharedRoomIds?.get(table.roomId));
+ return snapshot;
 }
