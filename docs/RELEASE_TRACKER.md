@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-SERVICE-ROOMS — Capacité réelle — SOCLE ET CONTRAT SQL ISOLÉ (22/12/2026)
+
+- [#384](https://github.com/DylanL-Dev/RestoManager/pull/384) : état par service, mutation Responsable et accès privés, propositions des 12 gardes serveur et portail ; 209 contrôles PostgreSQL 17.5 isolés avec définitions exactes, paquet transactionnel complet avec repli protégé, contrat agrégé de capacité et composant Responsable testé (23 Node, 10 vues Chromium, deux postes fixtures). Proposition non appliquée et composant non monté ; raccord des écrans opérationnels, concurrence PostgreSQL réelle et recette hébergée restent à finaliser. [Rapport](audits/RM-SERVICE-ROOMS_CAPACITE_DEV.md).
+
 ### RM-RECEPTION-UX-FINAL — Espace Réception fidèle à #361, créneaux intelligents, allergies et mentions — CANDIDAT DEV (22/12/2026)
 
 - Ticket [#360](https://github.com/DylanL-Dev/RestoManager/issues/360) (P0), base DEV `9f55f7b`, branche `claude/rm-reception-ux-final` (PR brouillon). Quatre espaces Réception et navigation dédiée ; jour/déjeuner/dîner et créneaux cliquables évalués par les RPC #372 (aucune capacité affichée ni inventée), état général distinct de la compatibilité du groupe, alternatives vérifiées, hors ligne « À revérifier ». Allergies distinctes des consignes via le contrat existant. Lanceurs Live Floor/Coup de feu masqués en Réception. Cache DEV `-recux2` après raccord #390.
