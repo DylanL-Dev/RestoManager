@@ -1,4 +1,4 @@
-import {roomPlacementForSnapshot,RM384_ROOM_STATE_RACCORD,roomStateLabel} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
+import {roomPlacementForSnapshot,RM384_ROOM_STATE_RACCORD,roomStateLabel} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
 const parisClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const PRESENCE_MINUTES=20;
 export const MINUTE=60_000;

@@ -1,11 +1,11 @@
-import {employeeRoomPlacement} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement1';
+import {employeeRoomPlacement} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2';
 import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,renderArrivalsPanel,
   renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
 import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
   renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
-import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
+import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
 const root = document.getElementById('employeeRoot');
 const request = employeeRequest(location);
@@ -397,7 +397,7 @@ function openReservation(id) {
 
 async function openFloor() {
   const expected = generation;
-  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r1');
+  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'floor') return;
   floor ??= createEmployeeFloor({
     read:()=>snapshot ? {...snapshot, ...model(snapshot)} : null,
@@ -414,7 +414,7 @@ const emptyRush = ()=>({
 
 async function openRush() {
   const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r1');
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'rush') return;
   rush ??= mountExpress(document.body,null,{employee:{
     empty:emptyRush,

@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM384-RM393 — Activation DEV ciblée des salles et mentions privées — CANDIDAT (23/12/2026)
+
+- #395 : recette RPC protégée du SHA `6994004` réussie, run `51436976742` attempt 2. Deux rôles Auth dans le laboratoire fictif ; réserve/réouverture, agrégat de capacité, maintien refusé, réservation fictive, mentions privées à deux rôles et révision protégée, nettoyage indépendant 0/0/0/0 confirmé. Migrations DEV `20261223205321` et `20261223205347` déjà appliquées ; ne pas les rejouer.
+- Candidat d'activation autorisé par Dylan : deux verrous indépendants, limités aux origines HTTPS exactes du DEV manager et de son poste QA protégé ; aucune activation des origines officielles ou localhost. Incrément des versions des modules et du shell PWA, manifeste correspondant. Le test d'activation échouait avant le raccord puis passe ; contrôles d'origine, projections, droits et repli fail-closed conservés. Une recette UI protégée du candidat final reste obligatoire avant publication. Aucun changement SQL/Edge, permissions, données réelles ou MAIN/V3/PROD.
+
 ### RM384-RM393 — Fermer les appels de mentions avant activation — CANDIDAT DEV (23/12/2026)
 
 - #395 premier SHA `d56beaa` : 15/18 workflows verts, trois échecs navigateur liés aux appels privés non attendus. Correctif ciblé : verrou indépendant des mentions fermé et projection nettoyée ; préserver les tests de sécurité et de contrat actif. [Rapport](audits/RM384-RM393_RACCORD_INACTIF_20261223.md). Aucun changement Supabase ni publication.

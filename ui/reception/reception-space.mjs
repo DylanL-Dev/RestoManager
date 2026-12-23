@@ -13,7 +13,7 @@ import { addDays, createReceptionReservationList, formatDay } from './reservatio
 import { createReceptionServerAdapter } from './server-gateway.mjs';
 import { defaultServiceKey, serviceOf, servicesForDate, serviceSlots } from './service-slots.mjs';
 import { createSlotEvaluator, createSlotGrid, serviceSummary } from './slot-board.mjs';
-import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
+import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
 const FILTERS = [['today', 'Aujourd’hui'], ['tomorrow', 'Demain'], ['upcoming', 'À venir'], ['all', 'Tout']];

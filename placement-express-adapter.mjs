@@ -4,9 +4,9 @@
 // par le service réel sans changer ses gestes ni ses écrans.
 // Aucune écriture hors RestoPlacement.seat / walkIn (aperçu recalculé, idempotence, STALE).
 
-import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
+import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
-import {snapshotRoomPlacement,guardRoomPlan} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
+import {snapshotRoomPlacement,guardRoomPlan} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
 const EVENTS=['restomanager:room-state-projection','restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
 
 export function guardConnectedPlacement(placement,enabled=()=>false){

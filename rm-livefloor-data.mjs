@@ -1,8 +1,8 @@
-import {roomPlacementForSnapshot,RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
-import {MINUTE,allowsExpressSimulation,isWaiting,parisTime,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
-import {readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
+import {roomPlacementForSnapshot,RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
+import {MINUTE,allowsExpressSimulation,isWaiting,parisTime,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
+import {readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 
-export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
+export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
 export function liveFloorScope(source) {
  const profile = source.RestoNotificationContext;

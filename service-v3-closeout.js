@@ -19,7 +19,7 @@
  const writable=()=>enabled()&&!stale&&!loading&&!busy&&!pending&&window.RestoSupabaseReady===true&&navigator.onLine!==false;
  const identity=()=>window.RestoNotificationModel?.scope(context())||'';
  async function db(){
-  const module=await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions1');
+  const module=await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2');
   const {user,profile}=await module.requireStaff();
   if(!authorized()||user.id!==context().userId||profile.restaurant_id!==context().restaurantId||profile.role!=='fb_admin')throw Object.assign(Error('Compte Restaurant non autorisé.'),{code:'42501'});
   return module.supabase;

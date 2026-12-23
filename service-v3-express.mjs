@@ -1,6 +1,6 @@
-import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r1';
-import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
+import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2';
+import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import {badgesHTML} from './ui/live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
 const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
@@ -931,7 +931,7 @@ export function mountExpress(main,readPlan,{employee}={}){
    const requestedScope=scope;
    simulationToggle.disabled=true;
    try{
-    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r1');
+    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2');
     if(requestedScope!==currentScope()||!open||floorSession)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}

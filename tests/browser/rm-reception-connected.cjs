@@ -14,7 +14,7 @@ const capabilities = { reservation_edits: 4, booking_recovery: 1, snapshot: 1 };
 const rpcNames = [
   'service_sync_state_v1', 'reception_reservations_v1', 'reception_notifications_v1',
   'reception_availability_v1', 'reception_confirm_booking_v1', 'reception_manage_booking_v1',
-  'reception_mark_notifications_read_v1', 'guest_mentions_read_v1', 'guest_mentions_write_v1',
+  'reception_mark_notifications_read_v1', 'guest_mentions_read_v1', 'guest_mentions_write_v1', 'rm384_reception_slot_capacity_v1',
 ];
 
 // RM_CAPTURE_DIR=… : captures JPEG du montage réel (comparaison avec docs/design/rm-reception-ux/captures).
@@ -49,7 +49,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
 
   const { page, context, errors } = await open(browser, origin, width, 'reception', {
     height, colorScheme: theme, isMobile: touch && width < 900, hasTouch: touch,
-    restaurantId: venue, rpcNames, activateMentions: true,
+    restaurantId: venue, rpcNames, virtualDevOrigin: true,
     snapshot: () => { throw new Error('Restaurant snapshot requested from Reception'); },
     rpc(name, args) {
       calls.push({ name, args });
@@ -82,6 +82,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
       };
       if (name.startsWith('guest_mentions') && venue === 'B') return { error: { code: 'PGRST202' } };
       switch (name) {
+        case 'rm384_reception_slot_capacity_v1': return venue==='B'?{error:{code:'PGRST202'}}:{data:args.p_starts.map(start=>({start,status:'known',openSeats:40,freeSeats:18,observedAt:day+'T10:00:00Z'}))};
         case 'guest_mentions_read_v1': return { data: args.p_ids.map(id => ({ id, revision: mentionRows.get(id)?.revision ?? 0, mentions: mentionRows.get(id)?.mentions ?? null })) };
         case 'guest_mentions_write_v1': {
           const revision = mentionRows.get(args.p_id)?.revision ?? 0;
@@ -133,6 +134,8 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
     await tap(nav.getByRole('button', { name: 'Disponibilités' }));
     await root.locator('[data-service="lunch"]').getByText(/^État général : Service complet\./).waitFor();
     await root.locator('[data-service="dinner"]').getByText(/^État général : 1 créneau disponible\./).waitFor();
+    if(venue==='A'){await root.locator('[data-service="dinner"] .rmReceptionSeats[data-state="known"]').first().waitFor();assert.equal(await root.locator('[data-service="dinner"] .rmReceptionSeats[data-state="known"]').first().textContent(),'18 / 40 libres');}
+    else{await page.waitForFunction(()=>document.querySelector('[data-service="dinner"] .rmReceptionSlotState'));assert.ok(calls.some(({name})=>name==='rm384_reception_slot_capacity_v1'));assert.equal(await root.locator('[data-service="dinner"] .rmReceptionSeats').count(),0);assert.equal(await root.locator('[data-service="dinner"] .rmReceptionMeterFill').count(),0);}
     await shot('06-disponibilites');
 
     await tap(nav.getByRole('button', { name: 'Nouvelle réservation' }));
