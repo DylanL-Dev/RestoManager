@@ -9,7 +9,8 @@
       "title": "LiveFloor : navigation Restaurant rétablie",
       "changes": [
         "Accès Live Floor et Coup de feu rétablis sur le domaine DEV.",
-        "Icônes et états actifs harmonisés sur ordinateur, tablette et téléphone."
+        "Icônes et états actifs harmonisés sur ordinateur, tablette et téléphone.",
+        "Identité LiveFloor harmonisée dans l’en-tête et le pied du menu Restaurant."
       ],
       "impact": "DEV uniquement. Les droits, les rangs et les sessions personnelles sont inchangés.",
       "requiresReload": true
