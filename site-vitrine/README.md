@@ -11,10 +11,10 @@ Prototype validé visuellement par Dylan sur PC. Pas de mise en production sans 
 
 LF-BRAND-01 (#394, mission RM-LF-BRAND-VITRINE) : nom public uniformisé « LiveFloor » (sans espace, L et F capitales), signature « LiveFloor, une solution Web Labs » en pied de page, mention « Informations légales en préparation » (aucun lien juridique tant que LF-LEGAL-02 n'est pas validé), métadonnées de prévisualisation privée (`noindex, nofollow`) et icône d'onglet reprenant le logo. Page à thème sombre unique (`color-scheme:dark`) : rendu identique quel que soit le mode clair/sombre du système.
 
-## Dépendances (chargées par CDN)
+## Dépendances
 
-- GSAP 3.12.5 + ScrollTrigger (cdnjs) : animations au scroll et sections épinglées
-- Lenis 1.1.13 (jsDelivr) : scroll fluide sur PC
+- GSAP 3.12.5 + ScrollTrigger : animations au scroll et sections épinglées — hébergés dans `vendor/` (règle RM-SEC-03 : aucun code chargé par CDN public ; voir `vendor/README.md`)
+- Lenis 1.1.13 : scroll fluide sur PC — `vendor/`
 - Google Fonts : Unbounded (titres), Inter (texte), Caveat (le cahier manuscrit)
 
 Si une librairie ne charge pas, ou si l'utilisateur demande « réduire les animations », la page s'affiche en version statique lisible (branche `reduce || !window.gsap` du script).

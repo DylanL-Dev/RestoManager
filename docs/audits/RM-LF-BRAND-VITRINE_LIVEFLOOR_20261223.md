@@ -9,7 +9,7 @@ Mission autorisée par le propriétaire le 23/12 (lot indépendant vitrine et ma
 | Base DEV (`feature/v3-supabase-full-clone`) | `5df2f3aa74dfdece45b652a6f5fd295de714a559` (#391) |
 | Source vitrine reprise | PR #379, branche `claude/site-vitrine-livefloor`, `a488459e5f8d78eef59ccfbfd7e30fa7c08fc9cc` — **non modifiée** |
 | Branche de travail | `claude/lf-brand-vitrine` |
-| Fichiers modifiés | `site-vitrine/index.html`, `site-vitrine/README.md` (repris de #379 puis corrigés), ce rapport, entrée additive de `docs/RELEASE_TRACKER.md` |
+| Fichiers modifiés | `site-vitrine/index.html`, `site-vitrine/README.md` (repris de #379 puis corrigés), `site-vitrine/vendor/` (nouveau : 3 bibliothèques, licence Lenis, README), ce rapport, entrée additive de `docs/RELEASE_TRACKER.md` |
 
 Aucun fichier applicatif, SW, manifeste, workflow, secret, SQL/Edge, DNS, ni fichier des PR #384, #393 et #395. Aucun déploiement (y compris de la vitrine). MAIN/V3/PROD non touchés.
 
@@ -23,7 +23,8 @@ Design, animations, textes approuvés et classes existantes conservés. Différe
 4. **Métadonnées** : `meta description` (texte de marque, sans promesse commerciale), `application-name` LiveFloor, `author` Web Labs, `robots: noindex, nofollow` (prévisualisation privée), icône d’onglet SVG en ligne reprenant le logo existant (toque Lucide, vert `#103f35` / menthe `#3ddc97`). Titre inchangé : `LiveFloor · Simplifiez votre service`.
 5. **Débordement horizontal (préexistant dans #379)** : les états de départ des animations (`.tl`, `.au` x:±80, `.pop.resa` xPercent:60) élargissaient le document de 113 px sur tablette 1024 px (défilement horizontal effectif) et 75 px sur téléphone 390 px. Correctif : `@media(max-width:1200px){#terrain,#pour-qui,#plan{overflow-x:clip}}` — à ces largeurs les sections occupent tout l’écran, le rognage coïncide avec le bord de l’écran et ne modifie pas le rendu des animations.
 6. **Bandeau ≤ 340 px** : une fois le débordement supprimé, le téléphone retrouve sa vraie largeur et, à 320 px, le logo touchait « Se connecter » (1 px). Ajout de `@media(max-width:340px){.nav{gap:8px}.nav .btn{padding:0 10px}}` (hauteur tactile 44 px conservée).
-7. **README** : statut LF-BRAND-01, cibles historiques conservées, piège n° 5 (débordement).
+7. **Bibliothèques hébergées localement** : la vitrine #379 chargeait GSAP 3.12.5, ScrollTrigger et Lenis 1.1.13 par cdnjs/jsDelivr, ce qui fait échouer le test de sécurité `RM-SEC-03: no application page or module loads code from a public CDN` dès que `site-vitrine/` entre dans DEV. Copies exactes des paquets npm aux mêmes versions dans `site-vitrine/vendor/` (empreintes SHA-256 et licences dans `vendor/README.md`), balises `<script>` relatives. Comportement inchangé ; la vitrine fonctionne en plus sans accès aux CDN.
+8. **README** : statut LF-BRAND-01, cibles historiques conservées, dépendances locales, piège n° 5 (débordement).
 
 ### Liens « Essayer » / « Se connecter »
 
@@ -31,7 +32,9 @@ Cibles historiques **conservées** (aucune nouvelle route officiellement validé
 
 ## 3. Recette (Chromium Playwright local, `file://`, données fictives de la page)
 
-GSAP 3.12.5, ScrollTrigger et Lenis 1.1.13 servis depuis les paquets npm aux versions exactes des CDN, polices Unbounded/Inter/Caveat depuis `@fontsource` (CDN inaccessibles depuis l’environnement).
+GSAP, ScrollTrigger et Lenis chargés depuis `site-vitrine/vendor/` ; polices Unbounded/Inter/Caveat servies localement depuis `@fontsource` pour la recette (Google Fonts inaccessible depuis l’environnement).
+
+`npm test` : 645 réussis, 2 échecs **identiques sur la base DEV `5df2f3a`** (`RM015 Hotel link is a tenant-specific hint…` dans `tests/rm015-publication.test.cjs`, sans lien avec ce lot). Avant hébergement local, la branche ajoutait l’échec RM-SEC-03 (3 échecs) : corrigé.
 
 | Contrôle | PC 1440×900 | Tablette 1024×768 | Mobile 390×844 |
 |---|---|---|---|
@@ -49,7 +52,8 @@ Largeurs complémentaires (animations actives) : 0 px de débordement à 360, 39
 ### Limites
 
 - **1201 à ~1366 px** : débordement préexistant de 13 à 99 px pendant les états de départ des animations. Non atteignable par l’utilisateur (molette horizontale, flèches et tabulation testées : `scrollX` reste 0, la fenêtre hérite du `overflow-x:clip` du `body`). Non corrigé : un rognage à ces largeurs couperait les animations au bord des sections (vérifié : `overflow-clip-margin` est ignoré par Chromium en rognage sur un seul axe).
-- Pas d’essai sur appareil physique iOS/Android ni Safari/Firefox ; CDN réels non chargés (versions identiques servies localement).
+- Pas d’essai sur appareil physique iOS/Android ni Safari/Firefox.
+- Les polices restent chargées depuis Google Fonts (non couvert par RM-SEC-03, qui vise le code) : à héberger localement avant une mise en ligne publique si la politique de confidentialité l’exige.
 - Le QR code reste décoratif ; la page n’est pas exclue du service worker (`sw.js` hors périmètre, cf. README « À faire »).
 
 ## 4. Inventaire des textes visibles « RestoManager » / « Live Floor » hors vitrine (non modifiés)
