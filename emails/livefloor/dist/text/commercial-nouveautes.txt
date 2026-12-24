@@ -1,0 +1,24 @@
+LiveFloor — LiveFloor
+
+CE QUI CHANGE DANS LIVEFLOOR
+
+Bonjour Camille, voici les améliorations de ce mois, pensées avec les équipes en salle.
+
+* Plan de salle plein écran — Une vue dédiée pour la tablette de l’accueil.
+* Rangs de service — Répartissez les tables entre vos serveurs.
+* Arrivées plus claires — Les clients attendus ressortent au bon moment.
+
+Voir toutes les nouveautés : https://exemple.invalid/nouveautes
+
+À très vite,
+L’équipe LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez ce message car vous êtes inscrit(e) aux nouveautés LiveFloor.
+Se désabonner : https://exemple.invalid/desabonnement?jeton=EXEMPLE
+Gérer mes préférences : https://exemple.invalid/preferences?jeton=EXEMPLE
+Web Labs · Adresse postale de l’éditeur (à compléter après validation)
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu
