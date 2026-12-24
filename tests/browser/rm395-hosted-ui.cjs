@@ -11,12 +11,28 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const run=process.env.GITHUB_RUN_ID||'',attempt=process.env.GITHUB_RUN_ATTEMPT||'';
 const stageName=(s)=>{stage=s;};let stage='preflight';
 function check(ok,msg){if(!ok)throw new Error(msg);}
+// Outside this recipe: legacy Web "state" is not a pure read (rm015_expire may write).
+// Continue to abort the precisely identified background call, never permit the multiplex RPC.
+function isSuppressedWebState(role,method,name,body){
+ return role==='reception'&&method==='POST'&&name==='rm015_staff_v1'&&body?.p_action==='state'&&
+  Object.keys(body).length===2&&body.p_payload!==null&&typeof body.p_payload==='object'&&!Array.isArray(body.p_payload)&&Object.keys(body.p_payload).length===0;
+}
+function safeBlockedKind(method,path){
+ const rpc=/^\/rest\/v1\/rpc\/([a-z0-9_]{1,80})$/.exec(path);
+ return {method:['POST','PATCH','DELETE','PUT'].includes(method)?method:'OTHER',route:rpc?rpc[1]:path.startsWith('/auth/v1/')?'auth-other':path.startsWith('/rest/v1/')?'rest-other':'other'};
+}
+
 const sessions=new Map();
 const allowed=new Set(['rm384_room_states_v1','rm384_set_room_state_v1','rm384_reception_slot_capacity_v1','booking_draft_v3','guest_mentions_read_v1','guest_mentions_write_v1','cancel_reservation_v3','delete_cancelled_reservation_v3']);
 const keyFor=(r,a)=>{const h=createHash('sha256').update('RM395HOSTEDUI\0'+r+':'+a).digest('hex');return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-8${h.slice(17,20)}-${h.slice(20,32)}`;};
 function cfg(src){const m=src.match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);check(m&&m[1]===BACKEND&&m[2].length>20,'DEV configuration mismatch');return m[2];}
 if(process.argv.includes('--self-test')){
  assert.match(keyFor('123','1'),uuid);assert.notEqual(keyFor('123','1'),keyFor('123','2'));assert.equal(allowed.has('guest_mentions_write_v1'),true);assert.equal(allowed.has('arbitrary'),false);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),true);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'configure',p_payload:{}}),false);
+ assert.equal(isSuppressedWebState('fb_admin','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),false);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{id:'synthetic'}}),false);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{},extra:true}),false);
  assert.throws(()=>cfg("{name:'DEV',url:'https://prod.invalid',publishableKey:'abcdefghijklmnopqrstuvw'}"));console.log('PASS synthetic guard self-test; no network');process.exit(0);
 }
 check(process.env.RM395_QA_LIVE==='1'&&process.env.RM395_SHA===candidate&&/^\d{1,20}$/.test(run)&&/^\d{1,8}$/.test(attempt),'activation/ref/run missing');
@@ -63,7 +79,7 @@ async function openUI(role,width,height){
  const session=sessions.get(role);check(session?.access_token&&session?.refresh_token,'verified session absent');
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
  await context.addInitScript(({key,value,origin})=>{if(location.origin===origin)localStorage.setItem(key,JSON.stringify(value));},{key:store,value:session,origin:ORIGIN});
- let blocked=[];
+ let blocked=[],suppressedWebState=0;
  await context.route('**/*',async route=>{
   const u=new URL(route.request().url()),method=route.request().method();
   if(u.origin===ORIGIN){const asset=u.pathname.slice(1)||'login.html';if(method!=='GET'||!assets.has(asset)||!path.resolve(root,asset).startsWith(root+path.sep))return route.abort();const file=path.join(root,asset);return route.fulfill({status:200,contentType:mime[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});}
@@ -73,6 +89,7 @@ async function openUI(role,width,height){
   if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')){
    if(readRpcs.has(name))return route.continue();
    let body;try{body=route.request().postDataJSON();}catch{return route.abort();}
+   if(isSuppressedWebState(role,method,name,body)){suppressedWebState++;return route.abort();}
    if(name==='rm384_set_room_state_v1'&&role==='fb_admin'&&roomTouched&&body.p_day===DAY&&body.p_key===SERVICE&&body.p_room===room&&['reserve','open'].includes(body.p_state))return route.continue();
    if(name==='guest_mentions_write_v1'&&role==='reception'&&reservation&&body.p_id===reservation&&Number.isInteger(body.p_revision))return route.continue();
    // The edit dialog uses the existing reservation-management contract; only the
@@ -100,7 +117,7 @@ async function openUI(role,width,height){
  await page.goto(ORIGIN+'/v3-connected.html');
  await page.waitForFunction(({tenant,role})=>window.RestoNotificationContext?.restaurantId===tenant&&window.RestoNotificationContext?.role===role&&window.RestoSupabaseReady===true,{tenant:TENANT,role});
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
- return {page,context,blocked};
+ return {page,context,blocked,get suppressedWebState(){return suppressedWebState;}};
 }
 const mgr=async(page)=>{stageName('manager authenticated room catalog');await page.evaluate(()=>window.RestoScreens.show('administration'));const panel=page.locator('#manageServiceRooms');await panel.waitFor();if(!(await panel.evaluate(e=>e.open)))await panel.locator('summary').click();await panel.getByLabel('Jour du service').fill(DAY);await panel.getByLabel('Jour du service').dispatchEvent('change');await panel.getByLabel('Service',{exact:true}).selectOption(SERVICE);const row=panel.locator(`[data-room="${room}"]`);await row.locator('.rmRoomState').waitFor();check(await panel.getByLabel('Jour du service').inputValue()===DAY&&await panel.getByLabel('Service',{exact:true}).inputValue()===SERVICE,'exact selected date/service mismatch');check(await page.evaluate(()=>typeof window.TableStore==='undefined'),'test must exercise lexical shell store');await row.locator('select:not([disabled])').waitFor({state:'visible'});console.log('PASS manager lexical catalog resolves authorized room and enables selector');return panel;};
 const rev=async(page)=>{await page.evaluate(()=>window.RestoScreens.show('tables'));const r=page.locator('#rmConnectedReception');await r.getByRole('heading',{name:'Réservations de l’hôtel'}).waitFor();check(await page.locator('#manageServiceRooms').count()===0,'Reception manager UI leaked');await r.getByRole('button',{name:'Disponibilités',exact:true}).click();await r.locator('#rmReceptionAvailDate').fill(DAY);await r.locator('#rmReceptionAvailDate').dispatchEvent('change');return r;};
@@ -133,6 +150,9 @@ async function uiSet(panel,state){const row=panel.locator(`[data-room="${room}"]
  stageName('open exact reservation edit with private mentions');await card.getByRole('button',{name:/^Modifier/}).click();const dlg=r2.getByRole('dialog');await dlg.getByRole('button',{name:'Habitué'}).click();await dlg.getByRole('button',{name:'Enregistrer'}).click();
  stageName('private mention edit visible after save');await card.locator('[data-mention="regular"]').waitFor();
  stageName('private mention actual persisted read by manager');const val=await rpc('guest_mentions_read_v1',admin,{p_ids:[reservation]});check(val?.length===1&&val[0].revision>=2&&val[0].mentions?.regular===true,'UI mention not persisted');console.log('PASS real UI mention change read by manager');
- check(R.blocked.length===0,'unexpected write blocked by allowlist');passed=true;console.log('PASS outstanding mentions UI gate; capacity UI evidence run 51469711002 on same candidate 38c0d2f');
+ stageName('final strict network guard (legacy Web state remains blocked)');
+ console.log('DIAGNOSTIC network guard '+JSON.stringify({suppressedWebState:R.suppressedWebState,unexpected:R.blocked.map(x=>safeBlockedKind(x.method,x.path))}));
+ check(R.suppressedWebState>0,'expected legacy Web state suppression not observed; inspect proof');
+ check(R.blocked.length===0,'unexpected write blocked by allowlist');passed=true;console.log('PASS outstanding mentions UI gate; legacy Web state blocked, no unexpected request, capacity evidence run 51469711002 on exact candidate 38c0d2f');
  }catch{console.error('FAIL controlled UI step: '+stage);await diagnosticReception().catch(()=>{});}
  finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});const clean=await cleanup();if(clean)console.log('PASS fixture removed and room reopened; verify DB cleanup separately');else console.error('CLEANUP NOT VERIFIED; inspect only this UI QA marker');if(!passed||!clean)process.exitCode=1;}})().catch(()=>{console.error('FAIL unexpected guard; no raw details');process.exitCode=1});

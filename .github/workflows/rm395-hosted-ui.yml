@@ -1,3 +1,4 @@
+# Diagnostic strict RM395 : appel legacy state toujours bloqué ; aucune autorisation réseau supplémentaire.
 # Relance unique après annulation GitHub avant toute création de job ; même recette et garde.
 # Reprise ciblée mentions : preuve capacité du run 51469711002, même candidat exact, garde et environnement inchangés.
 name: RM395 - recette UI authentifiee DEV (laboratoire)
