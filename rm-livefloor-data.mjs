@@ -1,7 +1,8 @@
-import {MINUTE,allowsExpressSimulation,isWaiting,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382';
-import {readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382';
+import {roomPlacementForSnapshot,RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
+import {MINUTE,allowsExpressSimulation,isWaiting,parisTime,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
+import {readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 
-export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382';
+export {MINUTE,PRESENCE_MINUTES,serviceFrame} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
 export function liveFloorScope(source) {
  const profile = source.RestoNotificationContext;
@@ -27,8 +28,10 @@ export function readFloorSnapshot(source, plan) {
  const reservations = source.RestoSharedReservations.map(row => ({
   ...row, tables:(row.tableIds ?? []).map(id => numbers.get(id)).filter(Number.isInteger)
  }));
- return {scope, rooms, tables, reservations, links:source.RestoFusionLinks ?? [], revision:source.RestoServiceRevision,
+ const snapshot={scope, rooms, tables, reservations, links:source.RestoFusionLinks ?? [], revision:source.RestoServiceRevision,
   fresh:source.navigator.onLine !== false && ['ok','readonly'].includes(source.RestoSyncState)};
+ snapshot.roomPlacement=roomPlacementForSnapshot(source,snapshot,RM384_ROOM_STATE_RACCORD&&source.ReservationEngine?serviceFrame(source.ReservationEngine,Date.now()):null);
+ return snapshot;
 }
 
 export function floorReservations(rows, frame, engine, fallbackDuration) {
@@ -47,7 +50,7 @@ export function floorReservations(rows, frame, engine, fallbackDuration) {
    guests:Number(row.guests) || 1, time, dur:duration, table:tables.length ? tables.map(n => 'T' + n) : null,
    status:row.status === 'seated' ? 'seated' : arrived && !tables.length ? 'waiting' : 'booked',
    seatedAt:Number.isFinite(installed) ? (installed - origin) / MINUTE : Number.isFinite(time) ? time : frame.now,
-   allergy:row.allergies || '', mentions:readGuestMentions(row).mentions, editVersion:row.editVersion, note:row.notes || row.guestRequestNotes || '',
+   allergy:row.allergies || '', mentions:readGuestMentions(row).mentions, guestMentionsRevision:row.guestMentionsRevision, editVersion:row.editVersion, note:row.notes || row.guestRequestNotes || '',
    hotel:row.type === 'hotel' || Boolean(row.hotelRoom), walk:Boolean(row.walkIn), present:arrived}];
  });
 }

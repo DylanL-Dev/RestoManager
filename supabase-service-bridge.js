@@ -2,7 +2,8 @@ import {supabaseEnvironment} from './restomanager-env.js?v=20261109-twins1';
 // RestoManager V3 — read-only Supabase bridge, staged for integration.
 // Import only on the authenticated development preview; never on published V3.
 // No localStorage fallback and no direct reservation writes.
-import {readRevisionSnapshot} from './service-sync.js?v=20261108-tables-display-rm05c1';
+import {RM393_MENTIONS_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
+import {readRevisionSnapshot} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2';
 import { createClient } from './vendor/supabase-js.mjs?v=20261125-rmsec03';
 export const supabase=createClient(
  supabaseEnvironment.url,
@@ -25,7 +26,7 @@ let snapshotSequence=0;
 export async function loadSharedService(){
  const sequence=++snapshotSequence;
  await requireStaff();
- const snapshot=await readRevisionSnapshot(supabase);
+ const snapshot=await readRevisionSnapshot(supabase,{mentionsEnabled:RM393_MENTIONS_RACCORD});
  return {...snapshot,syncSequence:sequence};
 }
 // Postgres Changes events can arrive out of order. Reload the full authorized

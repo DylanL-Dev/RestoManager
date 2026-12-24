@@ -83,7 +83,8 @@ const handlers = {
     if (!db.reservations.some(r => r.id === a.p_id && r.venue === 'A')) return { error: { code: 'P0002' } };
     const revision = mentionStore.get(a.p_id)?.revision ?? 0;
     if (revision !== a.p_revision) return { error: { code: 'RM001' } };
-    if (a.p_mentions === null) { mentionStore.delete(a.p_id); return { id: a.p_id, revision: 0, mentions: null }; }
+    // Contrat #360 suite : pierre tombale, révision monotone (jamais de retour à 0).
+    if (a.p_mentions === null) { mentionStore.set(a.p_id, { revision: revision + 1, mentions: null }); return { id: a.p_id, revision: revision + 1, mentions: null }; }
     mentionStore.set(a.p_id, { revision: revision + 1, mentions: a.p_mentions });
     return { id: a.p_id, revision: revision + 1, mentions: a.p_mentions };
   },

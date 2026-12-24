@@ -13,10 +13,17 @@ export async function requireStaff(){return {user:{id:window.__menuTenant+'-user
 export async function loadSharedService(){return window.__menuSnapshot()}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){onConnection(true);onSnapshot(await loadSharedService());return ()=>{}}
 function query(table){let single=false;const hours={duration:90,weekly_schedule:null,lunch_enabled:true,lunch_start:'12:00',lunch_end:'14:30',dinner_enabled:true,dinner_start:'19:00',dinner_end:'21:30'};const q={then:(yes,no)=>Promise.resolve({data:window.__menuDedicatedReception&&table==='restaurant_hours'?(single?hours:[hours]):[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','gte','lte'])q[name]=()=>q;q.single=q.maybeSingle=()=>{single=true;return q};return q}
-export const supabase={from:query,rpc:async name=>{if(name==='reception_reservations_v1')return window.__menuDedicatedReception?{data:[],error:null}:{data:null,error:{code:'PGRST202'}};
+export const supabase={from:query,rpc:async (name,args={})=>{if(name==='reception_reservations_v1')return window.__menuDedicatedReception?{data:[],error:null}:{data:null,error:{code:'PGRST202'}};
 if(window.__menuDedicatedReception&&name==='reception_notifications_v1')return {data:[],error:null};
 if(window.__menuDedicatedReception&&name==='service_sync_state_v1')return {data:{revision:'1',server_time:new Date().toISOString(),capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1}},error:null};
 if(window.__menuDedicatedReception&&name==='guest_mentions_read_v1')return {data:null,error:{code:'PGRST202'}};
+// #395: on the exact approved DEV origin, the authenticated manager's read-only
+// projection/probe may run while the account menu opens. Deliberately model missing
+// contracts, and keep every unexpected RPC (including any mutation) failing the test.
+if(location.origin==='https://dev.livefloor.fr'&&window.__menuRole==='fb_admin'){
+ if(name==='guest_mentions_read_v1'&&Object.keys(args).length===1&&Array.isArray(args.p_ids)&&args.p_ids.length===0){await window.__menuRead(name);return {data:[],error:null};}
+ if(name==='rm384_room_states_v1'&&Object.keys(args).sort().join(',')==='p_day,p_key'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(args.p_day)&&['lunch','dinner'].includes(args.p_key)){await window.__menuRead(name);return {data:null,error:{code:'PGRST202'}};}
+}
 await window.__menuWrite(name);throw Error('Unexpected write')},auth:{getUser:async()=>({data:{user:{id:window.__menuTenant+'-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server=http.createServer((req,res)=>{
@@ -25,7 +32,7 @@ const server=http.createServer((req,res)=>{
  if(file==='supabase-service-bridge.js')return res.writeHead(200,{'Content-Type':'text/javascript'}).end(bridge);
  fs.readFile(path.join(root,file),(error,value)=>error?res.writeHead(404).end():res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(value));
 });
-const writes=[],external=[],errors=[];
+const writes=[],reads=[],external=[],errors=[];
 let origin,browser;
 
 async function openPage({width,height=width<700?740:950,role='fb_admin',theme='light',name='Équipe fictive',devAlias=false,dedicatedReception=false}){
@@ -49,6 +56,7 @@ async function openPage({width,height=width<700?740:950,role='fb_admin',theme='l
  },{role,tenant,theme,name,dedicatedReception});
  await page.exposeFunction('__menuSnapshot',()=>{const s=ops05.connectedSnapshot(ops05.service(),tenant,1);s.capabilities.express_operations=1;return s;});
  await page.exposeFunction('__menuWrite',name=>writes.push(name));
+ await page.exposeFunction('__menuRead',name=>reads.push(name));
  await page.clock.setFixedTime(new Date(ops05.clock));
  await page.goto(pageOrigin+'/v3-connected.html');
  if(dedicatedReception){
@@ -212,6 +220,7 @@ function checkLayout(g,{width,expectLaunchers=true}){
    }
   }
   console.table(report);
+  assert.ok(reads.includes('rm384_room_states_v1')&&reads.includes('guest_mentions_read_v1'),'approved DEV manager read-only contracts exercised');
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   console.log(`PASS menu compte mobile (${label}) : 320/360/390/430 clair et sombre`+(label==='avant'?'':', écran court, Réception, tablette et PC'));
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

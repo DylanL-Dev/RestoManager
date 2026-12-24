@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.23-rm-menu-alias-dev",
+  "currentVersion": "2026.12.23-rm395-salles-mentions-dev",
   "releases": [
+    {
+      "version": "2026.12.23-rm395-salles-mentions-dev",
+      "date": "2026-12-23",
+      "title": "Capacité réelle et mentions privées sur LiveFloor DEV",
+      "changes": [
+        "Gérer les salles ouvertes, fermées ou en réserve selon le service.",
+        "Afficher les places physiques libres et des jauges qui suivent les données réelles du moteur.",
+        "Conserver les mentions client autorisées et synchronisées entre les vues compatibles."
+      ],
+      "impact": "DEV uniquement : les droits, les réservations promises et les tables occupées restent protégés. Les postes employés conservent leurs restrictions.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.23-rm-menu-alias-dev",
       "date": "2026-12-23",

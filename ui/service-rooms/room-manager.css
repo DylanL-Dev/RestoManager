@@ -1,0 +1,23 @@
+/* #384 · design-system scoped Restaurant manager card. No global styling. */
+.rmRoomManager{display:grid;gap:14px;min-inline-size:0;color:var(--rmds-text,CanvasText);font-family:var(--rmds-font,inherit)}
+.rmRoomManager h2,.rmRoomManager h3,.rmRoomManager p{margin:0}
+.rmRoomIntro{color:var(--rmds-text-muted,GrayText);font-size:.875rem;line-height:1.5}
+.rmRoomFilters,.rmRoomActions{display:flex;flex-wrap:wrap;gap:10px;align-items:end;min-inline-size:0}
+.rmRoomFilters label{display:grid;gap:4px;flex:1 1 10rem;font-size:.875rem;font-weight:650;min-inline-size:0}
+.rmRoomManager input,.rmRoomManager select,.rmRoomManager button{min-block-size:44px;min-inline-size:0;max-inline-size:100%;border:1px solid var(--rmds-field-border,GrayText);border-radius:11px;padding:8px 12px;font:inherit;color:var(--rmds-text,CanvasText);background:var(--rmds-surface,Canvas);box-sizing:border-box}
+.rmRoomManager input,.rmRoomManager select{inline-size:100%}.rmRoomManager button{cursor:pointer;font-weight:700;white-space:normal}
+.rmRoomManager button:not(:disabled):hover{background:var(--rmds-surface-soft,Canvas)}.rmRoomManager :is(button,input,select):focus-visible{outline:2px solid var(--rmds-focus,Highlight);outline-offset:2px}.rmRoomManager :disabled{opacity:.55;cursor:not-allowed}
+.rmRoomCapacity{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.rmRoomCapacity>div,.rmRoomRow{border:1px solid var(--rmds-border,GrayText);border-radius:14px;background:var(--rmds-surface,Canvas);padding:14px;min-inline-size:0}
+.rmRoomCapacity>div{display:grid;gap:5px}.rmRoomCapacity span{font-size:.8125rem;color:var(--rmds-text-muted,GrayText)}.rmRoomCapacity strong{font-size:1.6rem;line-height:1.1}
+.rmRoomCapacity:empty,.rmRoomList:empty,.rmRoomMessage[hidden]{display:none}
+.rmRoomMessage{padding:10px;border:1px solid var(--rmds-border-strong,GrayText);border-radius:10px;background:var(--rmds-surface-soft,Canvas);font-size:.875rem;line-height:1.5}
+.rmRoomList{display:grid;gap:8px}
+.rmRoomRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.rmRoomRowTitle{display:grid;gap:6px;min-inline-size:0;flex:1 1 9rem}.rmRoomRow h3{overflow-wrap:anywhere;font-size:1rem}
+.rmRoomState{justify-self:start;border-radius:20px;padding:4px 9px;border:1px solid;font-weight:700;font-size:.8rem}
+.rmRoomState[data-state=open]{color:var(--rmds-success-text,CanvasText);background:var(--rmds-success-bg,Canvas);border-color:var(--rmds-success-border,GrayText)}
+.rmRoomState[data-state=reserve]{color:var(--rmds-warning-text,CanvasText);background:var(--rmds-warning-bg,Canvas);border-color:var(--rmds-warning-border,GrayText)}
+.rmRoomState[data-state=closed]{color:var(--rmds-danger-text,CanvasText);background:var(--rmds-danger-bg,Canvas);border-color:var(--rmds-danger-border,GrayText)}
+.rmRoomActions{flex:1 1 14rem;justify-content:flex-end}.rmRoomActions select{flex:1 1 7rem}.rmRoomActions button{background:var(--rmds-action,ButtonFace);color:var(--rmds-on-action,ButtonText);border-color:transparent}.rmRoomActions button:not(:disabled):hover{background:var(--rmds-action-hover,Highlight)}
+@media(max-width:480px){.rmRoomRowTitle,.rmRoomActions{flex:1 1 100%}.rmRoomActions button{flex:1 1 7rem}.rmRoomFilters>button{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.rmRoomManager *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

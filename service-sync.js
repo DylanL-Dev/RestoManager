@@ -41,10 +41,48 @@ export async function readCollection(client,name,columns,orders,pageSize=500){
   offset+=data.length;
  }
 }
-export async function readRevisionSnapshot(client,{attempts=3,pageSize=500}={}){
+// RM-RECEPTION-UX-FINAL-SUITE (#360) — mentions client privées (VIP, habitué, occasion) projetées
+// dans l'instantané pour Restaurant, Live Floor et Coup de feu. Lecture seule, par RPC serveur
+// (guest_mentions_read_v1 : établissement, rôle, fenêtre sans historique) et par lots
+// d'identifiants autorisés : aucune table lue directement, aucune mention dans Realtime (seule la
+// révision partagée signale un changement). Sans contrat actif ou en cas d'échec : aucun champ
+// ajouté, donc aucune mention affichée (jamais de valeur supposée).
+export const MENTIONS_READ_RPC='guest_mentions_read_v1';
+const MENTIONS_BATCH=200;
+export async function readGuestMentionsProjection(client,reservations){
+ const ids=[...new Set((reservations??[]).map(r=>r?.id).filter(id=>typeof id==='string'))];
+ if(!ids.length||typeof client?.rpc!=='function')return null;
+ const out=new Map();
+ try{
+  for(let i=0;i<ids.length;i+=MENTIONS_BATCH){
+   const requested=ids.slice(i,i+MENTIONS_BATCH);
+   const {data,error}=await client.rpc(MENTIONS_READ_RPC,{p_ids:requested});
+   if(error||!Array.isArray(data))return null;
+   for(const row of data){
+    if(typeof row?.id!=='string'||!requested.includes(row.id)||out.has(row.id)||!Number.isSafeInteger(row.revision)||row.revision<0)return null;
+    if(row.mentions!==null&&(typeof row.mentions!=='object'||Array.isArray(row.mentions)))return null;
+    out.set(row.id,{mentions:row.mentions,revision:row.revision});
+   }
+  }
+ }catch{return null}
+ return out;
+}
+export function projectGuestMentions(reservations,mentions){
+ const hasLegacy=reservations.some(r=>Object.hasOwn(r,'guest_mentions')||Object.hasOwn(r,'guest_mentions_revision'));
+ if(!(mentions instanceof Map)&&!hasLegacy)return reservations;
+ return reservations.map(r=>{
+  // The wildcard historical reservation read can contain an old column. It is never a fallback.
+  const {guest_mentions:legacy,guest_mentions_revision:legacyRevision,...clean}=r;
+  const entry=mentions instanceof Map?mentions.get(r.id):null;
+  return entry?{...clean,guest_mentions:entry.mentions,guest_mentions_revision:entry.revision}:clean;
+ });
+}
+export async function readRevisionSnapshot(client,{attempts=3,pageSize=500,mentionsEnabled=false}={}){
  for(let attempt=0;attempt<attempts;attempt++){
   const before=await readServiceState(client);
   const rows=await Promise.all(collections.map(([name,columns,orders])=>readCollection(client,name,columns,orders,pageSize)));
+  // Inside the same revision fence: a mention written meanwhile bumps the revision and retries.
+  rows[0]=projectGuestMentions(rows[0],mentionsEnabled===true?await readGuestMentionsProjection(client,rows[0]):null);
   const after=await readServiceState(client);
   const capacityState=state=>[state.rm_release05_first_install,state.revisable_reservations,state.promised_reservations];
   if(before.revision!==after.revision||JSON.stringify(before.capabilities)!==JSON.stringify(after.capabilities)
