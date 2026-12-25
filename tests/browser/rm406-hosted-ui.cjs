@@ -17,6 +17,16 @@ function isSuppressedWebState(role,method,name,body){
  return ['fb_admin','reception'].includes(role)&&method==='POST'&&name==='rm015_staff_v1'&&body?.p_action==='state'&&
   Object.keys(body).length===2&&body.p_payload!==null&&typeof body.p_payload==='object'&&!Array.isArray(body.p_payload)&&Object.keys(body.p_payload).length===0;
 }
+// The manager shell independently loads employee management and service closeout.
+// They are NOT exercised by #406. Keep these exact background requests ABORTED,
+// and report their named counters separately from any unexpected traffic.
+function backgroundOutsideRoomsRecipe(role,method,path,body){
+ if(role!=='fb_admin'||method!=='POST'||!body||typeof body!=='object'||Array.isArray(body))return null;
+ const keys=Object.keys(body).sort().join(',');
+ if(path==='/functions/v1/rm-employee'&&keys==='operation'&&body.operation==='list')return 'employee-list';
+ if(path==='/rest/v1/rpc/rm012_services_v1'&&keys==='p_before,p_date,p_limit'&&body.p_before===null&&body.p_date===null&&body.p_limit===30)return 'closeout-initial-read';
+ return null;
+}
 function safeBlockedKind(method,path){
  const rpc=/^\/rest\/v1\/rpc\/([a-z0-9_]{1,80})$/.exec(path);
  return {method:['POST','PATCH','DELETE','PUT'].includes(method)?method:'OTHER',route:rpc?rpc[1]:path.startsWith('/auth/v1/')?'auth-other':path.startsWith('/rest/v1/')?'rest-other':'other'};
@@ -34,6 +44,17 @@ if(process.argv.includes('--self-test')){
  assert.equal(isSuppressedWebState('server','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),false);
  assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{id:'synthetic'}}),false);
  assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{},extra:true}),false);
+ for(const role of ['fb_admin','reception','server','platform_admin']){
+  assert.equal(backgroundOutsideRoomsRecipe(role,'POST','/functions/v1/rm-employee',{operation:'list'}),role==='fb_admin'?'employee-list':null);
+  assert.equal(backgroundOutsideRoomsRecipe(role,'POST','/rest/v1/rpc/rm012_services_v1',{p_date:null,p_before:null,p_limit:30}),role==='fb_admin'?'closeout-initial-read':null);
+ }
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','POST','/functions/v1/rm-employee',{operation:'enroll'}),null);
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','POST','/functions/v1/rm-employee',{operation:'list',tenant:'synthetic'}),null);
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','POST','/rest/v1/rpc/rm012_services_v1',{p_date:'2027-01-05',p_before:null,p_limit:30}),null);
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','POST','/rest/v1/rpc/rm012_services_v1',{p_date:null,p_before:null,p_limit:30,extra:true}),null);
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','POST','/rest/v1/rpc/close_service_v3',{p_date:null,p_before:null,p_limit:30}),null);
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','PATCH','/functions/v1/rm-employee',{operation:'list'}),null);
+ assert.equal(backgroundOutsideRoomsRecipe('fb_admin','POST','/functions/v1/rm-employee',null),null);
  assert.deepEqual(safeBlockedKind('POST','/rest/v1/rpc/express_state_v1'),{method:'POST',route:'express_state_v1'});
  assert.deepEqual(safeBlockedKind('PATCH','/rest/v1/secret-uuid'),{method:'PATCH',route:'rest-other'});
  assert.deepEqual(safeBlockedKind('PUT','/auth/v1/private'),{method:'PUT',route:'auth-other'});
@@ -82,12 +103,17 @@ async function openUI(role,width,height,theme='dark'){
  const session=sessions.get(role);check(session?.access_token&&session?.refresh_token,'verified session absent');
  const context=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:width<1100,timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
  await context.addInitScript(({key,value,origin,theme})=>{if(location.origin===origin){localStorage.setItem(key,JSON.stringify(value));localStorage.setItem('restomanager_v3_theme',theme);localStorage.setItem('restomanager_tutorial_seen_v1','1');}},{key:store,value:session,origin:ORIGIN,theme});
- let blocked=[],suppressedWebState=0,reads=[],writes=[];
+ let blocked=[],suppressedWebState=0,reads=[],writes=[];const unrelatedBlocked={'employee-list':0,'closeout-initial-read':0};
  await context.route('**/*',async route=>{
   const u=new URL(route.request().url()),method=route.request().method();
   if(u.origin===ORIGIN){const asset=u.pathname.slice(1)||'login.html';if(method!=='GET'||!assets.has(asset)||!path.resolve(root,asset).startsWith(root+path.sep))return route.abort();const file=path.join(root,asset);return route.fulfill({status:200,contentType:mime[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});}
   if(u.origin!==BACKEND){return route.abort();}
   if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();
+  if(method==='POST'&&(u.pathname==='/functions/v1/rm-employee'||u.pathname==='/rest/v1/rpc/rm012_services_v1')){
+   let body;try{body=route.request().postDataJSON();}catch{}
+   const outside=backgroundOutsideRoomsRecipe(role,method,u.pathname,body);
+   if(outside){unrelatedBlocked[outside]++;return route.abort();}
+  }
   const name=u.pathname.split('/').pop();
   if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')){
    if(readRpcs.has(name)){if(name==='rm384_room_states_v1'&&role!=='fb_admin'){blocked.push({method,path:u.pathname});return route.abort();}reads.push(name);return route.continue();}
@@ -116,7 +142,7 @@ async function openUI(role,width,height,theme='dark'){
  await page.goto(ORIGIN+'/v3-connected.html');
  await page.waitForFunction(({tenant,role})=>window.RestoNotificationContext?.restaurantId===tenant&&window.RestoNotificationContext?.role===role&&window.RestoSupabaseReady===true,{tenant:TENANT,role});
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
- return {page,context,blocked,reads,writes,get suppressedWebState(){return suppressedWebState;}};
+ return {page,context,blocked,reads,writes,unrelatedBlocked,get suppressedWebState(){return suppressedWebState;}};
 }
 
 async function choosePanel(page,panel){
@@ -212,11 +238,12 @@ async function containment(page,panel){
  stageName('close Coup de feu dialog');
  await express.getByRole('button',{name:'Fermer les salles du service'}).click();await express.waitFor({state:'detached'});
  stageName('final safe summary of role/transport guard');
- const safeGuard=({blocked,reads,writes,suppressedWebState})=>({roomWrites:writes.length,capacityRead:reads.includes('rm384_reception_slot_capacity_v1'),managerRoomsRead:reads.includes('rm384_room_states_v1'),suppressedWebState,blockedKinds:blocked.map(({method,path})=>safeBlockedKind(method,path))});
+ const safeGuard=({blocked,reads,writes,suppressedWebState,unrelatedBlocked})=>({roomWrites:writes.length,capacityRead:reads.includes('rm384_reception_slot_capacity_v1'),managerRoomsRead:reads.includes('rm384_room_states_v1'),suppressedWebState,unrelatedBlocked,blockedKinds:blocked.map(({method,path})=>safeBlockedKind(method,path))});
  console.log('SAFE final manager guard '+JSON.stringify(safeGuard(A)));
  console.log('SAFE final reception guard '+JSON.stringify(safeGuard(B)));
  stageName('final manager room writes zero');check(A.writes.length===0,'unexpected room-state write');
  stageName('final Reception strict read role');check(B.writes.length===0&&B.reads.includes('rm384_reception_slot_capacity_v1')&&!B.reads.includes('rm384_room_states_v1'),'Reception role/transport drift');
+ stageName('final observed exact unrelated manager background reads blocked');check(A.unrelatedBlocked['employee-list']>=1&&A.unrelatedBlocked['closeout-initial-read']>=1,'expected background read not reproduced');
  stageName('final blocked manager network request count zero');check(A.blocked.length===0,'unexpected network request blocked');
  stageName('final blocked Reception network request count zero');check(B.blocked.length===0,'unexpected network request blocked');
  console.log('PASS same-session Live Floor to Coup de feu, tablet containment, strict read-only guard');

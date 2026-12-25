@@ -1,4 +1,4 @@
-# Diagnostic ciblé garde finale : même candidat, lecture seule et compteurs de routes non sensibles.
+# QA ciblée exacte : distinguer trois lectures de fond hors salles toujours bloquées, sans élargir le réseau.
 name: RM406 - recette UI authentifiee DEV (laboratoire)
 on:
   push:
