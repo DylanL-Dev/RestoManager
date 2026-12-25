@@ -1,0 +1,56 @@
+name: RM406 - recette UI authentifiee DEV (laboratoire)
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/rm406-hosted-ui.yml]
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+jobs:
+  hosted-ui:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): RM406 UI exact')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: e69dc36409ccf576c5164893708215ee36995015
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate, fixture-only guards, no network in self-test
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 'e69dc36409ccf576c5164893708215ee36995015'
+          node --check qa/tests/browser/rm406-hosted-ui.cjs
+          node qa/tests/browser/rm406-hosted-ui.cjs --self-test
+      - name: Install candidate-locked browser test tools
+        working-directory: candidate
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node --check ../qa/tests/browser/rm406-hosted-ui.cjs
+      - name: Recette UI authentifiee et nettoyage du laboratoire
+        timeout-minutes: 10
+        env:
+          RM406_QA_LIVE: '1'
+          RM406_SHA: e69dc36409ccf576c5164893708215ee36995015
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node qa/tests/browser/rm406-hosted-ui.cjs

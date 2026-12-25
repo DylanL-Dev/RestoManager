@@ -1,0 +1,218 @@
+'use strict';
+// Protected authentic UI DEV synthetic lab only. No raw API bodies, tokens, credentials or customer records in logs.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {createHash}=require('node:crypto');
+const BACKEND='https://lykoybacslvmhtzftqsf.supabase.co';
+const TENANT='6a750000-0000-4000-8000-000000000001';
+const DAY='2027-01-05', SERVICE='dinner', START='2027-01-05T17:00:00.000Z', END='2027-01-05T18:30:00.000Z';
+const candidate='e69dc36409ccf576c5164893708215ee36995015';
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const run=process.env.GITHUB_RUN_ID||'',attempt=process.env.GITHUB_RUN_ATTEMPT||'';
+const stageName=(s)=>{stage=s;};let stage='preflight';
+function check(ok,msg){if(!ok)throw new Error(msg);}
+// Outside this recipe: legacy Web "state" is not a pure read (rm015_expire may write).
+// Continue to abort the precisely identified background call, never permit the multiplex RPC.
+function isSuppressedWebState(role,method,name,body){
+ return ['fb_admin','reception'].includes(role)&&method==='POST'&&name==='rm015_staff_v1'&&body?.p_action==='state'&&
+  Object.keys(body).length===2&&body.p_payload!==null&&typeof body.p_payload==='object'&&!Array.isArray(body.p_payload)&&Object.keys(body.p_payload).length===0;
+}
+function safeBlockedKind(method,path){
+ const rpc=/^\/rest\/v1\/rpc\/([a-z0-9_]{1,80})$/.exec(path);
+ return {method:['POST','PATCH','DELETE','PUT'].includes(method)?method:'OTHER',route:rpc?rpc[1]:path.startsWith('/auth/v1/')?'auth-other':path.startsWith('/rest/v1/')?'rest-other':'other'};
+}
+
+const sessions=new Map();
+const allowed=new Set(['rm384_room_states_v1','rm384_set_room_state_v1','rm384_reception_slot_capacity_v1']);
+const keyFor=(r,a)=>{const h=createHash('sha256').update('RM395HOSTEDUI\0'+r+':'+a).digest('hex');return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-8${h.slice(17,20)}-${h.slice(20,32)}`;};
+function cfg(src){const m=src.match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);check(m&&m[1]===BACKEND&&m[2].length>20,'DEV configuration mismatch');return m[2];}
+if(process.argv.includes('--self-test')){
+ assert.match(keyFor('123','1'),uuid);assert.notEqual(keyFor('123','1'),keyFor('123','2'));assert.equal(allowed.has('guest_mentions_write_v1'),false);assert.equal(allowed.has('booking_draft_v3'),false);assert.equal(allowed.has('arbitrary'),false);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),true);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'configure',p_payload:{}}),false);
+ assert.equal(isSuppressedWebState('fb_admin','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),true);
+ assert.equal(isSuppressedWebState('server','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),false);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{id:'synthetic'}}),false);
+ assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{},extra:true}),false);
+ assert.throws(()=>cfg("{name:'DEV',url:'https://prod.invalid',publishableKey:'abcdefghijklmnopqrstuvw'}"));console.log('PASS synthetic guard self-test; no network');process.exit(0);
+}
+check(process.env.RM406_QA_LIVE==='1'&&process.env.RM406_SHA===candidate&&/^\d{1,20}$/.test(run)&&/^\d{1,8}$/.test(attempt),'activation/ref/run missing');
+check(process.env.RM_QA_RESTAURANT_PASSWORD&&process.env.RM_QA_RECEPTION_PASSWORD,'QA credentials missing');
+check(require('node:child_process').execFileSync('git',['-C','candidate','rev-parse','HEAD']).toString().trim()===candidate,'exact candidate checkout required');
+const apikey=cfg(fs.readFileSync('candidate/restomanager-env.js','utf8'));
+const marker='RM406UI-'+run+'-'+attempt;
+async function req(path,token,body){
+ check(/^\/(auth\/v1\/token\?grant_type=password|auth\/v1\/logout|rest\/v1\/(rpc\/[a-z_0-9]+|staff_profiles\?|restaurant_tables\?|reservations\?))/.test(path),'route allowlist');
+ const r=await fetch(BACKEND+path,{method:body===undefined?'GET':'POST',headers:{apikey,...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',signal:AbortSignal.timeout(20000)});
+ let result=null;try{result=await r.json();}catch{}return {ok:r.ok,status:r.status,result};
+}
+async function rpc(name,token,args,expected){
+ check(allowed.has(name),'RPC allowlist'); const r=await req('/rest/v1/rpc/'+name,token,args);
+ if(expected){check(!r.ok&&r.result?.code===expected,'expected exact server refusal');return;}
+ check(r.ok,'RPC failed'); return r.result;
+}
+async function login(email,password,role){const r=await req('/auth/v1/token?grant_type=password',null,{email,password}); check(r.ok&&r.result?.access_token&&uuid.test(r.result?.user?.id),'auth failed');const access=r.result.access_token,id=r.result.user.id;
+ const p=await req('/rest/v1/staff_profiles?select=user_id,restaurant_id,role,active&user_id=eq.'+id,access);
+ check(p.ok&&p.result.length===1&&p.result[0].user_id===id&&p.result[0].restaurant_id===TENANT&&p.result[0].role===role&&p.result[0].active===true,'QA tenant/role mismatch');sessions.set(role,r.result);return access;}
+const args={p_day:DAY,p_key:SERVICE};const slot={p_starts:[START]};
+let admin=null,reception=null,room=null,roomTouched=false;
+const rooms=()=>rpc('rm384_room_states_v1',admin,args);
+async function setRoom(state){const r=await rooms();check(r.rooms.some(x=>x.room_id===room&&x.active),'QA room absent');return rpc('rm384_set_room_state_v1',admin,{...args,p_room:room,p_state:state,p_expected_revision:r.revision});}
+async function capacity(token){const a=await rpc('rm384_reception_slot_capacity_v1',token,slot);check(Array.isArray(a)&&a.length===1&&a[0].status==='known'&&Number.isInteger(a[0].openSeats)&&Number.isInteger(a[0].freeSeats)&&a[0].freeSeats>=0&&a[0].freeSeats<=a[0].openSeats&&Date.parse(a[0].start)===Date.parse(START),'real aggregate unknown or invalid');return a[0];}
+async function cleanup(){let clean=true;stageName('cleanup');if(!admin)return false;
+ if(roomTouched&&room){try{const current=await rooms();if(current.rooms.find(x=>x.room_id===room)?.state!=='open')await setRoom('open');const r=await rooms();check(r.rooms.find(x=>x.room_id===room)?.state==='open','room not restored');}catch{clean=false;}}
+ if(reception)await req('/auth/v1/logout?scope=local',reception,{}).catch(()=>{});await req('/auth/v1/logout?scope=local',admin,{}).catch(()=>{});return clean;
+}
+// Authentic browser UI from exact candidate bytes served in-memory at the approved DEV origin.
+// This does not publish to Render. The browser uses real Auth sessions and real DEV RPCs.
+const path=require('node:path'), {execFileSync}=require('node:child_process');
+const {chromium}=require(require.resolve('playwright',{paths:[path.resolve('candidate')]}));
+const ORIGIN='https://dev.livefloor.fr';
+const store='sb-lykoybacslvmhtzftqsf-auth-token';
+const root=path.resolve('candidate');
+const assets=new Set(execFileSync('git',['-C',root,'ls-files','-z']).toString().split('\0').filter(Boolean));
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
+const readRpcs=new Set(['service_sync_state_v1','rm384_room_states_v1','rm384_reception_slot_capacity_v1','reception_reservations_v1','reception_notifications_v1','reception_availability_v1','guest_mentions_read_v1']);
+let browser, contexts=[], lastReceptionPage=null;
+const receptionProbe={capacity:{},availability:{},exactSlot:null};
+async function openUI(role,width,height,theme='dark'){
+ const session=sessions.get(role);check(session?.access_token&&session?.refresh_token,'verified session absent');
+ const context=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:width<1100,timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
+ await context.addInitScript(({key,value,origin,theme})=>{if(location.origin===origin){localStorage.setItem(key,JSON.stringify(value));localStorage.setItem('restomanager_v3_theme',theme);localStorage.setItem('restomanager_tutorial_seen_v1','1');}},{key:store,value:session,origin:ORIGIN,theme});
+ let blocked=[],suppressedWebState=0,reads=[],writes=[];
+ await context.route('**/*',async route=>{
+  const u=new URL(route.request().url()),method=route.request().method();
+  if(u.origin===ORIGIN){const asset=u.pathname.slice(1)||'login.html';if(method!=='GET'||!assets.has(asset)||!path.resolve(root,asset).startsWith(root+path.sep))return route.abort();const file=path.join(root,asset);return route.fulfill({status:200,contentType:mime[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});}
+  if(u.origin!==BACKEND){return route.abort();}
+  if(['GET','HEAD','OPTIONS'].includes(method))return route.continue();
+  const name=u.pathname.split('/').pop();
+  if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')){
+   if(readRpcs.has(name)){if(name==='rm384_room_states_v1'&&role!=='fb_admin'){blocked.push({method,path:u.pathname});return route.abort();}reads.push(name);return route.continue();}
+   let body;try{body=route.request().postDataJSON();}catch{return route.abort();}
+   if(isSuppressedWebState(role,method,name,body)){suppressedWebState++;return route.abort();}
+   if(name==='rm384_set_room_state_v1'&&role==='fb_admin'&&roomTouched&&body.p_day===DAY&&body.p_key===SERVICE&&body.p_room===room&&['reserve','open'].includes(body.p_state)){writes.push(body.p_state);return route.continue();}
+  }
+  if(method==='POST'&&u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='refresh_token')return route.continue();
+  if(method==='POST'&&u.pathname==='/auth/v1/logout'&&u.searchParams.get('scope')==='local')return route.continue();
+  blocked.push({method,path:u.pathname});return route.abort();
+ });
+ await context.routeWebSocket('**/*',ws=>{const u=new URL(ws.url());if(u.origin==='wss://lykoybacslvmhtzftqsf.supabase.co'&&u.pathname.startsWith('/realtime/v1/'))ws.connectToServer();else ws.close();});
+ const page=await context.newPage();page.setDefaultTimeout(25000);
+ if(role==='reception'){
+  lastReceptionPage=page;
+  page.on('response',async response=>{
+   const url=new URL(response.url());if(url.origin!==BACKEND)return;
+   const kind=url.pathname==='/rest/v1/rpc/rm384_reception_slot_capacity_v1'?'capacity':url.pathname==='/rest/v1/rpc/reception_availability_v1'?'availability':null;
+   if(!kind)return;const status=String(response.status());
+   receptionProbe[kind][status]=(receptionProbe[kind][status]||0)+1;
+   if(kind==='capacity'&&response.ok()){
+    try{const rows=await response.json();const value=Array.isArray(rows)&&rows.find(row=>Date.parse(row.start)===Date.parse(START));if(value)receptionProbe.exactSlot={state:['known','unknown','unavailable'].includes(value.status)?value.status:'other',open:Number.isSafeInteger(value.openSeats)?value.openSeats:null,free:Number.isSafeInteger(value.freeSeats)?value.freeSeats:null};}catch{}
+   }
+  });
+ }
+ await page.goto(ORIGIN+'/v3-connected.html');
+ await page.waitForFunction(({tenant,role})=>window.RestoNotificationContext?.restaurantId===tenant&&window.RestoNotificationContext?.role===role&&window.RestoSupabaseReady===true,{tenant:TENANT,role});
+ const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
+ return {page,context,blocked,reads,writes,get suppressedWebState(){return suppressedWebState;}};
+}
+
+async function choosePanel(page,panel){
+ await panel.getByLabel('Jour du service').fill(DAY);
+ await panel.getByLabel('Jour du service').dispatchEvent('change');
+ await panel.getByLabel('Service',{exact:true}).selectOption(SERVICE);
+ check(await panel.getByLabel('Jour du service').inputValue()===DAY&&await panel.getByLabel('Service',{exact:true}).inputValue()===SERVICE,'selected context mismatch');
+ return panel;
+}
+async function cardFor(page,panel){
+ const id=await page.evaluate(uuid=>{const entry=[...window.RestoSharedRoomIds.entries()].find(([,v])=>v===uuid);return entry?String(entry[0]):null;},room);
+ check(typeof id==='string'&&id.length>0&&id.length<256,'room catalog mapping missing');
+ const escaped=await page.evaluate(id=>CSS.escape(id),id);
+ return panel.locator('[data-card="'+escaped+'"]');
+}
+async function panelManager(page){
+ await page.evaluate(()=>window.RestoScreens.show('administration'));
+ const panel=page.locator('#manageRoomsBoard');
+ await panel.locator('.rmRoomsBoard').waitFor({state:'attached'});
+ const body=await panel.evaluate(n=>n.closest('.managementGroupBody')?.id||'');
+ if(body&&await page.locator('#'+body).isHidden())await page.locator('[aria-controls="'+body+'"]').first().click();
+ await choosePanel(page,panel);
+ check(await page.locator('#manageServiceRooms').count()===0,'duplicate legacy category');
+ check(await page.locator('#roomManagerList').evaluate(e=>e.hidden),'legacy list not hidden');
+ check(await page.evaluate(()=>typeof window.TableStore==='undefined'),'lexical catalog required');
+ return panel;
+}
+async function waitLimit(page,openSeats){
+ await page.waitForFunction(({day,open})=>{
+  const percent=Number(globalThis.RestoSharedHours?.arrivalLimitPercent);
+  const x=window.RestoRush?.evaluate({date:day,time:'18:00',guests:0},[]);
+  return Number.isInteger(percent)&&percent>=40&&percent<=90&&percent%5===0&&x?.invalid!==true&&x?.limit===Math.ceil(open*percent/100)&&x?.max===open;
+ },{day:DAY,open:openSeats},{timeout:45000});
+}
+const quick=async(page)=>{
+ await page.evaluate(()=>window.RestoScreens.show('live-floor'));
+ const floor=page.locator('#rmLiveFloor');await floor.locator('#srcBtn').filter({hasText:'Service réel · synchronisé'}).waitFor({state:'attached'});
+ await floor.locator('#meBtn').click();const entry=floor.locator('#menu [data-sp="rooms"]');await entry.waitFor();await entry.click();
+ const dialog=floor.locator('dialog.rmRoomsQuickDialog');await dialog.waitFor();
+ check(await dialog.evaluate(d=>d.open&&d.getRootNode() instanceof ShadowRoot),'quick modal wrong context');
+ check(await dialog.locator('[data-action="rename"],[data-action="remove"]').count()===0,'catalog actions in quick access');
+ await choosePanel(page,dialog);return dialog;
+ };
+async function containment(page,panel){
+ for(const scale of ['100%','130%']){
+  await page.evaluate(scale=>{document.documentElement.style.fontSize=scale;},scale);
+  const bad=await panel.locator('.rmRoomsStateBtn').evaluateAll(buttons=>buttons.flatMap(b=>{const r=b.getBoundingClientRect(),range=document.createRange(),errors=[];if(r.height<43.5)errors.push('tap');for(const c of b.children){range.selectNodeContents(c);const rr=range.getBoundingClientRect();const one=c.tagName!=='SPAN'||new Set([...range.getClientRects()].map(x=>Math.round(x.top))).size<=1;if(!one||[rr,c.getBoundingClientRect()].some(x=>x.width&&(x.left<r.left-1||x.right>r.right+1||x.top<r.top-1||x.bottom>r.bottom+1)))errors.push('label');}return errors;}));
+  check(bad.length===0,'state control overflow or tap target');
+ }
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
+}
+(async()=>{let passed=false;try{
+ stageName('two verified Auth roles in lab');
+ admin=await login('qa.restaurant.a@example.com',process.env.RM_QA_RESTAURANT_PASSWORD,'fb_admin');
+ reception=await login('qa.reception@example.com',process.env.RM_QA_RECEPTION_PASSWORD,'reception');
+ const base=await rooms();check(base.rooms.length>=2&&base.rooms.filter(r=>r.active).every(r=>r.state==='open'),'lab initial rooms not all open');room=base.rooms.filter(r=>r.active).map(r=>r.room_id).sort()[0];check(uuid.test(room),'room invalid');
+ const initial=await capacity(reception);check(initial.openSeats===base.capacity.open_seats,'initial aggregate differs');
+ stageName('manager cards and Reception threshold actual');
+ browser=await chromium.launch();
+ const A=await openUI('fb_admin',390,844),B=await openUI('reception',834,1194,'light');
+ const panel=await panelManager(A.page),card=await cardFor(A.page,panel);
+ await card.locator('[data-action="state-open"][aria-pressed="true"]').waitFor();
+ await waitLimit(A.page,initial.openSeats);await waitLimit(B.page,initial.openSeats);
+ check(await B.page.locator('#manageRoomsBoard').count()===0,'manager UI leaked');
+ check(await B.page.evaluate(()=>window.RestoArrivalBasis?.mode==='reception'),'Reception scope mismatch');
+ stageName('actual card reserve with user confirmation on synthetic lab');
+ roomTouched=true;
+ await card.locator('[data-action="state-reserve"]').click();
+ const accept=A.page.locator('.rmNoticePrimary').filter({hasText:'Mettre en réserve'});await accept.waitFor();await accept.click();
+ await card.locator('[data-action="state-reserve"][aria-pressed="true"]').waitFor();
+ const after=await rooms();check(after.rooms.find(r=>r.room_id===room)?.state==='reserve'&&after.capacity.open_seats<base.capacity.open_seats&&after.capacity.physical_seats===base.capacity.physical_seats,'authoritative reserve mismatch');
+ const reserved=await capacity(reception);check(reserved.openSeats===after.capacity.open_seats,'aggregate reserve differs');
+ await waitLimit(A.page,reserved.openSeats);await waitLimit(B.page,reserved.openSeats);
+ console.log('PASS actual manager card, reserve, unchanged physical capacity, Reception threshold sync');
+ stageName('real quick access on phone and re-open same synthetic room');
+ const dialog=await quick(A.page);const qcard=await cardFor(A.page,dialog);
+ await qcard.locator('[data-action="state-reserve"][aria-pressed="true"]').waitFor();
+ await containment(A.page,dialog);
+ await qcard.locator('[data-action="state-open"]').click();
+ await qcard.locator('[data-action="state-open"][aria-pressed="true"]').waitFor();
+ const restored=await rooms();check(restored.capacity.open_seats===base.capacity.open_seats&&restored.rooms.find(r=>r.room_id===room)?.state==='open','reopen readback differs');
+ await waitLimit(B.page,initial.openSeats);
+ await A.page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+ stageName('real Coup de feu quick access and tablet/landscape label containment');
+ await A.page.evaluate(()=>window.RestoScreens.show('tables'));
+ await A.page.setViewportSize({width:1194,height:834});
+ const account=A.page.locator('#mobileAccountToggle'),touch=await account.isVisible();
+ if(touch)await account.click();
+ await A.page.locator(touch?'#mobileAccountMenu':'.sidebar').getByRole('button',{name:'Mode Coup de feu',exact:true}).click();
+ await A.page.locator('#rmExpress').waitFor();
+ const launcher=A.page.locator('#rmExpress .rmExpressActions [data-rooms-quick]');await launcher.waitFor();await launcher.click();
+ const express=A.page.locator('#rmExpress dialog.rmRoomsQuickDialog');await express.waitFor();await choosePanel(A.page,express);
+ const ecard=await cardFor(A.page,express);await ecard.locator('[data-action="state-open"][aria-pressed="true"]').waitFor();await containment(A.page,express);
+ await express.getByRole('button',{name:'Fermer les salles du service'}).click();await express.waitFor({state:'detached'});
+ check(A.writes.join(',')==='reserve,open','unexpected room-state write pattern');
+ check(B.writes.length===0&&B.reads.includes('rm384_reception_slot_capacity_v1')&&!B.reads.includes('rm384_room_states_v1'),'Reception role/transport drift');
+ check(A.blocked.length===0&&B.blocked.length===0,'unexpected network request blocked');
+ console.log('PASS real quick access on mobile, contained labels, reopen and Reception sync, strict guard');
+ passed=true;
+ }catch{console.error('FAIL controlled RM406 UI step: '+stage);}
+ finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});const clean=await cleanup();if(clean)console.log('PASS synthetic room reopened, verify exact postflight separately');else console.error('CLEANUP NOT VERIFIED; inspect exact synthetic room');if(!passed||!clean)process.exitCode=1;}})().catch(()=>{console.error('FAIL unexpected guard; no raw details');process.exitCode=1});
+
