@@ -353,12 +353,12 @@ try{
  // RM-DESIGN-01-ROOMS-RACCORD: arrival threshold on the server's open seats for the date/service
  // (fb_admin: #395 contract; Reception: aggregated slot capacity only).
  if(RM384_ROOM_STATE_RACCORD&&['fb_admin','reception'].includes(profile.role)&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
-  const {connectArrivalBasis}=await import('./ui/service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2');
+  const {connectArrivalBasis}=await import('./ui/service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2-rec1');
   connectArrivalBasis({source:window,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id,role:profile.role},enabled:RM384_ROOM_STATE_RACCORD});
   window.dispatchEvent(new Event('restomanager:arrival-basis'));
  }
  if(window.RestoReception){
-  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4');
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1');
   window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
    if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
    else {

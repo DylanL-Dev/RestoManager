@@ -69,8 +69,10 @@ test('RestoRush repaints when the basis settles (restomanager:arrival-basis)', (
 const host = import('../ui/service-rooms/arrival-basis-host.mjs');
 function hostSource(role, extra = {}) {
  const handlers = {};
- return Object.assign({ handlers, RestoNotificationContext: { role, restaurantId: 'venue-a', userId: 'user-1' }, RestoReception: role === 'reception', RestoSharedDataLoaded: true,
-  RestoLiveFloorSnapshotScope: JSON.stringify(['venue-a', 'user-1']), RestoSupabaseReady: true, RestoServiceRevision: '5', navigator: { onLine: true },
+ return Object.assign({ handlers, RestoNotificationContext: { role, restaurantId: 'venue-a', userId: 'user-1' }, RestoReception: role === 'reception', RestoSharedDataLoaded: role !== 'reception',
+  RestoLiveFloorSnapshotScope: role !== 'reception' ? JSON.stringify(['venue-a','user-1']) : null,
+  RestoServiceRevision: role !== 'reception' ? '5' : null, RestoReceptionArrivalState: role === 'reception' ? {scope:JSON.stringify(['venue-a','user-1']),revision:'5'} : null,
+  RestoSharedHours:{arrivalLimitPercent:70},RestoSupabaseReady: true, navigator: { onLine: true },
   ReservationEngine: { getShiftsForDate: () => copy(shifts), parisInstant: (d, t) => Date.parse(d + 'T' + t + ':00+01:00') },
   addEventListener(t, f) { (handlers[t] ||= new Set()).add(f); }, removeEventListener(t, f) { handlers[t]?.delete(f); }, dispatchEvent(e) { for (const f of handlers[e.type] ?? []) f(e); } }, extra);
 }
