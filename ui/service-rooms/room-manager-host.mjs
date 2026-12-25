@@ -82,3 +82,58 @@ export function connectManagerRoomProjection({source=window,tableStore=source.Ta
  update();
  return Object.freeze({stop(){source.clearInterval(timer);for(const event of events)source.removeEventListener(event,update);controller.stop();if(source.RestoRoomPlacementProjection===controller.read)delete source.RestoRoomPlacementProjection;}});
 }
+
+// RM-DESIGN-01-ROOMS-UX — Gestion → Salles host (prepared, not wired: the
+// shell call in v3-connected-auth.js is reserved; see docs/audits patch).
+// Mounts the room cards inside the existing « Gestion des salles » section
+// (#roomManagerList) using the same #395 controller and the same catalog RPCs
+// as service-v3-table-admin.js. The legacy list is hidden only while mounted.
+// Same fb_admin gate as connectRoomManagerHost: no PIN/Reception access.
+export async function connectRoomsBoardHost({ source = window, tableStore = source.TableStore, root, rpc, identity, enabled, now = Date.now }) {
+ if (enabled !== true || !root || typeof rpc !== 'function') return null;
+ const { mountRoomsBoard } = await import('./rooms-board.mjs');
+ let mounted = null, holder = null, stylesheet = null, legacy = null, snapshotRevision = null, wasOnline = false, listening = true;
+ const get = () => managerRoomHostInputs(source, identity, now(), tableStore);
+ const events = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:notification-context','restomanager:v3-tables','offline','online'];
+ const clear = () => { mounted?.destroy(); mounted = null; holder?.remove(); holder = null; stylesheet?.remove(); stylesheet = null; if (legacy) legacy.hidden = false; legacy = null; snapshotRevision = null; wasOnline = false; };
+ const failure = (error, fallback) => Object.assign(new Error('ROOM_CATALOG'), { userMessage: source.RestoErrors?.message?.(error, fallback) || fallback });
+ const catalog = (name, fallback) => async (...args) => {
+  const state = get(), fn = source[name];
+  if (!state.online || typeof fn !== 'function') throw failure(null, 'Synchronisation indisponible : aucune modification appliquée.');
+  const uuid = source.RestoSharedRoomIds?.get(args[0]);
+  if (!uuid) throw failure(null, 'Salle introuvable pour cet établissement.');
+  try { await fn(uuid, ...args.slice(1)); await source.RestoRefreshSharedService?.(); }
+  catch (error) { source.RestoErrors?.diagnostic?.('room-action', error); throw failure(error, fallback); }
+ };
+ const actions = { rename: catalog('RestoRenameRestaurantRoom', 'Cette modification de salle n’est pas confirmée.'), remove: catalog('RestoDeactivateRestaurantRoom', 'La suppression de la salle n’est pas confirmée.') };
+ function update() {
+  if (!listening) return;
+  const state = get();
+  if (!state.authorized) { clear(); return; }
+  if (!state.ready) { wasOnline = false; mounted?.invalidate(); return; }
+  if (!mounted) {
+   const section = root.querySelector('#roomManagerList')?.closest('.roomManager');
+   if (!state.online || !section) return;
+   const d = root.ownerDocument;
+   stylesheet = d.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = new URL('./rooms-board.css', import.meta.url); d.head.append(stylesheet);
+   legacy = section.querySelector('#roomManagerList'); legacy.hidden = true;
+   holder = d.createElement('div'); holder.id = 'manageRoomsBoard'; legacy.after(holder);
+   snapshotRevision = source.RestoServiceRevision; wasOnline = true;
+   mounted = mountRoomsBoard(holder, {
+    rpc, authorized: () => get().authorized, online: () => get().online, initial: state.initial,
+    plan: () => (get().ready ? tableStore?.get?.() : null), roomIds: () => (get().ready && source.RestoSharedRoomIds instanceof Map ? source.RestoSharedRoomIds : new Map()),
+    rights: () => { const s = get(); return { changeState: s.online, online: s.online, rename: s.online && typeof source.RestoRenameRestaurantRoom === 'function', remove: s.online && typeof source.RestoDeactivateRestaurantRoom === 'function' }; },
+    embedded: true, actions, confirm: (message, options) => source.RestoDialog?.confirm?.(message, options) ?? false,
+    iconize: () => source.lucide?.createIcons?.(),
+   });
+   return;
+  }
+  if (!state.online) { wasOnline = false; mounted.invalidate(); return; }
+  const next = source.RestoServiceRevision;
+  if (next !== snapshotRevision || !wasOnline) { snapshotRevision = next; wasOnline = true; void mounted.refresh(); }
+  else mounted.repaint();
+ }
+ for (const event of events) source.addEventListener(event, update);
+ update();
+ return Object.freeze({ refresh: update, destroy() { listening = false; for (const event of events) source.removeEventListener(event, update); clear(); } });
+}

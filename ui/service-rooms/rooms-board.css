@@ -1,0 +1,60 @@
+/* RM-DESIGN-01-ROOMS-UX · Gestion → Salles cards. Scoped to .rmRoomsBoard, design-system tokens only (ui/tokens.css), light and dark. */
+.rmRoomsBoard{display:grid;gap:var(--rmds-space-3,12px);min-inline-size:0;color:var(--rmds-text,CanvasText);font-family:var(--rmds-font,inherit)}
+.rmRoomsBoard :is(h3,h4,p){margin:0}
+.rmRoomsBoard [hidden]{display:none!important}
+.rmRoomsHead{display:grid;gap:4px}
+.rmRoomsHead h3{font-size:var(--rmds-text-lg,1.125rem);font-weight:var(--rmds-weight-bold,700)}
+.rmRoomsIntro,.rmRoomsCardTitle p,.rmRoomsTotal span,.rmRoomsTotal small,.rmRoomsCardHint,.rmRoomsMenuHint{color:var(--rmds-text-muted,GrayText);font-size:var(--rmds-text-sm,.875rem);line-height:1.45}
+.rmRoomsFilters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;min-inline-size:0}
+.rmRoomsFilters label{display:grid;gap:4px;flex:1 1 9rem;font-size:var(--rmds-text-sm,.875rem);font-weight:var(--rmds-weight-semibold,600);min-inline-size:0}
+.rmRoomsBoard :is(input,select,button){min-block-size:var(--rmds-tap,44px);min-inline-size:0;max-inline-size:100%;box-sizing:border-box;font:inherit;color:var(--rmds-text,CanvasText);border-radius:var(--rmds-radius-md,11px)}
+.rmRoomsBoard :is(input,select){inline-size:100%;padding:8px 12px;border:1px solid var(--rmds-field-border,GrayText);background:var(--rmds-surface,Canvas)}
+.rmRoomsBoard button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border:1px solid var(--rmds-border,GrayText);background:var(--rmds-surface,Canvas);font-weight:var(--rmds-weight-semibold,600);cursor:pointer;white-space:normal;transition:background-color var(--rmds-duration-fast,120ms) var(--rmds-ease-out,ease-out),border-color var(--rmds-duration-fast,120ms) var(--rmds-ease-out,ease-out)}
+.rmRoomsBoard button svg,.rmRoomsBoard button i{inline-size:18px;block-size:18px;flex:none}
+.rmRoomsBoard button:not(:disabled):not([aria-disabled=true]):hover{background:var(--rmds-surface-soft,Canvas);border-color:var(--rmds-border-strong,GrayText)}
+.rmRoomsBoard :is(button,input,select):focus-visible{outline:2px solid var(--rmds-focus,Highlight);outline-offset:2px}
+.rmRoomsBoard button:disabled{opacity:.5;cursor:not-allowed}
+.rmRoomsGhost{background:transparent}
+.rmRoomsPrimary{background:var(--rmds-action,ButtonFace)!important;color:var(--rmds-on-action,ButtonText)!important;border-color:transparent!important}
+.rmRoomsPrimary:not(:disabled):hover{background:var(--rmds-action-hover,Highlight)!important}
+.rmRoomsTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px}
+.rmRoomsTotals:empty{display:none}
+.rmRoomsTotal{display:grid;gap:4px;padding:14px;border:1px solid var(--rmds-border,GrayText);border-radius:var(--rmds-radius-lg,14px);background:var(--rmds-surface,Canvas);min-inline-size:0}
+.rmRoomsTotal strong{font-size:1.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.rmRoomsMessage{padding:10px 12px;border:1px solid var(--rmds-info-border,GrayText);border-radius:var(--rmds-radius-md,10px);background:var(--rmds-info-bg,Canvas);color:var(--rmds-info-text,CanvasText);font-size:var(--rmds-text-sm,.875rem);line-height:1.5}
+.rmRoomsMessage[data-tone=warning]{border-color:var(--rmds-warning-border,GrayText);background:var(--rmds-warning-bg,Canvas);color:var(--rmds-warning-text,CanvasText)}
+.rmRoomsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px}
+.rmRoomsCard{position:relative;display:grid;gap:10px;align-content:start;padding:14px;border:1px solid var(--rmds-border,GrayText);border-inline-start-width:4px;border-radius:var(--rmds-radius-lg,14px);background:var(--rmds-surface,Canvas);box-shadow:var(--rmds-shadow-sm,none);min-inline-size:0}
+.rmRoomsCard[data-state=open]{border-inline-start-color:var(--rmds-success-border,GrayText)}
+.rmRoomsCard[data-state=reserve]{border-inline-start-color:var(--rmds-warning-border,GrayText)}
+.rmRoomsCard[data-state=closed]{border-inline-start-color:var(--rmds-danger-border,GrayText)}
+.rmRoomsCardHead{display:flex;gap:8px;align-items:start;justify-content:space-between;min-inline-size:0}
+.rmRoomsCardTitle{display:grid;gap:2px;min-inline-size:0}
+.rmRoomsCardTitle h4{font-size:var(--rmds-text-md,1rem);font-weight:var(--rmds-weight-bold,700);overflow-wrap:anywhere}
+.rmRoomsBadge{justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border:1px solid;border-radius:var(--rmds-radius-pill,999px);font-size:var(--rmds-text-xs,.8rem);font-weight:var(--rmds-weight-bold,700)}
+.rmRoomsBadge svg,.rmRoomsBadge i{inline-size:14px;block-size:14px}
+.rmRoomsBadge[data-state=open]{color:var(--rmds-success-text,CanvasText);background:var(--rmds-success-bg,Canvas);border-color:var(--rmds-success-border,GrayText)}
+.rmRoomsBadge[data-state=reserve]{color:var(--rmds-warning-text,CanvasText);background:var(--rmds-warning-bg,Canvas);border-color:var(--rmds-warning-border,GrayText)}
+.rmRoomsBadge[data-state=closed]{color:var(--rmds-danger-text,CanvasText);background:var(--rmds-danger-bg,Canvas);border-color:var(--rmds-danger-border,GrayText)}
+.rmRoomsBadge:is([data-state=unknown],[data-state=pending]){color:var(--rmds-text-muted,GrayText);background:var(--rmds-surface-soft,Canvas);border-color:var(--rmds-border,GrayText)}
+.rmRoomsStates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--rmds-border,GrayText);border-radius:var(--rmds-radius-md,12px);background:var(--rmds-surface-soft,Canvas)}
+.rmRoomsStateBtn{padding:6px 4px!important;border-color:transparent!important;background:transparent!important;font-size:var(--rmds-text-sm,.875rem);flex-direction:column;gap:2px!important;text-align:center}
+.rmRoomsStateBtn[aria-pressed=true][data-state=open]{background:var(--rmds-success-bg,Canvas)!important;color:var(--rmds-success-text,CanvasText);border-color:var(--rmds-success-border,GrayText)!important}
+.rmRoomsStateBtn[aria-pressed=true][data-state=reserve]{background:var(--rmds-warning-bg,Canvas)!important;color:var(--rmds-warning-text,CanvasText);border-color:var(--rmds-warning-border,GrayText)!important}
+.rmRoomsStateBtn[aria-pressed=true][data-state=closed]{background:var(--rmds-danger-bg,Canvas)!important;color:var(--rmds-danger-text,CanvasText);border-color:var(--rmds-danger-border,GrayText)!important}
+.rmRoomsStateBtn[aria-pressed=true]{cursor:default}
+.rmRoomsMenuWrap{position:relative;flex:none}
+.rmRoomsMenuBtn{inline-size:var(--rmds-tap,44px);padding:0!important;border-color:transparent!important;background:transparent!important}
+.rmRoomsMenuBtn:hover,.rmRoomsMenuBtn[aria-expanded=true]{background:var(--rmds-surface-soft,Canvas)!important}
+.rmRoomsMenu{position:absolute;inset-inline-end:0;inset-block-start:calc(100% + 4px);z-index:var(--rmds-z-dropdown,20);display:grid;gap:2px;min-inline-size:200px;max-inline-size:min(260px,80vw);padding:6px;border:1px solid var(--rmds-border-strong,GrayText);border-radius:var(--rmds-radius-md,12px);background:var(--rmds-surface,Canvas);color:var(--rmds-text,CanvasText);box-shadow:var(--rmds-shadow-md,0 4px 16px rgb(0 0 0/.2))}
+.rmRoomsMenuItem{justify-content:flex-start!important;border-color:transparent!important;background:transparent!important;inline-size:100%}
+.rmRoomsMenuItem:not(:disabled):hover{background:var(--rmds-surface-soft,Canvas)!important}
+.rmRoomsDanger{color:var(--rmds-danger-text,CanvasText)!important}
+.rmRoomsMenuHint{padding:4px 8px;font-size:var(--rmds-text-xs,.8rem)}
+.rmRoomsRename{display:grid;gap:8px}
+.rmRoomsRenameActions{display:flex;flex-wrap:wrap;gap:8px}.rmRoomsRenameActions button{flex:1 1 7rem}
+.rmRoomsEmpty{padding:14px;border:1px dashed var(--rmds-border,GrayText);border-radius:var(--rmds-radius-lg,14px);color:var(--rmds-text-muted,GrayText)}
+.rmRoomsBoard--compact .rmRoomsGrid{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
+@media(max-width:480px){.rmRoomsFilters>button{flex:1 1 100%}.rmRoomsStateBtn{font-size:var(--rmds-text-xs,.8rem)}}
+@media(prefers-reduced-motion:reduce){.rmRoomsBoard *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){.rmRoomsStateBtn[aria-pressed=true]{outline:2px solid CanvasText}}
