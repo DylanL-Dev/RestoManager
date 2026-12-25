@@ -213,6 +213,108 @@ begin
   end case;
   return '{"ok":true}';
 end $function$;
+CREATE OR REPLACE FUNCTION employee_isolation_private.redeem_post(p_pair bytea)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  station employee_isolation_private.employee_post_identities;
+  credential text;
+begin
+  if octet_length(p_pair) is distinct from 32 then return '{"ok":false,"code":"denied"}'; end if;
+  select p.* into station from employee_isolation_private.employee_post_identities p
+    where p.pair_hash=p_pair for update;
+  if not found or station.revoked_at is not null or station.pair_expires_at<=clock_timestamp()
+    or not exists(select from employee_isolation_private.employee_module
+      where restaurant_id=station.restaurant_id and enabled)
+    or exists(select from public.staff_profiles where user_id=station.auth_user) then
+    return '{"ok":false,"code":"denied"}';
+  end if;
+  credential := encode(extensions.gen_random_bytes(32),'hex');
+  update employee_isolation_private.employee_post_identities
+    set credential_hash=sha256(convert_to(credential,'UTF8')),pair_hash=null,pair_expires_at=null
+    where auth_user=station.auth_user;
+  return jsonb_build_object('ok',true,'credential',credential);
+end $function$;
+CREATE OR REPLACE FUNCTION employee_isolation_private.open_session(p_credential_hash bytea, p_employee uuid, p_pin_proof bytea)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  post employee_isolation_private.employee_post_identities;
+  profile employee_isolation_private.employee_profiles;
+  service record;
+  at_time timestamptz;
+  token text;
+  expiry timestamptz;
+  pin_matches boolean;
+  denied constant jsonb := '{"ok":false,"code":"denied"}';
+begin
+  -- Sérialise par poste, puis par profil (y compris depuis plusieurs postes).
+  select p.* into post
+  from employee_isolation_private.employee_post_identities p
+  where p.credential_hash = p_credential_hash for update;
+  if not found or not exists (select from employee_isolation_private.eligible_post(p_credential_hash)) then
+    return denied;
+  end if;
+  at_time := clock_timestamp();
+  if post.failed_attempts = 10 and post.last_failure_at > at_time - interval '15 minutes' then
+    return denied;
+  end if;
+  select * into service from employee_isolation_private.service_at(post.restaurant_id, at_time);
+  if not found then return denied; end if;
+
+  select p.* into profile
+  from employee_isolation_private.employee_profiles p
+  where p.restaurant_id = post.restaurant_id and p.id = p_employee and p.revoked_at is null
+  for update;
+  at_time := clock_timestamp();
+
+  if octet_length(p_pin_proof) = 32 and profile.id is not null
+    and (profile.failed_attempts < 5 or profile.last_failure_at <= at_time - interval '15 minutes') then
+    pin_matches := extensions.crypt(encode(p_pin_proof, 'hex'), profile.pin_hash) = profile.pin_hash;
+  else
+    perform extensions.crypt(repeat('0', 64), extensions.gen_salt('bf', 10));
+  end if;
+
+  if pin_matches is not true then
+    update employee_isolation_private.employee_post_identities
+    set failed_attempts = case when last_failure_at > at_time - interval '15 minutes'
+      then least(failed_attempts + 1, 10) else 1 end,
+      last_failure_at = at_time
+    where auth_user = post.auth_user;
+    update employee_isolation_private.employee_profiles
+    set failed_attempts = case when last_failure_at > at_time - interval '15 minutes'
+      then failed_attempts + 1 else 1 end,
+      last_failure_at = at_time
+    where id = profile.id and (failed_attempts < 5 or last_failure_at <= at_time - interval '15 minutes');
+    return denied;
+  end if;
+
+  at_time := clock_timestamp();
+  select * into service from employee_isolation_private.service_at(post.restaurant_id, at_time);
+  if not found or not exists (select from employee_isolation_private.eligible_post(p_credential_hash)) then
+    return denied;
+  end if;
+  update employee_isolation_private.employee_profiles
+  set failed_attempts = 0, last_failure_at = null where id = profile.id;
+  expiry := least(at_time + interval '8 hours', service.ends_at);
+  token := encode(extensions.gen_random_bytes(32), 'hex');
+
+  delete from employee_isolation_private.employee_sessions where auth_user = post.auth_user;
+  insert into employee_isolation_private.employee_sessions (
+    auth_user, restaurant_id, credential_hash, employee_id, token_hash, service_day, service_key, expires_at
+  ) values (post.auth_user, post.restaurant_id, p_credential_hash, profile.id,
+    sha256(convert_to(token, 'UTF8')), service.service_day, service.service_key, expiry);
+
+  return jsonb_build_object('ok', true, 'session', jsonb_build_object('token', token, 'expiresAt', expiry),
+    'profile', jsonb_build_object('id', profile.id, 'role', profile.role),
+    'service', jsonb_build_object('day', service.service_day, 'key', service.service_key));
+end $function$;
 alter table employee_isolation_private.employee_post_identities add constraint employee_post_identities_auth_user_fkey foreign key(auth_user) references auth.users(id) on delete cascade;
 alter table employee_isolation_private.employee_post_identities drop constraint employee_post_identities_legacy_auth_user_fkey;
 drop index employee_isolation_private.employee_post_native_issued_idx;

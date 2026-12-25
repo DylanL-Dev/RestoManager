@@ -20,3 +20,8 @@ Architecture approuvée par Dylan le 25/12 : le responsable crée les appareils 
 4. Recette authentifiée sur deux postes, Android et PC/tablette : employé, PIN, rang, association, connexion personnelle, Live Floor/Coup de feu, verrouillage et changement ; rôles/tenant/refus, révocation, accès administration/Réception distinct. Validation physique et juridique avec Dylan avant usage réel.
 
 MAIN, V3, Supabase PROD, domaines officiels, secrets et données réelles : inchangés.
+
+
+## 25 décembre — candidature backend isolée (non activée)
+
+Le poste statique DEV dédié, déjà autorisé, est hébergé mais son origine backend reste refusée. Le présent commit teste uniquement la frontière serveur avant raccord UI : séparation SHA256 native/legacy (HMAC PIN inchangé), adresse de poste projetée selon provenance persistée, budget natif sans repli sur le pool historique, choix explicite jour/service de rangs persistés avec calendrier #395, sans modifier la durée/session runtime. Le changement de rang futur ne libère pas les prises en charge d’un autre service. Les 17 tests locaux de gateway passent et la suite PostgreSQL isolée couvre les quatre fonctions existantes, les ACL/RLS, l’ancienne session, les preuves d’audience, le calendrier, le rollback et les rôles. La suite PostgreSQL révisée n’est pas encore exécutée. UI et PWA du candidat ancien non publiables — à raccorder ensuite sans chevaucher #406 ; nouveau SHA, vérification CI et recette authentifiée obligatoires. Aucun workflow modifié, aucun SQL/Edge/Auth/secret/activation hébergé, aucune publication, site statique toujours épinglé à d5a9031 et auto-deploy désactivé. Pas de nouveau frais ou DNS.
