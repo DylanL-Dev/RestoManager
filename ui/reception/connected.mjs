@@ -3,6 +3,7 @@ import { createReceptionServerGateway } from './server-gateway.mjs';
 import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1';
 import { createMentionsGateway } from './mentions-gateway.mjs';
 import { createCapacityGateway } from './capacity-gateway.mjs';
+import { publishReceptionArrival, clearReceptionArrival } from '../service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2-rec1';
 
 // Jauges « Places libres sur tables ouvertes » : consommation prête et testée, mais le raccord du
 // contrat #384 (rm384_reception_slot_capacity_v1) appartient à Alfred. Tant qu'il n'est pas validé
@@ -18,6 +19,13 @@ const parisClock = new Intl.DateTimeFormat('sv-SE', {
 
 export async function connectReception({ supabase, profile, readServiceState, canWrite, onRefresh }) {
   if (profile.role !== 'reception' || document.querySelector('meta[name="restomanager-channel"]')?.content !== 'dev') return null;
+
+  const identity = {role:'reception',restaurantId:profile.restaurant_id,userId:window.RestoNotificationContext?.userId};
+  const ownContext = () => !!identity.userId && window.RestoReception === true &&
+    window.RestoNotificationContext?.role === identity.role &&
+    window.RestoNotificationContext.restaurantId === identity.restaurantId &&
+    window.RestoNotificationContext.userId === identity.userId;
+  if (!ownContext()) return null;
 
   const gateway = createReceptionServerGateway({
     rpc: (name, args) => supabase.rpc(name, args),
@@ -40,7 +48,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     if (error.code === 'RECEPTION_SERVER_MISSING') return null;
     first = { error };
   }
-  if (window.RestoNotificationContext?.restaurantId !== profile.restaurant_id) return null;
+  if (!ownContext()) return null;
 
   const screen = document.querySelector('[data-screen="tables"]');
   for (const element of screen.children) {
@@ -83,21 +91,23 @@ export async function connectReception({ supabase, profile, readServiceState, ca
   gateway.reservations = async () => {
     const pending = first;
     first = null;
+    clearReceptionArrival(window,identity); // never display a stale threshold during a new verified refresh
     if (pending?.error) throw pending.error;
     const [rows, state, hours] = await Promise.all([
       pending?.rows ?? readReservations(), readServiceState(supabase),
       supabase.from('restaurant_hours')
-        .select('duration,weekly_schedule,lunch_enabled,lunch_start,lunch_end,dinner_enabled,dinner_start,dinner_end')
+        .select('duration,weekly_schedule,lunch_enabled,lunch_start,lunch_end,dinner_enabled,dinner_start,dinner_end,arrival_limit_percent')
         .eq('restaurant_id', profile.restaurant_id).single(),
     ]);
     if (hours.error) throw hours.error;
-    if (live) {
+    if (live && ownContext()) {
       window.RestoServiceCapabilities = state.capabilities;
       const { data } = hours;
       const shifts = Object.fromEntries(['lunch', 'dinner'].map(key => [key, {
         enabled: data[key + '_enabled'], start: data[key + '_start'], end: data[key + '_end'],
       }]));
-      window.RestoSharedHours = { duration: data.duration, weeklySchedule: data.weekly_schedule, shifts };
+      window.RestoSharedHours = { duration: data.duration, weeklySchedule: data.weekly_schedule, shifts, arrivalLimitPercent: data.arrival_limit_percent };
+      publishReceptionArrival(window,identity,state.revision);
       window.dispatchEvent(new Event('restomanager:hours'));
     }
     return rows;
@@ -106,7 +116,10 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     gateway, availability: window.RestoAvailability, engine: window.ReservationEngine, mentions, capacity,
     today: () => parisClock.format(new Date()).slice(0, 10),
     now: () => parisClock.format(new Date()).slice(-5),
-    online, canWrite: () => canWrite(window.RestoServiceCapabilities), onRefresh,
+    online, canWrite: () => canWrite(window.RestoServiceCapabilities), onRefresh: error => {
+      if (error) clearReceptionArrival(window,identity);
+      onRefresh?.(error);
+    },
     details: {
       decode: decodeBookingDetails, encode: encodeBookingDetails, validate: window.ReservationEdit.detail,
     },
@@ -118,9 +131,9 @@ export async function connectReception({ supabase, profile, readServiceState, ca
   window.addEventListener('online', sync, { signal });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void space.refresh(); }, { signal });
   window.addEventListener('restomanager:notification-context', () => {
-    const context = window.RestoNotificationContext;
-    if (context?.role === 'reception' && context.restaurantId === profile.restaurant_id) return;
+    if (ownContext()) return;
     live = false;
+    clearReceptionArrival(window,identity);
     window.RestoSupabaseReady = false;
     window.RestoServiceCapabilities = null;
     window.RestoSharedHours = null;
