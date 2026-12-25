@@ -103,6 +103,21 @@ const openRooms = async page => {
  if (panel && await page.locator('#' + panel).isHidden()) await page.locator('[aria-controls="' + panel + '"]').first().click();
  await page.locator('#manageRoomsBoard [data-card]').first().waitFor();
 };
+// Every child of a state button (icon, label text) stays inside the button, labels on ONE line
+// (no split word such as « Ou-vert-e »), at 100 % and 130 % text size.
+async function containment(page, scope) {
+ const out = [];
+ for (const scale of ['100%', '130%']) {
+  await page.evaluate(scale => { document.documentElement.style.fontSize = scale; }, scale);
+  await page.waitForTimeout(100);
+  out.push(...await scope.locator('.rmRoomsStateBtn').evaluateAll((buttons, scale) => buttons.flatMap(b => { const r = b.getBoundingClientRect(), range = document.createRange();
+   return [...b.children].filter(c => { range.selectNodeContents(c); const lines = c.tagName === 'SPAN' ? new Set([...range.getClientRects()].map(x => Math.round(x.top))).size : 1;
+    return lines > 1 || [range.getBoundingClientRect(), c.getBoundingClientRect()].some(x => x.width && (x.left < r.left - 1 || x.right > r.right + 1 || x.top < r.top - 1 || x.bottom > r.bottom + 1)); })
+    .map(c => scale + ' ' + b.dataset.state + ':' + (c.textContent || c.tagName)); }), scale));
+ }
+ await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+ return out;
+}
 const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.png'), animations: 'disabled' });
 
 async function testManagerMount() {
@@ -184,6 +199,8 @@ async function testQuickAccess() {
    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1, 'dialog fits ' + width + '×' + height);
    for (const b of await dialog.locator('button:visible').all()) { const r = await b.boundingBox(); assert.ok(r.height >= 43.5, 'tap target ≥ 44 px'); }
    assert.equal(await dialog.locator('[data-action="rename"], [data-action="remove"]').count(), 0, 'no catalog action in quick access');
+   // Retour Dylan 25/12 : « Ouverte / En réserve / Fermée » ne débordent jamais de leur bouton.
+   assert.deepEqual(await containment(page, dialog), [], 'state labels contained at ' + width + '×' + height);
    // Closing requires the inline confirmation (visible above Live Floor); cancel writes nothing.
    await terrace.locator('[data-action="state-closed"]').click();
    const confirm = dialog.locator('.rmRoomsQuickConfirm');
@@ -204,9 +221,10 @@ async function testQuickAccess() {
   } finally { await context.close(); }
  }
  console.log('PASS accès rapide Live Floor : 390×844, 844×390, 834×1194, 1194×834, 1440×900 · clair/sombre · confirmation intégrée, annulation sans écriture, focus rendu');
- // Coup de feu header launcher (tablet).
+ // Coup de feu header launcher: phone (retour Dylan 25/12) and tablet.
+ for (const [width, height, theme] of [[390, 844, 'dark'], [1194, 834, 'dark']]) {
  reset();
- const { context, page } = await post({ width: 1194, height: 834, theme: 'dark' });
+ const { context, page } = await post({ width, height, theme });
  try {
   const account = page.locator('#mobileAccountToggle'), touch = await account.isVisible();
   if (touch) await account.click();
@@ -218,13 +236,16 @@ async function testQuickAccess() {
   const dialog = page.locator('#rmExpress dialog.rmRoomsQuickDialog');
   await dialog.waitFor();
   await dialog.locator(`[data-card="${card('salon')}"]`).waitFor();
-  await shot(page, 'quick-coupdefeu-1194x834-dark');
+  if (process.env.RM_DEBUG) console.log('DBG', JSON.stringify(await dialog.locator('.rmRoomsStateBtn').first().evaluate(b => { const c = getComputedStyle(b), sp = b.querySelector('span'), r = document.createRange(); r.selectNodeContents(sp); return { font: c.font, w: b.getBoundingClientRect().width, text: r.getBoundingClientRect().width, minw: c.minWidth, pad: c.padding }; })));
+  assert.deepEqual(await containment(page, dialog), [], 'Coup de feu state labels contained at ' + width + '×' + height);
+  await shot(page, `quick-coupdefeu-${width}x${height}-${theme}`);
   await dialog.getByRole('button', { name: 'Fermer les salles du service' }).click();
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await launcher.evaluate(b => document.activeElement === b), true);
   assert.deepEqual(errors, []);
  } finally { await context.close(); }
- console.log('PASS accès rapide Coup de feu : bouton d’en-tête responsable, dialogue, focus rendu');
+ }
+ console.log('PASS accès rapide Coup de feu 390×844 et 1194×834 : bouton d’en-tête responsable, libellés contenus, dialogue, focus rendu');
 }
 
 async function testReception() {

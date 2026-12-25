@@ -39,6 +39,12 @@
 .rmRoomsBadge:is([data-state=unknown],[data-state=pending]){color:var(--rmds-text-muted,GrayText);background:var(--rmds-surface-soft,Canvas);border-color:var(--rmds-border,GrayText)}
 .rmRoomsStates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--rmds-border,GrayText);border-radius:var(--rmds-radius-md,12px);background:var(--rmds-surface-soft,Canvas)}
 .rmRoomsStateBtn{padding:6px 4px!important;border-color:transparent!important;background:transparent!important;font-size:var(--rmds-text-sm,.875rem);flex-direction:column;gap:2px!important;text-align:center}
+/* Labels never leave their button and words are never split. On a narrow card (phone,
+   compact quick access, Coup de feu text size) the three states stack as full-width rows. */
+.rmRoomsCard{container-type:inline-size}
+.rmRoomsStateBtn{min-inline-size:0!important;overflow:hidden;line-height:1.2}
+.rmRoomsStateBtn>span{min-inline-size:0;white-space:nowrap}
+@container (max-width:360px){.rmRoomsStates{grid-template-columns:1fr}.rmRoomsStateBtn{flex-direction:row;justify-content:flex-start!important;gap:10px!important;padding:8px 12px!important;text-align:start}}
 .rmRoomsStateBtn[aria-pressed=true][data-state=open]{background:var(--rmds-success-bg,Canvas)!important;color:var(--rmds-success-text,CanvasText);border-color:var(--rmds-success-border,GrayText)!important}
 .rmRoomsStateBtn[aria-pressed=true][data-state=reserve]{background:var(--rmds-warning-bg,Canvas)!important;color:var(--rmds-warning-text,CanvasText);border-color:var(--rmds-warning-border,GrayText)!important}
 .rmRoomsStateBtn[aria-pressed=true][data-state=closed]{background:var(--rmds-danger-bg,Canvas)!important;color:var(--rmds-danger-text,CanvasText);border-color:var(--rmds-danger-border,GrayText)!important}
@@ -54,7 +60,7 @@
 .rmRoomsRename{display:grid;gap:8px}
 .rmRoomsRenameActions{display:flex;flex-wrap:wrap;gap:8px}.rmRoomsRenameActions button{flex:1 1 7rem}
 .rmRoomsEmpty{padding:14px;border:1px dashed var(--rmds-border,GrayText);border-radius:var(--rmds-radius-lg,14px);color:var(--rmds-text-muted,GrayText)}
-.rmRoomsBoard--compact .rmRoomsGrid{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
+.rmRoomsBoard--compact .rmRoomsGrid{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
 @media(max-width:480px){.rmRoomsFilters>button{flex:1 1 100%}.rmRoomsStateBtn{font-size:var(--rmds-text-xs,.8rem)}}
 @media(prefers-reduced-motion:reduce){.rmRoomsBoard *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(forced-colors:active){.rmRoomsStateBtn[aria-pressed=true]{outline:2px solid CanvasText}}
