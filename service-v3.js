@@ -68,7 +68,7 @@ function capacity(){return TableStore.get().tables.reduce((sum,t)=>sum+Number(t.
 function shiftEntry(date,time){const m=mins(time);if(!ReservationEngine.isServiceOpen(date,time))return null;return Object.entries(ReservationEngine.getShiftsForDate(date)).find(([,s])=>s.enabled&&m>=mins(s.start)&&m<=mins(s.end))||null}
 function arrivalBasis(date,time){
  const reader=window.RestoArrivalBasis;
- if(!reader){const max=capacity();return {known:true,legacy:true,max,limit:percent=>Math.max(1,Math.ceil(max*percent/100))};}
+ if(!reader){if(document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required'&&expectsSharedThreshold())return {known:false,max:null,limit:()=>null};const max=capacity();return {known:true,legacy:true,max,limit:percent=>Math.max(1,Math.ceil(max*percent/100))};}
  const entry=shiftEntry(date,time),b=entry?reader.request(date,entry[0],time):null;
  if(b?.status!=='ready'||!Number.isSafeInteger(b.openSeats)||b.openSeats<0)return {known:false,max:null,limit:()=>null};
  return {known:true,legacy:false,max:b.openSeats,limit:percent=>Math.ceil(b.openSeats*percent/100)};
@@ -139,32 +139,49 @@ function arrivalWindows(date,shifts=Object.entries(ReservationEngine.getShiftsFo
 function serviceAdvice({rows,limit,overdue=0,finished=false,fresh=true}){
  if(!fresh)return {kind:'unknown',title:'Données à vérifier',detail:'Synchronisation non confirmée. Vérifiez la connexion avant de proposer un créneau.'};
  if(finished)return {kind:'neutral',title:'Dernier créneau terminé',detail:overdue?overdue+' couvert(s) restent attendus. Vérifiez leur statut.':'Consultez les prochains jours pour une nouvelle réservation.'};
- if(!Number.isFinite(limit)||limit<=0||!rows.length)return null;
+ if(!rows.length)return null;
  if(overdue>0)return {kind:'attention',title:'Arrivées en retard à vérifier',detail:overdue+' couvert(s) encore attendus. Consultez les réservations avant d’organiser les nouvelles arrivées.'};
- const busy=rows.find(row=>row.planned>=limit);
- const approaching=rows.find(row=>row.planned>=limit*.8);
+ const limitOf=row=>Object.hasOwn(row,'limit')?row.limit:limit;
+ const known=row=>Number.isFinite(limitOf(row))&&limitOf(row)>=0;
+ const positive=row=>known(row)&&limitOf(row)>0;
+ const closed=rows.find(row=>known(row)&&limitOf(row)===0);
+ const busy=rows.find(row=>positive(row)&&row.planned>=limitOf(row));
+ const approaching=rows.find(row=>positive(row)&&row.planned>=limitOf(row)*.8);
+ if(closed)return {kind:'attention',title:'Capacité ouverte nulle · '+clock(closed.w.start),detail:'Aucune place ouverte pour une nouvelle réservation sur ce service. Les clients déjà installés conservent leur table.'};
  const focus=busy||approaching;
  if(focus){
-  const later=rows.find(row=>row.w.start>focus.w.start&&row.planned<limit*.8);
-  return {kind:busy?'attention':'watch',title:(busy?'Seuil atteint':'Arrivées nombreuses')+' · '+clock(focus.w.start),detail:focus.planned+' / '+limit+' couverts actifs. '+(later?'Charge plus faible à '+clock(later.w.start)+' : vérifier les disponibilités avant de proposer cet horaire.':'Vérifiez les disponibilités et organisez l’accueil avant de confirmer.')};
+  const later=rows.find(row=>row.w.start>focus.w.start&&positive(row)&&row.planned<limitOf(row)*.8);
+  return {kind:busy?'attention':'watch',title:(busy?'Seuil atteint':'Arrivées nombreuses')+' · '+clock(focus.w.start),detail:focus.planned+' / '+limitOf(focus)+' couverts actifs. '+(later?(limitOf(later)===limitOf(focus)?'Charge plus faible à ':'Créneau sous le seuil à ')+clock(later.w.start)+' : vérifier les disponibilités avant de proposer cet horaire.':'Vérifiez les disponibilités et organisez l’accueil avant de confirmer.')};
  }
+ if(rows.some(row=>!known(row)))return {kind:'unknown',title:'Capacité ouverte à vérifier',detail:'Le seuil de certains créneaux est en cours de vérification. Vérifiez la disponibilité réelle avant de proposer un horaire.'};
  return {kind:'neutral',title:'Arrivées sous le seuil conseillé',detail:'Les créneaux affichés restent sous le seuil. Vérifiez toujours la disponibilité réelle avant de confirmer.'};
 }
 function arrivalTimeline(date,all,windows=arrivalWindows(date),limit){
  if(!Array.isArray(all)||!windows.length)return null;
- if(limit===undefined){const percent=settings().percent,first=windows[0],basis=first?arrivalBasis(date,clock(first.start)):{known:false};if(!validPercent(percent)||!basis.known||basis.legacy&&!basis.max)return null;limit=basis.limit(percent);}
- if(!Number.isFinite(limit)||limit<0)return null;
+ const perService=Boolean(window.RestoArrivalBasis)||document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required';
+ const percent=settings().percent;
+ if(!perService){
+  if(limit===undefined){const first=windows[0],basis=first?arrivalBasis(date,clock(first.start)):{known:false};if(!validPercent(percent)||!basis.known||basis.legacy&&!basis.max)return null;limit=basis.limit(percent);}
+  if(!Number.isFinite(limit)||limit<0)return null;
+ }
  const current=currentMinutes(),today=date===rushLocalDate();
+ const fresh=!expectsSharedThreshold()||(window.RestoSyncState==='ok'&&window.RestoSupabaseReady===true);
  let index=today?windows.findIndex(w=>current<w.end):0;
  const finished=(today&&index<0)||date<rushLocalDate();
  if(index<0)index=windows.length-1;
- const rows=windows.slice(index,index+3).map(w=>({w,...rushArrivalBreakdown(date,w.start,w.end,all)}));
- const scale=Math.max(limit,1,...rows.map(r=>r.planned));
+ const rows=windows.slice(index,index+3).map(w=>{
+  const data={w,...rushArrivalBreakdown(date,w.start,w.end,all)};
+  if(!perService)return {...data,limit};
+  const basis=fresh&&validPercent(percent)?arrivalBasis(date,clock(w.start)):null;
+  const n=basis?.known?basis.limit(percent):null;
+  return {...data,limit:Number.isFinite(n)&&n>=0?n:null};
+ });
+ const scale=Math.max(1,...rows.map(r=>r.planned),...rows.map(r=>r.limit??0));
+ const common=rows[0].limit!==null&&rows.every(r=>r.limit===rows[0].limit)?rows[0].limit:null;
  const section=rushNode('section','rmLiveTimeline');
  section.setAttribute('aria-label','Charge des arrivées par créneau');
- section.append(rushNode('h3','','Charge des arrivées'),rushNode('p','rmLiveTimelineHint',(finished?'Derniers créneaux de service':'Créneau actuel ou prochain, puis les suivants')+' · Seuil conseillé : '+limit+' couverts par période.'));
+ section.append(rushNode('h3','','Charge des arrivées'),rushNode('p','rmLiveTimelineHint',(finished?'Derniers créneaux de service':'Créneau actuel ou prochain, puis les suivants')+(common!==null?' · Seuil conseillé : '+common+' couverts par période.':' · Seuil conseillé selon la capacité ouverte de chaque service.')));
  const overdue=today?all.filter(r=>relevant(r,date)&&rushStatuses.waiting.has(r.status)&&mins(r.time)<current).reduce((sum,r)=>sum+Math.max(0,Number(r.guests)||0),0):0;
- const fresh=!expectsSharedThreshold()||(window.RestoSyncState==='ok'&&window.RestoSupabaseReady===true);
  const advice=serviceAdvice({rows,limit,overdue,finished,fresh});
  if(advice){
   const card=rushNode('div','rmServiceAdvice');card.dataset.kind=advice.kind;
@@ -179,15 +196,15 @@ function arrivalTimeline(date,all,windows=arrivalWindows(date),limit){
  section.append(legend);
  for(const row of rows){
   const item=rushNode('div','rmLiveTimelineRow'),label=rushNode('div','rmLiveTimelineLabel');
-  label.append(rushNode('strong','',clock(row.w.start)+' – '+clock(row.w.end)),rushNode('span','',row.planned+' / '+limit+' couverts'+(row.planned>=limit?' · Seuil atteint':'') ));
+  label.append(rushNode('strong','',clock(row.w.start)+' – '+clock(row.w.end)),rushNode('span','',row.limit===null?row.planned+' couverts · Seuil à vérifier':row.planned+' / '+row.limit+' couverts'+(row.limit===0?' · Aucune place ouverte':row.planned>=row.limit?' · Seuil atteint':'') ));
   const track=rushNode('div','rmLiveTimelineTrack');track.setAttribute('aria-hidden','true');
   const fill=rushNode('div','rmLiveTimelineStack');
   for(const [type,count] of [['waiting',row.waiting],['installed',row.arrived]]){
    const bar=rushNode('span','rmLiveBarFill '+type);const value=Math.max(0,Math.min(100,count/scale*100));
    bar.dataset.rmBarKey=date+'-'+row.w.start+'-'+type;bar.dataset.rmBarValue=String(value);bar.style.width=value+'%';fill.append(bar);
   }
-  const marker=rushNode('span','rmLiveTimelineThreshold');marker.style.left=Math.min(100,limit/scale*100)+'%';
-  track.append(fill,marker);
+  track.append(fill);
+  if(row.limit!==null){const marker=rushNode('span','rmLiveTimelineThreshold');marker.style.left=Math.min(100,row.limit/scale*100)+'%';track.append(marker);}
   item.append(label,track,rushNode('p','rmLiveTimelineDetail',row.waiting+' attendus · '+row.arrived+' installés'));section.append(item);
  }
  section.append(rushNode('p','rmLiveTimelineHint','Arrivées actives, passages inclus. Le seuil n’est pas une garantie de disponibilité.'));
@@ -287,11 +304,13 @@ function dashboard(date,all){
  function update(){const w=currentWindow,percent=settings().percent;result.replaceChildren();
  if(!validPercent(percent)){
   result.append(rushNode('p','rushHint','Seuil d’arrivées en attente de synchronisation avec le restaurant. Actualisez après rétablissement de la connexion.'));
+  $('rmImmediateAvailability')?.remove();
   return;
  }
  const basis=arrivalBasis(date,clock(w.start));
  if(!basis.known){
   const pending=rushNode('p','rushHint rushCapacityPending','Capacité ouverte en cours de vérification pour ce service : le seuil d’arrivées s’affichera dès que le serveur l’aura confirmé.');pending.setAttribute('role','status');result.append(pending);
+  $('rmImmediateAvailability')?.remove();
   return;
  }
  const max=basis.max,limit=basis.limit(percent),breakdown=rushArrivalBreakdown(date,w.start,w.end,all),covers=breakdown.planned,data={max,limit,after:covers,blocked:covers>=limit};const summary=document.createElement('div');summary.className='rushLoadSummary';
@@ -436,10 +455,12 @@ function setup(){
    return;
   }
   slider.disabled=saving;
-  const percent=Number(slider.value),max=capacity(),limit=Math.max(1,Math.ceil(max*percent/100));
+  const percent=Number(slider.value);
   current.value=percent+' %';current.textContent=percent+' %';
   slider.style.setProperty('--rush-slider-progress',((percent-40)/50*100)+'%');
-  hint.textContent=(percent===confirmed?'Seuil actuellement enregistré : ':'Aperçu non encore enregistré : ')+limit+' arrivées conseillées sur une heure, pour '+max+' places.';
+  const prefix=percent===confirmed?'Seuil actuellement enregistré : ':'Aperçu non encore enregistré : ';
+  if(Boolean(window.RestoArrivalBasis)||document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required')hint.textContent=prefix+percent+' % de la capacité ouverte. Le seuil en couverts varie selon le service ; consultez le suivi des arrivées.';
+  else {const max=capacity(),limit=Math.max(1,Math.ceil(max*percent/100));hint.textContent=prefix+limit+' arrivées conseillées sur une heure, pour '+max+' places.';}
  }
  slider.addEventListener('input',()=>{
   show();
@@ -459,7 +480,7 @@ function setup(){
     const confirmed=await window.RestoSaveSharedArrivalLimit(percent);
     if(confirmed!==percent||settings().percent!==percent)throw Error('Confirmation partagée incomplète.');
     slider.value=String(percent);
-    report('Seuil enregistré pour le Restaurant et la Réception : '+percent+' % ('+Math.ceil(capacity()*percent/100)+' couverts par heure).');
+    report(Boolean(window.RestoArrivalBasis)||document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required'?'Seuil enregistré pour le Restaurant et la Réception : '+percent+' % de la capacité ouverte, recalculé par service.':'Seuil enregistré pour le Restaurant et la Réception : '+percent+' % ('+Math.ceil(capacity()*percent/100)+' couverts par heure).');
    }catch(error){
     slider.value=String(settings().percent??DEFAULT.percent);
     report('Réglage non confirmé pour l’équipe. Seuil précédent conservé. Vérifiez la synchronisation et réessayez.',true);
@@ -968,7 +989,7 @@ function refreshAvailability(){
   if(held?.length)insight.append(node('p','availabilityWarning','Saisie sur un autre appareil : '+held.map(h=>'table '+h.number+' · '+h.team).join(', ')+'.'));
  }
  if(best)insight.append(node('p','availabilitySummary',best.label+' recommandée'+(best.numbers.length>1?'s':'')+' · '+best.capacity+' places pour '+guests+' couvert(s).'));
- if(previewTables.length&&window.RestoRush){const preview=candidate(time,previewTables),rush=window.RestoRush.evaluate(preview,reservationsAll);insight.append(node('p','rushAvailabilityHint','Charge des arrivées : '+rush.current+' / '+rush.limit+' déjà attendus entre '+rush.range+'.'));if(rush.blocked){insight.append(node('p','availabilityWarning','Seuil conseillé d’arrivées dépassé : ce n’est pas une fermeture du service. Une explication et des horaires alternatifs seront proposés à la validation.'))}}
+ if(previewTables.length&&window.RestoRush){const preview=candidate(time,previewTables),rush=window.RestoRush.evaluate(preview,reservationsAll);if(rush.invalid){if(rush.reason==='capacity_pending')insight.append(node('p','rushAvailabilityHint','Capacité ouverte en cours de vérification.'));else if(rush.reason==='shared_limit_pending')insight.append(node('p','rushAvailabilityHint','Seuil d’arrivées en attente de synchronisation.'));}else{insight.append(node('p','rushAvailabilityHint','Charge des arrivées : '+rush.current+' / '+rush.limit+' déjà attendus entre '+rush.range+'.'));if(rush.blocked){insight.append(node('p','availabilityWarning','Seuil conseillé d’arrivées dépassé : ce n’est pas une fermeture du service. Une explication et des horaires alternatifs seront proposés à la validation.'))}}}
  if(!total){
   insight.append(node('p','availabilityWarning',evaluated.message));
   const current=Number(time.slice(0,2))*60+Number(time.slice(3,5)),alternatives=[];

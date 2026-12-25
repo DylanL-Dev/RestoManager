@@ -4,8 +4,8 @@
 // exact revision, server read-back. Same fb_admin gate as the Gestion host: never a
 // Reception, PIN/employee or foreign-venue session. The dialog is created inside the
 // caller's container so it stays in the native fullscreen tree.
-import { managerRoomHostInputs, watchRoomWrites } from './room-manager-host.mjs?v=rm-design-01-raccord1';
-import { mountRoomsQuickAccess } from './rooms-board.mjs';
+import { managerRoomHostInputs, watchRoomWrites } from './room-manager-host.mjs?v=rm-design-01-raccord2';
+import { mountRoomsQuickAccess } from './rooms-board.mjs?v=rm-design-01-raccord2';
 
 const EVENTS = ['restomanager:supabase-snapshot', 'restomanager:room-state-changed', 'restomanager:connection-state', 'restomanager:notification-context', 'restomanager:v3-tables', 'restomanager:screen', 'offline', 'online'];
 
@@ -56,7 +56,7 @@ export function connectRoomsQuickAccess({ source = window, tableStore = source.T
   opener = from ?? d.activeElement;
   dialog = d.createElement('dialog'); dialog.className = 'rmRoomsQuickDialog'; dialog.setAttribute('aria-labelledby', 'rmRoomsQuickTitle');
   // Stylesheet inside the dialog: applies in the document and in the Live Floor shadow root.
-  const sheet = d.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = new URL('./rooms-board.css', import.meta.url).href; dialog.append(sheet);
+  const sheet = d.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = new URL('./rooms-board.css?v=rm-design-01-raccord2', import.meta.url).href; dialog.append(sheet);
   const head = d.createElement('div'); head.className = 'rmRoomsQuickHead';
   const title = d.createElement('h2'); title.id = 'rmRoomsQuickTitle'; title.textContent = 'Salles du service';
   const x = d.createElement('button'); x.type = 'button'; x.className = 'rmRoomsGhost rmRoomsQuickClose'; x.setAttribute('aria-label', 'Fermer les salles du service');

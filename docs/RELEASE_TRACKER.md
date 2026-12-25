@@ -6,6 +6,8 @@
 - Mission 3 `testRushRoomFocus` L1618 : cause démontrée (nœuds SVG remplacés pendant la mesure), reproduite 4/4 et corrigée 4/4 sans changer d'assertion. Course `clear()` du lecteur arrival-basis corrigée (génération, identité du pending).
 - Tests locaux : `npm test` 748/750 (0 échec, 2 ignorés), Mission 2 13/13, Mission 3 113/113, recette du montage réel 6/6. Recette hébergée et validation : Alfred. [Rapport](audits/RM-DESIGN-01-ROOMS-RACCORD_GESTION-SALLES_20261225.md)
 
+- 25/12 : reprise Alfred après confirmation de fin Claude et contrôle du SHA da914bc. Correction du seuil par service (frise, curseur, état inconnu/zéro, panneau immédiat), garde lecteur obligatoire sur le shell DEV, reprise de lecture Réception après instant absent, compatibilité minimale du message d’affluence de l’ancien formulaire (pas de fusion #400). Version candidate `2026.12.25-rm406-salles-ux-dev`, cache exact `roomsraccord2`. CI du nouveau SHA et recette authentifiée restent obligatoires ; non publié.
+
 ### RM384-RM393 — Activation DEV ciblée des salles et mentions privées — CANDIDAT (23/12/2026)
 
 - Recette UI authentifiée 51446644449 : montée des deux interfaces et jauge réelle OK ; action réserve non envoyée au serveur, nettoyage 0/0/0/0. Cause démontrée : `TableStore` est un `const` lexical du shell, pas `window.TableStore`; la liste pouvait afficher des salles à nom non identifié et désactiver le choix. Injecter explicitement le catalogue dans l'hôte, maintenir les gardes rôle/scope/révision, test de régression lexical, versions hôte/cache ajustées. Nouvelle CI/recette UI protégée obligatoire avant publication.

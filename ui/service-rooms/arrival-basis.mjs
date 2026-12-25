@@ -4,7 +4,7 @@
 //  - manager (fb_admin): #395 rm384_room_states_v1 → capacity.open_seats, day+service;
 //  - reception: aggregated rm384_reception_slot_capacity_v1 (openSeats per instant,
 //    reception/fb_admin guard): no room list, no manager RPC is ever called.
-import { parseRoomStates } from './room-manager.mjs';
+import { parseRoomStates } from './room-manager.mjs?v=rm-design-01-raccord2';
 import { readCapacityEntry, CAPACITY_RPC } from '../reception/capacity-gateway.mjs';
 
 const KEYS = new Set(['lunch', 'dinner']);
@@ -68,12 +68,16 @@ export function createArrivalBasisReader({ rpc, authorized, online = () => true,
   if (fresh.status === 'ready') return Promise.resolve(fresh);
   const inFlight = pending.get(id);
   if (inFlight && inFlight.generation === generation) return inFlight.task;
+  // Resolve the Reception instant before registering a pending request.
+  let at = null;
+  if (mode === 'reception') {
+   try { at = instant(day, key, time); } catch { return Promise.resolve(unknown(day, key)); }
+   if (!at || !Number.isFinite(Date.parse(at))) return Promise.resolve(unknown(day, key));
+  }
   const own = { generation, task: null };
   own.task = (async () => {
    let basis = unknown(day, key);
    try {
-    const at = mode === 'reception' ? instant(day, key, time) : null;
-    if (mode === 'reception' && !at) return basis;
     const value = mode === 'manager' ? await fetchManager(rpc, day, key) : await fetchReception(rpc, at, now, staleMs);
     // Late answer after clear(), sign-out, venue/role change or a newer revision: discarded.
     if (own.generation !== generation || keyOf(day, key) !== id || !allowed()) return basis;

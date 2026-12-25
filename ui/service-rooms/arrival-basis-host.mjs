@@ -5,7 +5,7 @@
 //  - reception → aggregated rm384_reception_slot_capacity_v1 (no room data).
 // Any other role, a foreign venue, sign-out or a role change: nothing installed
 // or the reader is stopped (RestoRush then shows the threshold as unknown).
-import { createArrivalBasisReader } from './arrival-basis.mjs?v=rm-design-01-raccord1';
+import { createArrivalBasisReader } from './arrival-basis.mjs?v=rm-design-01-raccord2';
 
 const MODES = Object.freeze({ fb_admin: 'manager', reception: 'reception' });
 const EVENTS = ['restomanager:supabase-snapshot', 'restomanager:room-state-changed', 'restomanager:connection-state', 'restomanager:notification-context', 'online', 'offline'];

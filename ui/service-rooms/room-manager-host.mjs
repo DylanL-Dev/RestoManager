@@ -1,6 +1,6 @@
 // #384 manager host bridge. The caller must pass the verified feature flag;
 // no inference from hostname alone and no private employee RPC from this path.
-import { mountRoomManager } from './room-manager.mjs';
+import { mountRoomManager } from './room-manager.mjs?v=rm-design-01-raccord2';
 import { createRoomProjectionController } from '../../service-rooms/placement-projection.mjs?v=rm384-placement2';
 import { serviceFrame } from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
@@ -43,7 +43,7 @@ export function connectRoomManagerHost({ source = window, tableStore = source.Ta
   if (!mounted) {
    if (!state.online) return;
    const d = root.ownerDocument;
-   stylesheet = d.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = new URL('./room-manager.css', import.meta.url); d.head.append(stylesheet);
+   stylesheet = d.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = new URL('./room-manager.css?v=rm-design-01-raccord2', import.meta.url); d.head.append(stylesheet);
    details = d.createElement('details'); details.id = 'manageServiceRooms'; details.className = 'managementGroup';
    const summary = d.createElement('summary'); summary.className = 'managementGroupHead';
    const icon = d.createElement('span'); icon.className = 'managementGroupIcon'; icon.setAttribute('aria-hidden','true'); const glyph=d.createElement('i'); glyph.dataset.lucide='door-open'; icon.append(glyph);
@@ -91,7 +91,7 @@ export function connectManagerRoomProjection({source=window,tableStore=source.Ta
 // Same fb_admin gate as connectRoomManagerHost: no PIN/Reception access.
 export async function connectRoomsBoardHost({ source = window, tableStore = source.TableStore, root, rpc, identity, enabled, now = Date.now }) {
  if (enabled !== true || !root || typeof rpc !== 'function') return null;
- const { mountRoomsBoard } = await import('./rooms-board.mjs');
+ const { mountRoomsBoard } = await import('./rooms-board.mjs?v=rm-design-01-raccord2');
  const roomRpc = watchRoomWrites(source, rpc);
  let mounted = null, holder = null, stylesheet = null, legacy = null, snapshotRevision = null, wasOnline = false, listening = true;
  const get = () => managerRoomHostInputs(source, identity, now(), tableStore);
@@ -121,7 +121,7 @@ export async function connectRoomsBoardHost({ source = window, tableStore = sour
    const section = root.querySelector('#roomManagerList')?.closest('.roomManager');
    if (!state.online || !section) return;
    const d = root.ownerDocument;
-   stylesheet = d.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = new URL('./rooms-board.css', import.meta.url); d.head.append(stylesheet);
+   stylesheet = d.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = new URL('./rooms-board.css?v=rm-design-01-raccord2', import.meta.url); d.head.append(stylesheet);
    legacy = section.querySelector('#roomManagerList'); legacy.hidden = true;
    holder = d.createElement('div'); holder.id = 'manageRoomsBoard'; legacy.after(holder);
    snapshotRevision = source.RestoServiceRevision; wasOnline = true;

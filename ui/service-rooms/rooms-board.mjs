@@ -4,8 +4,8 @@
 // #395 controller (createRoomManager: exact revision, server read-back,
 // commitments refusal, fail-closed offline). The same mount serves the Live
 // Floor / Coup de feu quick access with `compact: true` (no catalog actions).
-import { createRoomManager } from './room-manager.mjs';
-import { roomsBoardModel, roomMeta, ROOM_STATE_LABELS, ROOM_STATE_ORDER } from './rooms-board-model.mjs';
+import { createRoomManager } from './room-manager.mjs?v=rm-design-01-raccord2';
+import { roomsBoardModel, roomMeta, ROOM_STATE_LABELS, ROOM_STATE_ORDER } from './rooms-board-model.mjs?v=rm-design-01-raccord2';
 
 const SERVICES = Object.freeze({ lunch: 'Déjeuner', dinner: 'Dîner' });
 const STATE_ICONS = Object.freeze({ open: 'circle-check', reserve: 'circle-dot', closed: 'circle-x', unknown: 'circle-help', pending: 'refresh-cw' });
