@@ -34,6 +34,9 @@ if(process.argv.includes('--self-test')){
  assert.equal(isSuppressedWebState('server','POST','rm015_staff_v1',{p_action:'state',p_payload:{}}),false);
  assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{id:'synthetic'}}),false);
  assert.equal(isSuppressedWebState('reception','POST','rm015_staff_v1',{p_action:'state',p_payload:{},extra:true}),false);
+ assert.deepEqual(safeBlockedKind('POST','/rest/v1/rpc/express_state_v1'),{method:'POST',route:'express_state_v1'});
+ assert.deepEqual(safeBlockedKind('PATCH','/rest/v1/secret-uuid'),{method:'PATCH',route:'rest-other'});
+ assert.deepEqual(safeBlockedKind('PUT','/auth/v1/private'),{method:'PUT',route:'auth-other'});
  assert.throws(()=>cfg("{name:'DEV',url:'https://prod.invalid',publishableKey:'abcdefghijklmnopqrstuvw'}"));console.log('PASS synthetic guard self-test; no network');process.exit(0);
 }
 check(process.env.RM406_QA_LIVE==='1'&&process.env.RM406_SHA===candidate&&/^\d{1,20}$/.test(run)&&/^\d{1,8}$/.test(attempt),'activation/ref/run missing');
@@ -208,10 +211,14 @@ async function containment(page,panel){
  await containment(A.page,express);
  stageName('close Coup de feu dialog');
  await express.getByRole('button',{name:'Fermer les salles du service'}).click();await express.waitFor({state:'detached'});
- stageName('final no-write and role/transport guard');
- check(A.writes.length===0,'unexpected room-state write');
- check(B.writes.length===0&&B.reads.includes('rm384_reception_slot_capacity_v1')&&!B.reads.includes('rm384_room_states_v1'),'Reception role/transport drift');
- check(A.blocked.length===0&&B.blocked.length===0,'unexpected network request blocked');
+ stageName('final safe summary of role/transport guard');
+ const safeGuard=({blocked,reads,writes,suppressedWebState})=>({roomWrites:writes.length,capacityRead:reads.includes('rm384_reception_slot_capacity_v1'),managerRoomsRead:reads.includes('rm384_room_states_v1'),suppressedWebState,blockedKinds:blocked.map(({method,path})=>safeBlockedKind(method,path))});
+ console.log('SAFE final manager guard '+JSON.stringify(safeGuard(A)));
+ console.log('SAFE final reception guard '+JSON.stringify(safeGuard(B)));
+ stageName('final manager room writes zero');check(A.writes.length===0,'unexpected room-state write');
+ stageName('final Reception strict read role');check(B.writes.length===0&&B.reads.includes('rm384_reception_slot_capacity_v1')&&!B.reads.includes('rm384_room_states_v1'),'Reception role/transport drift');
+ stageName('final blocked manager network request count zero');check(A.blocked.length===0,'unexpected network request blocked');
+ stageName('final blocked Reception network request count zero');check(B.blocked.length===0,'unexpected network request blocked');
  console.log('PASS same-session Live Floor to Coup de feu, tablet containment, strict read-only guard');
  passed=true;
  }catch(error){console.error('FAIL controlled RM406 UI step: '+stage+' kind='+(error?.name==='TimeoutError'?'timeout':'controlled'));
