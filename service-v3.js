@@ -139,7 +139,7 @@ function arrivalWindows(date,shifts=Object.entries(ReservationEngine.getShiftsFo
 function serviceAdvice({rows,limit,overdue=0,finished=false,fresh=true}){
  if(!fresh)return {kind:'unknown',title:'Données à vérifier',detail:'Synchronisation non confirmée. Vérifiez la connexion avant de proposer un créneau.'};
  if(finished)return {kind:'neutral',title:'Dernier créneau terminé',detail:overdue?overdue+' couvert(s) restent attendus. Vérifiez leur statut.':'Consultez les prochains jours pour une nouvelle réservation.'};
- if(!rows.length)return null;
+ if(!rows.length||(!rows.some(row=>Object.hasOwn(row,'limit'))&&(!Number.isFinite(limit)||limit<=0)))return null;
  if(overdue>0)return {kind:'attention',title:'Arrivées en retard à vérifier',detail:overdue+' couvert(s) encore attendus. Consultez les réservations avant d’organiser les nouvelles arrivées.'};
  const limitOf=row=>Object.hasOwn(row,'limit')?row.limit:limit;
  const known=row=>Number.isFinite(limitOf(row))&&limitOf(row)>=0;
@@ -169,10 +169,9 @@ function arrivalTimeline(date,all,windows=arrivalWindows(date),limit){
  let index=today?windows.findIndex(w=>current<w.end):0;
  const finished=(today&&index<0)||date<rushLocalDate();
  if(index<0)index=windows.length-1;
- const rows=windows.slice(index,index+3).map(w=>{
-  const data={w,...rushArrivalBreakdown(date,w.start,w.end,all)};
+ const rows=windows.slice(index,index+3).map(w=>({w,...rushArrivalBreakdown(date,w.start,w.end,all)})).map(data=>{
   if(!perService)return {...data,limit};
-  const basis=fresh&&validPercent(percent)?arrivalBasis(date,clock(w.start)):null;
+  const basis=fresh&&validPercent(percent)?arrivalBasis(date,clock(data.w.start)):null;
   const n=basis?.known?basis.limit(percent):null;
   return {...data,limit:Number.isFinite(n)&&n>=0?n:null};
  });

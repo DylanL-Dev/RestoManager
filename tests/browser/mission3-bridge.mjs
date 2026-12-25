@@ -14,6 +14,6 @@ function query(table){
  for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','update','insert','delete','gte','lte','neq'])result[name]=()=>result;
  return result;
 }
-export const supabase={from:query,rpc:(name,args)=>window.__mission3Rpc(name,args),
+export const supabase={from:query,rpc:(name,args)=>window.__mission3Rpc(name,args,new Date().toISOString()),
  auth:{getUser:async()=>({data:{user:{id:'fictional-'+window.__mission3Role}},error:null}),signOut:async()=>({error:null})},
  removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};

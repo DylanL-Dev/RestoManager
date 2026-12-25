@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..'),artifacts=process.env.BROWSER_ARTIFACTS;
-const day='2032-11-08',clock='2032-11-07T10:59:00Z';
+const day='2032-11-08',clock='2032-11-07T10:59:00Z',roomId='6a750000-0000-4000-8000-000000000001';
 let records,calls,sequence=0,forcedError=null,lostResponse=false,passed=0,sharedChanges={},autoRightSize=false;
 const uuid=()=>crypto.randomUUID();
 function reset({historical=false,overdue=false}={}){
@@ -16,12 +16,33 @@ function reset({historical=false,overdue=false}={}){
 }
 function snapshot(){return {syncSequence:++sequence,revision:String(sequence),serverTime:new Date().toISOString(),capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1},
  hours:{lunch_enabled:true,lunch_start:sharedChanges.lunchStart||'11:00:00',lunch_end:'15:00:00',dinner_enabled:true,dinner_start:'18:00:00',dinner_end:'23:00:00',duration:sharedChanges.duration||90,arrival_limit_percent:45},
- rooms:[{id:'fictional-room',name:'Salle fictive',active:true,sort_order:0}],
- tables:Array.from({length:8},(_,i)=>({id:'table-'+(i+1),label:String(i+1),seats:i===0?(sharedChanges.firstTableSeats||6):i===7?12:6,active:true,room_id:'fictional-room'})),
+ rooms:[{id:roomId,name:'Salle fictive',active:true,sort_order:0}],
+ tables:Array.from({length:8},(_,i)=>({id:'table-'+(i+1),label:String(i+1),seats:i===0?(sharedChanges.firstTableSeats||6):i===7?12:6,active:true,room_id:roomId})),
  reservations:structuredClone(records),assignments:records.map((r,i)=>({reservation_id:r.id,table_id:r.assignedTableId||'table-'+(i+1)})),holds:[],fusionLinks:sharedChanges.fusionLinks||[{table_a:'table-3',table_b:'table-4'},{table_a:'table-4',table_b:'table-5'}]}}
-async function rpc(role,name,args){
+async function rpc(role,name,args,observedAt=clock){
  calls.push({role,name,args:structuredClone(args)});
  if(forcedError)return {data:null,error:forcedError};
+
+ // Fictitious server room contract; capacity derives from the same fixture tables.
+ // Connected production must never fall back to physical capacity on a missing RPC.
+ if(name==='rm384_room_states_v1'){
+  if(role!=='fb_admin')return {data:null,error:{code:'42501'}};
+  assert.match(args.p_day,/^\d{4}-\d{2}-\d{2}$/); assert.ok(['lunch','dinner'].includes(args.p_key));
+  const open=(sharedChanges.firstTableSeats||6)+6*6+12;
+  return {data:{revision:String(sequence),capacity:{physical_seats:open,open_seats:open},rooms:[{room_id:roomId,state:'open',active:true}]},error:null};
+ }
+ if(name==='rm384_reception_slot_capacity_v1'){
+  if(role!=='reception'&&role!=='fb_admin')return {data:null,error:{code:'42501'}};
+  const seats=Array.from({length:8},(_,i)=>i===0?(sharedChanges.firstTableSeats||6):i===7?12:6);
+  const open=seats.reduce((a,b)=>a+b,0);
+  return {data:args.p_starts.map(start=>{
+   const at=Date.parse(start),occupied=new Set();
+   assert.ok(Number.isFinite(at));
+   records.forEach((r,i)=>{if(['reserved','confirmed','late','arrived','seated'].includes(r.status)&&Date.parse(r.starts_at)<=at&&at<Date.parse(r.ends_at))occupied.add(Number((r.assignedTableId||'table-'+(i+1)).slice(6))-1)});
+   const used=[...occupied].reduce((n,i)=>n+(seats[i]||0),0);
+   return {start,status:'known',openSeats:open,freeSeats:Math.max(0,open-used),observedAt};
+  }),error:null};
+ }
  if(name==='reception_reservations_v1')return {data:null,error:{code:'PGRST202'}};
  if(name==='booking_draft_v3')return {data:{tables:[],holds:[],seconds:180},error:null};
  if(name==='install_walkin_group_v4'){
@@ -50,7 +71,7 @@ const server=http.createServer((req,res)=>{
 async function open(browser,origin,role,viewport={width:390,height:844},timezoneId='Europe/Paris',checkPendingAuth){
  const context=await browser.newContext({viewport,isMobile:viewport.width<768,hasTouch:viewport.width<=768,serviceWorkers:'block',timezoneId});
  await context.addInitScript(role=>{window.__mission3Role=role},role);
- await context.exposeFunction('__mission3Snapshot',snapshot);await context.exposeFunction('__mission3Rpc',(name,args)=>rpc(role,name,args));
+ await context.exposeFunction('__mission3Snapshot',snapshot);await context.exposeFunction('__mission3Rpc',(name,args,at)=>rpc(role,name,args,at));
  let releaseAuth;
  if(checkPendingAuth){
   const pendingAuth=new Promise(resolve=>{releaseAuth=resolve});
