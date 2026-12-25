@@ -9,7 +9,8 @@ const login=fs.readFileSync(path.resolve(__dirname,'../supabase-login.js'),'utf8
 const reception='qa.reception@example.com';
 const dashboard='v3-connected.html';
 
-async function signIn({env='DEV',username=reception,role='reception',active=true,authError=false,profileError=false}={}){
+async function signIn({env='DEV',username=reception,role='reception',active=true,authError=false,profileError=false,loc={}}={}){
+ const {managerAfterLoginPath}=await import('../ui/employee/rm-employee-navigation.mjs');
  const elements=Object.fromEntries(['login','submit','message','username','password'].map(id=>[id,{}]));
  elements.username.value=username;
  elements.password.value='synthetic-local-test-value';
@@ -37,9 +38,10 @@ async function signIn({env='DEV',username=reception,role='reception',active=true
  vm.runInNewContext(login,{
   supabaseEnvironment:{name:env},
   createClient:()=>client,
+  managerAfterLoginPath,
   location:{hostname:'127.0.0.1'},
   document:{getElementById:id=>elements[id]},
-  window:{location:{assign:url=>{result.redirect=url;}}},
+  window:{location:{...loc,assign:url=>{result.redirect=url;}}},
   setTimeout,clearTimeout,
  });
  await submit({preventDefault(){}});
@@ -85,5 +87,16 @@ test('Full staff email remains disabled outside DEV',async()=>{
   assert.equal(result.email,null);
   assert.equal(result.redirect,null);
   assert.match(result.message,/^Identifiant non reconnu/);
+ }
+});
+
+test('Only an authenticated manager can resume the exact DEV device association intent',async()=>{
+ for(const origin of ['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com']){
+  const loc={origin,pathname:'/login.html',search:'?rm-poste=associer',hash:''};
+  assert.equal((await signIn({role:'fb_admin',loc})).redirect,'v3-connected.html?rm-poste=associer#administration');
+  assert.equal((await signIn({role:'reception',loc})).redirect,dashboard);
+  assert.equal((await signIn({role:'fb_admin',active:false,loc})).redirect,null);
+  assert.equal((await signIn({role:'fb_admin',loc:{...loc,search:'?rm-poste=associer&next=https://example.com'}})).redirect,dashboard);
+  assert.equal((await signIn({role:'fb_admin',loc:{...loc,origin:'https://example.com'}})).redirect,dashboard);
  }
 });
