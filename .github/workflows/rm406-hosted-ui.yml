@@ -1,4 +1,4 @@
-# QA ciblée exacte : distinguer trois lectures de fond hors salles toujours bloquées, sans élargir le réseau.
+# Relance du run annulé avant tout job : même candidat, mêmes garde-fous et réseau sans nouvelles autorisations.
 name: RM406 - recette UI authentifiee DEV (laboratoire)
 on:
   push:
