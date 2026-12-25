@@ -49,6 +49,13 @@ function expectsSharedThreshold(){
   ||window.RestoSharedDataLoaded===true
   ||Array.isArray(window.RestoSharedReservations);
 }
+// #406: the room contract is explicitly inactive on HTTP loopback fixtures, per
+// placement-scope.mjs. A connected HTTPS/unknown origin marked required must not
+// fall back to physical capacity merely because mounting the reader failed.
+function requiresOpenCapacity(){
+ if(document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content!=='required')return false;
+ return !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(String(window.location?.origin||''));
+}
 function settings(){
  const shared=globalThis.RestoSharedHours?.arrivalLimitPercent;
  if(validPercent(shared))return {percent:Number(shared),window:60,step:15,source:'shared'};
@@ -68,7 +75,7 @@ function capacity(){return TableStore.get().tables.reduce((sum,t)=>sum+Number(t.
 function shiftEntry(date,time){const m=mins(time);if(!ReservationEngine.isServiceOpen(date,time))return null;return Object.entries(ReservationEngine.getShiftsForDate(date)).find(([,s])=>s.enabled&&m>=mins(s.start)&&m<=mins(s.end))||null}
 function arrivalBasis(date,time){
  const reader=window.RestoArrivalBasis;
- if(!reader){if(document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required'&&expectsSharedThreshold())return {known:false,max:null,limit:()=>null};const max=capacity();return {known:true,legacy:true,max,limit:percent=>Math.max(1,Math.ceil(max*percent/100))};}
+ if(!reader){if(requiresOpenCapacity()&&expectsSharedThreshold())return {known:false,max:null,limit:()=>null};const max=capacity();return {known:true,legacy:true,max,limit:percent=>Math.max(1,Math.ceil(max*percent/100))};}
  const entry=shiftEntry(date,time),b=entry?reader.request(date,entry[0],time):null;
  if(b?.status!=='ready'||!Number.isSafeInteger(b.openSeats)||b.openSeats<0)return {known:false,max:null,limit:()=>null};
  return {known:true,legacy:false,max:b.openSeats,limit:percent=>Math.ceil(b.openSeats*percent/100)};
@@ -158,7 +165,7 @@ function serviceAdvice({rows,limit,overdue=0,finished=false,fresh=true}){
 }
 function arrivalTimeline(date,all,windows=arrivalWindows(date),limit){
  if(!Array.isArray(all)||!windows.length)return null;
- const perService=Boolean(window.RestoArrivalBasis)||document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required';
+ const perService=Boolean(window.RestoArrivalBasis)||requiresOpenCapacity();
  const percent=settings().percent;
  if(!perService){
   if(limit===undefined){const first=windows[0],basis=first?arrivalBasis(date,clock(first.start)):{known:false};if(!validPercent(percent)||!basis.known||basis.legacy&&!basis.max)return null;limit=basis.limit(percent);}
@@ -458,7 +465,7 @@ function setup(){
   current.value=percent+' %';current.textContent=percent+' %';
   slider.style.setProperty('--rush-slider-progress',((percent-40)/50*100)+'%');
   const prefix=percent===confirmed?'Seuil actuellement enregistré : ':'Aperçu non encore enregistré : ';
-  if(Boolean(window.RestoArrivalBasis)||document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required')hint.textContent=prefix+percent+' % de la capacité ouverte. Le seuil en couverts varie selon le service ; consultez le suivi des arrivées.';
+  if(Boolean(window.RestoArrivalBasis)||requiresOpenCapacity())hint.textContent=prefix+percent+' % de la capacité ouverte. Le seuil en couverts varie selon le service ; consultez le suivi des arrivées.';
   else {const max=capacity(),limit=Math.max(1,Math.ceil(max*percent/100));hint.textContent=prefix+limit+' arrivées conseillées sur une heure, pour '+max+' places.';}
  }
  slider.addEventListener('input',()=>{
@@ -479,7 +486,7 @@ function setup(){
     const confirmed=await window.RestoSaveSharedArrivalLimit(percent);
     if(confirmed!==percent||settings().percent!==percent)throw Error('Confirmation partagée incomplète.');
     slider.value=String(percent);
-    report(Boolean(window.RestoArrivalBasis)||document.querySelector?.('meta[name="restomanager-arrival-basis"]')?.content==='required'?'Seuil enregistré pour le Restaurant et la Réception : '+percent+' % de la capacité ouverte, recalculé par service.':'Seuil enregistré pour le Restaurant et la Réception : '+percent+' % ('+Math.ceil(capacity()*percent/100)+' couverts par heure).');
+    report(Boolean(window.RestoArrivalBasis)||requiresOpenCapacity()?'Seuil enregistré pour le Restaurant et la Réception : '+percent+' % de la capacité ouverte, recalculé par service.':'Seuil enregistré pour le Restaurant et la Réception : '+percent+' % ('+Math.ceil(capacity()*percent/100)+' couverts par heure).');
    }catch(error){
     slider.value=String(settings().percent??DEFAULT.percent);
     report('Réglage non confirmé pour l’équipe. Seuil précédent conservé. Vérifiez la synchronisation et réessayez.',true);

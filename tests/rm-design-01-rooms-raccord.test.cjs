@@ -14,9 +14,9 @@ const rushCode = js.slice(0, end + '\n})();'.length);
 const shifts = { lunch: { enabled: true, start: '12:00', end: '14:30' }, dinner: { enabled: true, start: '19:00', end: '23:30' } };
 const copy = o => JSON.parse(JSON.stringify(o));
 // 100 physical seats (50 tables × 2).
-function sandbox({ reader = null, percent = 70, required = false } = {}) {
+function sandbox({ reader = null, percent = 70, required = false, origin = 'https://dev.livefloor.fr' } = {}) {
  const listeners = {};
- const win = { addEventListener(t, f) { (listeners[t] ||= []).push(f); }, location: { pathname: '/RestoManager/v3-connected.html' }, RestoArrivalBasis: reader };
+ const win = { addEventListener(t, f) { (listeners[t] ||= []).push(f); }, location: { pathname: '/RestoManager/v3-connected.html', origin }, RestoArrivalBasis: reader };
  const context = vm.createContext({ window: win, document: { querySelector(sel) { return required && sel === 'meta[name="restomanager-arrival-basis"]' ? { content: 'required' } : null; }, getElementById() { return null; }, addEventListener() {}, visibilityState: 'visible', documentElement: { classList: { contains() { return false; } } } },
   localStorage: { getItem() { return '{}'; } }, TableStore: { get() { return { tables: Array.from({ length: 50 }, (_, i) => ({ number: i + 1, capacity: 2 })) }; } },
   setInterval() {}, console, Date, Intl, Math, Number, String, Object, Array, JSON, Set, Map, Promise });
@@ -143,7 +143,8 @@ test('reception basis: an invalid service instant does not leave a permanent pen
 });
 
 test('timeline uses the threshold of each service and never labels unknown capacity as available', () => {
- const fragment=js.slice(js.indexOf('function serviceAdvice('),js.indexOf('function dashboard('));
+ const policy=js.slice(js.indexOf('function requiresOpenCapacity('),js.indexOf('function settings('));
+ const fragment=policy+js.slice(js.indexOf('function serviceAdvice('),js.indexOf('function dashboard('));
  const windows=[{start:780,end:840},{start:1140,end:1200},{start:1200,end:1260}];
  const node=(tag,cls,value)=>({tag,cls,value,children:[],dataset:{},style:{},setAttribute(){},append(...nodes){this.children.push(...nodes)}});
  const all=[];let limits=[28,56,56],planned=[30,40,10],fresh=true;
@@ -163,4 +164,16 @@ test('timeline uses the threshold of each service and never labels unknown capac
  limits=[28,null,56];r=build();assert.match(labels(r)[1],/Seuil à vérifier/);assert.equal(markers(r).length,2);
  limits=[0,56,56];r=build();assert.match(labels(r)[0],/Aucune place ouverte/);assert.equal(markers(r)[0],'0%');
  win.RestoSyncState='offline';r=build();assert.equal(markers(r).length,0);assert.ok(labels(r).every(l=>l.includes('Seuil à vérifier')));
+});
+
+
+test('required reader stays fail-closed on HTTPS aliases or unknown origins, preserving explicitly disabled HTTP loopback fixtures',()=>{
+ for(const origin of ['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com','https://restomanager-employee-qa-dev.onrender.com','https://localhost','https://dev.livefloor.fr.attacker.invalid','http://localhost.attacker.invalid','']){
+  const {rush}=sandbox({required:true,origin});const r=rush.evaluate({date:day,time:'20:00',guests:1},[]);
+  assert.equal(r.invalid,true,origin);assert.equal(r.reason,'capacity_pending',origin);
+ }
+ for(const origin of ['http://localhost','http://127.0.0.1:8137']){
+  const {rush}=sandbox({required:true,origin});const r=rush.evaluate({date:day,time:'20:00',guests:1},[]);
+  assert.deepEqual([r.max,r.limit,r.blocked],[100,70,false],origin);
+ }
 });
