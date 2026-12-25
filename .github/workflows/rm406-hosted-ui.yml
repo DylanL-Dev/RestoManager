@@ -1,3 +1,4 @@
+# Relance unique : premier run annulé avant la création du job ; mêmes garde-fous et candidat exact.
 name: RM406 - recette UI authentifiee DEV (laboratoire)
 on:
   push:
