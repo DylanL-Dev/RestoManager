@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Floor arrivées — prototype</title>
+<!-- RM-RELEASE-05-UX-MOCKUP · prototype autonome, sans réseau ni dépendance, données entièrement fictives.
+     Aucun code applicatif : ce fichier n'est chargé par aucune page de RestoManager.
+     Aucune autorisation réelle n'est simulée (pas de PIN, pas de contrat serveur). -->
+<style>
+/* ——— Page de maquette (hors produit) : jetons RMDS (ui/tokens.css) ——— */
+:root{
+  --rmds-canvas:#f2f7f4;--rmds-surface:#fff;--rmds-surface-soft:#edf5ef;--rmds-border:#dce9e1;--rmds-border-strong:#b8cfc2;
+  --rmds-text:#173c30;--rmds-text-muted:#496658;--rmds-action:#17634b;--rmds-on-action:#fff;--rmds-focus:#087f5b;
+  --rmds-warning-text:#70460c;--rmds-warning-bg:#fff4df;--rmds-warning-border:#e2c99c;
+  --rmds-radius-md:12px;--rmds-radius-pill:999px;--rmds-tap:44px;
+  --rmds-font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --rmds-canvas:#0c1d18;--rmds-surface:#12261f;--rmds-surface-soft:#1a3329;--rmds-border:#284539;--rmds-border-strong:#3a5c4d;
+  --rmds-text:#e6f2ec;--rmds-text-muted:#a9c2b5;--rmds-action:#1d7a5c;--rmds-focus:#5fd0a2;
+  --rmds-warning-text:#f0c985;--rmds-warning-bg:#35280f;--rmds-warning-border:#5c4519;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --rmds-canvas:#0c1d18;--rmds-surface:#12261f;--rmds-surface-soft:#1a3329;--rmds-border:#284539;--rmds-border-strong:#3a5c4d;
+  --rmds-text:#e6f2ec;--rmds-text-muted:#a9c2b5;--rmds-action:#1d7a5c;--rmds-focus:#5fd0a2;
+  --rmds-warning-text:#f0c985;--rmds-warning-bg:#35280f;--rmds-warning-border:#5c4519;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--rmds-canvas);color:var(--rmds-text);font:14px/1.45 var(--rmds-font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:16px;top:-60px;z-index:10;background:var(--rmds-action);color:var(--rmds-on-action);padding:10px 14px;border-radius:var(--rmds-radius-md);font-weight:700}
+.skip:focus{top:12px}
+.page{max-width:1500px;margin:0 auto;padding:16px 16px 48px}
+.head h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+.head p{margin:0 0 12px;color:var(--rmds-text-muted);max-width:900px}
+.warn{display:inline-flex;gap:8px;align-items:center;background:var(--rmds-warning-bg);color:var(--rmds-warning-text);border:1px solid var(--rmds-warning-border);border-radius:var(--rmds-radius-pill);padding:4px 12px;font-size:12px;font-weight:700;margin-bottom:12px}
+/* barre de commandes de maquette */
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;background:var(--rmds-surface);border:1px dashed var(--rmds-border-strong);border-radius:16px;padding:10px 12px;margin-bottom:14px}
+.ctl fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ctl legend{font-size:12px;font-weight:700;color:var(--rmds-text-muted);padding:0;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--rmds-surface-soft);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;border-radius:9px;min-height:36px;padding:0 10px;font-size:13px;font-weight:600;color:var(--rmds-text-muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--rmds-surface);color:var(--rmds-text);box-shadow:0 1px 2px #0002}
+.ctl .reset{border:1px solid var(--rmds-border-strong);background:none;border-radius:10px;min-height:36px;padding:0 12px;font-weight:600;cursor:pointer}
+:where(.page) :focus-visible{outline:3px solid var(--rmds-focus);outline-offset:2px}
+.stage{position:relative;width:100%;overflow:hidden}
+.device{position:absolute;left:0;top:0;transform-origin:0 0;background:#151c19;border-radius:30px;padding:14px;box-shadow:0 24px 60px #0003}
+.device.phone{border-radius:42px;padding:12px}
+.device.pc{border-radius:12px;padding:8px}
+.screen{position:relative;overflow:hidden;border-radius:18px;container-type:size;container-name:lf}
+.device.phone .screen{border-radius:32px}
+.device.pc .screen{border-radius:4px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px}
+.notes section{background:var(--rmds-surface);border:1px solid var(--rmds-border);border-radius:16px;padding:12px 14px}
+.notes h2{font-size:15px;margin:0 0 6px}
+.notes ul{margin:0;padding-left:18px}
+.notes li{margin:2px 0}
+kbd{font:600 12px var(--rmds-font);border:1px solid var(--rmds-border-strong);border-bottom-width:2px;border-radius:6px;padding:0 5px;background:var(--rmds-surface-soft)}
+
+/* ——— Live Floor (reprend le langage visuel LF19 : rm-livefloor.js / LF_CSS) ——— */
+.lf{color-scheme:light dark;height:100%;
+--ground:light-dark(#e9ece6,#0b1a16);--chrome:light-dark(#123a30,#0e2a23);--chrome-ink:#e8f3ee;--chrome-2:light-dark(#9cc8b6,#86b4a2);
+--panel:light-dark(#ffffff,#10221d);--panel-2:light-dark(#f4f6f2,#142a24);--line:light-dark(#dbe1da,#1f3a32);
+--ink:light-dark(#0f241e,#e9f2ee);--ink-2:light-dark(#566a62,#93ada3);
+--floor:light-dark(#efe9dd,#11231e);--floor-2:light-dark(#e6dfd0,#132820);--wall:light-dark(#33433d,#2f4a41);
+--table:light-dark(#ffffff,#1a2e28);--chair:light-dark(#d6cfc0,#2a4239);
+--free:light-dark(#15924f,#3ecf8e);--booked:light-dark(#2563eb,#6aa4ff);--seated:light-dark(#61707a,#9aa9a3);--over:light-dark(#c2540b,#ff8a3d);--rec:light-dark(#0e7f91,#4fd8e8);--danger:light-dark(#c03030,#ff6b6b);
+--act:light-dark(#123a30,#f1efe6);--act-ink:light-dark(#ffffff,#0f241e);--brass:#e9b872;
+--warn-bg:light-dark(#fff4df,#35280f);--warn-ink:light-dark(#70460c,#f0c985);--warn-line:light-dark(#e2c99c,#5c4519);
+--err-bg:light-dark(#fff1ed,#3a1a16);--err-ink:light-dark(#842c24,#ffb4a8);--err-line:light-dark(#e6b8af,#6b2f28);
+--info-bg:light-dark(#e8f6f8,#0f2b30);--info-ink:light-dark(#0b5f6c,#9fe7f1);
+background:var(--ground);color:var(--ink);font:14.5px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
+.lf[data-theme=light]{color-scheme:light}.lf[data-theme=dark]{color-scheme:dark}
+.lf button{cursor:pointer}
+.lf :focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+.lf svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tight{font-family:"Inter Tight",Inter,sans-serif}
+.app{height:100%;display:grid;grid-template-columns:84px minmax(0,1fr) 360px;grid-template-rows:100%}
+/* rail */
+.rail{background:var(--chrome);color:var(--chrome-ink);display:flex;flex-direction:column;padding:14px 8px 12px;gap:4px}
+.logo{display:grid;place-items:center;height:46px;margin-bottom:8px}.logo svg{width:30px;height:30px;stroke:var(--brass)}
+.nav{border:0;background:none;color:var(--chrome-2);border-radius:14px;padding:9px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:600;line-height:1.2;min-height:44px}
+.nav[aria-current=page]{background:rgba(255,255,255,.12);color:#fff}.nav[aria-current=page] svg.i{stroke:var(--brass)}
+.nav .n{background:var(--brass);color:#1b1408;border-radius:99px;padding:0 6px;font-size:11px;font-weight:800}
+.rail .sp{flex:1}
+.who{background:rgba(255,255,255,.08);border-radius:14px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;text-align:center}
+.who b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--brass);color:#1b1408}
+/* colonne centrale */
+.main{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.top{display:flex;align-items:center;gap:10px 12px;padding:12px 16px 8px;flex-wrap:wrap}
+.svc{display:flex;flex-direction:column;line-height:1.2}
+.svc small{font-size:12px;color:var(--ink-2)}
+.svc strong{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.role{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 10px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--panel)}
+.role.ro{background:var(--info-bg);color:var(--info-ink);border-color:transparent}
+.scope{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:3px;gap:3px}
+.scope button{border:0;background:none;border-radius:11px;min-height:38px;padding:0 12px;font-weight:700;font-size:13.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.scope button[aria-pressed=true]{background:var(--act);color:var(--act-ink)}
+.scope .dot{width:10px;height:10px;border-radius:50%;background:var(--brass)}
+.top .sp{flex:1}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.planwrap{position:relative;min-height:0;padding:0 12px 12px}
+.plan{width:100%;height:100%;display:block;background:var(--floor);border-radius:18px;border:1px solid var(--line)}
+.plan .room{fill:var(--floor)}.plan .room2{fill:var(--floor-2)}
+.plan .wall{fill:none;stroke:var(--wall);stroke-width:5}
+.plan .rname{fill:var(--ink-2);font:700 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.tb{cursor:pointer}
+.tb .chair{fill:var(--chair)}
+.tb .top{fill:var(--table);stroke-width:3.5}
+.tb .lbl{font:800 16px "Inter Tight",Inter,sans-serif;fill:var(--ink)}
+.tb .sub{font:600 11px Inter,sans-serif;fill:var(--ink-2)}
+.tb.free .top{stroke:var(--free)}.tb.booked .top{stroke:var(--booked)}.tb.seated .top{stroke:var(--seated);fill:var(--panel-2)}.tb.over .top{stroke:var(--over)}
+.tb.dim{opacity:.32}
+.tb.rec .top{stroke:var(--rec);stroke-width:5}
+.tb.pick .top{stroke:var(--rec);stroke-width:6;fill:light-dark(#dff6f9,#123a40)}
+.tb .badge circle{fill:var(--rec)}.tb .badge text{fill:#fff;font:800 13px Inter,sans-serif}
+.tb.pick .badge circle{fill:var(--act)}.tb.pick .badge text{fill:var(--act-ink)}
+.tb:focus{outline:none}.tb:focus-visible .top{stroke:var(--rec);stroke-width:6;stroke-dasharray:6 4}
+.tb .rk circle{stroke:var(--panel);stroke-width:2}.tb .rk text{font:800 11px Inter,sans-serif;fill:#0b1a16}
+.tb.just .top{animation:lfPulse 1.2s ease-out 2}
+@keyframes lfPulse{0%{stroke-width:10}100%{stroke-width:3.5}}
+.tb.taken .top{stroke:var(--danger);stroke-dasharray:5 4}
+/* panneau latéral */
+.side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side-h{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.side-h h2{margin:0;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+.side-h small{color:var(--ink-2);font-weight:600;font-size:12.5px}
+.side-h .sp{flex:1}
+.side-b{overflow:auto;padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.note{font-size:12.5px;color:var(--ink-2);margin:0}
+.arr{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:10px 12px;display:grid;gap:6px}
+.arr[aria-current=true]{border-color:var(--rec);box-shadow:0 0 0 2px var(--rec) inset}
+.arr .l1{display:flex;align-items:baseline;gap:8px}
+.arr .nm{font-weight:800;font-size:15px}
+.arr .t{margin-left:auto;font:800 14px "Inter Tight",Inter,sans-serif}
+.arr .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--ink-2)}
+.arr .meta span{display:inline-flex;align-items:center;gap:4px}
+.arr .meta svg.i{width:14px;height:14px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700}
+.chip.a{background:light-dark(#e3f4ea,#12321f);color:light-dark(#1b6b4a,#8fe0b4)}
+.chip.w{background:var(--panel-2);color:var(--ink-2)}
+.chip.c{background:var(--warn-bg);color:var(--warn-ink)}
+.chip.h{background:var(--info-bg);color:var(--info-ink)}
+.chip.al{background:var(--err-bg);color:var(--err-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:700;padding:0 14px;font-size:14px}
+.btn.p{background:var(--act);color:var(--act-ink);border-color:transparent}
+.btn.big{min-height:52px;font-size:15.5px;width:100%;position:sticky;bottom:0;box-shadow:0 -10px 0 var(--panel),0 6px 18px #0003}
+.btn.ghost{border-color:transparent;background:none;color:var(--ink-2)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .btn{flex:1}
+.walkin{display:flex;align-items:center;gap:10px;width:100%;border:1.5px dashed var(--line);background:var(--panel-2);border-radius:16px;min-height:52px;padding:8px 12px;text-align:left;font-weight:800;font-size:14.5px}
+.walkin small{display:block;font-weight:600;font-size:12px;color:var(--ink-2)}
+.walkin kbd{margin-left:auto}
+.pax{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pax button{min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);font:800 16px "Inter Tight",Inter,sans-serif}
+.pax button[aria-checked=true]{background:var(--act);color:var(--act-ink);border-color:transparent}
+.fld{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.fld input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px;color:var(--ink)}
+.seg2{display:flex;gap:6px}.seg2 button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg2 button[aria-checked=true]{border-color:var(--act);box-shadow:0 0 0 2px var(--act) inset}
+.more{border:1px dashed var(--line);background:none;border-radius:14px;min-height:44px;color:var(--ink-2);font-weight:700}
+/* parcours accompagner */
+.flow h3{margin:0;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.guest{border-radius:16px;background:var(--panel-2);padding:10px 12px;display:grid;gap:4px}
+.guest .nm{font-weight:800;font-size:16px}
+.claim{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--info-ink);background:var(--info-bg);border-radius:12px;padding:6px 10px}
+.recs{display:grid;gap:8px;margin:0;padding:0;border:0}
+.rec{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;text-align:left;border:1.5px solid var(--line);border-radius:16px;background:var(--panel);padding:10px 12px;min-height:56px}
+.rec i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--rec);color:#fff}
+.rec b{display:block;font-size:15px}.rec span{font-size:12.5px;color:var(--ink-2)}
+.rec[aria-checked=true]{border-color:var(--act);box-shadow:0 0 0 2px var(--act) inset}
+.rec[aria-checked=true] i{background:var(--act);color:var(--act-ink)}
+.rec .ok{opacity:0}.rec[aria-checked=true] .ok{opacity:1}
+.alert{border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:20px 1fr;gap:8px;font-size:13.5px}
+.alert.e{background:var(--err-bg);color:var(--err-ink);border:1px solid var(--err-line)}
+.alert.w{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.alert.i{background:var(--info-bg);color:var(--info-ink)}
+.alert b{display:block}
+.empty{text-align:center;padding:14px 8px;display:grid;gap:6px;justify-items:center}
+.empty svg.i{width:30px;height:30px;color:var(--ink-2)}
+.empty b{font-size:15px}
+.toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--act);color:var(--act-ink);border-radius:14px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:12px;font-weight:700;box-shadow:0 10px 30px #0004;z-index:5;max-width:calc(100% - 24px)}
+.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:10px;min-height:36px;padding:0 10px;font-weight:700}
+.sheet-h{display:none}
+.kbd-help{font-size:12px;color:var(--ink-2);border-top:1px solid var(--line);padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.kbd-help kbd{font:600 11.5px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 4px;background:var(--panel-2)}
+
+/* ——— Tablette paysage (≈1024–1279) : volet plus étroit ——— */
+@container lf (max-width:1279px){.app{grid-template-columns:76px minmax(0,1fr) 340px}.nav{font-size:11px}.legend{display:none}}
+/* ——— PC (≥1280) : légende visible, colonne épinglée plus large ——— */
+@container lf (min-width:1280px){.app{grid-template-columns:84px minmax(0,1fr) 380px}}
+/* ——— Téléphone portrait (<600) : plan puis feuille ——— */
+@container lf (max-width:599px){
+  .app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .rail{display:none}
+  .main{grid-row:1;grid-column:1}
+  .top{padding:10px 12px 6px;gap:8px}
+  .svc strong{font-size:15px}
+  .top .sp{display:none}
+  .scope{order:5;width:100%}.scope button{flex:1;justify-content:center}
+  .planwrap{padding:0 8px 8px}
+  .side{grid-row:2;grid-column:1;border-left:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:0 -12px 30px #0003;height:min(470px,56cqh);z-index:3;position:relative}
+  .side.collapsed{height:auto}
+  .side.collapsed .side-b,.side.collapsed .kbd-help{display:none}
+  .sheet-h{display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:8px auto 0}
+  .side-h{padding:6px 14px 8px}
+  .kbd-help{display:none}
+  .toast{bottom:84px}
+}
+@media (prefers-reduced-motion:reduce){.tb.just .top{animation:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#proto">Aller au prototype</a>
+<div class="page">
+  <header class="head">
+    <h1>Live Floor · Arrivées sans table définitive</h1>
+    <p>RM-RELEASE-05 — prototype interactif : <b>Mon rang / Tout</b>, Arrivées, <b>Je l’accompagne</b>, deux propositions, changement avant <b>Installer</b>, retour au plan. Base visuelle Live Floor LF19.</p>
+    <div class="warn" role="note">Maquette · données fictives · aucune autorisation réelle, aucun PIN, aucun appel serveur</div>
+  </header>
+
+  <div class="ctl" role="group" aria-label="Commandes de la maquette (hors produit)">
+    <fieldset><legend>Support</legend><div class="seg" data-ctl="device">
+      <button data-v="tablet">Tablette paysage</button><button data-v="phone">Téléphone</button><button data-v="pc">Ordinateur</button></div></fieldset>
+    <fieldset><legend>Thème</legend><div class="seg" data-ctl="theme">
+      <button data-v="light">Clair</button><button data-v="dark">Sombre</button></div></fieldset>
+    <fieldset><legend>Poste / rôle</legend><div class="seg" data-ctl="role">
+      <button data-v="server">Serveur·se (Léa)</button><button data-v="manager">Responsable de salle</button><button data-v="host">Accueil restaurant</button><button data-v="reception">Réception hôtel</button></div></fieldset>
+    <fieldset><legend>Cas</legend><div class="seg" data-ctl="scenario">
+      <button data-v="normal">Parcours normal</button><button data-v="taken">Table prise entre deux postes</button><button data-v="none">Aucun choix</button></div></fieldset>
+    <button class="reset" id="reset" type="button">Recommencer</button>
+  </div>
+
+  <div class="stage" id="stage"><div class="device" id="device"><div class="screen" id="screen">
+    <div class="lf" id="proto" tabindex="-1"></div>
+  </div></div></div>
+  <p class="sr" aria-live="polite" id="live"></p>
+
+  <div class="notes">
+    <section><h2>Parcours à tester (tablette paysage)</h2><ul>
+      <li>Rôle « Serveur·se » : <b>Mon rang</b> par défaut ; <b>Tout</b> montre les autres arrivées.</li>
+      <li>« Famille Exemple » → <b>Je l’accompagne</b> → propositions 1 et 2 sur le plan.</li>
+      <li>Changer : toucher la proposition 2 ou une autre table libre compatible du plan.</li>
+      <li><b>Installer à T…</b> → retour au plan, même cadrage ; la table passe « installée ».</li>
+    </ul></section>
+    <section><h2>Cas limites</h2><ul>
+      <li><b>Table prise entre deux postes</b> : au moment d’installer, T9 vient d’être prise par l’Accueil · tablette 2. Rien n’est modifié, la liste est recalculée.</li>
+      <li><b>Client déjà accompagné</b> : « Hugo l’accompagne » — action indisponible pour les autres postes.</li>
+      <li><b>Aucun choix</b> : « Groupe Fictif » (8 pers.) — pas de table compatible, aucune installation forcée.</li>
+      <li><b>Réception hôtel</b> : consultation seule, aucun bouton d’action.</li>
+      <li><b>Passage sans réservation</b> (<kbd>P</kbd>) : nombre de personnes, Extérieur / Client hôtel, deux propositions, même parcours jusqu’à Installer. 7 ou 8+ pers. : aucune table, ajout en attente.</li>
+    </ul></section>
+    <section><h2>Clavier</h2><ul>
+      <li><kbd>Tab</kbd> parcourt barre, plan, Arrivées ; <kbd>↑</kbd> <kbd>↓</kbd> dans la liste.</li>
+      <li><kbd>A</kbd> va aux Arrivées · <kbd>1</kbd> <kbd>2</kbd> choisissent une proposition.</li>
+      <li><kbd>Entrée</kbd> / <kbd>Espace</kbd> sur une table du plan la choisit.</li>
+      <li><kbd>Échap</kbd> annule l’accompagnement et revient au plan.</li>
+    </ul></section>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+/* ——— Icônes (tracés Lucide, identiques à rm-livefloor.js) ——— */
+const IC = {
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  bed:'<path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>',
+  walk:'<circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M6 12l3-4 4 1 3 3"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>', map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+  team:'<circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  back:'<path d="m15 18-6-6 6-6"/>', door:'<path d="M13 4h3a2 2 0 0 1 2 2v14M2 20h3M13 20h9M10 12v.01M13 4.56v16.16a1 1 0 0 1-1.24.97L5 20V5.56a2 2 0 0 1 1.51-1.94l4-1A2 2 0 0 1 13 4.56z"/>',
+  leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'
+};
+const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ——— Données entièrement fictives ——— */
+const RANKS = {L:{name:'Léa', color:'#e9b872'}, H:{name:'Hugo', color:'#9cc8b6'}};
+const ROOMS = [{id:'jardin', name:'Salle Jardin', x:20, y:20, w:500, h:480, cls:'room'}, {id:'veranda', name:'Véranda', x:540, y:20, w:240, h:480, cls:'room2'}];
+const BASE_TABLES = [
+  ['T1', 90, 100, 2,'L','seated','Install. 19:40'], ['T2', 200, 100, 2,'L','free'], ['T3', 310, 100, 2,'L','free'], ['T4', 430, 100, 4,'H','booked','Prévue 20:45'],
+  ['T5', 90, 230, 2,'L','free'], ['T6', 200, 230, 4,'L','seated','Install. 19:55'], ['T7', 320, 230, 4,'H','free'], ['T8', 440, 230, 4,'H','over','À vérifier'],
+  ['T9', 110, 380, 4,'L','free'], ['T10', 250, 380, 6,'H','seated','Install. 19:30'], ['T11', 400, 380, 4,'H','booked','Prévue 21:00'],
+  ['T12', 610, 110, 4,'H','seated','Install. 19:50'], ['T13', 720, 110, 2,'H','free'], ['T14', 610, 270, 4,'L','free'], ['T15', 720, 270, 6,'L','booked','Prévue 21:15'],
+  ['T16', 660, 420, 4,'H','seated','Install. 20:00']
+].map(([id, x, y, seats, rank, st, sub]) => ({id, x, y, seats, rank, st, sub: sub || (st === 'free' ? 'Libre' : '')}));
+const BASE_ARRIVALS = [
+  {id:'a1', name:'Famille Exemple', pax:4, time:'20:00', origin:'ext', state:'arrived', recs:['T9','T14'], alt:['T7'], note:'Chaise haute'},
+  {id:'a2', name:'Client test', room:'501', pax:2, time:'20:15', origin:'hotel', state:'arrived', recs:['T3','T5'], alt:['T2','T13'], allergy:'Fruits à coque'},
+  {id:'a3', name:'Client démo', room:'312', pax:2, time:'20:15', origin:'hotel', state:'arrived', recs:['T2','T13'], claimedBy:'Hugo', claimPost:'Accueil · tablette 2'},
+  {id:'a4', name:'M. Démo', pax:3, time:'20:30', origin:'ext', state:'expected', recs:['T7','T13'], alt:['T9']},
+  {id:'a5', name:'Groupe Fictif', pax:8, time:'20:30', origin:'ext', state:'arrived', recs:[], next:'T10 + T11 vers 21:10 (indicatif)'}
+];
+
+const ROLES = {
+  server:{label:'Serveur·se · Léa', short:'Léa', init:'L', scopes:['mine','all'], act:true},
+  manager:{label:'Responsable de salle', short:'Resp.', init:'RS', scopes:['all'], act:true},
+  host:{label:'Accueil restaurant', short:'Accueil', init:'AR', scopes:['all'], act:true},
+  reception:{label:'Réception hôtel', short:'Réception', init:'RH', scopes:['all'], act:false}
+};
+const SIZES = {tablet:[1180, 820], phone:[390, 844], pc:[1440, 900]};
+
+let S;
+function fresh(keep) {
+  const k = keep || {device:'tablet', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', role:'server', scenario:'normal'};
+  S = {...k, scope: ROLES[k.role].scopes[0], sel:null, step:'list', choice:null, picking:false, err:null, toast:null, just:null, sheet:false, takenDone:false, walk:{pax:2, name:'', origin:'ext', room:''}, wn:0,
+       tables: BASE_TABLES.map(t => ({...t})), arrivals: BASE_ARRIVALS.map(a => ({...a, recs:[...a.recs], alt:[...(a.alt || [])]}))};
+}
+const tableOf = id => S.tables.find(t => t.id === id);
+const arrOf = id => S.arrivals.find(a => a.id === id);
+const role = () => ROLES[S.role];
+const canAct = () => role().act;
+const inMine = a => a.recs.some(r => tableOf(r)?.rank === 'L') || (!a.recs.length);
+const visibleArrivals = () => S.arrivals.filter(a => S.scope === 'all' || inMine(a));
+function walkRecs(pax) {
+  const a = {pax};
+  return S.tables.filter(t => compatible(a, t))
+    .sort((x, y) => (S.scope === 'mine' ? (x.rank !== 'L') - (y.rank !== 'L') : 0) || x.seats - y.seats)
+    .map(t => t.id);
+}
+function compatible(a, t) { return t.st === 'free' && t.seats >= a.pax && t.seats <= a.pax + 2; }
+function say(msg) { const l = document.getElementById('live'); l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 30); }
+
+/* ——— Plan ——— */
+function chairs(t) {
+  const n = t.seats, out = [], r = t.seats > 4 ? 40 : t.seats > 2 ? 34 : 28;
+  for (let i = 0; i < n; i++) { const a = (Math.PI * 2 * i) / n - Math.PI / 2; out.push(`<circle class="chair" cx="${(Math.cos(a) * r).toFixed(1)}" cy="${(Math.sin(a) * r).toFixed(1)}" r="8"/>`); }
+  return out.join('');
+}
+function planSVG() {
+  const a = S.sel ? arrOf(S.sel) : null, flow = S.step === 'accompany' && a;
+  let h = `<svg class="plan" viewBox="0 0 800 520" role="group" aria-label="Plan de salle · ${S.scope === 'mine' ? 'Mon rang (Léa)' : 'Tout le service'}">`;
+  for (const r of ROOMS) h += `<rect class="${r.cls}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="10"/><rect class="wall" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="10"/><text class="rname" x="${r.x + 16}" y="${r.y + 26}">${r.name}</text>`;
+  for (const t of S.tables) {
+    const recIdx = flow ? a.recs.indexOf(t.id) : -1;
+    const isPick = flow && S.choice === t.id;
+    const pickable = flow && canAct() && compatible(a, t);
+    const dim = (S.scope === 'mine' && t.rank !== 'L' && !(recIdx >= 0)) || (flow && !pickable && recIdx < 0);
+    const cls = ['tb', t.st, dim ? 'dim' : '', recIdx >= 0 ? 'rec' : '', isPick ? 'pick' : '', S.just === t.id ? 'just' : '', t.taken ? 'taken' : ''].join(' ');
+    const stTxt = {free:'libre', booked:'prévue', seated:'installée', over:'à vérifier'}[t.st];
+    const lab = `Table ${t.id.slice(1)}, ${t.seats} places, ${stTxt}, rang de ${RANKS[t.rank].name}${recIdx >= 0 ? `, proposition ${recIdx + 1}` : ''}${isPick ? ', choisie' : ''}`;
+    const w = t.seats > 4 ? 58 : 44;
+    h += `<g class="${cls}" transform="translate(${t.x} ${t.y})" data-table="${t.id}" data-k="t-${t.id}" tabindex="${pickable || !flow ? 0 : -1}" role="button" aria-label="${esc(lab)}"${pickable ? ` aria-pressed="${isPick}"` : ''}>
+      ${chairs(t)}${t.seats > 4 ? `<rect class="top" x="${-w}" y="-26" width="${w * 2}" height="52" rx="12"/>` : `<circle class="top" r="${t.seats > 2 ? 28 : 22}"/>`}
+      <text class="lbl" text-anchor="middle" y="${t.sub ? 1 : 6}">${t.id}</text>${t.sub ? `<text class="sub" text-anchor="middle" y="15">${esc(t.sub)}</text>` : ''}
+      <g class="rk" transform="translate(${t.seats > 4 ? w - 4 : 22} -22)"><circle r="10" fill="${RANKS[t.rank].color}"/><text text-anchor="middle" y="4">${RANKS[t.rank].name[0]}</text></g>
+      ${recIdx >= 0 || isPick ? `<g class="badge" transform="translate(${t.seats > 4 ? -w + 4 : -24} -24)"><circle r="13"/><text text-anchor="middle" y="4.5">${recIdx >= 0 ? recIdx + 1 : '✓'}</text></g>` : ''}
+    </g>`;
+  }
+  return h + '</svg>';
+}
+
+/* ——— Panneau Arrivées ——— */
+function arrivalCard(a) {
+  const claimed = a.claimedBy && !(S.role === 'host' && false);
+  const meta = [
+    `<span>${I('users')}${a.pax} pers.</span>`,
+    a.origin === 'hotel' ? `<span class="chip h">${I('bed')}Hôtel · Ch. ${esc(a.room)}</span>` : `<span class="chip w">${I('door')}Extérieur</span>`,
+    a.allergy ? `<span class="chip al">${I('alert')}${esc(a.allergy)}</span>` : '',
+    a.note ? `<span>${esc(a.note)}</span>` : ''
+  ].join('');
+  const st = a.waiting ? `<span class="chip c">${I('clock')}En attente · pas de table</span>` : a.state === 'arrived' ? `<span class="chip a">${I('walk')}Arrivé · non installé</span>` : `<span class="chip w">${I('clock')}Attendu</span>`;
+  let action = '';
+  if (!canAct()) action = '';
+  else if (claimed) action = `<div class="claim">${I('lock')}${esc(a.claimedBy)} l’accompagne · ${esc(a.claimPost)}</div>`;
+  else action = `<button class="btn p" data-go="${a.id}" data-k="go-${a.id}">${I('walk')}${a.state === 'arrived' ? 'Je l’accompagne' : 'Il est là · Je l’accompagne'}</button>`;
+  return `<article class="arr" data-arr="${a.id}" aria-current="${S.sel === a.id}" aria-label="${esc(a.name)}, ${a.pax} personnes, ${a.time}">
+    <div class="l1"><span class="nm">${esc(a.name)}</span><span class="t">${a.time}</span></div>
+    <div class="meta">${st}${a.walkin ? `<span class="chip w">${I('walk')}Passage · sans réservation</span>` : `<span class="chip c">Confirmée · table à attribuer</span>`}</div>
+    <div class="meta">${meta}</div>${action}</article>`;
+}
+function listPanel() {
+  const vis = visibleArrivals(), hidden = S.arrivals.length - vis.length;
+  let b = '';
+  if (canAct()) { b += `<button class="walkin" data-walkin data-k="walkin-open">${I('walk')}<span>Passage sans réservation<small>Client qui n’a pas réservé : trouver une table maintenant</small></span><kbd>P</kbd></button>`; }
+  if (!canAct()) b += `<div class="alert i">${I('lock')}<div><b>Consultation · Réception hôtel</b>La Réception voit les arrivées et le plan. L’accompagnement et l’installation se font à l’Accueil du restaurant.</div></div>`;
+  b += vis.length ? `<div role="list" aria-label="Arrivées" class="list" style="display:grid;gap:10px">${vis.map(a => `<div role="listitem">${arrivalCard(a)}</div>`).join('')}</div>`
+    : `<div class="empty">${I('check')}<b>Aucune arrivée en attente</b><span class="note">Tous les clients arrivés sont installés.</span></div>`;
+  if (hidden > 0) b += `<button class="more" data-scope="all" data-k="more">${hidden} autre${hidden > 1 ? 's' : ''} arrivée${hidden > 1 ? 's' : ''} hors de votre rang · voir Tout</button>`;
+  return {title:`${I('users')}Arrivées`, small:`${vis.length} à installer`, body:b};
+}
+function walkPanel() {
+  const w = S.walk, recs = walkRecs(w.pax);
+  let b = `<button class="btn ghost" data-walkback data-k="walkback" style="justify-self:start;padding-left:4px">${I('back')}Retour aux arrivées</button>`;
+  b += `<h3 id="paxT">Combien de personnes ?</h3><div class="pax" role="radiogroup" aria-labelledby="paxT">${[1,2,3,4,5,6,7,8].map(n => `<button role="radio" aria-checked="${w.pax === n}" tabindex="${w.pax === n ? 0 : -1}" data-pax="${n}" data-k="pax-${n}">${n}${n === 8 ? '+' : ''}</button>`).join('')}</div>`;
+  b += `<h3 id="oriT">Client</h3><div class="seg2" role="radiogroup" aria-labelledby="oriT">
+    <button role="radio" aria-checked="${w.origin === 'ext'}" tabindex="${w.origin === 'ext' ? 0 : -1}" data-origin="ext" data-k="ori-ext">${I('door')}Extérieur</button>
+    <button role="radio" aria-checked="${w.origin === 'hotel'}" tabindex="${w.origin === 'hotel' ? 0 : -1}" data-origin="hotel" data-k="ori-hotel">${I('bed')}Client hôtel</button></div>`;
+  if (w.origin === 'hotel') b += `<label class="fld">Chambre (facultatif)<input inputmode="numeric" maxlength="5" data-wf="room" data-k="wf-room" value="${esc(w.room)}" placeholder="ex. 204"></label>`;
+  b += `<label class="fld">Nom (facultatif)<input maxlength="30" data-wf="name" data-k="wf-name" value="${esc(w.name)}" placeholder="Pour retrouver le client"></label>`;
+  b += recs.length
+    ? `<div class="alert i" aria-live="polite">${I('map')}<div><b>${recs.length} table${recs.length > 1 ? 's' : ''} libre${recs.length > 1 ? 's' : ''} maintenant</b>${recs.slice(0, 2).join(' et ')} proposée${recs.length > 1 ? 's' : ''}, sans toucher aux réservations prévues.</div></div>`
+    : `<div class="alert w" aria-live="polite">${I('clock')}<div><b>Aucune table maintenant pour ${w.pax}${w.pax === 8 ? '+' : ''} pers.</b>Prochaine possibilité : ${w.pax > 6 ? 'T10 + T11 vers 21:10' : 'T10 vers 21:10'} (indicatif). Vous pourrez l’ajouter en attente.</div></div>`;
+  b += `<button class="btn p big" data-walkgo data-k="walkgo">${I('walk')}${recs.length ? 'Je l’accompagne' : 'Continuer'}</button>`;
+  b += `<p class="note">Aucune réservation n’est créée avant « Installer » : si vous revenez en arrière, rien n’est enregistré.</p>`;
+  return {title:`${I('walk')}Passage`, small:'sans réservation', body:b};
+}
+function flowPanel() {
+  const a = arrOf(S.sel);
+  const g = `<div class="guest"><span class="nm">${esc(a.name)}</span><div class="meta" style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--ink-2)"><span>${a.pax} pers. · ${a.time}</span>${a.walkin ? `<span class="chip w">Passage · sans réservation</span>` : ''}${a.origin === 'hotel' ? `<span class="chip h">${I('bed')}${a.room ? 'Ch. ' + esc(a.room) : 'Client hôtel'}</span>` : ''}${a.allergy ? `<span class="chip al">${I('alert')}${esc(a.allergy)}</span>` : ''}</div>
+    <div class="claim">${I('walk')}${esc(role().short)} l’accompagne · les autres postes le voient</div></div>`;
+  let b = `<button class="btn ghost" data-cancel data-k="cancel" style="justify-self:start;padding-left:4px">${I('back')}${a.draft ? 'Modifier le passage' : 'Retour aux arrivées'}</button>` + g;
+  if (S.err) b += `<div class="alert e" role="alert">${I('alert')}<div><b>${esc(S.err.title)}</b>${esc(S.err.text)}</div></div>`;
+  if (!a.recs.length) {
+    b += `<div class="empty">${I('map')}<b>Aucune table compatible libre</b><span class="note">${a.pax} pers. · aucune table ni fusion disponible maintenant sans déplacer une réservation installée ou à venir.</span></div>
+      <div class="alert w">${I('clock')}<div><b>Prochaine possibilité</b>${esc(a.next || 'À réévaluer au prochain départ')}</div></div>
+      <div class="row"><button class="btn" data-wait data-k="wait">${I('clock')}${a.draft ? 'Ajouter en attente' : 'Garder en attente'}</button><button class="btn" data-notify data-k="notify">${I('bell')}Prévenir le responsable</button></div>
+      <p class="note">Aucune installation forcée. ${a.draft ? 'Le passage rejoint les Arrivées « en attente » ; rien n’est réservé.' : 'Le client reste « arrivé · non installé » et réapparaît en tête des Arrivées dès qu’une table se libère.'}</p>`;
+    return {title:`${I('walk')}J’accompagne`, small:'aucun choix', body:b};
+  }
+  b += `<h3 id="recsT">Propositions</h3><div class="recs" role="radiogroup" aria-labelledby="recsT">${a.recs.map((id, i) => {
+    const t = tableOf(id); const room = ROOMS.find(r => t.x >= r.x && t.x <= r.x + r.w).name;
+    return `<button class="rec" role="radio" aria-checked="${S.choice === id}" data-choose="${id}" data-k="rec-${id}" tabindex="${S.choice === id || (!a.recs.includes(S.choice) && i === 0) ? 0 : -1}"><i>${i + 1}</i><div><b>${id} · ${t.seats} places</b><span>${room} · rang de ${RANKS[t.rank].name}${i === 0 ? ' · meilleure option' : ''}</span></div><span class="ok">${I('check')}</span></button>`;
+  }).join('')}</div>`;
+  if (S.choice && !a.recs.includes(S.choice)) b += `<div class="alert i">${I('map')}<div><b>Autre table choisie : ${S.choice}</b>Choisie sur le plan. Elle reste compatible avec les réservations à venir.</div></div>`;
+  b += `<p class="note">${S.picking ? 'Touchez une table libre compatible sur le plan.' : 'Le client peut changer d’avis : touchez l’autre proposition ou une table libre du plan avant d’installer.'}</p>`;
+  b += `<button class="btn ${S.picking ? 'p' : ''}" data-pick data-k="pick" aria-pressed="${S.picking}">${I('map')}${S.picking ? 'Choisir sur le plan…' : 'Autre table sur le plan'}</button>`;
+  b += `<button class="btn p big" data-install data-k="install" ${S.choice ? '' : 'disabled'}>${I('check')}${S.choice ? `Installer à ${S.choice}` : 'Choisir une table'}</button>`;
+  return {title:`${I('walk')}J’accompagne`, small:`${a.recs.length} proposition${a.recs.length > 1 ? 's' : ''}`, body:b};
+}
+
+/* ——— Rendu ——— */
+function render() {
+  const root = document.getElementById('proto');
+  const fk = document.activeElement?.closest?.('[data-k]')?.dataset.k;
+  const r = role(), phone = S.device === 'phone';
+  const p = S.step === 'accompany' ? flowPanel() : S.step === 'walkin' ? walkPanel() : listPanel();
+  const vis = visibleArrivals().length;
+  root.setAttribute('data-theme', S.theme);
+  root.innerHTML = `<div class="app">
+    <nav class="rail" aria-label="Live Floor"><div class="logo"><svg viewBox="0 0 24 24" class="i" aria-hidden="true">${IC.leaf}</svg></div>
+      <button class="nav" aria-current="page" data-k="nav-plan">${I('map')}Plan</button>
+      <button class="nav" data-focus-arr data-k="nav-arr">${I('users')}Arrivées <span class="n">${vis}</span></button>
+      <span class="sp"></span><div class="who"><b>${r.init}</b>${esc(r.short)}</div></nav>
+    <main class="main">
+      <div class="top">
+        <div class="svc"><small>Jeu. 17 déc. · Dîner · 20:04</small><strong>Live Floor</strong></div>
+        <span class="role ${r.act ? '' : 'ro'}">${I(r.act ? (S.role === 'host' ? 'door' : 'team') : 'lock')}${esc(r.label)}${r.act ? '' : ' · Consultation'}</span>
+        ${r.scopes.length > 1 ? `<div class="scope" role="group" aria-label="Périmètre">
+          <button data-scope="mine" aria-pressed="${S.scope === 'mine'}" data-k="sc-mine"><span class="dot" aria-hidden="true"></span>Mon rang</button>
+          <button data-scope="all" aria-pressed="${S.scope === 'all'}" data-k="sc-all">Tout</button></div>`
+          : `<div class="scope" role="group" aria-label="Périmètre"><button aria-pressed="true" disabled style="cursor:default">Tout le service</button></div>`}
+        <span class="sp"></span>
+        <div class="legend" aria-hidden="true"><span><i style="background:var(--free)"></i>Libre</span><span><i style="background:var(--booked)"></i>Prévue</span><span><i style="background:var(--seated)"></i>Installée</span><span><i style="background:var(--over)"></i>À vérifier</span><span><i style="background:var(--rec)"></i>Proposée</span></div>
+      </div>
+      <div class="planwrap">${planSVG()}</div>
+    </main>
+    <aside class="side ${phone && !S.sheet && S.step === 'list' ? 'collapsed' : ''}" aria-labelledby="sideT">
+      ${phone ? `<button class="sheet-h" data-sheet aria-label="${S.sheet ? 'Réduire' : 'Ouvrir'} les arrivées" aria-expanded="${S.sheet || S.step !== 'list'}" data-k="sheet" style="border:0;padding:0"></button>` : ''}
+      <div class="side-h"><h2 id="sideT">${p.title}</h2><small>${p.small}</small><span class="sp"></span>
+        ${phone && S.step === 'list' ? `<button class="btn" data-sheet data-k="sheet2" style="min-height:40px">${S.sheet ? 'Réduire' : 'Ouvrir'}</button>` : ''}</div>
+      <div class="side-b" id="sideB">${p.body}</div>
+      <div class="kbd-help"><span><kbd>A</kbd> Arrivées</span><span><kbd>P</kbd> Passage</span><span><kbd>↑</kbd><kbd>↓</kbd> liste</span><span><kbd>1</kbd><kbd>2</kbd> proposition</span><span><kbd>Échap</kbd> retour</span></div>
+    </aside>
+    ${S.toast ? `<div class="toast" role="status">${I('check')}<span>${esc(S.toast.text)}</span>${S.toast.undo ? `<button data-undo data-k="undo">Annuler</button>` : ''}</div>` : ''}
+  </div>`;
+  if (fk) { const el = root.querySelector(`[data-k="${CSS.escape(fk)}"]`); if (el && !el.disabled) el.focus({preventScroll:true}); else focusDefault(); }
+}
+function focusDefault() {
+  const root = document.getElementById('proto');
+  const el = root.querySelector('.rec[aria-checked=true]') || root.querySelector('.pax [aria-checked=true]') || root.querySelector('[data-k=install]:not([disabled])') || root.querySelector('[data-go]') || root.querySelector('.side-b button');
+  el?.focus({preventScroll:true});
+}
+
+/* ——— Actions ——— */
+function start(id) {
+  const a = arrOf(id);
+  if (!canAct() || a.claimedBy) return;
+  if (a.state === 'expected') a.state = 'arrived';
+  S.sel = id; S.step = 'accompany'; S.choice = a.recs[0] || null; S.picking = false; S.err = null; S.toast = null; S.just = null; S.sheet = true;
+  render(); focusDefault();
+  say(a.recs.length ? `Vous accompagnez ${a.name}. ${a.recs.length} propositions : ${a.recs.join(' et ')}.` : `Vous accompagnez ${a.name}. Aucune table compatible libre.`);
+}
+function openWalk() {
+  if (!canAct()) return;
+  S.step = 'walkin'; S.sel = null; S.choice = null; S.err = null; S.toast = null; S.sheet = true; S.walk = {pax:2, name:'', origin:'ext', room:''};
+  render(); focusDefault(); say('Passage sans réservation. Choisissez le nombre de personnes.');
+}
+function closeWalk() { S.step = 'list'; render(); document.querySelector('#proto [data-k=walkin-open]')?.focus(); say('Retour aux arrivées.'); }
+function walkGo() {
+  const w = S.walk, recs = walkRecs(w.pax), id = 'w' + (++S.wn);
+  S.arrivals.push({id, walkin:true, draft:true, name: w.name.trim() || `Passage · ${w.pax}${w.pax === 8 ? '+' : ''} pers.`, pax:w.pax, time:'20:05', origin:w.origin, room:w.room.trim(), state:'arrived',
+    recs: recs.slice(0, 2), alt: recs.slice(2), next: w.pax > 6 ? 'T10 + T11 vers 21:10 (indicatif)' : 'T10 vers 21:10 (indicatif)'});
+  start(id);
+}
+function choose(id) {
+  const a = arrOf(S.sel), t = tableOf(id);
+  if (!a || !t || !compatible(a, t)) { say(`${id} n’est pas compatible`); return; }
+  S.choice = id; S.picking = false; S.err = null; render(); say(`${id} choisie. Installer à ${id}.`);
+}
+function cancel() {
+  if (S.step !== 'accompany') return;
+  const id = S.sel, a = arrOf(id);
+  if (a?.draft) { S.arrivals = S.arrivals.filter(x => x !== a); S.step = 'walkin'; S.sel = null; S.choice = null; S.picking = false; S.err = null; render(); focusDefault(); say('Retour au passage, rien n’a été enregistré.'); return; }
+  S.step = 'list'; S.sel = null; S.choice = null; S.picking = false; S.err = null;
+  render(); document.querySelector(`#proto [data-k="go-${id}"]`)?.focus(); say('Accompagnement annulé, retour aux arrivées.');
+}
+function install() {
+  const a = arrOf(S.sel), id = S.choice; if (!a || !id) return;
+  if (S.scenario === 'taken' && !S.takenDone && id === a.recs[0]) {
+    // Un autre poste vient d'installer quelqu'un sur la table choisie : rien n'est modifié ici.
+    S.takenDone = true;
+    const t = tableOf(id); t.st = 'seated'; t.sub = 'Install. 20:05'; t.taken = true;
+    a.recs = a.recs.filter(r => r !== id).concat(a.alt.filter(x => compatible(a, tableOf(x))).slice(0, 1));
+    S.choice = a.recs[0] || null;
+    S.err = {title:`${id} vient d’être prise`, text:`Installée à l’instant depuis Accueil · tablette 2. Rien n’a été modifié pour ${a.name}. Propositions recalculées : vérifiez avec le client avant d’installer.`};
+    render(); document.querySelector('#proto [data-k=install]')?.focus(); say(`${id} vient d’être prise par un autre poste. Rien n’a été modifié.`);
+    return;
+  }
+  const t = tableOf(id); t.st = 'seated'; t.sub = 'Install. 20:05'; t.taken = false;
+  S.last = {arr:a, table:id, prev:{...a}};
+  S.arrivals = S.arrivals.filter(x => x !== a);
+  S.step = 'list'; S.sel = null; S.choice = null; S.err = null; S.just = id; S.sheet = false;
+  S.toast = {text:`${a.name} installé·e à ${id}`, undo:true};
+  render(); document.querySelector(`#proto [data-k="t-${id}"]`)?.focus({preventScroll:true});
+  say(`${a.name} installé à ${id}. Retour au plan.`);
+  clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; S.just = null; render(); }, 7000);
+}
+function undo() {
+  if (!S.last) return; const {arr, table} = S.last; const t = tableOf(table);
+  t.st = 'free'; t.sub = 'Libre'; S.arrivals.unshift(arr); S.arrivals.sort((x, y) => x.time.localeCompare(y.time)); S.last = null; S.toast = null; S.just = null;
+  render(); say(`Installation annulée, ${arr.name} revient dans les arrivées.`);
+}
+
+const root = document.getElementById('proto');
+root.addEventListener('input', e => { const f = e.target.dataset?.wf; if (f) S.walk[f] = e.target.value; });
+root.addEventListener('click', e => {
+  const q = s => e.target.closest(s);
+  let el;
+  if ((el = q('[data-go]'))) return start(el.dataset.go);
+  if ((el = q('[data-choose]'))) return choose(el.dataset.choose);
+  if ((el = q('[data-install]'))) return install();
+  if (q('[data-cancel]')) return cancel();
+  if (q('[data-undo]')) return undo();
+  if ((el = q('[data-scope]'))) { S.scope = el.dataset.scope; render(); say(S.scope === 'mine' ? 'Mon rang' : 'Tout le service'); return; }
+  if (q('[data-pick]')) { S.picking = !S.picking; render(); return; }
+  if (q('[data-sheet]')) { S.sheet = !S.sheet; render(); return; }
+  if (q('[data-focus-arr]')) { S.sheet = true; render(); focusDefault(); return; }
+  if ((el = q('[data-pax]'))) { S.walk.pax = +el.dataset.pax; render(); return; }
+  if ((el = q('[data-origin]'))) { S.walk.origin = el.dataset.origin; render(); return; }
+  if (q('[data-walkin]')) return openWalk();
+  if (q('[data-walkback]')) return closeWalk();
+  if (q('[data-walkgo]')) return walkGo();
+  if (q('[data-wait]')) { const a = arrOf(S.sel); if (a?.draft) { a.draft = false; a.waiting = true; S.arrivals = [a, ...S.arrivals.filter(x => x !== a)]; S.step = 'list'; S.sel = null; S.choice = null; S.toast = {text:`${a.name} ajouté en attente`}; render(); return; } cancel(); S.toast = {text:'Gardé en attente · en tête des arrivées'}; render(); return; }
+  if (q('[data-notify]')) { S.toast = {text:'Responsable prévenu (simulation)'}; render(); return; }
+  if ((el = q('[data-table]'))) return tableTap(el.dataset.table);
+});
+function tableTap(id) {
+  if (S.step === 'accompany' && canAct()) return choose(id);
+  const t = tableOf(id); say(`Table ${id.slice(1)}, ${t.seats} places, rang de ${RANKS[t.rank].name}. ${t.sub}`);
+}
+root.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tb = e.target.closest?.('[data-table]');
+  if (tb && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return tableTap(tb.dataset.table); }
+  if (e.key === 'Escape') { e.preventDefault(); return S.step === 'walkin' ? closeWalk() : cancel(); }
+  if (e.target.closest?.('input')) return;
+  if ((e.key === 'p' || e.key === 'P') && S.step === 'list') { e.preventDefault(); return openWalk(); }
+  if (e.key === 'a' || e.key === 'A') { e.preventDefault(); S.sheet = true; render(); (root.querySelector('[data-go]') || root.querySelector('.side-b button'))?.focus(); return; }
+  if ((e.key === '1' || e.key === '2') && S.step === 'accompany') { const r = arrOf(S.sel)?.recs[+e.key - 1]; if (r) { e.preventDefault(); choose(r); root.querySelector(`[data-k="rec-${r}"]`)?.focus(); } return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const rg = e.target.closest('[role=radiogroup]');
+    const grp = rg ? [...rg.querySelectorAll('[role=radio]')] : e.target.closest('.side-b') ? [...root.querySelectorAll('.side-b [data-go], .side-b .more')] : null;
+    if (!grp || !grp.length) return;
+    const i = grp.indexOf(e.target.closest('button')); if (i < 0) return;
+    const n = grp[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + grp.length) % grp.length];
+    e.preventDefault(); if (rg) { n.click(); root.querySelector(`[data-k="${n.dataset.k}"]`)?.focus(); } else n.focus();
+  }
+});
+
+/* ——— Commandes de maquette ——— */
+function syncCtl() {
+  document.querySelectorAll('.ctl .seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', S[seg.dataset.ctl] === b.dataset.v)));
+  document.documentElement.setAttribute('data-theme', S.theme);
+  const d = document.getElementById('device'); d.className = 'device ' + S.device;
+  const [w, h] = SIZES[S.device]; const sc = document.getElementById('screen'); sc.style.width = w + 'px'; sc.style.height = h + 'px';
+  fit();
+}
+function fit() {
+  const d = document.getElementById('device'), st = document.getElementById('stage');
+  const [w, h] = SIZES[S.device]; const pad = S.device === 'pc' ? 16 : S.device === 'phone' ? 24 : 28;
+  const k = Math.min(1, st.clientWidth / (w + pad));
+  d.style.transform = `scale(${k})`; st.style.height = Math.ceil((h + pad) * k) + 'px';
+}
+document.querySelectorAll('.ctl .seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const key = seg.dataset.ctl;
+  const keep = {device:S.device, theme:S.theme, role:S.role, scenario:S.scenario, [key]:b.dataset.v};
+  if (key === 'device' || key === 'theme') { S[key] = b.dataset.v; }
+  else { fresh(keep); if (key === 'scenario' && b.dataset.v === 'none' && canAct()) { S.scope = 'all'; render(); syncCtl(); start('a5'); return; } }
+  syncCtl(); render();
+}));
+document.getElementById('reset').onclick = () => { fresh({device:S.device, theme:S.theme, role:S.role, scenario:S.scenario}); syncCtl(); render(); };
+addEventListener('resize', fit);
+
+/* Paramètres d'URL pour les captures : ?device=phone&theme=dark&role=reception&scenario=taken */
+const P = new URLSearchParams(location.search);
+fresh();
+for (const k of ['device', 'theme', 'role', 'scenario']) if (P.get(k)) S[k] = P.get(k);
+if (!ROLES[S.role]) S.role = 'server'; if (!SIZES[S.device]) S.device = 'tablet';
+S.scope = ROLES[S.role].scopes[0];
+syncCtl(); render();
+})();
+</script>
+</body>
+</html>
