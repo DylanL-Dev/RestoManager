@@ -339,9 +339,23 @@ try{
  // #384: separate Gestion category, only the authenticated Restaurant manager.
  // The module remains dark until the complete capacity release is approved.
  if(RM384_ROOM_STATE_RACCORD&&profile.role==='fb_admin'&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
-  const {connectRoomManagerHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm384-host3');
-  connectRoomManagerHost({source:window,tableStore:TableStore,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  const {connectRoomManagerHost,connectRoomsBoardHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm-design-01-raccord1');
+  const {roomsBoardEnabled}=await import('./ui/service-rooms/rooms-board-flag.mjs?v=rm-design-01-raccord1');
+  const roomHost={source:window,tableStore:TableStore,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD};
+  // RM-DESIGN-01-ROOMS-RACCORD: Gestion → Salles cards; historical category kept as fallback flag.
+  if(roomsBoardEnabled(window))window.RestoRoomsBoardHost=await connectRoomsBoardHost(roomHost);
+  else connectRoomManagerHost(roomHost);
   connectManagerRoomProjection({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  // Responsible quick access from Live Floor / Coup de feu: same fb_admin gate and #395 controller.
+  const {connectRoomsQuickAccess}=await import('./ui/service-rooms/rooms-quick-access.mjs?v=rm-design-01-raccord1');
+  connectRoomsQuickAccess({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+ }
+ // RM-DESIGN-01-ROOMS-RACCORD: arrival threshold on the server's open seats for the date/service
+ // (fb_admin: #395 contract; Reception: aggregated slot capacity only).
+ if(RM384_ROOM_STATE_RACCORD&&['fb_admin','reception'].includes(profile.role)&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
+  const {connectArrivalBasis}=await import('./ui/service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord1');
+  connectArrivalBasis({source:window,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id,role:profile.role},enabled:RM384_ROOM_STATE_RACCORD});
+  window.dispatchEvent(new Event('restomanager:arrival-basis'));
  }
  if(window.RestoReception){
   const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4');

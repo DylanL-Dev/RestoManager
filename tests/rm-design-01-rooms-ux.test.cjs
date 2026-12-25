@@ -67,6 +67,10 @@ test('isolation: server room absent from the venue catalog is shown unnamed and 
  assert.equal(foreign.canChange || foreign.canRename || foreign.canDelete, false);
  assert.equal(m.cards[1].canChange, false);
  assert.equal(roomsBoardModel({plan:null, roomIds:new Map(), view:ready([]), rights:all}).cards.length, 0);
+ // Raccord: a deactivated (deleted) server room missing from the catalog is not shown as « Salle non identifiée ».
+ const Y = '38400000-0000-4000-8000-0000000000d4';
+ const gone = roomsBoardModel({plan:plan(), roomIds:ids, view:ready([{id:A,state:'open',active:true},{id:Y,state:'closed',active:false}]), rights:all});
+ assert.equal(gone.cards.some(card => card.uuid === Y), false);
 });
 
 test('sensitive confirmations: reserve and close confirmed with date/service, reopening is not', async () => {
@@ -138,4 +142,86 @@ test('host gate: disabled or non-manager host never mounts nor calls RPC', async
  const {connectRoomsBoardHost} = await import('../ui/service-rooms/room-manager-host.mjs');
  assert.equal(await connectRoomsBoardHost({source:{}, root:{}, rpc:() => assert.fail('rpc'), identity:{}, enabled:false}), null);
  assert.equal(await connectRoomsBoardHost({source:{}, root:null, rpc:() => assert.fail('rpc'), identity:{}, enabled:true}), null);
+});
+
+test('arrival basis clear(): an answer started before clear never repopulates the cache nor drops the new in-flight request', async () => {
+ const {createArrivalBasisReader} = await basis;
+ const releases = [], calls = [], changes = [];
+ const reader = createArrivalBasisReader({authorized:() => true, scope:() => 'venue-a', revision:() => 'r1', onChange:b => changes.push(b.status),
+  rpc:async (name, args) => { calls.push(args); return new Promise(r => releases.push(r)); }});
+ const old = reader.load('2026-12-30', 'dinner');
+ assert.equal(reader.generation, 0);
+ reader.clear();                                   // same revision, e.g. snapshot event between two posts
+ assert.equal(reader.generation, 1);
+ const fresh = reader.load('2026-12-30', 'dinner'); // new generation → new in-flight request
+ assert.equal(calls.length, 2, 'clear() releases the old pending identity');
+ assert.equal(reader.load('2026-12-30', 'dinner'), fresh, 'concurrent callers share the new request');
+ releases[0]({data:{revision:'1', capacity:{physical_seats:100, open_seats:100}, rooms:[]}});
+ assert.equal((await old).status, 'unknown', 'obsolete answer discarded');
+ assert.equal(reader.peek('2026-12-30', 'dinner').status, 'unknown', 'cache not repopulated by the obsolete answer');
+ assert.equal(reader.load('2026-12-30', 'dinner'), fresh, 'the obsolete finally did not delete the new in-flight request');
+ assert.equal(calls.length, 2);
+ releases[1]({data:{revision:'2', capacity:{physical_seats:100, open_seats:0}, rooms:[]}});
+ const value = await fresh;
+ assert.deepEqual([value.status, value.openSeats], ['ready', 0], 'zero real open seats stays zero');
+ assert.equal(reader.peek('2026-12-30', 'dinner').openSeats, 0);
+ assert.deepEqual(changes, ['ready'], 'only the current generation repaints');
+});
+
+test('arrival basis reload after clear and sign-out (stop): no cache, no RPC, late answers inert', async () => {
+ const {createArrivalBasisReader, arrivalLimit} = await basis;
+ let release; const calls = [];
+ const reader = createArrivalBasisReader({authorized:() => true, scope:() => 'venue-a', revision:() => 'r1',
+  rpc:async (name, args) => { calls.push(args); if (calls.length === 2) return new Promise(r => { release = r; }); return {data:{revision:'1', capacity:{physical_seats:80, open_seats:50}, rooms:[]}}; }});
+ assert.equal((await reader.load('2026-12-30', 'dinner')).openSeats, 50);
+ reader.clear();
+ assert.equal(reader.peek('2026-12-30', 'dinner').status, 'unknown', 'clear empties the cache');
+ const pending = reader.load('2026-12-30', 'dinner');
+ reader.stop();                                     // sign-out while a request is in flight
+ release({data:{revision:'2', capacity:{physical_seats:80, open_seats:80}, rooms:[]}});
+ assert.equal((await pending).status, 'unknown');
+ assert.equal(reader.peek('2026-12-30', 'dinner').status, 'unknown');
+ const before = calls.length;
+ assert.equal((await reader.load('2026-12-30', 'dinner')).status, 'unknown');
+ assert.equal(reader.request('2026-12-30', 'dinner').status, 'unknown');
+ assert.equal(calls.length, before, 'no RPC after sign-out');
+ assert.equal(arrivalLimit(reader.peek('2026-12-30', 'dinner'), 70), null, 'unknown is never an available limit');
+});
+
+test('arrival basis Reception: aggregated slot capacity only, never the manager room RPC', async () => {
+ const {createArrivalBasisReader} = await basis;
+ const calls = [], observed = new Date('2026-12-30T18:00:00Z').toISOString();
+ let row = {start:'2026-12-30T18:00:00.000Z', status:'known', openSeats:42, freeSeats:30, observedAt:observed};
+ const reader = createArrivalBasisReader({mode:'reception', authorized:() => true, scope:() => 'venue-a', revision:() => 'r1',
+  now:() => Date.parse(observed), instant:(day, key, time) => day === '2026-12-30' && key === 'dinner' ? '2026-12-30T18:00:00.000Z' : null,
+  rpc:async (name, args) => { calls.push([name, args]); return {data:[row]}; }});
+ const value = await reader.load('2026-12-30', 'dinner', '19:00');
+ assert.deepEqual([value.status, value.openSeats, value.source], ['ready', 42, 'reception']);
+ assert.deepEqual(calls, [['rm384_reception_slot_capacity_v1', {p_starts:['2026-12-30T18:00:00.000Z']}]]);
+ assert.ok(calls.every(([name]) => name !== 'rm384_room_states_v1'));
+ for (const bad of [{...row, status:'unknown'}, {...row, freeSeats:50}, {...row, openSeats:null}, {...row, start:'2026-12-30T19:00:00.000Z'}]) {
+  row = bad; reader.clear();
+  assert.equal((await reader.load('2026-12-30', 'dinner', '19:00')).status, 'unknown', JSON.stringify(bad));
+ }
+ row = {start:'2026-12-30T18:00:00.000Z', status:'known', openSeats:0, freeSeats:0, observedAt:observed}; reader.clear();
+ assert.equal((await reader.load('2026-12-30', 'dinner')).openSeats, 0, 'zero stays zero');
+ assert.equal((await reader.load('2026-12-31', 'dinner')).status, 'unknown', 'no instant → unknown, no call');
+ assert.throws(() => createArrivalBasisReader({mode:'reception', authorized:() => true, scope:() => 's', revision:() => 'r', rpc:async () => ({})}), /instant/);
+});
+
+test('arrival basis request(): repaint after a refused answer does not loop on the RPC; clear() allows a new try', async () => {
+ const {createArrivalBasisReader} = await basis;
+ let t = 1000, calls = 0, changes = 0;
+ const reader = createArrivalBasisReader({authorized:() => true, scope:() => 's', revision:() => 'r', now:() => t, onChange:() => { changes += 1; },
+  rpc:async () => { calls += 1; return {error:{code:'42501'}}; }});
+ assert.equal(reader.request('2026-12-30', 'dinner').status, 'unknown');
+ await new Promise(r => setTimeout(r, 0));
+ assert.equal(calls, 1); assert.equal(changes, 1);
+ for (let i = 0; i < 5; i++) reader.request('2026-12-30', 'dinner');
+ await new Promise(r => setTimeout(r, 0));
+ assert.equal(calls, 1, 'no RPC loop while unknown');
+ t += 15_000; reader.request('2026-12-30', 'dinner'); await new Promise(r => setTimeout(r, 0));
+ assert.equal(calls, 2, 'retried after the delay');
+ reader.clear(); reader.request('2026-12-30', 'dinner'); await new Promise(r => setTimeout(r, 0));
+ assert.equal(calls, 3, 'clear() lets the next repaint ask again');
 });

@@ -58,3 +58,20 @@
 @media(max-width:480px){.rmRoomsFilters>button{flex:1 1 100%}.rmRoomsStateBtn{font-size:var(--rmds-text-xs,.8rem)}}
 @media(prefers-reduced-motion:reduce){.rmRoomsBoard *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(forced-colors:active){.rmRoomsStateBtn[aria-pressed=true]{outline:2px solid CanvasText}}
+/* RM-DESIGN-01-ROOMS-RACCORD · responsible quick access (Live Floor menu, Coup de feu header). Top layer modal; same tokens. */
+.rmRoomsQuickDialog{box-sizing:border-box;inline-size:min(720px,calc(100vw - 24px));max-block-size:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--rmds-border,GrayText);border-radius:var(--rmds-radius-lg,16px);background:var(--rmds-surface,Canvas);color:var(--rmds-text,CanvasText);font-family:var(--rmds-font,system-ui,sans-serif);overflow:auto;overscroll-behavior:contain;color-scheme:light dark}
+.rmRoomsQuickDialog::backdrop{background:rgb(0 0 0/.45)}
+.rmRoomsQuickHead{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-block-end:1px solid var(--rmds-border,GrayText);background:var(--rmds-surface,Canvas)}
+.rmRoomsQuickHead h2{margin:0;font-size:var(--rmds-text-lg,1.125rem);font-weight:var(--rmds-weight-bold,700)}
+.rmRoomsQuickBody{padding:12px 16px 16px}
+.rmRoomsQuickDialog :is(.rmRoomsQuickClose,.rmRoomsQuickConfirm button){min-block-size:var(--rmds-tap,44px);min-inline-size:var(--rmds-tap,44px);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border:1px solid var(--rmds-border,GrayText);border-radius:var(--rmds-radius-md,10px);background:var(--rmds-surface,Canvas);color:var(--rmds-text,CanvasText);font:inherit;font-weight:var(--rmds-weight-semibold,600);cursor:pointer}
+.rmRoomsQuickDialog :is(button,input,select):focus-visible{outline:3px solid var(--rmds-focus,Highlight);outline-offset:2px}
+.rmRoomsQuickDialog :is([data-lucide],svg.lucide-icon){inline-size:20px;block-size:20px;flex:none}
+.rmRoomsQuickConfirm{position:sticky;bottom:0;z-index:2;display:grid;gap:8px;margin:0;padding:16px;border-block-start:2px solid var(--rmds-border-strong,CanvasText);background:var(--rmds-surface-raised,var(--rmds-surface,Canvas));box-shadow:0 -8px 24px rgb(0 0 0/.18)}
+.rmRoomsQuickConfirm h3{margin:0;font-size:var(--rmds-text-md,1rem)}
+.rmRoomsQuickConfirm p{margin:0;line-height:1.45}
+.rmRoomsQuickConfirmActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.rmRoomsQuickLauncher{display:inline-flex;align-items:center;gap:6px}
+.rmRoomsQuickLauncher :is([data-lucide],svg){inline-size:18px;block-size:18px;flex:none}
+@media (prefers-reduced-motion:no-preference){.rmRoomsQuickDialog[open]{animation:rmRoomsQuickIn .16s ease-out}@keyframes rmRoomsQuickIn{from{opacity:0;transform:translateY(8px)}}}
+@media (forced-colors:active){.rmRoomsQuickDialog,.rmRoomsQuickConfirm{border:2px solid CanvasText}}

@@ -52,8 +52,9 @@ export function roomsBoardModel({ plan, roomIds, view, rights = {} }) {
    deleteBlocked,
   });
  });
- // A server room absent from the local catalog is shown, never named or actionable.
- for (const room of data?.rooms ?? []) if (!seen.has(room.id)) cards.push(Object.freeze({
+ // An ACTIVE server room absent from the local catalog is shown, never named or actionable.
+ // A deactivated room (deleted from the catalog, history kept, always closed) is not a card.
+ for (const room of data?.rooms ?? []) if (!seen.has(room.id) && room.active !== false) cards.push(Object.freeze({
   id: null, uuid: room.id, name: 'Salle non identifiée', tables: null, seats: null, state: room.state, active: room.active,
   canChange: false, canRename: false, canDelete: false, deleteBlocked: 'Salle absente du catalogue de cet établissement.',
  }));

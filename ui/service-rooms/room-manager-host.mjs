@@ -92,21 +92,27 @@ export function connectManagerRoomProjection({source=window,tableStore=source.Ta
 export async function connectRoomsBoardHost({ source = window, tableStore = source.TableStore, root, rpc, identity, enabled, now = Date.now }) {
  if (enabled !== true || !root || typeof rpc !== 'function') return null;
  const { mountRoomsBoard } = await import('./rooms-board.mjs');
+ const roomRpc = watchRoomWrites(source, rpc);
  let mounted = null, holder = null, stylesheet = null, legacy = null, snapshotRevision = null, wasOnline = false, listening = true;
  const get = () => managerRoomHostInputs(source, identity, now(), tableStore);
- const events = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:notification-context','restomanager:v3-tables','offline','online'];
+ const events = ['restomanager:supabase-snapshot','restomanager:room-state-changed','restomanager:connection-state','restomanager:notification-context','restomanager:v3-tables','offline','online'];
  const clear = () => { mounted?.destroy(); mounted = null; holder?.remove(); holder = null; stylesheet?.remove(); stylesheet = null; if (legacy) legacy.hidden = false; legacy = null; snapshotRevision = null; wasOnline = false; };
  const failure = (error, fallback) => Object.assign(new Error('ROOM_CATALOG'), { userMessage: source.RestoErrors?.message?.(error, fallback) || fallback });
+ // A catalog refresh (rename/remove) never changes room states: no state re-read while it runs,
+ // so the board keeps its confirmation message.
+ let catalogBusy = false;
  const catalog = (name, fallback) => async (...args) => {
   const state = get(), fn = source[name];
   if (!state.online || typeof fn !== 'function') throw failure(null, 'Synchronisation indisponible : aucune modification appliquée.');
   const uuid = source.RestoSharedRoomIds?.get(args[0]);
   if (!uuid) throw failure(null, 'Salle introuvable pour cet établissement.');
+  catalogBusy = true;
   try { await fn(uuid, ...args.slice(1)); await source.RestoRefreshSharedService?.(); }
   catch (error) { source.RestoErrors?.diagnostic?.('room-action', error); throw failure(error, fallback); }
+  finally { catalogBusy = false; }
  };
  const actions = { rename: catalog('RestoRenameRestaurantRoom', 'Cette modification de salle n’est pas confirmée.'), remove: catalog('RestoDeactivateRestaurantRoom', 'La suppression de la salle n’est pas confirmée.') };
- function update() {
+ function update(event) {
   if (!listening) return;
   const state = get();
   if (!state.authorized) { clear(); return; }
@@ -120,7 +126,7 @@ export async function connectRoomsBoardHost({ source = window, tableStore = sour
    holder = d.createElement('div'); holder.id = 'manageRoomsBoard'; legacy.after(holder);
    snapshotRevision = source.RestoServiceRevision; wasOnline = true;
    mounted = mountRoomsBoard(holder, {
-    rpc, authorized: () => get().authorized, online: () => get().online, initial: state.initial,
+    rpc: roomRpc, authorized: () => get().authorized, online: () => get().online, initial: state.initial,
     plan: () => (get().ready ? tableStore?.get?.() : null), roomIds: () => (get().ready && source.RestoSharedRoomIds instanceof Map ? source.RestoSharedRoomIds : new Map()),
     rights: () => { const s = get(); return { changeState: s.online, online: s.online, rename: s.online && typeof source.RestoRenameRestaurantRoom === 'function', remove: s.online && typeof source.RestoDeactivateRestaurantRoom === 'function' }; },
     embedded: true, actions, confirm: (message, options) => source.RestoDialog?.confirm?.(message, options) ?? false,
@@ -130,10 +136,24 @@ export async function connectRoomsBoardHost({ source = window, tableStore = sour
   }
   if (!state.online) { wasOnline = false; mounted.invalidate(); return; }
   const next = source.RestoServiceRevision;
-  if (next !== snapshotRevision || !wasOnline) { snapshotRevision = next; wasOnline = true; void mounted.refresh(); }
+  // RM-DESIGN-01-ROOMS-RACCORD: a room state can change on another post (or from the quick
+  // access) without a new service revision: every synchronisation re-reads the server.
+  const reread = !catalogBusy && (event?.type === 'restomanager:supabase-snapshot' || event?.type === 'restomanager:room-state-changed');
+  if (next !== snapshotRevision || !wasOnline || reread) { snapshotRevision = next; wasOnline = true; void mounted.refresh(); }
   else mounted.repaint();
  }
  for (const event of events) source.addEventListener(event, update);
  update();
  return Object.freeze({ refresh: update, destroy() { listening = false; for (const event of events) source.removeEventListener(event, update); clear(); } });
+}
+
+// RM-DESIGN-01-ROOMS-RACCORD — a confirmed room state write is announced so the
+// arrival threshold (RestoRush) drops its cache on this post too. Nothing else changes:
+// the #395 controller keeps its exact revision and server read-back.
+export function watchRoomWrites(source, rpc) {
+ return async (name, args) => {
+  const response = await rpc(name, args);
+  if (name === 'rm384_set_room_state_v1' && response && !response.error) source.dispatchEvent(new Event('restomanager:room-state-changed'));
+  return response;
+ };
 }
