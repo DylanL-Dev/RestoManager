@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Sessions personnelles · maquette</title>
+  <!-- RM-RELEASE-05-SESSIONS-UX — maquette autonome, DEV, données 100 % fictives.
+       Lecture seule des fichiers communs : jetons DS, composants employés (#350) et Lucide local.
+       Aucun appel réseau (connect-src 'none'), aucun stockage navigateur. -->
+  <link rel="stylesheet" href="../../../ui/tokens.css">
+  <link rel="stylesheet" href="../../../ui/employee/rm-employee-ui.css">
+  <link rel="stylesheet" href="sessions-maquette.css">
+  <script defer src="../../../lucide-local.js"></script>
+  <script defer src="sessions-maquette.js"></script>
+</head>
+<body class="rmss-body">
+  <a class="rmds-skip rmss-skip" href="#app">Aller à l’écran du poste</a>
+
+  <aside class="rmss-lab" aria-labelledby="labTitle">
+    <div class="rmss-lab-head">
+      <h2 id="labTitle">Commandes de la maquette <span>hors produit · données fictives</span></h2>
+      <p class="rmss-lab-pin">PIN fictif accepté : <b>2580</b> · tout autre code = erreur</p>
+    </div>
+    <div class="rmss-lab-ctrls">
+      <label>Gabarit
+        <select id="labFrame">
+          <option value="auto">Auto (fenêtre)</option>
+          <option value="pc">PC · 1280</option>
+          <option value="tablet">Tablette · 834</option>
+          <option value="phone">Téléphone · 390</option>
+        </select>
+      </label>
+      <label>Thème
+        <select id="labTheme">
+          <option value="auto">Système</option>
+          <option value="light">Clair</option>
+          <option value="dark">Sombre</option>
+        </select>
+      </label>
+      <label>Poste
+        <select id="labStation">
+          <option value="A">Associé · Hôtel Les Tilleuls</option>
+          <option value="B">Associé · Brasserie du Port</option>
+          <option value="unpaired">Non associé</option>
+          <option value="revoked">Association révoquée</option>
+        </select>
+      </label>
+      <button type="button" id="labNet" class="rmss-lab-btn" aria-pressed="false">Couper la connexion</button>
+      <button type="button" id="labIdle" class="rmss-lab-btn">Simuler l’inactivité</button>
+      <button type="button" id="labReset" class="rmss-lab-btn">Réinitialiser</button>
+    </div>
+  </aside>
+
+  <div class="rmss-stage-wrap">
+    <div id="stage" class="rmss-stage rmemp" data-frame="auto">
+      <main id="app" class="rmss-app" tabindex="-1" aria-live="off">
+        <p role="status">Chargement de la maquette…</p>
+      </main>
+      <div id="toast" class="rmss-toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <noscript><p class="rmss-noscript">Cette maquette interactive nécessite JavaScript.</p></noscript>
+</body>
+</html>
