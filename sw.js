@@ -9,6 +9,20 @@ const cacheSimulation=!CACHE.endsWith('-main')&&
  (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(self.location.hostname)||self.location.origin==='https://dev.livefloor.fr');
 // Cache exact URLs for the DEV update so a failed network fetch cannot select a prior release.
 const DEV_RELEASE_IMPORTS=[
+ "v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2",
+ "service-v3.js?v=20261116-rm013a1-rmux02.2d-rm05c1-roomsraccord2",
+ "rm-livefloor-connection.mjs?v=2027.5-lf19-passage1-rm05c1-rm05b1-occ1-focus1-menualias1-lf382-rm384r2-roomsraccord2",
+ "rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2",
+ "ui/service-rooms/room-manager-host.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/rooms-board-flag.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/rooms-quick-access.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/arrival-basis.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/rooms-board.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/rooms-board-model.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/rooms-board.css?v=rm-design-01-raccord2",
+ "ui/service-rooms/room-manager.mjs?v=rm-design-01-raccord2",
+ "ui/service-rooms/room-manager.css?v=rm-design-01-raccord2",
  "service-snapshot.js?v=2027.4-minuit3-rm05c1-lf382-mentions2",
  "service-sync.js?v=20261108-tables-display-rm05c1-mentions2",
  "supabase-service-bridge.js?v=20261108-tables-display-rm05c1-mentions2",
@@ -171,7 +185,7 @@ self.addEventListener('fetch',event=>{
  }).catch(async()=>{
   const shell={cacheName:CACHE};
   const exact=await caches.match(request,shell)||await caches.match(request);
-  if(/(?:-lf382|-rm384r[23]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
+  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|^rm-design-01-raccord[12])$/.test(url.searchParams.get('v')||''))return exact||Response.error();
   return exact||await caches.match(url.pathname,shell)||await caches.match(url.pathname)
    ||(request.mode==='navigate'?await caches.match(ROOT+'v3-connected.html',shell)||await caches.match(ROOT+'v3-connected.html'):null)
    ||Response.error();

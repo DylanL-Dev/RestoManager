@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.23-rm395-salles-mentions-dev",
+  "currentVersion": "2026.12.25-rm406-salles-ux-dev",
   "releases": [
+    {
+      "version": "2026.12.25-rm406-salles-ux-dev",
+      "date": "2026-12-25",
+      "title": "Gestion des salles et seuil d’arrivées par service",
+      "changes": [
+        "Retrouver les états et la capacité des salles dans Gestion → Salles.",
+        "Ouvrir rapidement les commandes de salle depuis Live Floor et Coup de feu en tant que responsable.",
+        "Consulter le seuil d’arrivées selon la capacité ouverte du service ; une capacité non vérifiée reste inconnue."
+      ],
+      "impact": "DEV uniquement : mêmes protections serveur, aucun changement des réservations ou des permissions.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.23-rm395-salles-mentions-dev",
       "date": "2026-12-23",

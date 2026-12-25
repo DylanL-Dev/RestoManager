@@ -63,7 +63,7 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
   const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
   assert.ok(refs.length, name);
   assert.equal(new Set(refs).size,1,name+' : preload et import doivent rester alignés');
-  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4$/:/-rec1-lf382-rm384r2$/);
+  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2$/:/-rec1-lf382-rm384r2$/);
   assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
  }
  assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=recux2/);
@@ -76,7 +76,7 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
 });
 
 test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion',async()=>{
- const names=['v3-connected-auth.js','service-v3-screens.js','service-snapshot.js',
+ const names=['service-v3.js','v3-connected-auth.js','service-v3-screens.js','service-snapshot.js',
   'service-v3-express.mjs','service-v3-express-data.mjs','rm-livefloor-connection.mjs',
   'rm-livefloor.js','rm-livefloor-data.mjs','ui/live-floor/lf-final.css',
   ...['toolbar','expected-panel','passage','guest-mentions','guest-mentions-ui','icons'].map(name=>'ui/live-floor/lf-'+name+'.mjs')];
@@ -86,7 +86,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
  for(const file of sources){
   for(const [,value] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=[\w.-]+)['"]/g)){
    const joined=file.endsWith('.html')?value:path.posix.normalize(path.posix.join(path.posix.dirname(file),value));
-   if(!joined.endsWith('-lf382')&&!joined.endsWith('-lf382-rm384r2')&&!joined.endsWith('-lf382-rm384r3')&&!joined.endsWith('-lf382-rm384r4')&&!joined.endsWith('-lf382-mentions2'))continue;
+   if(!joined.endsWith('-lf382')&&!joined.endsWith('-lf382-rm384r2')&&!joined.endsWith('-lf382-rm384r3')&&!joined.endsWith('-lf382-rm384r4')&&!joined.endsWith('-lf382-mentions2')&&!joined.endsWith('-roomsraccord2'))continue;
    const name=joined.split('?')[0];
    assert.ok(names.includes(name),name);
    assert.ok(fs.existsSync(path.join(root,name)),name);
@@ -159,5 +159,28 @@ test('Mentions privées : le cache sert les imports exacts du snapshot et des RP
   listeners.get('fetch')({request:{url:missing,method:'GET',mode:'cors'},respondWith:p=>{pending=p;}});
   assert.equal((await pending).type,'error');
   assert.equal([...current.keys()].some(url=>/\/rest\/v1\/|\/auth\/v1\/|app-release\.json|rpc\/guest_mentions/.test(url)),false);
+ }
+});
+
+
+test('RM406: every connected room asset is cached by exact version, with no stale bare fallback', async()=>{
+ const worker=read('sw.js'),html=read('v3-connected.html');
+ assert.match(html,/<meta name="restomanager-arrival-basis" content="required">/);
+ assert.equal(JSON.parse(read('app-release.json')).currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
+ const roomFiles=['room-manager-host.mjs','rooms-board-flag.mjs','rooms-quick-access.mjs','arrival-basis-host.mjs','arrival-basis.mjs','rooms-board.mjs','rooms-board-model.mjs','rooms-board.css','room-manager.mjs','room-manager.css'].map(f=>'ui/service-rooms/'+f+'?v=rm-design-01-raccord2');
+ const entries=[...new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-roomsraccord2)"/g)].map(m=>m[1])),read('rm-livefloor-connection.mjs').match(/\.\/(rm-livefloor\.js\?v=[^']+-roomsraccord2)/)[1],...roomFiles];
+ assert.equal(entries.length,14);
+ for(const p of entries){assert.ok(worker.includes('"'+p+'"'),p);assert.ok(fs.existsSync(path.join(root,p.split('?')[0])),p)}
+ for(const scope of ['/','/RestoManager/']){
+  const origin='http://localhost', listeners=new Map(), current=new Map();
+  let offline=false, pending;
+  const key=x=>new URL(typeof x==='string'?x:x.url,origin).href;
+  vm.runInNewContext(worker,{URL,Response,caches:{open:async()=>({put:async(k,v)=>current.set(key(k),v)}),match:async(k,o)=>o?.cacheName?current.get(key(k)):(key(k).includes('?')?undefined:{old:true})},self:{location:new URL(origin),registration:{scope:origin+scope},addEventListener:(n,f)=>listeners.set(n,f)},fetch:async u=>{if(offline)throw Error('offline');return {ok:true,source:key(u)}}});
+  listeners.get('install')({waitUntil:p=>{pending=p}});await pending;offline=true;
+  const get=async u=>{pending=undefined;listeners.get('fetch')({request:{url:u,method:'GET',mode:'cors'},respondWith:p=>{pending=p}});return pending?await pending:null};
+  for(const entry of entries){const u=origin+scope+entry;assert.equal((await get(u)).source,u);current.delete(u);assert.equal((await get(u)).type,'error',u)}
+  assert.equal(await get(origin+scope+'employee-station.html?v=1'),null);
+  assert.equal(await get(origin+scope+'reservation/test.js?v=1'),null);
+  assert.equal(await get(origin+scope+'app-release.json'),null);
  }
 });
