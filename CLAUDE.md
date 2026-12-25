@@ -1,6 +1,8 @@
 # CLAUDE.md — instructions propres à Claude Code
 
-Lire d'abord **[AGENTS.md](AGENTS.md)** : ses règles s'appliquent intégralement et priment sur ce fichier.
+@AGENTS.md
+
+Les règles communes d’`AGENTS.md` priment sur ce fichier. La [charte technique opérationnelle](docs/CHARTER_TECHNIQUE.md) précise la répartition des rôles et le suivi sans modifier ces règles.
 
 ## Spécifique à Claude Code
 
