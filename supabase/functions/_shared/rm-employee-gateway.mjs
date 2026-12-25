@@ -107,7 +107,9 @@ export function employeeHandler({config, managerId, database}) {
           data.operation === 'assign-rank' ? data.address : null,proof,requiresRole.has(data.operation) ? data.role : null);
         // The manager page needs the protected station address to pair a device.
         if (data.operation === 'list' && result?.ok) result.station = config.stationOrigin + '/employee-station.html';
-        return respond(result?.ok ? 200 : result?.code === 'no_station' ? 409 : 403,result ?? denied);
+        const status = result?.ok ? 200 : data.operation === 'enroll' && result?.code === 'pairing_rate_limited' ? 429
+          : result?.code === 'no_station' ? 409 : 403;
+        return respond(status,result ?? denied);
       }
       if (request.headers.has('Authorization')) return respond(403,denied);
       if (data.operation === 'pair') {

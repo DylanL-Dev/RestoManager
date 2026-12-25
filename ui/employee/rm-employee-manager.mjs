@@ -14,6 +14,38 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 const POST_STATES = {active:['ok','Associé'],pending:['warn','En attente d’association'],expired:['err','Code expiré']};
 
+export function enrollmentStatus(state) {
+  const unknown = {canEnroll:false, message:'Association indisponible. Actualisez la gestion puis réessayez.'};
+  if (state?.ok !== true) return unknown;
+  const newContract = Object.hasOwn(state,'canEnroll') || Object.hasOwn(state,'autonomousEnrollment');
+  if (newContract) {
+    if (typeof state.canEnroll !== 'boolean' || typeof state.autonomousEnrollment !== 'boolean') return unknown;
+    if (state.canEnroll) return {canEnroll:true,message:''};
+    return {canEnroll:false,message:state.autonomousEnrollment
+      ? 'Association momentanément indisponible. Réessayez un peu plus tard.'
+      : 'Aucun appareil supplémentaire ne peut être associé actuellement. Contactez l’assistance.'};
+  }
+  if (!Number.isSafeInteger(state.available) || state.available < 0) return unknown;
+  return {canEnroll:state.available > 0,message:state.available > 0 ? ''
+    : 'Aucun appareil supplémentaire ne peut être associé actuellement. Contactez l’assistance.'};
+}
+
+export function rankManagement(state) {
+  const {day,key} = state?.service ?? {};
+  const address = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)
+    && ['lunch','dinner'].includes(key) ? day + ':' + key : null;
+  if (!address) return {address:null,ranks:[],message:'Aucun service ouvert. Vérifiez le planning du service.'};
+  const source = state?.ranks;
+  if (!Array.isArray(source) || source.some(rank=>typeof rank?.id !== 'string'
+      || !/^[a-z0-9_-]{1,64}$/i.test(rank.id) || typeof rank.name !== 'string' || !rank.name.trim())
+      || new Set(source.map(rank=>rank.id)).size !== source.length) {
+    return {address,ranks:[],message:'Impossible de vérifier les rangs du service. Actualisez la gestion.'};
+  }
+  return {address,ranks:source,message:source.length ? ''
+    : 'Aucun rang enregistré pour le ' + (key === 'dinner' ? 'dîner' : 'déjeuner') + ' du ' + day.split('-').reverse().join('/')
+      + ' : ouvrez « Rangs du service » dans Live Floor, puis enregistrez les rangs.'};
+}
+
 /* Lien d'association : le code voyage dans le fragment (#), jamais envoyé au serveur web. */
 export function stationPairLink(station, code) {
   try {
@@ -108,12 +140,14 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     pin.replaceChildren();
     data.hidden = false;
   }
-  const rankOf = id => (state.ranks ?? []).find(rank=>rank.id === id);
+  const rankOf = id => rankManagement(state).ranks.find(rank=>rank.id === id);
   function profileCard(profile) {
     const rank = rankOf(profile.rank);
     const color = HEX.test(rank?.color ?? '') ? rank.color : '#e9b872';
     const role = profile.role === 'host' ? 'host' : 'server';
-    const serviceOpen = Boolean(state.service?.key);
+    const assignment = rankManagement(state);
+    const serviceOpen = Boolean(assignment.address);
+    const rankEditable = serviceOpen && assignment.ranks.length > 0;
     const chips = [
       `<span class="rmtm-chip ${role === 'host' ? 'info' : ''}">${ROLE_LABELS[role]}</span>`,
       role === 'host' ? '<span class="rmtm-chip">Tout l’établissement</span>'
@@ -123,7 +157,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       profile.locked ? `<span class="rmtm-chip err">${svg('lock')}PIN verrouillé</span>` : ''
     ].join('');
     const confirm = confirming?.id === profile.id && confirming.operation === 'revoke-profile';
-    const rankOptions = '<option value="">Aucun rang</option>' + (state.ranks ?? []).map(r =>
+    const rankOptions = '<option value="">Aucun rang</option>' + assignment.ranks.map(r =>
       `<option value="${esc(r.id)}" ${r.id === profile.rank ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
     return `<li class="employee-manager-row rmtm-card" data-profile="${esc(profile.id)}" data-name="${esc(profile.name)}">
       <div class="rmtm-card-head">
@@ -143,9 +177,9 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
           <button class="rmemp-btn" type="submit">Changer le rôle</button>
         </form>
         ${role === 'server' ? `<form class="rmtm-inline" data-employee-operation="assign-rank" data-id="${esc(profile.id)}">
-          <label>Rang du service <select name="rank" ${serviceOpen ? '' : 'disabled'}>${rankOptions}</select></label>
-          <button class="rmemp-btn" type="submit" ${serviceOpen ? '' : 'disabled'}>Attribuer</button>
-        </form>` : ''}
+          <label>Rang du service <select name="rank" ${rankEditable ? '' : 'disabled'}>${rankOptions}</select></label>
+          <button class="rmemp-btn" type="submit" ${rankEditable ? '' : 'disabled'}>Attribuer</button>
+        </form>${assignment.message ? `<p class="rmtm-help">${esc(assignment.message)}</p>` : ''}` : ''}
       </div>
       <div class="rmtm-actions">
         ${confirm ? `<span class="rmtm-confirm" role="group" aria-label="Confirmer la révocation de ${esc(profile.name)}">
@@ -179,7 +213,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     const servers = profiles.filter(p=>p.role !== 'host');
     const service = state.service?.key ? `${state.service.key === 'dinner' ? 'Dîner' : 'Déjeuner'} du ${new Date(state.service.day+'T12:00:00Z')
       .toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}` : 'Aucun service ouvert';
-    const available = Number.isInteger(state.available) ? state.available : null;
+    const association = enrollmentStatus(state);
     data.innerHTML = `
       <dl class="rmtm-kpi">
         <div><dt>Profils actifs</dt><dd>${profiles.length}</dd></div>
@@ -200,13 +234,13 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       </section>
       <section class="rmtm-section" aria-labelledby="rmtmPosts"><h3 id="rmtmPosts">${svg('monitor')}Appareils de service</h3>
       <p class="rmtm-help">Associez une tablette, un téléphone ou un ordinateur à cet établissement. Sur chaque appareil associé, les employés ouvrent leur propre session avec leur PIN.
-        ${available === null ? '' : `<b>${available}</b> identité${available > 1 ? 's' : ''} de poste disponible${available > 1 ? 's' : ''}.`}</p>
+        </p>
       <form class="rmtm-create" data-employee-operation="enroll" id="rmtmEnroll">
         <label>Nom de l’appareil <input name="name" maxlength="40" required autocomplete="off" placeholder="iPad accueil, Tablette salle Prestige…"></label>
-        <button class="rmemp-btn p" type="submit" ${available === 0 ? 'disabled' : ''}>${svg('link')}Générer un code d’association</button>
-        <button class="rmemp-btn" type="submit" name="here" value="1" ${available === 0 ? 'disabled' : ''}>${svg('monitor')}Associer cet appareil</button>
+        <button class="rmemp-btn p" type="submit" ${association.canEnroll ? '' : 'disabled'}>${svg('link')}Générer un code d’association</button>
+        <button class="rmemp-btn" type="submit" name="here" value="1" ${association.canEnroll ? '' : 'disabled'}>${svg('monitor')}Associer cet appareil</button>
       </form>
-      ${available === 0 ? '<p class="rmtm-help">Aucune identité de poste disponible : à préparer par l’opérateur DEV (contrat RM-RELEASE-05).</p>' : ''}
+      ${association.message ? `<p class="rmtm-help" role="status">${esc(association.message)}</p>` : ''}
       ${(state.posts ?? []).length ? `<ul class="rmtm-list" role="list">${state.posts.map(postRow).join('')}</ul>` : ''}
       ${state.station ? `<p class="rmtm-help">${svg('external')}Ouvrir l’espace de service : <a href="${esc(state.station)}" target="_blank" rel="noopener noreferrer">${esc(state.station)}</a></p>` : ''}
       </section></div>`;
@@ -283,12 +317,19 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       if (revision !== expected) return result;
       if (!result?.ok) {
         message.textContent = result?.code === 'no_station'
-          ? 'Aucune identité de poste disponible pour cet établissement.'
+          ? 'Aucun appareil supplémentaire ne peut être associé actuellement. Contactez l’assistance.'
+          : result?.code === 'pairing_rate_limited' ? 'Association momentanément indisponible. Réessayez un peu plus tard.'
           : 'Enregistrement indisponible. Actualisez la gestion puis réessayez.';
         return result;
       }
       confirming = null;
       editing = null;
+      if (['enroll','rotate-post'].includes(operation)
+          && (typeof result.pairCode !== 'string' || !/^[a-f0-9]{64}$/.test(result.pairCode))) {
+        await reload(expected);
+        if (revision === expected) message.textContent = 'Code d’association non reçu. Vérifiez la liste des appareils avant de réessayer.';
+        return {ok:false,code:'unavailable'};
+      }
       if (typeof result.pairCode === 'string') {
         const name = fields.name ?? (state.posts ?? []).find(post=>post.id === fields.id)?.name ?? 'Poste';
         const link = here && state.station ? stationPairLink(state.station,result.pairCode) : null;
@@ -372,7 +413,22 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     const here = event.submitter?.name === 'here';
     const fields = Object.fromEntries(new FormData(form));
     if (form.dataset.id) fields.id = form.dataset.id;
-    if (operation === 'assign-rank') fields.address = state.service?.day + ':' + state.service?.key;
+    if (operation === 'enroll') {
+      const association = enrollmentStatus(state);
+      if (!association.canEnroll) { message.textContent = association.message; return; }
+    }
+    if (operation === 'assign-rank') {
+      const assignment = rankManagement(state);
+      const profile = (state.profiles ?? []).find(row=>row.id === fields.id && row.role !== 'host');
+      if (!profile || !assignment.address || !assignment.ranks.length
+          || typeof fields.rank !== 'string'
+          || (fields.rank !== '' && !assignment.ranks.some(rank=>rank.id === fields.rank))) {
+        message.textContent = assignment.message || 'Le rang sélectionné n’est plus disponible. Actualisez la gestion.';
+        return;
+      }
+      fields.address = assignment.address;
+      if (fields.rank === '') fields.rank = null;
+    }
     if (requiresPad(operation)) askPin(operation,fields,fields.name);
     else void change(operation,fields,{here});
   });
