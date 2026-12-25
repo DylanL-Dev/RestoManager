@@ -143,6 +143,12 @@ function startPin(id,{locked = false} = {}) {
   });
 }
 
+function showOfflineSession() {
+  message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
+  showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
+  <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+}
+
 function showClosing(waiting = false) {
   message = waiting ? 'Fermeture de la session en cours…'
     : 'Vue du service masquée. Fermeture non confirmée : reconnectez-vous au réseau puis réessayez.';
@@ -176,12 +182,16 @@ async function closeBefore(next) {
 }
 
 function lock(reason = '') {
-  if (!session || !lockedProfile) return;
+  if (!session) return;
   const profile = lockedProfile;
-  void closeBefore(()=>{
+  void closeBefore(async()=>{
     lockedProfile = profile;
     message = reason;
-    startPin(profile.id,{locked:true});
+    if (profile && typeof profile.id === 'string' && profile.id) startPin(profile.id,{locked:true});
+    else {
+      lockedProfile = null;
+      await chooseProfileList();
+    }
   });
 }
 
@@ -475,7 +485,11 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
   }
   if (closing.pending()) {clearSession(); void finishClosing();}
   else if (fragmentCode) void redeem(fragmentCode);
-  else if (post && session) { idle.arm(); void refresh(); }
+  else if (post && session) {
+    idle.arm();
+    if (online()) void refresh();
+    else showOfflineSession();
+  }
   else void chooseProfileList();
 
   root.addEventListener('submit',event=>{
@@ -582,9 +596,7 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
     generation++;
     clearSnapshot();
     if (session) {
-      message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
-      showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
-        <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+      showOfflineSession();
     } else showOpening();
   });
   window.addEventListener('online',()=>{

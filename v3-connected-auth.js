@@ -1,3 +1,4 @@
+import {managerLoginPath} from './ui/employee/rm-employee-navigation.mjs?v=rm366-nav1';
 import {RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
 import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2';
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
@@ -235,7 +236,7 @@ try{
  const employeeChannel=document.querySelector('meta[name="restomanager-channel"]')?.content;
  if(profile.role==='fb_admin'&&employeeChannel==='dev'&&
     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
-  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2').then(({mountEmployeeManagement})=>
+  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
  }
 
@@ -339,12 +340,26 @@ try{
  // #384: separate Gestion category, only the authenticated Restaurant manager.
  // The module remains dark until the complete capacity release is approved.
  if(RM384_ROOM_STATE_RACCORD&&profile.role==='fb_admin'&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
-  const {connectRoomManagerHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm384-host3');
-  connectRoomManagerHost({source:window,tableStore:TableStore,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  const {connectRoomManagerHost,connectRoomsBoardHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm-design-01-raccord2');
+  const {roomsBoardEnabled}=await import('./ui/service-rooms/rooms-board-flag.mjs?v=rm-design-01-raccord2');
+  const roomHost={source:window,tableStore:TableStore,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD};
+  // RM-DESIGN-01-ROOMS-RACCORD: Gestion → Salles cards; historical category kept as fallback flag.
+  if(roomsBoardEnabled(window))window.RestoRoomsBoardHost=await connectRoomsBoardHost(roomHost);
+  else connectRoomManagerHost(roomHost);
   connectManagerRoomProjection({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+  // Responsible quick access from Live Floor / Coup de feu: same fb_admin gate and #395 controller.
+  const {connectRoomsQuickAccess}=await import('./ui/service-rooms/rooms-quick-access.mjs?v=rm-design-01-raccord2');
+  connectRoomsQuickAccess({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
+ }
+ // RM-DESIGN-01-ROOMS-RACCORD: arrival threshold on the server's open seats for the date/service
+ // (fb_admin: #395 contract; Reception: aggregated slot capacity only).
+ if(RM384_ROOM_STATE_RACCORD&&['fb_admin','reception'].includes(profile.role)&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
+  const {connectArrivalBasis}=await import('./ui/service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2-rec1');
+  connectArrivalBasis({source:window,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id,role:profile.role},enabled:RM384_ROOM_STATE_RACCORD});
+  window.dispatchEvent(new Event('restomanager:arrival-basis'));
  }
  if(window.RestoReception){
-  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4');
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1');
   window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
    if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
    else {
@@ -551,5 +566,5 @@ try{
  }catch(error){showError(error);}
 
 }catch(error){
- location.replace('login.html');
+ location.replace(managerLoginPath(location));
 }

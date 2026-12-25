@@ -16,6 +16,8 @@ function strictProjection(raw){
  });
  return Object.freeze({revision:raw.revision,capacity:Object.freeze({physicalSeats:physical,openSeats:open}),rooms:Object.freeze(rooms)});
 }
+// Shared strict parser for consumers of the same #395 RPC (rooms board, arrival basis).
+export const parseRoomStates = strictProjection;
 const statusFor = error => {
  const code=error?.code,detail=error?.details??error?.detail;
  if(code==='PGRST202'||code==='42883')return ['unavailable','La gestion des salles du service n’est pas encore activée.'];

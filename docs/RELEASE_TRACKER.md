@@ -1,5 +1,22 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
+
+- PR #407, raccord préparé sur DEV `82c8e4c` (#406 livrée). Le socle serveur a passé la recette PostgreSQL isolée (Mission 3 51848049391, job 160294116737), CI backend `0991d760` 17/17. Identifiants de poste natifs, séparation des audiences, code à usage unique et limite technique, date/service/rangs persistés. Pas de modification des privilèges historiques.
+- Raccord manager/station : déconnexion locale confirmée, retour d'association canonique après authentification, verrouillage après actualisation et hors ligne, choix de rang réel ; versions/cache exacts. Candidat inactif côté serveur, nouvelle CI et recette authentifiée obligatoires ; aucun nouveau SQL/Edge/Auth/secret, aucune activation ni publication. PIN Réception demeure distinct. Le site station est encore inerte.
+- #406 publiée : candidat exact `4cea5fe` 18/18 CI, recette authentifiée 51857742596 et contrôle ciblé 51863407890 tentative 2 PASS, laboratoire vide. Squash DEV `82c8e4c`, Render `dep-dcng2pkipgvc73ce4po0` LIVE, 32/32 blobs candidats et 17/17 actifs modifiés exacts sur chaque domaine DEV. Retour applicatif `585f1e6`, aucun nouveau SQL.
+
+
+### RM-DESIGN-01-ROOMS-RACCORD — Gestion → Salles raccordé, seuil d'arrivée sur capacité ouverte — CANDIDAT DEV (25/12/2026)
+
+- PR #406 (brouillon), branche `claude/rm-design-01-rooms-ux`, base DEV `585f1e6`. Cartes montées dans Gestion → Salles (rubrique historique en repli `?salles=historique`), accès rapide responsable Live Floor / Coup de feu, seuil RestoRush = places ouvertes du jour/service (zéro = 0, inconnu bloquant) ; fb_admin via `rm384_room_states_v1`, Réception via `rm384_reception_slot_capacity_v1` uniquement. Aucun SQL/Edge/Auth, aucun workflow.
+- Mission 3 `testRushRoomFocus` L1618 : cause démontrée (nœuds SVG remplacés pendant la mesure), reproduite 4/4 et corrigée 4/4 sans changer d'assertion. Course `clear()` du lecteur arrival-basis corrigée (génération, identité du pending).
+- Tests locaux : `npm test` 748/750 (0 échec, 2 ignorés), Mission 2 13/13, Mission 3 113/113, recette du montage réel 6/6. Recette hébergée et validation : Alfred. [Rapport](audits/RM-DESIGN-01-ROOMS-RACCORD_GESTION-SALLES_20261225.md)
+
+- 25/12 : reprise Alfred après confirmation de fin Claude et contrôle du SHA da914bc. Correction du seuil par service (frise, curseur, état inconnu/zéro, panneau immédiat), garde lecteur obligatoire sur le shell DEV, reprise de lecture Réception après instant absent, compatibilité minimale du message d’affluence de l’ancien formulaire (pas de fusion #400). Version candidate `2026.12.25-rm406-salles-ux-dev`, cache exact `roomsraccord2`. CI du nouveau SHA et recette authentifiée restent obligatoires ; non publié.
+
+- 25/12 : recette authentifiée #406 `51833439992` bloquée avant mutation (étape initiale Manager/Réception) ; postflight laboratoire 0 ligne. Le raccord Réception dédié lisait les horaires sans `arrival_limit_percent` et ne charge pas de snapshot Restaurant ni de `RestoServiceRevision`. Préparer une projection étroite de seuil/révision sur le scope Auth exact Réception, effacer lors de toute nouvelle lecture/erreur/déconnexion, uniquement RPC agrégée #395. Ancienne logique Restaurant inchangée, nouveau test reproduit 5 échecs sur 6 avant correction puis 6/6 PASS, suite raccord et cache 19/19. CI et nouvelle recette exactes obligatoires, cache `rm406rec1` ; aucun SQL/Edge, aucune permission modifiée.
+
 ### RM384-RM393 — Activation DEV ciblée des salles et mentions privées — CANDIDAT (23/12/2026)
 
 - Recette UI authentifiée 51446644449 : montée des deux interfaces et jauge réelle OK ; action réserve non envoyée au serveur, nettoyage 0/0/0/0. Cause démontrée : `TableStore` est un `const` lexical du shell, pas `window.TableStore`; la liste pouvait afficher des salles à nom non identifié et désactiver le choix. Injecter explicitement le catalogue dans l'hôte, maintenir les gardes rôle/scope/révision, test de régression lexical, versions hôte/cache ajustées. Nouvelle CI/recette UI protégée obligatoire avant publication.
