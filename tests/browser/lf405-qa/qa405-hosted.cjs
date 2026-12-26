@@ -9,11 +9,25 @@ const exact=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.
 const webState=b=>exact(b,['p_action','p_payload'])&&b.p_action==='state'&&exact(b.p_payload,[]);
 const closeout=b=>exact(b,['p_before','p_date','p_limit'])&&b.p_before===null&&b.p_date===null&&b.p_limit===30;
 const stage={name:'preflight'};
+// Assigned synthetic bookings must use seat-v2, never first-seat (which
+// exclusively accepts an unassigned booking). Preserve exact fixture/version
+// scope, the one negative request and the required CLAIMED_ELSEWHERE verdict.
+function assignedLegacyNegative(row,projection,target,table){
+ check(row?.id===target&&UUID.test(target)&&UUID.test(table)&&UUID.test(row.edit_version)&&
+   row.status==='confirmed'&&typeof projection?.revision==='string'&&
+   projection.claims?.some(x=>x.reservation_id===target&&x.own===false),'exact assigned negative scope');
+ return {endpoint:'/rest/v1/rpc/express_seat_v2',body:{p_revision:projection.revision,p_reservation_id:target,
+   p_expected_status:row.status,p_version:row.edit_version,p_tables:[table],p_changes:[]}};
+}
 if(process.argv.includes('--self-test')){
  check(webState({p_action:'state',p_payload:{}}),'web state');
  check(!webState({p_action:'configure',p_payload:{}}),'mutation');
  check(closeout({p_before:null,p_date:null,p_limit:30}),'closeout read');
  check(!closeout({p_before:null,p_date:null,p_limit:30,extra:true}),'mixed payload');
+ const fake='40500000-0000-4000-8000-000000000001',table='40500000-0000-4000-8000-000000000002',version='40500000-0000-4000-8000-000000000003';
+ const neg=assignedLegacyNegative({id:fake,status:'confirmed',edit_version:version},{revision:'42',claims:[{reservation_id:fake,own:false}]},fake,table);
+ check(neg.endpoint==='/rest/v1/rpc/express_seat_v2'&&JSON.stringify(neg.body)===JSON.stringify({p_revision:'42',p_reservation_id:fake,p_expected_status:'confirmed',p_version:version,p_tables:[table],p_changes:[]}),'assigned route and exact bounded payload');
+ let refused=false;try{assignedLegacyNegative({id:table,status:'confirmed',edit_version:version},{revision:'42',claims:[{reservation_id:fake,own:false}]},fake,table)}catch{refused=true}check(refused,'foreign row denied');
  pass('recipe self-test, no network');process.exit(0);
 }
 check(process.env.RM405_QA_LIVE==='1'&&process.env.RM405_SHA===CANDIDATE,'activation/ref missing');
@@ -289,7 +303,8 @@ const release=async(page,id)=>{
   const row=(await managerRows(A)).find(x=>x.id===target);
   // One explicit negative request, bounded by the exact unmodified fictional reservation, version, table and observed revision.
   check(row.status==='confirmed'&&UUID.test(row.edit_version)&&projection.claims.some(x=>x.reservation_id===target),'negative manager scope');
-  const negative=await request(BACKEND+'/rest/v1/rpc/express_first_seat_v1',{token:A.access_token,origin:allowedOrigin[0],body:{p_revision:projection.revision,p_reservation_id:target,p_expected_status:'confirmed',p_version:row.edit_version,p_table:tableA}});
+  const negativeCall=assignedLegacyNegative(row,projection,target,tableA);
+  const negative=await request(BACKEND+negativeCall.endpoint,{token:A.access_token,origin:allowedOrigin[0],body:negativeCall.body});
   check(!negative.ok&&String(negative.value?.details??'').includes('CLAIMED_ELSEWHERE'),'manager legacy install rejected by claim guard');
   pass('actual personal UI acquires, other device updates, manager cannot bypass claim');
   stage.name='same session reload and Live Floor resume';const countBefore=actionLog.filter(x=>x.id===target&&x.action==='accompany').length;
