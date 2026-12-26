@@ -237,7 +237,7 @@ try{
  const employeeChannel=document.querySelector('meta[name="restomanager-channel"]')?.content;
  if(profile.role==='fb_admin'&&employeeChannel==='dev'&&
     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
-  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1').then(({mountEmployeeManagement})=>
+  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1-lf366-policy1').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
  }
 

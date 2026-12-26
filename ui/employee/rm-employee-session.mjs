@@ -6,7 +6,7 @@
 // renvoient à l'accès protégé existant du site Responsable (Supabase Auth), sans
 // authentification parallèle.
 
-import {esc} from './rm-employee-ui.mjs?v=sess1-lf405-claim1';
+import {esc} from './rm-employee-ui.mjs?v=sess1-lf405-claim1-lf366-policy1';
 
 /* Tracés Lucide 1.79.0 (lucide-local.js), en SVG en ligne pour survivre aux repeints. */
 const PATHS = {

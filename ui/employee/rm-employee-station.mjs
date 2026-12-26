@@ -1,9 +1,9 @@
-import {employeeRoomPlacement} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2';
-import {bindEmployeeUI,esc,mountPinPad,readServerRights,employeeEscortDecision,employeeEscortActionAllowed,renderAccompanyPanel,renderArrivalsPanel,
-  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364-lf405-claim1';
+import {employeeRoomPlacement,employeeWorkScopeKey} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2-lf366-policy1';
+import {bindEmployeeUI,esc,mountPinPad,readServerRights,employeeOperationAllowed,employeeEscortDecision,employeeEscortActionAllowed,renderAccompanyPanel,renderArrivalsPanel,
+  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364-lf405-claim1-lf366-policy1';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
 import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
-  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment,stationOriginAllowed} from './rm-employee-session.mjs?v=sess2-rm366-lf405-claim1';
+  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment,stationOriginAllowed} from './rm-employee-session.mjs?v=sess2-rm366-lf405-claim1-lf366-policy1';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
 import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 
@@ -219,7 +219,8 @@ function model(value) {
   const byId = new Map(tables.map(table=>[table.id,table]));
   const reservations = value.reservations.map(row=>{
     const time = parisTime(new Date(row.starts_at));
-    const details = decodeBookingDetails(row.service_notes ?? '',row.hotel_room);
+    const scopedRights=readServerRights(value.rights);
+    const details = decodeBookingDetails(scopedRights.workPolicy!==undefined&&!scopedRights.canViewAllergies?'':row.service_notes ?? '',row.hotel_room);
     return {...row,...time,id:row.id,client:row.guest_name,guests:row.party_size,hotelRoom:row.hotel_room,
       type:details.type,notes:details.notes,allergies:details.allergies,walkIn:Boolean(row.walkin_type),
       seatedAt:row.seated_at,duration:(Date.parse(row.ends_at)-Date.parse(row.starts_at))/MINUTE,
@@ -245,8 +246,8 @@ function draw() {
   const rights = readServerRights(snapshot.rights);
   const scope = rights.defaultScope;
   if (!scope) {
-    paint(renderNotice({title:'Aucun rang attribué pour ce service.',
-      text:'Le responsable attribue les rangs dans Gestion → Mon établissement → Équipe et accès.',
+    paint(renderNotice({title:'Votre périmètre de service reste à définir.',
+      text:'Votre espace personnel est ouvert. Le responsable définit vos accès dans Gestion → Mon établissement → Équipe et accès.',
       online:online(),theme,message,
       actions:`<button class="rmemp-btn" type="button" data-rmemp-action="refresh">${svg('refresh')}Actualiser</button>
       <button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
@@ -259,14 +260,14 @@ function draw() {
   const menu = `<nav class="employee-modes" aria-label="Modes du service">${[...modes].map(([key,title])=>
     `<button class="rmemp-btn" type="button" data-rmemp-action="mode" data-mode="${key}" ${mode === key ? 'aria-current="page"' : ''}>${title}</button>`).join('')}</nav>`;
   const arrivalHtml = arrival ? renderAccompanyPanel({arrival,rights,scope,
-    extraAction: mode === 'floor' && scope === 'mine' && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
+    extraAction: mode === 'floor' && employeeOperationAllowed(rights,'reassignment') && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
   const visiblePassages = current.reservations.filter(row=>row.walkIn && row.status === 'seated');
   const rooms = mode === 'passage'
     ? `<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
-        ${visiblePassages.length ? '' : '<p>Aucun passage installé dans ce rang.</p>'}`
+        ${visiblePassages.length ? '' : '<p>Aucun passage installé dans ce service.</p>'}`
     : roomViews(current).map(room=>`<section><h3>${esc(room.name)}${room.serviceRoomState?` · ${esc(room.serviceRoomState)}`:''}</h3><ul class="employee-table-list">${room.tables.map(({table,state})=>{
         const occupied = current.reservations.find(row=>row.status === 'seated' && row.tables.includes(table.number));
-        const button = occupied ? release === occupied.id
+        const button = occupied && employeeOperationAllowed(rights,'release') ? release === occupied.id
           ? `<button class="rmemp-btn p" type="button" data-rmemp-action="release" data-id="${occupied.id}">Confirmer le départ</button>
              <button class="rmemp-btn" type="button" data-rmemp-action="cancel-release">Annuler</button>`
           : `<button class="rmemp-btn" type="button" data-rmemp-action="offer-release" data-id="${occupied.id}">Libérer</button>` : '';
@@ -311,7 +312,7 @@ async function refresh() {
       }
       return;
     }
-    const before = snapshot?.rights?.rank?.id;
+    const before = employeeWorkScopeKey(snapshot);
     snapshot = value;
     snapshotRequestedAt = started;
     // A changed, revoked or expired claim cannot keep an open install panel.
@@ -324,10 +325,10 @@ async function refresh() {
       lockedProfile = {id:rights.employeeId,displayName:rights.displayName,role:rights.role,
         roleLabel:rights.roleLabel,rankColor:rights.rank?.color};
     }
-    if (before && before !== snapshot.rights.rank?.id) {
+    if (before && before !== employeeWorkScopeKey(snapshot)) {
       hideFloor();
       rush?.close();
-      selected = release = null;
+      selected = release = reassignment = null;
     }
     draw();
     if (floorOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
@@ -339,10 +340,11 @@ async function refresh() {
 
 function tableChangePanel(arrival) {
   const row = snapshot?.reservations.find(item=>item.id === arrival.id);
-  if (!row?.own_claim || row.table_ids.length !== 1) return '';
+  const rights=readServerRights(snapshot?.rights);
+  if (!employeeOperationAllowed(rights,'reassignment')||!row?.own_claim || row.table_ids.length !== 1) return '';
   const menu = reassignment?.id === row.id && reassignment.version === row.version ? reassignment : null;
   if (!menu) return '<button type="button" class="rmemp-btn ghost" data-rmemp-action="offer-reassignment">Changer de table</button>';
-  return `<section aria-label="Changer de table"><p>Tables disponibles dans ton rang</p>
+  return `<section aria-label="Changer de table"><p>Tables disponibles dans ton ${rights.defaultScope==='all'?'service':'rang'}</p>
     ${menu.choices.length ? menu.choices.map(table=>`<button type="button" class="rmemp-btn" data-rmemp-action="confirm-reassignment"
     data-table-id="${esc(table.id)}">Choisir ${esc(table.label)} · ${esc(table.room)}</button>`).join('') :
     '<p role="status">Aucune autre table compatible. La table actuelle est conservée.</p>'}
@@ -351,7 +353,7 @@ function tableChangePanel(arrival) {
 
 async function changeTable(destination = null) {
   const row = snapshot?.reservations.find(item=>item.id === selected);
-  if (!row?.own_claim || !escortAllows('reassignment',row) || mode !== 'floor' || readServerRights(snapshot?.rights).defaultScope !== 'mine' ||
+  if (!row?.own_claim || !escortAllows('reassignment',row) || mode !== 'floor' || !employeeOperationAllowed(readServerRights(snapshot?.rights),'reassignment') ||
       pending || navigator.onLine === false) return;
   const current=model(snapshot);
   if (destination && !(reassignment?.id === row.id && reassignment.version === row.version &&
@@ -381,7 +383,7 @@ async function changeTable(destination = null) {
 
 async function action(operation,id) {
   const row = snapshot?.reservations.find(item=>item.id === id);
-  if (!row || pending || navigator.onLine === false) return;
+  if (!row || pending || navigator.onLine === false || !employeeOperationAllowed(readServerRights(snapshot?.rights),operation)) return;
   if (operation === 'accompany' && escortDecision(row) === 'resume') {resumeReservation(row.id);return;}
   if (['accompany','install','cancel-claim'].includes(operation) && !escortAllows(operation,row)) {
     selected = reassignment = null;
@@ -427,7 +429,7 @@ function resumeReservation(id) {
 
 function openReservation(id) {
   const row = snapshot?.reservations.find(item=>item.id === id);
-  if (!row) return false;
+  if (!row||!employeeOperationAllowed(readServerRights(snapshot?.rights),row.status==='seated'?'release':'accompany')) return false;
   const decision = escortDecision(row);
   if (row.status !== 'seated' && decision === 'resume') return resumeReservation(id);
   if (row.status !== 'seated' && !['legacy','acquire'].includes(decision)) {void refresh();return false;}
@@ -440,8 +442,8 @@ function openReservation(id) {
 
 async function openFloor() {
   const expected = generation;
-  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1');
-  if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'floor') return;
+  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1');
+  if (olderResponse(expected) || !employeeWorkScopeKey(snapshot) || !readServerRights(snapshot?.rights).defaultScope || mode !== 'floor') return;
   floor ??= createEmployeeFloor({
     read:()=>snapshot ? {...snapshot, ...model(snapshot), fresh:escortFresh()} : null,
     exit:()=>{hideFloor();draw();},
@@ -457,14 +459,15 @@ const emptyRush = ()=>({
 
 async function openRush() {
   const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1');
-  if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'rush') return;
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1-lf366-policy1');
+  if (olderResponse(expected) || !employeeWorkScopeKey(snapshot) || !readServerRights(snapshot?.rights).defaultScope || mode !== 'rush') return;
   rush ??= mountExpress(document.body,null,{employee:{
     empty:emptyRush,
     read:()=>{
-      if (!snapshot?.rights?.rank) return emptyRush();
+      const scope=employeeWorkScopeKey(snapshot),rights=readServerRights(snapshot?.rights);
+      if (!scope||!rights.defaultScope) return emptyRush();
       return {...model(snapshot),
-        scope:JSON.stringify([snapshot.rights.employeeId,snapshot.rights.rank.id]),
+        scope,scopeLabel:rights.defaultScope==='all'?'Tout le service':'Mon rang',
         counts:snapshot.counts,notifications:snapshot.notifications,loaded:true,fresh:escortFresh(),escortHold:snapshot.escort_hold,
         employeeRights:readServerRights(snapshot.rights),
         updatedAt:Date.parse(snapshot.at),employeeScope:{start:Date.parse(snapshot.service.from),end:Date.parse(snapshot.service.to)}};
@@ -614,7 +617,7 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
     'confirm-reassignment':el=>void changeTable(el.dataset.tableId),
     'cancel-reassignment':()=>{reassignment = null;draw();},
     'accompany-cancel':()=>void action('cancel-claim',selected),
-    'offer-release':el=>{release = el.dataset.id;draw();},
+    'offer-release':el=>{if(employeeOperationAllowed(readServerRights(snapshot?.rights),'release')){release = el.dataset.id;draw();}},
     'cancel-release':()=>{release = null;draw();},
     release:el=>void action('release',el.dataset.id)
   });

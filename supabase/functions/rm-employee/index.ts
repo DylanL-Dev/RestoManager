@@ -66,6 +66,10 @@ Deno.serve(employeeHandler({
       return query(tx=>tx`select employee_isolation_private.reassignment(
         decode(${post},'hex'),decode(${token},'hex'),${id}::uuid,${version}::uuid,${destination}::uuid) as result`);
     },
+    workPolicy(actor:string,authSession:string,action:string,id:string|null,settings:Record<string,unknown>) {
+      return query(tx=>tx`select employee_isolation_private.lf366_manage_work_v1(
+        ${actor}::uuid,${authSession}::uuid,${action},${id}::uuid,${JSON.stringify(settings)}::jsonb) as result`);
+    },
     manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null,
       role:string|null) {
       // Requires employee-sessions-v2 (role-aware overload of the v1 contract).

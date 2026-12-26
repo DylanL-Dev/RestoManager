@@ -11,6 +11,44 @@ function validServiceAddress(value) {
   return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0,10) === day;
 }
 
+const workOperations = new Map([
+ ['work-policy-read','read'],['work-policy-set-ranks','set-ranks'],
+ ['work-policy-set-permissions','set-permissions'],['work-policy-set-reinforcement','set-reinforcement'],
+ ['work-policy-clear-reinforcement','clear-reinforcement']
+]);
+const exactKeys=(value,keys)=>Boolean(value&&typeof value==='object'&&!Array.isArray(value)&&
+ Object.keys(value).sort().join(',')===keys.slice().sort().join(','));
+function workCommand(data){
+ const action=workOperations.get(data.operation);
+ if(!action)return null;
+ const needsId=['set-permissions','set-reinforcement','clear-reinforcement'].includes(action);
+ if(!exactKeys(data,needsId?['operation','id','settings']:['operation','settings'])||
+   (needsId&&(typeof data.id!=='string'||!uuidPattern.test(data.id))))return null;
+ const settings=data.settings;
+ if(action==='read'||action==='clear-reinforcement'){
+  if(!exactKeys(settings,[]))return null;
+ }else if(action==='set-ranks'){
+  if(!exactKeys(settings,['ranksEnabled'])||typeof settings.ranksEnabled!=='boolean')return null;
+ }else if(action==='set-permissions'){
+  if(!exactKeys(settings,['workWithoutRank','allergiesAllowed'])||typeof settings.workWithoutRank!=='boolean'||typeof settings.allergiesAllowed!=='boolean')return null;
+ }else if(action==='set-reinforcement'){
+  if(!exactKeys(settings,['rankId','service','minutes'])||typeof settings.rankId!=='string'||!/^[a-z0-9_-]{1,64}$/i.test(settings.rankId)||
+    !validServiceAddress(settings.service)||![15,30,60,120].includes(settings.minutes))return null;
+ }
+ return {action,id:needsId?data.id:null,settings};
+}
+// Called only AFTER the existing managerId has verified the same bearer with GoTrue.
+// Decoding does not authorize anything: PostgreSQL rechecks the exact session row and actor/tenant/role.
+function verifiedManagerSession(authorization,actor){
+ try{
+  const payload=authorization.slice(7).split('.')[1];
+  if(payload.length>8192)return null;
+  const raw=atob(payload.replace(/-/g,'+').replace(/_/g,'/'));
+  const value=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
+  return value?.sub===actor&&typeof value.session_id==='string'&&uuidPattern.test(value.session_id)?value.session_id:null;
+ }catch{return null;}
+}
+
 const management = new Set(['list','enroll','rotate-post','revoke-post','create-profile','rename-profile','reset-pin','revoke-profile','assign-rank',
   'set-role','unlock-profile']);
 const actions = new Set(['accompany','install','release','cancel-claim']);
@@ -109,6 +147,18 @@ export function employeeHandler({config, managerId, database}) {
     if (!data) return respond(400,denied);
     try {
       if (manager) {
+        if(workOperations.has(data.operation)){
+          const command=workCommand(data);
+          if(!command)return respond(400,denied);
+          const authorization=request.headers.get('Authorization');
+          if(!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization??''))return respond(403,denied);
+          const actor=await managerId(authorization);
+          if(typeof actor!=='string'||!uuidPattern.test(actor))return respond(403,denied);
+          const authSession=verifiedManagerSession(authorization,actor);
+          if(!authSession||typeof database.workPolicy!=='function')return respond(403,denied);
+          const result=await database.workPolicy(actor,authSession,command.action,command.id,command.settings);
+          return respond(result?.ok?200:403,result??denied);
+        }
         if (!management.has(data.operation) || (requiresId.has(data.operation) && !uuidPattern.test(data.id ?? '')) ||
             (requiresName.has(data.operation) && (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 40)) ||
             (data.rank != null && (typeof data.rank !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(data.rank)))) return respond(400,denied);

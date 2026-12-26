@@ -4,9 +4,10 @@
 // opération passe par le gateway #355 qui revérifie l'identité, l'établissement et le module.
 // Le PIN n'existe qu'en mémoire le temps de son envoi ; un code d'association n'est affiché
 // que brièvement et n'est jamais stocké.
-import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2-lf405-claim1';
+import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2-lf405-claim1-lf366-policy1';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
-import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2-lf405-claim1';
+import {readWorkPolicy,buildWorkPolicyCommand,workPolicyPersisted,renderWorkPolicyChoice,renderWorkProfile} from './rm-employee-work-policy.mjs?v=lf366-policy1';
+import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2-lf405-claim1-lf366-policy1';
 
 const PAIR_SECONDS = 600;
 const SHOW_SECONDS = 120;
@@ -167,6 +168,8 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   }
 
   let state = first;
+  let workPolicy = null;
+  let policyPreviouslyAvailable = false;
   let selectedService = null;
   let pad;
   let busy = false;
@@ -194,12 +197,16 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     const role = profile.role === 'host' ? 'host' : 'server';
     const assignment = rankManagement(state);
     const serviceOpen = Boolean(assignment.address);
-    const rankEditable = serviceOpen && assignment.ranks.length > 0;
+    const rankEditable = serviceOpen && assignment.ranks.length > 0 && !(workPolicy?.version===1&&!workPolicy.ranksEnabled) && !(policyPreviouslyAvailable&&!workPolicy);
+    const permission=workPolicy?.version===1?workPolicy.profiles.get(profile.id):null;
+    const rankless=workPolicy?.version===1&&workPolicy.ranksEnabled===false;
     const chips = [
       `<span class="rmtm-chip ${role === 'host' ? 'info' : ''}">${ROLE_LABELS[role]}</span>`,
       role === 'host' ? '<span class="rmtm-chip">Tout l’établissement</span>'
+        : rankless ? `<span class="rmtm-chip ${permission?.workWithoutRank?'ok':'warn'}">${permission?.workWithoutRank?'Tout le service':'Accès au service à définir'}</span>`
         : rank ? `<span class="rmtm-chip"><i style="--rank:${color}" aria-hidden="true"></i>Rang ${esc(rank.name)}</span>`
         : `<span class="rmtm-chip warn">${serviceOpen ? 'Sans rang ce service' : 'Aucun service ouvert'}</span>`,
+      permission?.reinforcement ? '<span class="rmtm-chip info">Renfort temporaire</span>' : '',
       profile.active ? `<span class="rmtm-chip ok">${svg('check')}Connecté sur un appareil</span>` : '',
       profile.locked ? `<span class="rmtm-chip err">${svg('lock')}PIN verrouillé</span>` : ''
     ].join('');
@@ -223,10 +230,11 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
             `<option value="${key}" ${key === role ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
           <button class="rmemp-btn" type="submit">Changer le rôle</button>
         </form>
-        ${role === 'server' ? `<form class="rmtm-inline" data-employee-operation="assign-rank" data-id="${esc(profile.id)}">
+        ${role === 'server' && !rankless ? `<form class="rmtm-inline" data-employee-operation="assign-rank" data-id="${esc(profile.id)}">
           <label>Rang du service <select name="rank" ${rankEditable ? '' : 'disabled'}>${rankOptions}</select></label>
           <button class="rmemp-btn" type="submit" ${rankEditable ? '' : 'disabled'}>Attribuer</button>
         </form>${assignment.message ? `<p class="rmtm-help">${esc(assignment.message)}</p>` : ''}` : ''}
+        ${renderWorkProfile(workPolicy,profile,assignment,selectedService===null)}
       </div>
       <div class="rmtm-actions">
         ${confirm ? `<span class="rmtm-confirm" role="group" aria-label="Confirmer la révocation de ${esc(profile.name)}">
@@ -271,16 +279,17 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     data.innerHTML = `
       <dl class="rmtm-kpi">
         <div><dt>Profils actifs</dt><dd>${profiles.length}</dd></div>
-        <div><dt>Serveurs avec rang</dt><dd>${servers.filter(p=>rankOf(p.rank)).length}/${servers.length}</dd></div>
+        <div><dt>${workPolicy?.version===1&&workPolicy.ranksEnabled===false?'Serveurs habilités':'Serveurs avec rang'}</dt><dd>${servers.filter(p=>workPolicy?.version===1&&workPolicy.ranksEnabled===false?workPolicy.profiles.get(p.id)?.workWithoutRank:rankOf(p.rank)).length}/${servers.length}</dd></div>
         <div><dt>Appareils associés</dt><dd>${(state.posts ?? []).filter(p=>p.state === 'active').length}</dd></div>
         <div><dt>Service</dt><dd class="rmtm-small">${esc(service)}</dd></div>
       </dl>
       <div class="rmtm-columns"><section class="rmtm-section" aria-labelledby="rmtmTeam"><h3 id="rmtmTeam">${svg('users')}Équipe</h3>
-      <p class="rmtm-help">Chaque employé utilise son code personnel à 4 chiffres. Un Serveur voit son rang ; l’Accueil Restaurant voit tout l’établissement.</p>
+      <p class="rmtm-help">Chaque employé utilise son code personnel à 4 chiffres. Les accès dépendent de son rôle et des autorisations attribuées.</p>
+      ${policyPreviouslyAvailable&&!workPolicy?'<p class="rmtm-help" role="status">Les autorisations n’ont pas pu être vérifiées. Actualisez la gestion.</p>':renderWorkPolicyChoice(workPolicy)}
       <form class="rmtm-create" data-employee-operation="select-service">
-        <label>Jour des rangs <input type="date" name="day" required value="${esc(day)}"></label>
+        <label>${workPolicy?.version===1&&!workPolicy.ranksEnabled?'Jour du service':'Jour des rangs'} <input type="date" name="day" required value="${esc(day)}"></label>
         <label>Service <select name="key"><option value="lunch" ${key === 'lunch' ? 'selected' : ''}>Déjeuner</option><option value="dinner" ${key === 'dinner' ? 'selected' : ''}>Dîner</option></select></label>
-        <button class="rmemp-btn" type="submit">${svg('calendar')}Afficher les rangs</button>
+        <button class="rmemp-btn" type="submit">${svg('calendar')}${workPolicy?.version===1&&!workPolicy.ranksEnabled?'Afficher le service':'Afficher les rangs'}</button>
         <button class="rmemp-btn ghost" type="submit" name="current" value="1" formnovalidate>Service en cours</button>
       </form>
       ${selectionOnly ? '<p class="rmtm-empty">Gestion non confirmée pour ce service.</p>' : `<details class="rmtm-add" ${adding ? 'open' : ''}><summary>Ajouter un employé</summary>
@@ -311,11 +320,16 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     if (expected !== revision || address !== selectedService) return;
     if (!selectedServiceMatches(next,address)) {
       state = {ok:false,profiles:[],posts:[],service:null};
+      workPolicy=null;
       data.replaceChildren();
       render();
       message.textContent = address ? 'Service non confirmé. Choisissez un autre jour ou revenez au service en cours.' : 'Gestion des employés indisponible.';
       return;
     }
+    const policyResult=await request('work-policy-read',{settings:{}});
+    if(expected!==revision||address!==selectedService)return;
+    workPolicy=readWorkPolicy(policyResult,next.profiles??[]);
+    if(workPolicy)policyPreviouslyAvailable=true;
     state = next;
     render();
   }
@@ -422,6 +436,20 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       return result;
     } finally { busy = false; }
   }
+  async function changeWorkPolicy(operation,fields){
+    if(busy)return;
+    const command=buildWorkPolicyCommand(operation,fields,{policy:workPolicy,profiles:state.profiles,assignment:rankManagement(state),current:selectedService===null});
+    if(!command){message.textContent='Autorisation ou service non confirmé. Actualisez la gestion.';return;}
+    const expected=revision;busy=true;message.textContent='';
+    try{
+      const answer=await request(operation,command);
+      if(revision!==expected)return;
+      if(answer?.ok!==true){message.textContent='Enregistrement refusé ou indisponible. Actualisez la gestion.';return;}
+      await reload(expected);
+      if(revision===expected)message.textContent=workPolicyPersisted(operation,command,workPolicy)
+        ?'Autorisations enregistrées.':'Enregistrement non confirmé. Actualisez avant de réessayer.';
+    }finally{busy=false;}
+  }
   function askPin(operation,fields,displayName) {
     clearPin();
     data.hidden = true;
@@ -489,6 +517,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     const fields = Object.fromEntries(new FormData(form));
     if (form.dataset.id) fields.id = form.dataset.id;
     if (busy) return;
+    if(operation.startsWith('work-policy-')){void changeWorkPolicy(operation,fields);return;}
     if (operation === 'select-service') {
       const current = event.submitter?.name === 'current';
       const address = current ? null : serviceSelectionAddress(fields.day,fields.key);
@@ -518,7 +547,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     if (operation === 'assign-rank') {
       const assignment = rankManagement(state);
       const profile = (state.profiles ?? []).find(row=>row.id === fields.id && row.role !== 'host');
-      if (!profile || !assignment.address || !assignment.ranks.length
+      if (!profile || (workPolicy?.version===1&&!workPolicy.ranksEnabled)||(policyPreviouslyAvailable&&!workPolicy)||!assignment.address || !assignment.ranks.length
           || typeof fields.rank !== 'string'
           || (fields.rank !== '' && !assignment.ranks.some(rank=>rank.id === fields.rank))) {
         message.textContent = assignment.message || 'Le rang sélectionné n’est plus disponible. Actualisez la gestion.';

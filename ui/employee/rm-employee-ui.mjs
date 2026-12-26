@@ -62,9 +62,17 @@ export function readServerRights(payload) {
   const rank = p.rank && typeof p.rank === 'object' ? p.rank : null;
   const rankId = rank && typeof rank.id === 'string' && rank.id ? rank.id : null;
   const declared = Array.isArray(p.scopes) ? p.scopes : [];
-  const scopes = ['mine', 'all'].filter(s => declared.includes(s) && (s !== 'mine' || rankId));
-  const defaultScope = scopes.includes(p.defaultScope) ? p.defaultScope : (scopes[0] ?? null);
-  const flag = key => Boolean(scopes.length && p.can && typeof p.can === 'object' && p.can[key] === true);
+  const legacy=p.workPolicy===undefined;
+  const policy=p.workPolicy===1;
+  let scopes = ['mine', 'all'].filter(s => declared.includes(s) && (s !== 'mine' || rankId));
+  if(!legacy){
+    // New contract: only the explicit server-selected scope is accepted.
+    // Unknown contract or contradictory rank/scope cannot grant any action.
+    scopes=policy&&scopes.includes(p.defaultScope)&&
+      ((p.defaultScope==='all'&&p.rank===null)||(p.defaultScope==='mine'&&rankId))?[p.defaultScope]:[];
+  }
+  const defaultScope = scopes.includes(p.defaultScope) ? p.defaultScope : (legacy?(scopes[0] ?? null):null);
+  const flag = key => Boolean(defaultScope && p.can && typeof p.can === 'object' && p.can[key] === true);
   const rights = {
     employeeId: typeof p.employeeId === 'string' ? p.employeeId : null,
     displayName: String(p.displayName || ''),
@@ -77,10 +85,21 @@ export function readServerRights(payload) {
     canAccompany: flag('accompany'),
     canInstall: flag('install'),
     canWalkIn: flag('walkIn'),
-    canEditLayout: flag('editLayout')
+    canEditLayout: flag('editLayout'),
+    canRelease: legacy?Boolean(rankId&&defaultScope):flag('release'),
+    canReassign: legacy?Boolean(rankId&&defaultScope==='mine'):flag('reassign'),
+    canViewAllergies: legacy?Boolean(defaultScope):flag('allergies'),
+    workPolicy: policy?1:legacy?undefined:null
   };
-  rights.readOnly = !rights.canAccompany && !rights.canInstall && !rights.canWalkIn;
+  rights.readOnly = !rights.canAccompany && !rights.canInstall && !rights.canWalkIn && !rights.canRelease && !rights.canReassign;
   return Object.freeze(rights);
+}
+
+// UI affordance only; the verified server still checks every action and scope.
+export function employeeOperationAllowed(rights,operation){
+  if(!rights?.defaultScope)return false;
+  const key={accompany:'canAccompany','cancel-claim':'canAccompany',install:'canInstall',release:'canRelease',reassignment:'canReassign'}[operation];
+  return key!==undefined&&rights[key]===true;
 }
 
 // LF-OPS-P0: the server's own_claim is the only proof accepted for resume.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import {readWorkPolicy,renderWorkPolicyChoice,renderWorkProfile} from '../ui/employee/rm-employee-work-policy.mjs';
 const manager=(await import('node:fs')).readFileSync('ui/employee/rm-employee-manager.mjs','utf8');
 const gateway=(await import('node:fs')).readFileSync('supabase/functions/_shared/rm-employee-gateway.mjs','utf8');
 const pureSource=manager.slice(manager.indexOf('export function enrollmentStatus'),manager.indexOf('/* Lien')).replaceAll('export function ','function ');
@@ -32,7 +33,7 @@ const stationFixture=state=>({station:state.autonomousEnrollment===true?nativeSt
 const submit=async({state,operation='assign-rank',fields={rank:'a'},authenticated=true,requestOrigin=origin,dbResult={ok:true},id=profile,busy=false})=>{
  let cb, payload, writes=[],m={textContent:''};
  const fragment=manager.slice(manager.indexOf("body.addEventListener('submit',event=>{"),manager.indexOf('  bindEmployeeUI(data,'));
- new Function('body','FormData','state','requiresPad','change','askPin','message','enrollmentStatus','rankManagement','busy','approvedStationUrl','location',fragment)({addEventListener:(type,fn)=>cb=fn},class {constructor(){return Object.entries(fields)}},stationFixture(state),()=>false,(op,f)=>payload={operation:op,...f},()=>{},m,enrollmentStatus,rankManagement,busy,approvedStationUrl,location);
+ new Function('body','FormData','state','requiresPad','change','askPin','message','enrollmentStatus','rankManagement','busy','approvedStationUrl','location','workPolicy','policyPreviouslyAvailable',fragment)({addEventListener:(type,fn)=>cb=fn},class {constructor(){return Object.entries(fields)}},stationFixture(state),()=>false,(op,f)=>payload={operation:op,...f},()=>{},m,enrollmentStatus,rankManagement,busy,approvedStationUrl,location,null,false);
  cb({target:{closest:()=>({dataset:{employeeOperation:operation,...(id?{id}:{})}})},preventDefault(){},submitter:null});
  if(!payload)return {writes,payload,message:m.textContent};
  const handler=employeeHandler({config:{managerOrigin:managerAlias,managerOrigins:[origin],stationOrigin:station},managerId:async()=>authenticated?uid:null,database:{manage:async(...a)=>{writes.push(a);return {...dbResult}}}});
@@ -59,12 +60,12 @@ test('rate limit scoped to enroll',async()=>assert.equal((await submit({state:re
 test('no invented stock / obsolete technical labels',()=>{assert(!manager.includes('opérateur DEV'));assert(!manager.includes('contrat RM-RELEASE-05'));assert(!manager.includes('identité de poste disponible'));assert(!manager.includes('<b>${available}</b>'))});
 
 const renderFragment=manager.slice(manager.indexOf('  const rankOf = id'),manager.indexOf('  async function reload('));
-const renderFixture=state=>{
- const build=new Function('state','enrollmentStatus','rankManagement','svg','esc','ROLE_LABELS','HEX','POST_STATES','initials','serviceSelectionAddress','approvedStationUrl','location',`
+const renderFixture=(state,policy=null)=>{
+ const build=new Function('state','enrollmentStatus','rankManagement','svg','esc','ROLE_LABELS','HEX','POST_STATES','initials','serviceSelectionAddress','approvedStationUrl','location','workPolicy','policyPreviouslyAvailable','renderWorkPolicyChoice','renderWorkProfile',`
  const details={open:true},data={innerHTML:''}; let confirming=null,editing=null,expandedProfile=null,adding=false,selectedService=null;
  ${renderFragment}
  render();return data.innerHTML;`);
- return build(stationFixture({...state,posts:state.posts??[],profiles:state.profiles??[]}),enrollmentStatus,rankManagement,()=>'',x=>String(x),{server:'Serveur',host:'Accueil'},/^#[0-9a-f]{6}$/i,{},x=>String(x??'?').slice(0,1),serviceSelectionAddress,approvedStationUrl,location)
+ return build(stationFixture({...state,posts:state.posts??[],profiles:state.profiles??[]}),enrollmentStatus,rankManagement,()=>'',x=>String(x),{server:'Serveur',host:'Accueil'},/^#[0-9a-f]{6}$/i,{},x=>String(x??'?').slice(0,1),serviceSelectionAddress,approvedStationUrl,location,policy,!!policy,renderWorkPolicyChoice,renderWorkProfile)
 };
 const enrollmentForm=html=>{let i=html.indexOf('id="rmtmEnroll">');return i<0?'':html.slice(i,html.indexOf('</form>',i));};
 test('exact render native permission enables both submit controls',()=>{let html=renderFixture({...ready,canEnroll:true,autonomousEnrollment:true});let f=enrollmentForm(html);assert(f);assert(!f.includes('disabled'));assert(!html.includes('<b>0</b>'))});
@@ -83,6 +84,15 @@ test('legacy enrollment rejects native station',async()=>{
  const state={...c,available:1,station:nativeStation};
  assert.equal((await enrol(state)).payload,undefined);
  assert.equal((enrollmentForm(renderFixture(state)).match(/disabled/g)||[]).length,2);
+});
+test('explicit OFF policy renders service grant and hides rank assignment, no administrative rights',()=>{
+ const policy=readWorkPolicy({ok:true,workPolicy:1,ranksEnabled:false,profiles:[{id:profile,workWithoutRank:true,allergiesAllowed:false,reinforcement:null}]},ready.profiles);
+ const html=renderFixture(ready,policy);assert.match(html,/Rangs désactivés/);assert.match(html,/Tout le service/);assert.match(html,/Autoriser l’accès aux allergies/);
+ assert(!html.includes('data-employee-operation="assign-rank"'));assert(!html.includes('data-employee-operation="work-policy-set-reinforcement"'));
+});
+test('explicit ON policy renders bounded reinforcement on actual rank',()=>{
+ const policy=readWorkPolicy({ok:true,workPolicy:1,ranksEnabled:true,profiles:[{id:profile,workWithoutRank:false,allergiesAllowed:false,reinforcement:null}]},ready.profiles);
+ const html=renderFixture(ready,policy);assert.match(html,/data-employee-operation="assign-rank"/);assert.match(html,/Attribuer le renfort temporaire/);assert.match(html,/15 minutes/);
 });
 const all=await Promise.all(results);
 console.log(JSON.stringify({passed:all.filter(x=>x.pass).length,total:all.length,fail:all.filter(x=>!x.pass)}));
