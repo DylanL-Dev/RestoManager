@@ -98,6 +98,7 @@ try{weeklyDraft=window.RestoWeeklyScheduleDraft?.()||null;}catch(error){document
 if(window.RestoSharedReservations){
  const feedback=document.getElementById('shiftFeedback'),button=form.querySelector('[type=submit]');
  button.disabled=true;
+ feedback.textContent='Enregistrement des horaires et vérification de la synchronisation…';
  try{
   await window.RestoSaveSharedHours(next,Number(durationSelect.value),{saturdayLunchClosed:weeklyDraft?!weeklyDraft.saturday.lunch.enabled:weekendFields.saturdayLunchClosed.checked,sundayLunchClosed:weeklyDraft?!weeklyDraft.sunday.lunch.enabled:weekendFields.sundayLunchClosed.checked},weeklyDraft);
   feedback.textContent='Horaires et durée enregistrés pour toute l’équipe.';

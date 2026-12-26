@@ -38,14 +38,14 @@ for(const [name,origin,role,query,hash,pathname,carry] of routes)test('navigatio
  assert.equal(mod.managerAfterLoginPath(new URL(login,origin),role),carry&&role==='fb_admin'?'v3-connected.html?rm-poste=associer#administration':'v3-connected.html');
 });
 test('new exact cache imports and fail-closed version guard',()=>{
- const exact=['supabase-login.js?v=20261128-rmb4-staff-email-rm366-nav1','v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1','ui/employee/rm-employee-navigation.mjs?v=rm366-nav1','ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1','ui/employee/rm-employee-station.mjs?v=sess2-rm364-rm384r2-rm366-lock1','ui/employee/rm-employee-session.mjs?v=sess2-rm366'];
+ const exact=['supabase-login.js?v=20261128-rmb4-staff-email-rm366-nav1','v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1','ui/employee/rm-employee-navigation.mjs?v=rm366-nav1','ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1','ui/employee/rm-employee-station.mjs?v=sess2-rm364-rm384r2-rm366-lock1','ui/employee/rm-employee-session.mjs?v=sess2-rm366'];
  const guard=sw.match(/if\((\/\(\?:-lf382[^\n]+?\/).test\(url.searchParams/);assert(guard);const regex=new Function('return '+guard[1])();
  for(const url of exact){assert(sw.includes(JSON.stringify(url)),url);assert(regex.test(url.split('?v=')[1]),url);}assert(!regex.test('unrelated'));
  assert(read('login.html').includes(exact[0]));assert(read('v3-connected.html').includes(exact[1]));assert(read('employee-station.html').includes(exact[4]));
 });
 test('combined candidate: exact employee assets survive only their own cache, never stale fallback',async()=>{
  const vm=require('node:vm');
- const entries=['supabase-login.js?v=20261128-rmb4-staff-email-rm366-nav1','v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1','ui/employee/rm-employee-navigation.mjs?v=rm366-nav1','ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1','ui/employee/rm-employee-station.mjs?v=sess2-rm364-rm384r2-rm366-lock1','ui/employee/rm-employee-session.mjs?v=sess2-rm366'];
+ const entries=['supabase-login.js?v=20261128-rmb4-staff-email-rm366-nav1','v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1','service-v3-shifts.js?v=20261112-weekly1-hours-save1','v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1','ui/employee/rm-employee-navigation.mjs?v=rm366-nav1','ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1','ui/employee/rm-employee-station.mjs?v=sess2-rm364-rm384r2-rm366-lock1','ui/employee/rm-employee-session.mjs?v=sess2-rm366'];
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost',listeners=new Map(),current=new Map();
   let offline=false,pending;

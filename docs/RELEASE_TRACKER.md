@@ -1,5 +1,16 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-003 — Enregistrement des horaires Restaurant — CANDIDAT DEV (26/12/2026)
+
+- Signalement Dylan : enregistrement difficile. Deux défauts reproduits : blocage de soumission pendant synchronisation avec retour dans le mauvais message, et confirmation sans vérification des horaires et du planning hebdomadaire réellement persistés.
+- Correctif limité au formulaire et à son adaptateur de synchronisation : état d'attente et erreur visibles, refus si planning hebdomadaire indisponible, filtre établissement/ligne existant, vérification des champs relus ; aucun changement de calcul, permission, RPC ni SQL. Tests ciblés sur base #407 : 4/12 avant, 12/12 après.
+- Version/cache exacts DEV, CI et recette authentifiée à valider avant publication. Aucun déploiement.
+
+### RM366 — Publication DEV #407 (26/12/2026)
+
+- Candidat `42807ac` 18/18 CI, recette authentifiée [51932518565 tentative 2](https://github.com/DylanL-Dev/RestoManager/actions/runs/51932518565/job/160564778019) PASS et zéro requête inattendue. Laboratoire vidé et heures restaurées.
+- Squash DEV `a232c08`, Render `dep-dcnp9556e07s738n0v20` LIVE, 34/34 blobs et 24/24 empreintes HTTP exactes sur deux domaines. Station dédiée `42807ac`. Retour app `82c8e4c`; aucune activation d'établissement réel. Connexion normale, cache PWA sur appareil physique et activation d'un laboratoire fictif autorisé restent distinctes.
+
 ### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
 
 - PR #407, raccord préparé sur DEV `82c8e4c` (#406 livrée). Le socle serveur a passé la recette PostgreSQL isolée (Mission 3 51848049391, job 160294116737), CI backend `0991d760` 17/17. Identifiants de poste natifs, séparation des audiences, code à usage unique et limite technique, date/service/rangs persistés. Pas de modification des privilèges historiques.

@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.26-rm366-postes-autonomes-dev",
+  "currentVersion": "2026.12.26-rm003-horaires-dev",
   "releases": [
+    {
+      "version": "2026.12.26-rm003-horaires-dev",
+      "date": "2026-12-26",
+      "title": "Enregistrement des horaires Restaurant",
+      "changes": [
+        "Indiquer immédiatement que l'enregistrement est en cours.",
+        "Confirmer uniquement les horaires effectivement relus dans le service partagé.",
+        "Afficher un message près du formulaire si la synchronisation ou la confirmation échoue."
+      ],
+      "impact": "DEV uniquement ; aucun changement du calcul des disponibilités, des permissions ou des sessions.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.26-rm366-postes-autonomes-dev",
       "date": "2026-12-26",
