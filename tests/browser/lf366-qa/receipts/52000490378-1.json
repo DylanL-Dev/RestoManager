@@ -1,0 +1,38 @@
+{
+  "repository": "DylanL-Dev/RestoManager",
+  "environment": "rm-qa-render-dev",
+  "runnerRef": "refs/heads/alfred/rm-release-04-hosted-dev",
+  "approvedRunnerSha": "2bf7b149e38571ca26c6c3c31dea77eb06f235a5",
+  "run": "52000490378",
+  "attempt": "1",
+  "tenant": "6a750000-0000-4000-8000-000000000001",
+  "backend": "https://lykoybacslvmhtzftqsf.supabase.co",
+  "address": "2026-12-26:dinner",
+  "start": "2026-12-26T10:00:00+00:00",
+  "end": "2026-12-27T04:00:00+00:00",
+  "ranks": [
+    "qa366-a",
+    "qa366-b"
+  ],
+  "tables": {
+    "TA": "0217528c-8723-418d-abaa-2310b3cf7c6e",
+    "TA2": "06078f0f-f145-4577-a28a-42f0c78cc970",
+    "TB": "08f1a354-f403-4adc-99f8-55e1dca1bcae",
+    "TC": "0b882c06-004a-4ec3-a48d-db112c500318"
+  },
+  "reservations": {
+    "RA": "36600000-0000-4000-8000-000000000001",
+    "RB": "36600000-0000-4000-8000-000000000002",
+    "RC": "36600000-0000-4000-8000-000000000003"
+  },
+  "productSha": "08fa235f827d6c3410167334f0ef90b0cd2c90e8",
+  "managerDeploys": [
+    "dep-dco1kmlckfvc73fasd4g",
+    "dep-dco1kmlckfvc73fasd4g"
+  ],
+  "stationDeploy": "dep-dco1k4f40ujc738hoof0",
+  "edgeVersion": "36",
+  "armedAt": "2026-12-26T20:01:51.082683Z",
+  "armReceipt": "8c4dea5da8ccb5228cef9e37b05107bea871fc0ce05b68aa6ba97b0794e3c01e",
+  "lf405Before": true
+}
