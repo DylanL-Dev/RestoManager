@@ -2,6 +2,9 @@ name: RM-RELEASE-04 - recette hébergée QA DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
+    paths-ignore:
+      - '.github/workflows/rm407-hosted-ui.yml'
+      - 'tests/browser/lf366-qa/receipts/**'
 permissions:
   contents: read
 concurrency:
