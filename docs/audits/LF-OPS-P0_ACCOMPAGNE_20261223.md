@@ -1,133 +1,55 @@
-# LF-OPS-P0 — « Je l’accompagne » dans le Coup de feu du Restaurant partagé
+# LF-OPS-P0 · Prise en charge et reprise du poste #405
 
-- Ticket : [#404](https://github.com/DylanL-Dev/RestoManager/issues/404) (P0 avant pilote). Suivi : #247.
-- Base de travail : #395 `6994004e699ceb14464fdd5cf9e884d7915a20bb` (lecture seule), DEV `29f3ce2`.
-- Branche : `claude/lf-ops-p0-accompagne`. PR brouillon vers la branche de dépendance #395 pour isoler la différence.
-- **Rien n’est activé** : proposition SQL non appliquée, capacité serveur `express_escort_hold` absente → aucun bouton
-  nouveau en DEV tant que l’activation n’est pas autorisée. Aucun secret, workflow, Edge, MAIN/V3/PROD.
+Reprise du candidat `f6ad1bdfe5c0056d456a43e8140d660dc8403984` sur la branche indépendante `codex/lf-ops-p0-accompagne-server`. Les quatre fichiers sont vérifiés par superposition dans un checkout isolé de DEV `a232c08fb76b17f680a0e37ed6e5981b45400c61`, après #406 et #407. La branche de proposition conserve son historique et l’intégration DEV appartient à Alfred. #408 porte sur les écrans et le cache des horaires. [Décision et revue #405](https://github.com/DylanL-Dev/RestoManager/pull/405#issuecomment-8081469307)
 
-## 1. Cause démontrée
+## Identité du titulaire et états métier
 
-| Couche | Constat | Preuve |
-|---|---|---|
-| Frontend | `drawBooking` : branche `employee` → action `employee-record` (parcours PIN) ; branche `!demo` (Restaurant partagé) → **aucune** action de prise en charge ; branche simulation → `handoff`, un `Set` local à l’appareil. | `service-v3-express.mjs` (branches `if(employee)`, `if(!demo)`, `else`) ; `handoffs=new Set()`. |
-| Contrat moteur | La façade `RestoPlacement` annonçait `escortHold:false` en dur : la garde serveur était explicitement « hors v1 ». | `placement-gateway.js` `capabilities()` ; audit RM-OPS 26/11 § 8. |
-| Backend / identité | `employee_isolation_private.employee_claims.token_hash` est **non nul** et référence `employee_sessions` : seul un poste PIN ouvert peut tenir une prise en charge. Le Restaurant partagé (compte Supabase `fb_admin`, plusieurs appareils) n’a **aucune identité** dans ce contrat. | `employee-service-v1.PROPOSAL.sql` (table), `act()` (`join employee_sessions using(token_hash)`). |
-| Concurrence | Les installations du Restaurant (`express_seat_v2`, `express_placement_v3`, `express_first_seat_v1`, `rm_release05_install_v1`) **ignorent** `employee_claims` : un manager peut installer un client qu’un poste PIN accompagne. La double installation reste impossible (statut + `edit_version` sous verrou de ligne), mais le refus de concurrence entre identités manque. | `express-service-v2.PROPOSAL.sql` `express_seat_v2` : aucun accès à `employee_claims`. |
+Le titulaire est la session personnelle du poste appairé, déjà vérifiée par #407. Le chemin Accueil Restaurant (`host`) exerce les droits existants sur les dossiers autorisés de l’établissement. Le chemin Serveur continue d’exiger son rang. `employee_claims.token_hash` reste obligatoire et lié à la session PIN existante. `session_context` et `eligible_post` vérifient le couple poste et token, le tenant, le profil, la révocation et le service. Restaurer les deux valeurs #407 puis lire le snapshot suffit pour reprendre la prise du même employé sur le même poste et dans la même session encore valide. Le second poste du même employé a son propre token. Une nouvelle session sur le poste, une révocation ou une perte du rang retire le droit de reprendre.
 
-Conclusion : réafficher le bouton aurait réintroduit un verrou purement local (le `Set` de la simulation),
-invisible des autres postes. La correction exige un titulaire « Restaurant partagé » dans le contrat serveur existant.
+La prise ON dure trois minutes, au plus jusqu’à la fin de la session ou du service. Le polling, le rechargement et un second `accompany` du titulaire ne modifient ni la ligne ni l’échéance. Le snapshot expose `escort_hold: 1` uniquement dans le laboratoire activé et projette `claimed` et `own_claim` depuis la prise vivante. L’acquisition et l’annulation conservent `confirmed`, `arrived_at` et `edit_version`. L’installation et la libération utilisent les transitions existantes. L’annulation reste limitée au titulaire, idempotente et sans nouvelle action de journal.
 
-## 2. Contrats d’identité et droits (constat)
+Le candidat retire les deux écritures Responsable proposées dans `f6ad1bd` et leur secret par dossier. Le compte Responsable partagé dispose d’une seule RPC de lecture, `express_claims_v2(p_revision text)`, limitée au `fb_admin` actif du laboratoire avec `session_id` Auth vérifiée. Le retour contient la révision, `observed_at`, `valid_until` et les identifiants réclamés avec `own: false`. Il est valable au plus cinq secondes. Un refus ou une révision absente/périmée représente un état inconnu. L’installation d’un dossier réclamé passe par la session PIN titulaire. Une écriture depuis le compte partagé nécessiterait une preuve de poste équivalente et une décision distincte de Dylan.
 
-| Identité | Authentification | Peut prendre en charge | Peut installer | Périmètre |
-|---|---|---|---|---|
-| Restaurant partagé (manager) | JWT Supabase, `staff_profiles.role='fb_admin'`, `private.staff_restaurant()` | **Non (avant)** → oui via `express_claim_v1` (proposé) | Oui (RPC express, `lock_express_service_v1`) | Établissement du profil |
-| Accueil web (`reception`) | JWT, rôle `reception` | Non (`getState()` refuse, `lock_express_service_v1` refuse) | Non | — |
-| Poste PIN Serveur | Poste appairé + session PIN, passerelle Edge `rm-employee` (rôle `rm_employee_isolation_service`, sans JWT) | Oui (`act('accompany')`, `can_accompany_at`) | Oui, table prévue seulement, après sa propre prise en charge | Tables de **son rang** (`work_scope`) |
-| Poste PIN Accueil (`host`) | Idem | Oui | Oui | Tout l’établissement (`venue_section`) |
+## Activation et retour arrière
 
-Isolation tenant : chaque chemin dérive l’établissement côté serveur (`staff_restaurant()` ou `work_scope`) ; aucun identifiant
-d’établissement n’est accepté du client. La proposition conserve ce principe.
+- La proposition est hors migrations. Le verrou d’activation privé est initialisé OFF et rattaché à l’unique établissement QA du catalogue `rm_release05_qa_control` lors de la préparation. Sans établissement désigné, le candidat ne peut être armé. La procédure privée `lf405_set_lab` est réservée au propriétaire PostgreSQL. L’activation exige encore la sélection QA active du même tenant. Les changements de ce contrôle externe ne désarment pas les gardes déjà armées.
+- `lf405_set_lab` sérialise chaque changement en `READ COMMITTED` avec le verrou historique `restaurant-mutation-v1:<tenant>`. Les deux sens exigent le drainage des lignes non expirées, y compris les lignes temporairement inéligibles, et des contextes de ce tenant. Un changement de mode avance sa révision. En `REPEATABLE READ` ou `SERIALIZABLE`, une écriture du laboratoire interroge le verrou d’activation avec un verrou de ligne pour rejeter une vue antérieure du mode.
+- Les gardes d’installation et d’affectation suivent le même verrou dans les cinq chemins historiques. Le contrôle d’affectation couvre OLD et NEW et s’exécute avant que les changements de tables d’une permutation modifient le périmètre d’un dossier. Les contextes privés associent le token vérifié, le dossier, le tenant, le type d’opération, le `xid8` et le PID. Ils n’existent que pendant l’écriture autorisée par `act` ou `reassignment`. Le nettoyage et le signal de révision des claims sont également bornés au tenant ON.
+- À OFF, les branches PIN reprennent les décisions historiques, y compris le snapshot, le rang, l’ancien `Arrivé` posé par `act`, la durée historique et l’absence de signal de révision par la claim seule. Les autres tenants continuent à installer par leurs routes existantes. Les cinq fonctions de placement, les ACL, RLS et propriétaires historiques, le journal et le contrat #395 sont préservés.
+- Le rollback refuse toute ligne non expirée dans le laboratoire armé, tout contexte et toute dérive des cinq définitions raccordées. Il remet les corps de fonction d’origine et retire uniquement les objets #405. Il conserve toutes les lignes `employee_claims`, y compris une prise active d’un établissement OFF.
 
-## 3. Correction préparée
+## Fenêtre d’arrivée et session PIN
 
-### Serveur — `supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-v1.PROPOSAL.sql` (+ ROLLBACK), **non appliquée**
+`service_at` et `session_context` conservent le découpage de la session PIN, sa date métier et le rang associé. À ON, `work_scope` vérifie l’existence du service ce jour et prend en charge `weekly_schedule IS NULL` via `private.rm384_shift_window_v1`. `can_accompany_at` conserve les contrôles de rang et de tables et exige en plus que l’heure du dossier appartienne à l’intervalle d’arrivée #395 du service de la session. La dernière minute d’arrivée est incluse comme dans `rm384_arrival_window_v1`. L’heure d’observation n’est pas bornée par cette fenêtre d’arrivée, ce qui conserve l’accompagnement anticipé et les fins de service. Les fermetures restent prises en compte. Le helper #395 est ancré par hash et son corps reste intact. [Contrat #395](https://github.com/DylanL-Dev/RestoManager/blob/a232c08fb76b17f680a0e37ed6e5981b45400c61/supabase/proposals/rm-service-rooms/full-release.PROPOSAL.sql)
 
-- **Un seul verrou métier** : la table existante `employee_claims` (clé primaire `reservation_id` = exclusivité atomique).
-  Ajout d’un titulaire « Restaurant partagé » (`staff_user` + `staff_device`), contrainte « un seul type de titulaire ».
-  Aucune table, aucun jeton partagé, aucune RPC technique pour les postes PIN.
-- `express_claim_v1(revision, reservation, version, 'accompany'|'cancel-claim', device)` : même verrou restaurant et même
-  contrôle de révision que les installations (`lock_express_service_v1`, `fb_admin` seulement), version de la réservation,
-  statut en attente, fenêtre de service ; refus `CLAIMED_ELSEWHERE` si une autre identité tient une prise en charge vivante.
-  Expiration 3 min, renouvelée par le titulaire. **Ni statut ni version modifiés** : pas d’étape « Arrivé » imposée.
-- `express_claims_v1(revision, device)` : liste des prises en charge vivantes, titulaire `post|staff` et `own`, **sans nom
-  ni poste** (aucune donnée privée inutile).
-- Gardes structurantes (déclencheurs) :
-  - `employee_claims` : une prise en charge vivante n’est jamais réécrite par une autre identité (couvre `act` du poste PIN,
-    qui traduit déjà `check_violation` en `conflict`) ;
-  - `reservations` : **une seule garde pour tous les chemins d’installation** — refus si une autre identité tient la prise en charge ;
-  - libération automatique de la prise en charge quand le dossier quitte l’attente (installé, libéré, annulé) ;
-  - toute prise en charge (PIN ou partagée) avance `restaurant_service_changes.revision` → synchronisation des postes par le bus existant.
-- Activation (hors de ce lot) : ajouter `express_escort_hold: 1` aux capacités de `service_sync_state_v1` **dans la version
-  intégrée après #395**.
+## Recette ciblée
 
-### Client
+Les **9 groupes ciblés** ont réussi sur PostgreSQL 17.11, avec un code de sortie 0. Une première course a bloqué à la fois le second poste et la demande de désactivation sur le verrou commun. Après l’expiration réelle, une seconde course a donné la prise au second poste. Après rollback, les définitions et métadonnées comparées sont identiques et la prise active du tenant OFF est conservée.
 
-- `placement-gateway.js` : capacité `escortHold` dérivée du serveur ; `claim()` (en ligne, rôle `fb_admin`, contexte et
-  version rafraîchis, un seul appel en vol par dossier, relecture après résultat) ; `claims()`/`loadClaims()` liés à la
-  révision (liste d’une autre révision = inconnue) et relus après 20 s (expiration PIN sans changement de révision) ;
-  identifiant d’appareil par onglet (`sessionStorage`) ; erreur `CLAIMED_ELSEWHERE`.
-- `placement-express-adapter.mjs` : `claimOf()` / `claim()` ; la garde « Coup de feu en consultation » bloque aussi la prise en charge.
-- `service-v3-express.mjs` (branche `!demo` uniquement) : « Je l’accompagne » / « Je ne l’accompagne plus » **seulement si** le
-  serveur annonce le contrat ; inactif si l’état est inconnu, hors ligne ou périmé ; « Un autre poste accompagne ce client. »
-  et **aucune suggestion d’installation** quand une autre identité le tient ; sans contrat : mention explicative, aucun bouton.
-  La simulation et le poste PIN sont inchangés.
-- `v3-supabase-booking.js` : lecture de la capacité `express_escort_hold`. `service-v3-express.css` : bloc ambre (tokens existants, clair/sombre).
+Exécuter `node tests/postgres/lf-ops-p0-accompagne-server.cjs` depuis DEV exact avec les quatre fichiers de proposition. Le conteneur PostgreSQL 17 épinglé est jetable, sans réseau ni port publié. La recette applique #407, effectue l’association native, ouvre deux sessions du même profil et réutilise le hash d’audience natif du gateway pour simuler le transport. Le catalogue des fonctions et les écritures sont réels. Les tables GoTrue, les valeurs issues du transport PostgREST et l’enrichissement salles du snapshot déployé restent modélisés. Les contrôles portent sur le pilote serveur et l’expiration réellement écoulée. Les 22 groupes de `f6ad1bd` et les 38 essais client fictifs sont des preuves antérieures.
 
-## 4. Preuves
+Pour `express_first_seat_v1`, une prise PIN vivante exige une table existante et cette route exige un dossier sans table. La recette exerce le refus historique du premier cas et la réussite du second. Les quatre autres chemins sont testés avec une prise vivante, ainsi que l’écriture NEW sur un dossier réclamé et sa permutation secondaire. Pour minuit, le cas legacy traversant minuit alimente le vrai helper #395 dans une transaction qui restaure la contrainte du schéma de fixture. Les autres cas conservent la validation normale des horaires.
 
-| Contrôle | Résultat |
-|---|---|
-| `node --test tests/lf-ops-p0-accompagne.test.cjs` | 8/8 |
-| Suite Node complète (`npm test`) | 719 réussis, 2 échecs **préexistants identiques sur `6994004`** (`rm015-publication`, sans lien) |
-| `tests/browser/rm-ops-live-placement.cjs` (non-régression façade) | 7/7 |
-| `tests/browser/lf-ops-p0-accompagne.cjs` (vraie page `v3-connected.html`, serveur fictif, 2 appareils) | 4/4 : sans contrat aucun bouton ; acquisition, visibilité sur l’autre appareil, refus concurrent, annulation, persistance après rechargement ; hors ligne sans écriture ; mobile sombre (cible ≥ 44 px), tablette, PC, plein écran 1920×1080 sombre |
-| Proposition SQL sur PostgreSQL 16 jetable + catalogue minimal fictif (`tests/postgres/lf-ops-p0-accompagne-stub.sql` + `-scenarios.sql`) | 32/32 : exclusivité, révision/version périmées, poste PIN refusé (reprise et installation), annulation par le seul titulaire, expiration, liste sans identité, installation libérant la prise en charge, session PIN révoquée, autre compte staff refusé, Accueil web refusé, autre établissement refusé, `anon` et passerelle sans accès ; ROLLBACK restaure la table |
-| Course réelle à deux connexions (`tests/postgres/lf-ops-p0-accompagne-race.sh`) | 4 exécutions : un seul appareil obtient la prise en charge |
+## Raccordements exacts pour Alfred
 
-Captures (fictives) : artefact `test-results/lf-ops-p0-accompagne/` du test navigateur.
+| Fichier et point d’entrée | Raccord |
+| --- | --- |
+| `ui/employee/rm-employee-station.mjs` · restauration #407, `refresh`, `arrivalsFor`, `openReservation`, `openFloor`, `openRush` | Porter `escort_hold`, `claimed` et `own_claim` du snapshot vérifié vers la liste, LiveFloor et Coup de feu. En ON, appeler `openReservation` pour une prise propre après rechargement, sans rappel `accompany`. Bloquer une prise connue d’un autre poste. En cas de conflit, recharger le snapshot et fermer une sélection périmée. Préserver la voie legacy lorsqu’OFF. |
+| `ui/employee/rm-employee-ui.mjs` · `renderArrivalCard`, `renderArrivalsPanel` et panneau d’accompagnement | Afficher « Reprendre l’accompagnement » pour le titulaire, « Un autre poste accompagne ce client » pour l’autre et les actions Installer/Annuler selon les droits serveur, y compris en `confirmed`. |
+| `service-v3-express.mjs` · `mountExpress`, `drawBooking` et gestion d’action employé | Appliquer les mêmes états côté Coup de feu. Sans état vérifié, effacer le plan et masquer les propositions. L’écran partagé oriente une prise active vers le poste Accueil appairé. |
+| `placement-gateway.js` · `run`, `write`, lecture des claims du candidat historique, et `placement-express-adapter.mjs` · `createLiveAdapter` | Réutiliser la lecture stricte de #405 avec `express_claims_v2(p_revision)` et ses deux horodatages. La liste connue vide conserve l’installation historique. Refuser les écritures sur une claim connue ou inconnue lorsque le contrat laboratoire est actif. Traiter `CLAIMED_ELSEWHERE` comme conflit à relire. Aucun identifiant appareil requis côté Responsable. |
+| `v3-supabase-booking.js` · création de `RestoPlacementGateway` et capacité | Raccorder la lecture seule au signal d’activation laboratoire choisi par Alfred. Le snapshot PIN ON annonce déjà sa capacité. L’annonce de capacité côté shell partagé doit rester couplée à l’activation serveur et à la recette autorisée. |
+| `service-v3-express.css`, `service-v3-screens.js`, `v3-connected.html`, `employee-station.html`, `sw.js` et imports des modules | Reporter les styles d’état utiles et coordonner les versions des pages, modules importés et cache avec #408. |
 
-## 5. Limites (honnêtes)
+Le gateway #407 transmet déjà les deux preuves vers la base et relaie le snapshot. La recette protégée doit vérifier le rechargement réel dans LiveFloor et Coup de feu, la fraîcheur client hors ligne, l’annonce de la capacité au shell et le catalogue hébergé exact de `snapshot_at`. Le travail livré est limité aux quatre fichiers et aux données synthétiques locales.
 
-- **Aucune recette réelle** : rien n’est appliqué ni activé ; aucun test sur le catalogue DEV hébergé.
-- Le harnais Docker/Supabase (`tests/postgres/rm-employee-service-support.cjs`) n’est pas disponible ici : la proposition a été
-  exécutée sur un **catalogue minimal reproduisant les signatures**, avec un `act` simplifié. Le préflight et l’exécution sur le
-  harnais complet (définitions exactes de `act`, `snapshot_at` #395) restent obligatoires.
-- Deux appareils du **même** compte partagé : la prise en charge est exclusive côté serveur, mais l’installation par l’appareil
-  non titulaire n’est refusée que par l’interface (les RPC d’installation ne transmettent pas l’appareil). Option structurante :
-  en-tête d’appareil lu par la garde, après vérification CORS en DEV.
-- `snapshot_at` (modifié par #395) ne montre pas encore aux postes PIN une prise en charge du Restaurant (jointure sur les sessions) :
-  le poste PIN est **refusé côté serveur** mais voit le bouton. Adaptation à faire sur la version intégrée de #395.
-- Clés de cache `?v=` non montées (fichiers partagés avec #395) : à faire au raccord.
 
-## 6. Audit de parité simulation / réel
+## 26 décembre — raccord local après fin native Codex, candidat non publié
 
-| Domaine | Simulation | Restaurant réel | Poste PIN | Verdict |
-|---|---|---|---|---|
-| Prise en charge | `Set` local, « À reprendre » | Absente → serveur (proposé, inactif) | Serveur (`employee_claims`) | **Anomalie P0** corrigée (proposition) |
-| Installation | Locale | RPC versionnées sous verrou | `act('install')` table prévue | Attendu ; garde de prise en charge ajoutée |
-| Suggestions | Moteur local | Même moteur + aperçu serveur | Table prévue | Attendu |
-| Changement de table installé | Oui | `editInstalled` si capacité | Non | Attendu (droits) |
-| Permutations | Oui | `operations` si capacité | Non (RM364 = changement libre du rang) | Attendu |
-| Fusions | Oui | Contrat v2 | Non | Attendu |
-| Passages | Oui | Capacité `walkIn` | Non | Attendu |
-| Libération | Locale | `quick_release_v1` + annulation 8 s | `act('release')` | Attendu |
-| Rangs | Non | Non (vue établissement) | Oui (`work_scope`) | Attendu |
-| Synchronisation | Aucune (isolée) | Révision + instantané | Instantané PIN | Prises en charge désormais incluses dans la révision |
-| Recherche | Autres dates | Autres dates | Masquée | Attendu |
-| Droits | Tous (fictif) | `fb_admin` ; Accueil web refusé | Serveur/Accueil PIN | Attendu |
-| Notifications | Fictives | Réelles | Compteur | Non modifié par ce lot |
-| Accompagner → statut | Inchangé | Inchangé (proposé) | Passe à `arrived`, **non rétabli** après annulation | **Anomalie secondaire** : à corriger dans `act` après #395 |
+Base DEV `c9a5dbbef6e3b8fe977b4d74918464de51c8dcd8` (#407 et #408 vérifiées sur Render), source Codex `58300bfdca587d6f9760b7bd5e265473d9af5eab`. Proposition v2 et rollback restent les blobs exacts fbf955fb / e04a8ece. Le complément `shared-claims-sync-marker.PROPOSAL.sql` est distinct, à appliquer **après** v2, laboratoire désarmé. Le préflight du wrapper `public.service_sync_state_v1()` est ancré sur la définition DEV constatée `1845bad62b1ddb3ef781f68144184221` ; propriétaire et ACL préservés. Seul un prédicat privé étroit dérivé de l'acteur Auth et du tenant sélectionné annonce `escort_hold:1` dans la révision du Responsable lorsque le lab est armé, pas à la Réception ni à un autre établissement. Pas de nouvelle permission d'accès aux tables/schéma employé. Désarmer après drainage, rollback exact du marqueur AVANT rollback v2. Les fonctions v2 historiques et actions OFF restent intactes. Aucune exécution hébergée de ces propositions.
 
-## 7. Architecture recommandée avant activation
-
-1. Raccorder #395 sur DEV, puis rebaser ce lot (seul `service-v3-express.mjs`/`v3-supabase-booking.js` se chevauchent).
-2. Appliquer la proposition sur le harnais complet (Docker), puis adapter `snapshot_at` pour signaler `claimed` aux postes PIN
-   quel que soit le titulaire (une seule fonction `live_claim_v1`).
-3. Optionnel : en-tête d’appareil pour refuser côté serveur l’installation par un appareil non titulaire du même compte.
-4. Corriger `act('cancel-claim')` pour rétablir le statut d’origine si `arrived` a été posé par la prise en charge.
-5. Activation par capacité `express_escort_hold` uniquement, après recette.
-
-## 8. Plan de recette réelle à deux postes (DEV, données fictives)
-
-1. Deux appareils Restaurant (même compte) + un poste PIN Serveur (rang A) + un poste PIN Accueil.
-2. A prend en charge R1 → B voit « Un autre poste accompagne ce client. » en < 5 s, sans suggestion ; poste PIN refusé.
-3. Appui simultané A/B sur R2 → un seul titulaire.
-4. A annule → libre partout ; A reprend, installe → prise en charge disparue, R1 installé une seule fois.
-5. Poste PIN prend R3 → Restaurant : bouton absent, installation refusée (`CLAIMED_ELSEWHERE`).
-6. Rechargement des deux appareils → état identique (serveur).
-7. Hors ligne / service périmé → aucun bouton actif, aucune écriture.
-8. Expiration : attendre 3 min sans action → reprise possible par B.
-9. Libération au départ → table libre partout.
-10. PC, tablette, téléphone ; clair/sombre ; plein écran. Captures et SHA consignés dans #247.
+- PIN : la possession est uniquement le `own_claim` booléen du dernier snapshot frais, liée par le serveur à la même paire poste/session. La commande « Reprendre l’accompagnement » ouvre le panneau, sans requête `accompany` ni prolongement. Lecture étrangère ou inconnue masque actions ; installation/annulation/réaffectation vérifient l'état et les droits avant appel; résultat tardif ignoré. Une expiration ou prise perdue ferme la sélection. La fraîcheur est mesurée depuis le départ de la requête (horloge monotone, 5 s) et le serveur revalide chaque écriture. Vue Coup de feu et plan rejoignent le même panneau ; chemin OFF conservé, y compris les actions héritées.
+- Responsable : projection `express_claims_v2` strictement bornée aux dossiers autorisés, même révision, aucun propriétaire révélé, TTL max cinq secondes ; aucun repli sur liste vide si réponse refusée, hors scope, incomplète ou périmée. L'interrogation périodique ne tourne que pour le manager visible et le marqueur ON ; résultat décalé rejeté sur changement d'identité/révision. Aperçu, confirmation, passage, placement direct et permutation secondaire bloqués quand état inconnu ou dossier réclamé, serveur toujours autoritaire. Pas de prise de dossier depuis un compte partagé ; orientation vers le poste personnel. Le style ambre clair/sombre de la première proposition Claude est réutilisé.
+- Versions d'import et SW exactes `lf405-claim1`, station toujours construite par liste fermée de fichiers ; anciennes URLs conservées, aucune bascule sur module non versionné pour le lot. Version candidate et registre distinguent clairement le candidat inactif d'une publication. Aucune modification du moteur de réservation ni des migrations déjà livrées.
+- Vérification locale : 161/161 ciblés (droits, reprise, garde partage y compris permutation secondaire, horaires, salles, cache, génération Live Floor), 42 fichiers JS modifiés syntaxiquement valides. Suite complète archive 833/838, 2 ignorés et 3 échecs d'environnement RM015 (npm et métadonnées Git absents). La CI réelle doit confirmer tout le candidat. Le test browser `lf405-claim-resume.cjs` utilise deux contextes et un serveur fictif local, PC/phone, rechargement même poste, Live Floor, Coup de feu, libération de la prise puis installation ; préparé non exécuté localement (Chromium indisponible). Le groupe PostgreSQL complémentaire force OFF exact, marker ON pour manager seulement et rollback exact ; non exécuté localement, ajouté à la recette PostgreSQL isolée existante. Les 9 groupes serveur du SHA Codex ne sont pas un verdict sur la nouvelle intégration.
+- Avant activation : vérifier CI exacte et la protection du poste QA, autorisation distincte SQL et activation synthétique, recette Auth réelle deux postes + cas ancienne/ nouvelle session et révocation, rafraîchissement physique, parité manager/ station et rollback après drainage. Compatibilité #366 (rangs facultatifs, périmètre et accès aux allergies) à traiter selon décision Dylan ; pas de serveur hors rôle/rang autorisé, pas de fausse attribution. Aucun établissement réel activé, aucun changement MAIN/V3/PROD.

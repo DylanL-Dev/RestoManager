@@ -1,16 +1,16 @@
-import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel,RM393_MENTIONS_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
-import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r1';
-import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r1';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r1';
+import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel,RM393_MENTIONS_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
+import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2-lf405-claim1';
+import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r2-lf405-claim1';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1';
 
-import {privateMentionsWriteArgs} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions1';
+import {privateMentionsWriteArgs} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 
 function floorApi(scope) {
  const [restaurant,user] = JSON.parse(scope);
  const identity = {p_restaurant:restaurant,p_user:user};
  const result = async run => {
-  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions1');
+  const {supabase} = await import('./supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2-lf405-claim1');
   if (!canManageLiveFloor(window) || liveFloorScope(window)!==scope) throw Object.assign(Error(),{code:'42501'});
   const {data,error} = await run(supabase);
   if (error) throw error;

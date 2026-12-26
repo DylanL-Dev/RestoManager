@@ -12,3 +12,14 @@ test('smart placement must protect every proposed destination, not just target',
 test('unknown feature activation never silently selects legacy proposals',async()=>{const {createRoomPlacementScope}=await modulePromise;for(const enabled of [null,undefined,'true']){const s=createRoomPlacementScope({enabled,tables,context,projection});assert.equal(s.ready,false);assert.equal(s.permitsNew([1]),false);assert.equal(s.displayTables,tables);}});
 test('provider exception is unavailable, physical catalog remains intact',async()=>{const {roomPlacementForSnapshot}=await modulePromise;const s=roomPlacementForSnapshot({RestoRoomPlacementProjection:()=>{throw Error('offline')}},{...context,tables},{day:context.day,key:context.key},t=>t.roomId,true);assert.equal(s.ready,false);assert.equal(s.displayTables,tables);assert.equal(s.permitsNew([1]),false);});
 test('room visual state is explicit, never inferred from occupancy or a missing projection',async()=>{const {roomStateLabel,createRoomPlacementScope}=await modulePromise;const s={tables,roomPlacement:createRoomPlacementScope({enabled:true,tables,context,projection})};assert.equal(roomStateLabel(s,'r-reserve'),'En réserve');assert.equal(roomStateLabel(s,'r-closed'),'Fermée');assert.equal(roomStateLabel(s,'r-open'),'Ouverte');assert.equal(roomStateLabel({tables,roomPlacement:createRoomPlacementScope({enabled:true,tables,context,projection:null})},'r-open'),'État à vérifier');assert.equal(roomStateLabel({tables,roomPlacement:createRoomPlacementScope({enabled:false,tables})},'r-open'),'');});
+
+test('approved active release is origin-scoped: both gates on exact HTTPS DEV and protected employee QA only',async()=>{
+ const origins=[['https://dev.livefloor.fr',true],['https://restomanager-v3-supabase-integration.onrender.com',true],['https://restomanager-employee-qa-dev.onrender.com',true],['https://app.livefloor.fr',false],['https://reservation.livefloor.fr',false],['https://preview.livefloor.fr',false],['https://example.onrender.com',false],['https://dev.livefloor.fr.evil.invalid',false],['http://dev.livefloor.fr',false],['http://localhost:3000',false],['https://dylanl-dev.github.io',false],[undefined,false]];
+ const old=Object.getOwnPropertyDescriptor(globalThis,'location');
+ try{for(const [i,[origin,expected]] of origins.entries()){
+  Object.defineProperty(globalThis,'location',{value:origin?{origin}:undefined,configurable:true});
+  const m=await import('../service-rooms/placement-scope.mjs?origin-fixture='+i);
+  assert.equal(m.RM384_ROOM_STATE_RACCORD,expected,`rooms ${origin}`);
+  assert.equal(m.RM393_MENTIONS_RACCORD,expected,`mentions ${origin}`);
+ }}finally{if(old)Object.defineProperty(globalThis,'location',old);else delete globalThis.location;}
+});

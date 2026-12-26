@@ -1,8 +1,50 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
-### LF-OPS-P0 — « Je l’accompagne » partagé dans le Coup de feu réel — CANDIDAT INACTIF (23/12/2026)
+### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
 
-- [#404](https://github.com/DylanL-Dev/RestoManager/issues/404) : cause démontrée (aucun titulaire « Restaurant partagé » dans `employee_claims`, bouton absent côté réel, `Set` local en simulation, installations Restaurant ignorant les prises en charge PIN). Contrat serveur proposé **non appliqué** sur la table existante (exclusivité atomique, version/révision, garde unique d’installation, synchronisation), interface conditionnée à la capacité `express_escort_hold` (inactive). Base #395 `6994004`. Tests : 8 Node ciblés, suite Node sans nouvel échec, 4 scénarios Chromium à deux appareils, 32 contrôles SQL + course réelle sur PostgreSQL jetable. Recette réelle et harnais complet restent à faire. [Rapport](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
+- PR #405 reprise sur DEV exact `c9a5dbb` après #406, #407, #408, sans reprendre les anciens contrats v1 non activables. Codex `58300bf` : proposition v2 inactive et rollback conservés octet pour octet ; 9 groupes isolés PostgreSQL rapportés réussis. Alfred : reprise session personnelle du même poste sans renouvellement, état inconnu/prise étrangère bloque les choix, lecture manager liée à la révision, garde de la cible et de toute permutation secondaire, aucune permission accordée côté UI. L’accompagnement se fait sur poste personnel appairé, pas depuis un compte partagé. Le marqueur de synchronisation ON est préparé hors migrations et ne change pas le contrat OFF.
+- 161/161 tests ciblés locaux, compilation du Live Floor vérifiée, versions exactes des 34 imports et cache strict. Suite locale complète archive : 833/838, 2 ignorés, 3 échecs d’environnement (dépendances npm / métadonnées Git absentes, RM015), pas de verdict CI recyclé. Test navigateur deux postes et groupe PostgreSQL du marqueur préparés pour CI ; aucune recette hébergée de la version intégrée ni activation SQL. La compatibilité du mode sans rang #366 nécessite une décision de droits distincte. Prévoir retour arrière : désarmer après drainage, rollback marqueur puis v2 uniquement sur le laboratoire. DEV exclusivement, aucune modification MAIN/V3/PROD.
+- [Rapport de la proposition et du raccord](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
+
+### RM-003 — Publication DEV #408 (26/12/2026)
+
+- `a7512393` 18/18 CI, recette authentifiée [51940594126](https://github.com/DylanL-Dev/RestoManager/actions/runs/51940594126) : sélecteur d’heure réel, enregistrement et relecture après rechargement, Réception lecture seule, refus d’écriture, zéro requête inattendue. Laboratoire fictif restauré à l’empreinte initiale.
+- Squash DEV `c9a5dbb`, Render `dep-dcnq9gek1f9s739o2v8g` LIVE, 12/12 fichiers Git et 10/10 actifs HTTP exacts sur deux origines. [Preuves](https://github.com/DylanL-Dev/RestoManager/pull/408#issuecomment-8091858200). Retour applicatif `a232c08`, aucune modification MAIN/V3/PROD. Appareil physique reste une vérification distincte.
+
+### RM-003 — Enregistrement des horaires Restaurant — CANDIDAT DEV (26/12/2026)
+
+- Signalement Dylan : enregistrement difficile. Deux défauts reproduits : blocage de soumission pendant synchronisation avec retour dans le mauvais message, et confirmation sans vérification des horaires et du planning hebdomadaire réellement persistés.
+- Correctif limité au formulaire et à son adaptateur de synchronisation : état d'attente et erreur visibles, refus si planning hebdomadaire indisponible, filtre établissement/ligne existant, vérification des champs relus ; aucun changement de calcul, permission, RPC ni SQL. Tests ciblés sur base #407 : 4/12 avant, 12/12 après.
+- Version/cache exacts DEV, CI et recette authentifiée à valider avant publication. Aucun déploiement.
+
+### RM366 — Publication DEV #407 (26/12/2026)
+
+- Candidat `42807ac` 18/18 CI, recette authentifiée [51932518565 tentative 2](https://github.com/DylanL-Dev/RestoManager/actions/runs/51932518565/job/160564778019) PASS et zéro requête inattendue. Laboratoire vidé et heures restaurées.
+- Squash DEV `a232c08`, Render `dep-dcnp9556e07s738n0v20` LIVE, 34/34 blobs et 24/24 empreintes HTTP exactes sur deux domaines. Station dédiée `42807ac`. Retour app `82c8e4c`; aucune activation d'établissement réel. Connexion normale, cache PWA sur appareil physique et activation d'un laboratoire fictif autorisé restent distinctes.
+
+### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
+
+- PR #407, raccord préparé sur DEV `82c8e4c` (#406 livrée). Le socle serveur a passé la recette PostgreSQL isolée (Mission 3 51848049391, job 160294116737), CI backend `0991d760` 17/17. Identifiants de poste natifs, séparation des audiences, code à usage unique et limite technique, date/service/rangs persistés. Pas de modification des privilèges historiques.
+- Raccord manager/station : déconnexion locale confirmée, retour d'association canonique après authentification, verrouillage après actualisation et hors ligne, choix de rang réel ; versions/cache exacts. Candidat inactif côté serveur, nouvelle CI et recette authentifiée obligatoires ; aucun nouveau SQL/Edge/Auth/secret, aucune activation ni publication. PIN Réception demeure distinct. Le site station est encore inerte.
+- #406 publiée : candidat exact `4cea5fe` 18/18 CI, recette authentifiée 51857742596 et contrôle ciblé 51863407890 tentative 2 PASS, laboratoire vide. Squash DEV `82c8e4c`, Render `dep-dcng2pkipgvc73ce4po0` LIVE, 32/32 blobs candidats et 17/17 actifs modifiés exacts sur chaque domaine DEV. Retour applicatif `585f1e6`, aucun nouveau SQL.
+
+
+### RM-DESIGN-01-ROOMS-RACCORD — Gestion → Salles raccordé, seuil d'arrivée sur capacité ouverte — CANDIDAT DEV (25/12/2026)
+
+- PR #406 (brouillon), branche `claude/rm-design-01-rooms-ux`, base DEV `585f1e6`. Cartes montées dans Gestion → Salles (rubrique historique en repli `?salles=historique`), accès rapide responsable Live Floor / Coup de feu, seuil RestoRush = places ouvertes du jour/service (zéro = 0, inconnu bloquant) ; fb_admin via `rm384_room_states_v1`, Réception via `rm384_reception_slot_capacity_v1` uniquement. Aucun SQL/Edge/Auth, aucun workflow.
+- Mission 3 `testRushRoomFocus` L1618 : cause démontrée (nœuds SVG remplacés pendant la mesure), reproduite 4/4 et corrigée 4/4 sans changer d'assertion. Course `clear()` du lecteur arrival-basis corrigée (génération, identité du pending).
+- Tests locaux : `npm test` 748/750 (0 échec, 2 ignorés), Mission 2 13/13, Mission 3 113/113, recette du montage réel 6/6. Recette hébergée et validation : Alfred. [Rapport](audits/RM-DESIGN-01-ROOMS-RACCORD_GESTION-SALLES_20261225.md)
+
+- 25/12 : reprise Alfred après confirmation de fin Claude et contrôle du SHA da914bc. Correction du seuil par service (frise, curseur, état inconnu/zéro, panneau immédiat), garde lecteur obligatoire sur le shell DEV, reprise de lecture Réception après instant absent, compatibilité minimale du message d’affluence de l’ancien formulaire (pas de fusion #400). Version candidate `2026.12.25-rm406-salles-ux-dev`, cache exact `roomsraccord2`. CI du nouveau SHA et recette authentifiée restent obligatoires ; non publié.
+
+- 25/12 : recette authentifiée #406 `51833439992` bloquée avant mutation (étape initiale Manager/Réception) ; postflight laboratoire 0 ligne. Le raccord Réception dédié lisait les horaires sans `arrival_limit_percent` et ne charge pas de snapshot Restaurant ni de `RestoServiceRevision`. Préparer une projection étroite de seuil/révision sur le scope Auth exact Réception, effacer lors de toute nouvelle lecture/erreur/déconnexion, uniquement RPC agrégée #395. Ancienne logique Restaurant inchangée, nouveau test reproduit 5 échecs sur 6 avant correction puis 6/6 PASS, suite raccord et cache 19/19. CI et nouvelle recette exactes obligatoires, cache `rm406rec1` ; aucun SQL/Edge, aucune permission modifiée.
+
+### RM384-RM393 — Activation DEV ciblée des salles et mentions privées — CANDIDAT (23/12/2026)
+
+- Recette UI authentifiée 51446644449 : montée des deux interfaces et jauge réelle OK ; action réserve non envoyée au serveur, nettoyage 0/0/0/0. Cause démontrée : `TableStore` est un `const` lexical du shell, pas `window.TableStore`; la liste pouvait afficher des salles à nom non identifié et désactiver le choix. Injecter explicitement le catalogue dans l'hôte, maintenir les gardes rôle/scope/révision, test de régression lexical, versions hôte/cache ajustées. Nouvelle CI/recette UI protégée obligatoire avant publication.
+
+- #395 : recette RPC protégée du SHA `6994004` réussie, run `51436976742` attempt 2. Deux rôles Auth dans le laboratoire fictif ; réserve/réouverture, agrégat de capacité, maintien refusé, réservation fictive, mentions privées à deux rôles et révision protégée, nettoyage indépendant 0/0/0/0 confirmé. Migrations DEV `20261223205321` et `20261223205347` déjà appliquées ; ne pas les rejouer.
+- Candidat d'activation autorisé par Dylan : deux verrous indépendants, limités aux origines HTTPS exactes du DEV manager et de son poste QA protégé ; aucune activation des origines officielles ou localhost. Incrément des versions des modules et du shell PWA, manifeste correspondant. Le test d'activation échouait avant le raccord puis passe ; contrôles d'origine, projections, droits et repli fail-closed conservés. Une recette UI protégée du candidat final reste obligatoire avant publication. Aucun changement SQL/Edge, permissions, données réelles ou MAIN/V3/PROD.
 
 ### RM384-RM393 — Fermer les appels de mentions avant activation — CANDIDAT DEV (23/12/2026)
 

@@ -288,7 +288,7 @@ function mayMountRestaurantExpress(location,channel){
   (channel==='dev'&&location.origin==='https://dev.livefloor.fr');
 }
 if(document.currentScript?.src&&mayMountRestaurantExpress(location,document.querySelector('meta[name="restomanager-channel"]')?.content)){
- import(new URL('./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-lf382-rm384r1',document.currentScript.src))
+ import(new URL('./service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-lf382-rm384r2-lf405-claim1',document.currentScript.src))
   .then(({mountExpress})=>mountExpress(main,()=>TableStore.get()))
   .catch(error=>window.RestoErrors?.diagnostic('express-interface',error));
 }

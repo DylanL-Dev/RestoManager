@@ -23,7 +23,7 @@
   ROOM_CONFLICT:'Une réservation existe déjà pour cette chambre.',
   ROOM_LIMIT:'Deux occupants sont déjà enregistrés pour cette chambre sur ce créneau.',
   CAPABILITY_REQUIRED:'Le service de réservation doit être mis à jour par le responsable.',
-  CLAIMED_ELSEWHERE:'Un autre poste accompagne déjà ce client. Aucune modification enregistrée.',
+  CLAIMED_ELSEWHERE:'Un autre poste accompagne ce client. Vérifiez la prise en charge.',
   SEATED_ELSEWHERE:'Un collègue venait de changer la table de ce client : il est enregistré sur une autre table. Vérifiez en salle et corrigez si besoin.'
  };
  class RestoEngineError extends Error{
@@ -56,15 +56,24 @@
   return 'RESULT_UNKNOWN';
  }
 
+ // The marker is absent on the unchanged OFF contract. Any advertised but
+ // unverified projection blocks writes, including secondary permutations.
+ function escortClaimsVerdict(state,ids,monotonicNow){
+  if(state?.escortHold===undefined)return null;
+  const claims=state.escortClaims;
+  if(state.escortHold!==1||!claims||claims.revision!==state.revision||claims.scope!==state.scope||
+   !Number.isFinite(monotonicNow)||!Number.isFinite(claims.expiresAt)||claims.expiresAt<=monotonicNow||!Array.isArray(claims.ids))return 'NOT_SYNCED';
+  return (ids??[]).filter(Boolean).some(id=>claims.ids.includes(String(id)))?'CLAIMED_ELSEWHERE':null;
+ }
  function createPlacementGateway(deps){
-  const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),passageOpen=()=>true,installWalkin,serverFeatures=()=>({}),expressOnly=false}=deps;
+  const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),passageOpen=()=>true,installWalkin,serverFeatures=()=>({}),expressOnly=false,monotonic=()=>performance.now()}=deps;
+  const claimsCode=(ids,state=getState())=>escortClaimsVerdict(state,ids,monotonic());
+  const assertClaims=(ids,state=getState())=>{const code=claimsCode(ids,state);if(code)throw new RestoEngineError(code)};
+  const claimFailure=code=>({ok:false,code,message:MESSAGES[code],changes:[]});
   const inflight=new Map();
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
   const operations=()=>installed()&&serverFeatures().expressOperations===true;
-  // LF-OPS-P0 (#404) : prise en charge « Je l’accompagne » partagée. Inactive tant que le
-  // serveur n’annonce pas le contrat express_claim_v1 ; aucun verrou local de remplacement.
-  const escortHold=()=>v2()&&serverFeatures().escortHold===true;
   const firstSeat=()=>operations()&&serverFeatures().expressFirstSeat===true;
   const capacityInstall=()=>v2()&&serverFeatures().capacityFirstInstall===true;
 
@@ -85,18 +94,23 @@
   }
 
   function preview(reservationId,targetTables,opts={}){
+   const denied=claimsCode([reservationId]);if(denied)return claimFailure(denied);
    const data=input({reservationId,targetTables,mode:opts.mode,allowRoomChange:!!opts.allowRoomChange,guests:opts.guests,directOnly:opts.directOnly,
     duration:getState()?.duration??90,...(opts.budget?{budget:opts.budget}:{})});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,changes:[]};
    const result=engine.preview(data);
+   const moved=claimsCode([reservationId,...(result.changes??[]).map(move=>move.id)]);if(moved)return claimFailure(moved);
    if(result.firstAssignment&&!(findRecord(reservationId)?.capacityRevisable?capacityInstall():firstSeat()))return {ok:false,code:'CAPABILITY_REQUIRED',message:MESSAGES.CAPABILITY_REQUIRED,changes:[]};
    return result.ok?{...result,status:findRecord(reservationId)?.status,allowRoomChange:!!opts.allowRoomChange,offline:!isOnline(),
     ...(v2()?{contract:2,scope:getState().scope,revision:getState().revision}:{})}:result;
   }
   function suggest(reservationId,opts={}){
+   const denied=claimsCode([reservationId]);if(denied)return {...claimFailure(denied),choices:[]};
    const data=input({reservationId,limit:opts.limit||2,roomId:opts.roomId??null});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,choices:[]};
-   return engine.suggest(data);
+   const result=engine.suggest(data);
+   if(getState()?.escortHold===undefined||!result?.ok)return result;
+   return {...result,choices:(result.choices??[]).filter(choice=>!claimsCode([reservationId,...(choice.changes??[]).map(move=>move.id)]))};
   }
   function tableStates(opts={}){
    const data=input(opts);
@@ -119,6 +133,7 @@
     p_walkin:draft,p_confirmation:draft?.confirmation??null});
   }
   async function write(fresh,current,state){
+   assertClaims([current.id,...(fresh.changes??[]).map(move=>move.id)],state??getState());
    if(expressOnly){
     if((fresh.firstAssignment&&current.capacityRevisable)
       ||(fresh.mode==='seat'&&current.capacityPromised&&capacityInstall())){
@@ -176,6 +191,7 @@
    await refresh();
    const state=expressOnly?requireExpressScope(scope):null;
    if(expressOnly)requireWrite();
+   assertClaims([prev.reservationId,...(prev.changes??[]).map(move=>move.id)],state??getState());
    if(prev.contract===2&&(!v2()||prev.revision!==state.revision||prev.scope!==state.scope))
     throw new RestoEngineError('STALE',null,{refreshed:true});
    if(v2()&&prev.contract!==2)throw new RestoEngineError('STALE',null,{refreshed:true});
@@ -220,18 +236,22 @@
    return promise;
   }
   function walkInTables(guests,opts={}){
+   if(claimsCode([]))return [];
    const data=input({guests,duration:opts.duration??getState()?.duration??90,protectUnassigned:opts.protectUnassigned});
    return data?engine.walkInTables(data):[];
   }
   function walkInGroups(guests){
+   if(claimsCode([]))return [];
    const data=input({guests,duration:getState()?.duration??90});
    return v2()&&data?engine.walkInGroups(data):[];
   }
   function passageGroups(guests){
+   if(claimsCode([]))return ()=>undefined;
    const data=input({guests,duration:getState()?.duration??90,protectUnassigned:true});
-   return now=>data?engine.walkInGroups({...data,now}):undefined;
+   return now=>data&&!claimsCode([])?engine.walkInGroups({...data,now}):undefined;
   }
   function moveInstalledGroups(id,guests){
+   if(claimsCode([id]))return [];
    const data=input({guests});
    return data?engine.moveInstalledGroups(data,id):[];
   }
@@ -256,6 +276,7 @@
     requireWrite();
     if(!passageOpen(now()))throw new RestoEngineError('OUT_OF_SERVICE',null,{refreshed:true});
    }
+   assertClaims((draft.plan?.changes??[]).map(move=>move.id),state??getState());
    if(versioned){
     if(!v2()||draft.revision!==state.revision||draft.scope!==state.scope||!isOnline())
      throw new RestoEngineError('STALE',null,{refreshed:true});
@@ -268,6 +289,7 @@
      if(!fresh.ok||fresh.fingerprint!==planned.fingerprint||JSON.stringify(fresh.changes)!==JSON.stringify(planned.changes))
       throw new RestoEngineError('STALE','La réaffectation a changé. Choisissez de nouveau.');
     }else if(!engine.canWalkInGroup(data,tables))throw new RestoEngineError('STALE','Le groupe de tables a changé. Choisissez de nouveau.');
+    assertClaims((fresh?.changes??[]).map(move=>move.id),state);
     let receipt;
     try{
      const named=installed();
@@ -342,6 +364,7 @@
    if(!installed()||!isOnline()||state.revision!==draft.revision||row?.status!=='seated'||
       !draft.version||row.editVersion!==draft.version)
     throw new RestoEngineError('STALE');
+   assertClaims([draft.id],state);
    let response;
    try{
     response=await rpc('express_edit_installed_v1',{p_revision:state.revision,p_id:draft.id,p_version:draft.version,
@@ -367,87 +390,12 @@
    return {ok:true,verified};
   }
 
-  // Prises en charge du service, lues sur le serveur et attachées à sa révision :
-  // une liste d’une autre révision est « inconnue » (null), jamais réutilisée.
-  let claimState={scope:null,revision:null,at:0,rows:new Map()},claimLoad=null;
-  // Une prise en charge employé expire sans changer la révision : relecture au-delà de 20 s.
-  const claimFresh=state=>claimState.scope===state.scope&&claimState.revision===state.revision&&now()-claimState.at<20000;
-  function claims(){
-   const state=getState();
-   if(!escortHold()||!state?.scope||!claimFresh(state))return null;
-   return claimState.rows;
-  }
-  function loadClaims(){
-   const state=getState();
-   if(!escortHold()||!isOnline()||!state?.scope||typeof state.revision!=='string')return Promise.resolve(null);
-   if(claimFresh(state))return Promise.resolve(claimState.rows);
-   if(claimLoad?.key===state.scope+'|'+state.revision)return claimLoad.promise;
-   const key=state.scope+'|'+state.revision;
-   const device=deviceId();
-   if(!device)return Promise.resolve(null);
-   const promise=rpc('express_claims_v1',{p_revision:state.revision,p_device:device}).then(value=>{
-    const latest=getState();
-    if(!latest||latest.scope!==state.scope||latest.revision!==state.revision||value?.revision!==state.revision)return null;
-    const rows=new Map();
-    for(const item of Array.isArray(value.claims)?value.claims:[]){
-     if(typeof item?.reservation_id!=='string')continue;
-     rows.set(item.reservation_id,Object.freeze({own:item.own===true,holder:item.holder==='post'?'post':'staff'}));
-    }
-    claimState={scope:state.scope,revision:state.revision,at:now(),rows};
-    return rows;
-   },()=>null).finally(()=>{if(claimLoad?.key===key)claimLoad=null;});
-   claimLoad={key,promise};
-   return promise;
-  }
-  function deviceId(){
-   try{
-    const store=root.sessionStorage;let value=store.getItem('rm-express-device');
-    if(!/^[0-9a-f-]{36}$/.test(value||'')){value=root.crypto.randomUUID();store.setItem('rm-express-device',value);}
-    return value;
-   }catch(_){return null}
-  }
-  async function claimRun(draft){
-   const action=draft?.action;
-   if(!['accompany','cancel-claim'].includes(action)||typeof draft?.version!=='string')throw new RestoEngineError('INVALID_INPUT');
-   if(!escortHold())throw new RestoEngineError('CAPABILITY_REQUIRED');
-   if(!isOnline())throw new RestoEngineError('OFFLINE');
-   const scope=getState()?.scope;
-   try{requireWrite()}catch(error){throw new RestoEngineError('NOT_SYNCED',null,{cause:error})}
-   if(await getRole()!=='fb_admin')throw new RestoEngineError('FORBIDDEN');
-   requireExpressScope(scope);
-   await refresh();
-   const state=requireExpressScope(scope);
-   const current=findRecord(draft.reservationId);
-   if(!current||current.editVersion!==draft.version||!['reserved','confirmed','late','arrived'].includes(current.status))
-    throw new RestoEngineError('STALE',null,{refreshed:true});
-   const device=deviceId();
-   if(!device)throw new RestoEngineError('NOT_SYNCED');
-   let response;
-   try{
-    response=await rpc('express_claim_v1',{p_revision:state.revision,p_reservation_id:current.id,p_version:current.editVersion,
-     p_action:action,p_device:device});
-   }catch(error){
-    try{await refresh();await loadClaims()}catch(_){}
-    throw new RestoEngineError(classify(error),null,{refreshed:true,cause:error});
-   }
-   try{await refresh();await loadClaims()}catch(_){}
-   if(response?.reservation_id!==current.id||!['claimed','released'].includes(response?.status))throw new RestoEngineError('RESULT_UNKNOWN');
-   return {ok:true,reservationId:current.id,own:response.status==='claimed'};
-  }
-  function claim(draft){
-   const key='claim:'+String(draft?.reservationId);
-   if(inflight.has(key))return inflight.get(key);
-   const promise=claimRun(draft).finally(()=>inflight.delete(key));
-   inflight.set(key,promise);
-   return promise;
-  }
-
   function capabilities(){
-   return {version:v2()?2:1,capacityFirstInstall:capacityInstall(),seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:escortHold()};
+   return {version:v2()?2:1,capacityFirstInstall:capacityInstall(),seat:true,swapAndSeat:true,walkIn:expressOnly||typeof installWalkin==='function',operations:operations(),swapWithoutSeat:operations(),releaseThenSeat:false,moveSeated:installed(),editInstalled:installed(),escortHold:false};
   }
-  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,claim,claims,loadClaims,capabilities,classify};
+  return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
  }
- const api={createPlacementGateway,RestoEngineError,classify,MESSAGES};
+ const api={createPlacementGateway,RestoEngineError,classify,MESSAGES,escortClaimsVerdict};
  root.RestoPlacementGateway=api;
  root.RestoEngineError=RestoEngineError;
  if(typeof module==='object'&&module.exports)module.exports=api;

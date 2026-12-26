@@ -88,7 +88,7 @@ async function newPage(context,theme,{venue=tenant, source=state, writeMentions}
  });
  await page.exposeFunction('__operational',operational);
  if(writeMentions){
-  await page.route('**/service-rooms/placement-scope.mjs*',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'service-rooms/placement-scope.mjs'),'utf8').replace('RM393_MENTIONS_RACCORD=false','RM393_MENTIONS_RACCORD=true')}));
+  await page.route('**/service-rooms/placement-scope.mjs*',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'service-rooms/placement-scope.mjs'),'utf8').replace('RM393_MENTIONS_RACCORD=activateDevRelease(true)','RM393_MENTIONS_RACCORD=true')}));
   await page.exposeFunction('__writeMentions',writeMentions);
  }
  await page.addInitScript(venue=>{window.__fixtureVenue=venue;},venue);

@@ -4,10 +4,10 @@
 // par le service réel sans changer ses gestes ni ses écrans.
 // Aucune écriture hors RestoPlacement.seat / walkIn (aperçu recalculé, idempotence, STALE).
 
-import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
+import {MINUTE,parisTime} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 
-import {snapshotRoomPlacement,guardRoomPlan} from './service-rooms/placement-scope.mjs?v=rm384-placement1';
-const EVENTS=['restomanager:room-state-projection','restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
+import {snapshotRoomPlacement,guardRoomPlan} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
+const EVENTS=['restomanager:escort-claims','restomanager:room-state-projection','restomanager:supabase-snapshot','restomanager:connection-state','online','offline'];
 
 export function guardConnectedPlacement(placement,enabled=()=>false){
  const blocked=async()=>{
@@ -17,8 +17,7 @@ export function guardConnectedPlacement(placement,enabled=()=>false){
   seat:plan=>enabled()?placement.seat(plan):blocked(),
   walkIn:draft=>enabled()?placement.walkIn(draft):blocked(),
   editInstalled:draft=>enabled()?placement.editInstalled(draft):blocked(),
-  capabilities:()=>enabled()?placement.capabilities():{...placement.capabilities(),seat:false,swapAndSeat:false,walkIn:false,editInstalled:false,moveSeated:false,operations:false,swapWithoutSeat:false,escortHold:false},
-  claim:draft=>enabled()?placement.claim(draft):blocked()});
+  capabilities:()=>enabled()?placement.capabilities():{...placement.capabilities(),seat:false,swapAndSeat:false,walkIn:false,editInstalled:false,moveSeated:false,operations:false,swapWithoutSeat:false}});
 }
 
 // Les déplacements affichés par l'interface utilisent `client` comme libellé (« Ch. 215 »).
@@ -86,14 +85,6 @@ export function createLiveAdapter({read,placement=globalThis.RestoPlacement,sour
   subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener)},
   close(){listeners.clear();for(const name of EVENTS)source.removeEventListener?.(name,notify)},
   capabilities:()=>placement.capabilities(),
-  // LF-OPS-P0 : prise en charge serveur. claimOf → {own,holder} | null (libre) | undefined (inconnu).
-  claimOf(id){
-   if(!placement.capabilities().escortHold||typeof placement.claims!=='function')return undefined;
-   const rows=placement.claims();
-   if(!rows){void placement.loadClaims?.().then(value=>{if(value)notify();});return undefined;}
-   return rows.get(String(id))??null;
-  },
-  claim(draft){return typeof placement.claim==='function'?placement.claim(draft):Promise.reject(Object.assign(Error('Prise en charge indisponible.'),{code:'CAPABILITY_REQUIRED'}))},
   // Même signature que previewPlacement(snapshot, reservationId, number) de la simulation.
   preview(snapshot,reservationId,number,options={}){
    return forDisplay(checked(snapshot,placement.preview(String(reservationId),[].concat(number).map(Number),options),reservationId));

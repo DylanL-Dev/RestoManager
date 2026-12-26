@@ -1,11 +1,11 @@
-import {employeeRoomPlacement} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement1';
-import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,renderArrivalsPanel,
-  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364';
+import {employeeRoomPlacement} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2';
+import {bindEmployeeUI,esc,mountPinPad,readServerRights,employeeEscortDecision,employeeEscortActionAllowed,renderAccompanyPanel,renderArrivalsPanel,
+  renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364-lf405-claim1';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
 import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
-  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
+  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment,stationOriginAllowed} from './rm-employee-session.mjs?v=sess2-rm366-lf405-claim1';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
-import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r1';
+import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 
 const root = document.getElementById('employeeRoot');
 const request = employeeRequest(location);
@@ -25,6 +25,13 @@ let mode = modes.has(location.hash.slice(1)) ? location.hash.slice(1) : 'floor';
 let selected = null, release = null, message = '', reassignment = null;
 let floor, rush;
 let floorOpen = false;
+let snapshotRequestedAt = -Infinity;
+// Measure freshness from request start, never from mutable wall-clock or stored claim data.
+const escortFresh = () => Boolean(snapshot && navigator.onLine !== false && document.visibilityState === 'visible' &&
+  (snapshot.escort_hold === undefined || performance.now() - snapshotRequestedAt < 5000));
+const escortDecision = (row,rights = readServerRights(snapshot?.rights)) =>
+  employeeEscortDecision(snapshot?.escort_hold,row,rights,escortFresh());
+const escortAllows = (operation,row) => employeeEscortActionAllowed(snapshot?.escort_hold,operation,row,readServerRights(snapshot?.rights),escortFresh());
 let lastMarkup;
 // Session UI (RM-RELEASE-05-SESSIONS): opening tab, profile awaiting its PIN, locked profile.
 let tab = 'restaurant', lockedProfile = null, loadingProfiles = false, idle;
@@ -69,6 +76,7 @@ function hideFloor() {
 function clearSnapshot() {
   hideFloor();
   snapshot = null;
+  snapshotRequestedAt = -Infinity;
   rush?.close();
   selected = release = reassignment = null;
   lastMarkup = null;
@@ -143,6 +151,12 @@ function startPin(id,{locked = false} = {}) {
   });
 }
 
+function showOfflineSession() {
+  message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
+  showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
+  <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+}
+
 function showClosing(waiting = false) {
   message = waiting ? 'Fermeture de la session en cours…'
     : 'Vue du service masquée. Fermeture non confirmée : reconnectez-vous au réseau puis réessayez.';
@@ -176,12 +190,16 @@ async function closeBefore(next) {
 }
 
 function lock(reason = '') {
-  if (!session || !lockedProfile) return;
+  if (!session) return;
   const profile = lockedProfile;
-  void closeBefore(()=>{
+  void closeBefore(async()=>{
     lockedProfile = profile;
     message = reason;
-    startPin(profile.id,{locked:true});
+    if (profile && typeof profile.id === 'string' && profile.id) startPin(profile.id,{locked:true});
+    else {
+      lockedProfile = null;
+      await chooseProfileList();
+    }
   });
 }
 
@@ -214,9 +232,10 @@ function arrivalsFor(current,rights) {
   return current.reservations.filter(isWaiting).map(row=>({
     id:row.id,name:row.client,pax:row.guests,time:row.time,origin:row.type,room:row.hotelRoom,
     rankIds:[rights.rankId],state:row.status === 'arrived' ? 'arrived' : 'expected',
+    escortDecision:escortDecision(row,rights),
     allergy:row.allergies,note:row.notes,walkIn:row.walkIn,assignedOnly:true,
     claimedBy:row.claimed && !row.own_claim ? 'Un autre poste' : null,
-    proposals:row.own_claim ? [{tableId:row.table_ids[0],label:row.table_ids.map(id=>current.byId.get(id)?.label).join(' + '),
+    proposals:row.own_claim && ['legacy','resume'].includes(escortDecision(row,rights)) ? [{tableId:row.table_ids[0],label:row.table_ids.map(id=>current.byId.get(id)?.label).join(' + '),
       detail:'Affectation actuelle'}] : []
   }));
 }
@@ -272,6 +291,7 @@ function draw() {
 async function refresh() {
   if (pending || refreshing || !session || navigator.onLine === false) return;
   const expected = generation;
+  const started = performance.now();
   refreshing = true;
   try {
     const value = await request('snapshot',{post,session});
@@ -293,6 +313,11 @@ async function refresh() {
     }
     const before = snapshot?.rights?.rank?.id;
     snapshot = value;
+    snapshotRequestedAt = started;
+    // A changed, revoked or expired claim cannot keep an open install panel.
+    if (value.escort_hold !== undefined && selected !== null && escortDecision(value.reservations.find(row=>row.id === selected)) !== 'resume') {
+      selected = reassignment = null;
+    }
     // After a reload the profile is known from the server rights only (needed to lock).
     if (!lockedProfile || lockedProfile.id !== value.rights?.employeeId) {
       const rights = value.rights ?? {};
@@ -326,7 +351,7 @@ function tableChangePanel(arrival) {
 
 async function changeTable(destination = null) {
   const row = snapshot?.reservations.find(item=>item.id === selected);
-  if (!row?.own_claim || mode !== 'floor' || readServerRights(snapshot?.rights).defaultScope !== 'mine' ||
+  if (!row?.own_claim || !escortAllows('reassignment',row) || mode !== 'floor' || readServerRights(snapshot?.rights).defaultScope !== 'mine' ||
       pending || navigator.onLine === false) return;
   const current=model(snapshot);
   if (destination && !(reassignment?.id === row.id && reassignment.version === row.version &&
@@ -357,6 +382,12 @@ async function changeTable(destination = null) {
 async function action(operation,id) {
   const row = snapshot?.reservations.find(item=>item.id === id);
   if (!row || pending || navigator.onLine === false) return;
+  if (operation === 'accompany' && escortDecision(row) === 'resume') {resumeReservation(row.id);return;}
+  if (['accompany','install','cancel-claim'].includes(operation) && !escortAllows(operation,row)) {
+    selected = reassignment = null;
+    message = 'Prise en charge à vérifier. Actualisez le service.';
+    draw();void refresh();return;
+  }
   reassignment = null;
   const expected = ++generation;
   pending = true;
@@ -364,7 +395,10 @@ async function action(operation,id) {
   try {
     const result = await request('action',{post,session,action:operation,reservation:id,version:row.version});
     if (olderResponse(expected)) return;
-    if (!result.ok) message = result.code === 'conflict' ? 'Le dossier a changé ou la table est indisponible.' : 'Action indisponible.';
+    if (!result.ok) {
+      if (snapshot?.escort_hold !== undefined) selected = reassignment = null;
+      message = result.code === 'conflict' ? 'Le dossier a changé ou la table est indisponible.' : 'Action indisponible.';
+    }
     if (operation === 'accompany' && result.ok) selected = id;
     if (['install','cancel-claim'].includes(operation) && result.ok) selected = null;
     release = null;
@@ -385,9 +419,18 @@ async function switchUser() {
   });
 }
 
+function resumeReservation(id) {
+  const row = snapshot?.reservations.find(item=>item.id === id);
+  if (!row || pending || escortDecision(row) !== 'resume') return false;
+  hideFloor();selected = row.id;reassignment = null;draw();return true;
+}
+
 function openReservation(id) {
   const row = snapshot?.reservations.find(item=>item.id === id);
   if (!row) return false;
+  const decision = escortDecision(row);
+  if (row.status !== 'seated' && decision === 'resume') return resumeReservation(id);
+  if (row.status !== 'seated' && !['legacy','acquire'].includes(decision)) {void refresh();return false;}
   hideFloor();
   if (row.status === 'seated') {release = row.id;draw();}
   else if (row.own_claim) {selected = row.id;draw();}
@@ -397,10 +440,10 @@ function openReservation(id) {
 
 async function openFloor() {
   const expected = generation;
-  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r1');
+  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'floor') return;
   floor ??= createEmployeeFloor({
-    read:()=>snapshot ? {...snapshot, ...model(snapshot)} : null,
+    read:()=>snapshot ? {...snapshot, ...model(snapshot), fresh:escortFresh()} : null,
     exit:()=>{hideFloor();draw();},
     openReservation
   });
@@ -414,7 +457,7 @@ const emptyRush = ()=>({
 
 async function openRush() {
   const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r1');
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1');
   if (olderResponse(expected) || !snapshot?.rights?.rank || mode !== 'rush') return;
   rush ??= mountExpress(document.body,null,{employee:{
     empty:emptyRush,
@@ -422,16 +465,18 @@ async function openRush() {
       if (!snapshot?.rights?.rank) return emptyRush();
       return {...model(snapshot),
         scope:JSON.stringify([snapshot.rights.employeeId,snapshot.rights.rank.id]),
-        counts:snapshot.counts,notifications:snapshot.notifications,loaded:true,fresh:true,
+        counts:snapshot.counts,notifications:snapshot.notifications,loaded:true,fresh:escortFresh(),escortHold:snapshot.escort_hold,
+        employeeRights:readServerRights(snapshot.rights),
         updatedAt:Date.parse(snapshot.at),employeeScope:{start:Date.parse(snapshot.service.from),end:Date.parse(snapshot.service.to)}};
     },
     visibility:open=>{root.hidden = open;},
+    escortDecision:row=>escortDecision(row),
     openReservation
   }});
   rush.open();
 }
 
-if (isHistoricOrigin) {
+if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
   message = 'Ouvrez le poste sur l’adresse protégée dédiée.';
   showEntry('');
 } else {
@@ -446,12 +491,22 @@ if (isHistoricOrigin) {
 
   // Redeems a one-time pairing code issued in Gestion (fragment link or manual entry).
   async function redeem(candidate) {
-    if (pending || closing.pending() || !/^[a-f0-9]{64}$/.test(candidate)) return;
+    if (pending || closing.pending() || !online() || !/^[a-f0-9]{64}$/.test(candidate)) return;
     if (session) {await closeBefore(()=>redeem(candidate)); return;}
+    const expected = ++generation, previousPost = post;
     pending = true;
-    const result = await request('pair',{code:candidate});
-    pending = false;
-    if (!result.ok || !result.credential) {
+    let result;
+    try { result = await request('pair',{code:candidate}); }
+    catch { result = {ok:false,code:'unavailable'}; }
+    finally { pending = false; }
+    if (olderResponse(expected) || post !== previousPost || session || closing.pending() || !online() || document.visibilityState === 'hidden') {
+      if (!session && post === previousPost && !closing.pending()) {
+        message = 'Association non confirmée sur cet appareil. Vérifiez le poste avec le responsable et demandez un nouveau code si nécessaire.';
+        if (online() && document.visibilityState !== 'hidden') showPairing();
+      }
+      return;
+    }
+    if (result?.ok !== true || typeof result.credential !== 'string' || !/^[a-f0-9]{64}$/.test(result.credential)) {
       message = 'Association indisponible : code expiré ou déjà utilisé. Demandez un nouveau code au responsable.';
       showPairing();
       return;
@@ -465,7 +520,11 @@ if (isHistoricOrigin) {
   }
   if (closing.pending()) {clearSession(); void finishClosing();}
   else if (fragmentCode) void redeem(fragmentCode);
-  else if (post && session) { idle.arm(); void refresh(); }
+  else if (post && session) {
+    idle.arm();
+    if (online()) void refresh();
+    else showOfflineSession();
+  }
   else void chooseProfileList();
 
   root.addEventListener('submit',event=>{
@@ -549,6 +608,7 @@ if (isHistoricOrigin) {
       if (mode === 'rush') void openRush().catch(()=>{message='Coup de feu indisponible.';draw();});
     },
     accompany:el=>void action('accompany',el.dataset.arrivalId),
+    'resume-accompany':el=>{if(!resumeReservation(el.dataset.arrivalId))void refresh();},
     install:()=>void action('install',selected),
     'offer-reassignment':()=>void changeTable(),
     'confirm-reassignment':el=>void changeTable(el.dataset.tableId),
@@ -572,9 +632,7 @@ if (isHistoricOrigin) {
     generation++;
     clearSnapshot();
     if (session) {
-      message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
-      showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
-        <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+      showOfflineSession();
     } else showOpening();
   });
   window.addEventListener('online',()=>{

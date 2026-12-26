@@ -21,10 +21,10 @@ test('RM-05B: le plein écran Live Floor masque le bandeau header.top, jamais le
 test('RM-05B: raccord unique et versionné du module plein écran',()=>{
  const html=read('v3-connected.html'),worker=read('sw.js'),connection=read('rm-livefloor-connection.mjs');
  assert.equal(html.match(/ui\/fullscreen-forms\/rm-fullscreen-forms\.mjs\?v=rm05bff1/g)?.length,1);
- assert.match(connection,/from '\.\/rm-livefloor\.js\?v=2027\.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r1'/);
+ assert.match(connection,/from '\.\/rm-livefloor\.js\?v=2027\.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1'/);
  const connected=html.match(/rm-livefloor-connection\.mjs\?v=([^"]+)/)[1];
  assert.ok(worker.includes('"rm-livefloor-connection.mjs?v='+connected+'"'));
- assert.ok(worker.includes('"rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r1"'));
+ assert.ok(worker.includes('"rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1"'));
  for(const asset of ['rm-fullscreen-forms.mjs','rm-fullscreen-forms.css'])
   assert.ok(worker.includes('"ui/fullscreen-forms/'+asset+'?v=rm05bff1"'),asset);
  assert.match(read('ui/fullscreen-forms/rm-fullscreen-forms.mjs'),/rm-fullscreen-forms\.css\?v=rm05bff1/);

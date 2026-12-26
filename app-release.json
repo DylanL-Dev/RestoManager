@@ -1,8 +1,68 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.23-rm-menu-alias-dev",
+  "currentVersion": "2026.12.26-lf405-accompagnement-dev",
   "releases": [
+    {
+      "version": "2026.12.26-lf405-accompagnement-dev",
+      "date": "2026-12-26",
+      "title": "Accompagnement sécurisé et reprise du poste",
+      "changes": [
+        "Reprendre la prise en charge du même poste personnel sans la prolonger.",
+        "Identifier une prise en charge par un autre poste et suspendre les actions si son état est inconnu.",
+        "Préserver les contrôles du service partagé et des permissions personnelles."
+      ],
+      "impact": "DEV exclusivement ; contrat désactivé par défaut, activation et recette du laboratoire à valider avant disponibilité. Aucun changement de production.",
+      "requiresReload": true
+    },
+    {
+      "version": "2026.12.26-rm003-horaires-dev",
+      "date": "2026-12-26",
+      "title": "Enregistrement des horaires Restaurant",
+      "changes": [
+        "Indiquer immédiatement que l'enregistrement est en cours.",
+        "Confirmer uniquement les horaires effectivement relus dans le service partagé.",
+        "Afficher un message près du formulaire si la synchronisation ou la confirmation échoue."
+      ],
+      "impact": "DEV uniquement ; aucun changement du calcul des disponibilités, des permissions ou des sessions.",
+      "requiresReload": true
+    },
+    {
+      "version": "2026.12.26-rm366-postes-autonomes-dev",
+      "date": "2026-12-26",
+      "title": "Association des appareils et profils personnels",
+      "changes": [
+        "Préparer l’association autonome et sécurisée d’un appareil depuis Gestion → Employés.",
+        "Sélectionner un service et un rang réellement configurés pour le profil Restaurant.",
+        "Préserver le verrouillage de session et le changement de poste, y compris après actualisation."
+      ],
+      "impact": "DEV uniquement : disponibilité conditionnée à la migration, à la passerelle et à la recette authentifiée autorisées ; aucun accès administrateur par PIN.",
+      "requiresReload": true
+    },
+    {
+      "version": "2026.12.25-rm406-salles-ux-dev",
+      "date": "2026-12-25",
+      "title": "Gestion des salles et seuil d’arrivées par service",
+      "changes": [
+        "Retrouver les états et la capacité des salles dans Gestion → Salles.",
+        "Ouvrir rapidement les commandes de salle depuis Live Floor et Coup de feu en tant que responsable.",
+        "Consulter le seuil d’arrivées selon la capacité ouverte du service ; une capacité non vérifiée reste inconnue."
+      ],
+      "impact": "DEV uniquement : mêmes protections serveur, aucun changement des réservations ou des permissions.",
+      "requiresReload": true
+    },
+    {
+      "version": "2026.12.23-rm395-salles-mentions-dev",
+      "date": "2026-12-23",
+      "title": "Capacité réelle et mentions privées sur LiveFloor DEV",
+      "changes": [
+        "Gérer les salles ouvertes, fermées ou en réserve selon le service.",
+        "Afficher les places physiques libres et des jauges qui suivent les données réelles du moteur.",
+        "Conserver les mentions client autorisées et synchronisées entre les vues compatibles."
+      ],
+      "impact": "DEV uniquement : les droits, les réservations promises et les tables occupées restent protégés. Les postes employés conservent leurs restrictions.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.23-rm-menu-alias-dev",
       "date": "2026-12-23",

@@ -1,4 +1,4 @@
-import {createRoomPlacementScope,RM384_ROOM_STATE_RACCORD} from './placement-scope.mjs?v=rm384-placement1';
+import {createRoomPlacementScope,RM384_ROOM_STATE_RACCORD} from './placement-scope.mjs?v=rm384-placement2';
 
 // A station's snapshot was already authorized by the employee gateway. Do not
 // call the manager's RPC or reconstruct room state from a full catalog here.

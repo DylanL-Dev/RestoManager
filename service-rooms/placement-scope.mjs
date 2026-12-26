@@ -36,11 +36,22 @@ export function createRoomPlacementScope({enabled,tables=[],context,projection,r
  return Object.freeze({enabled:enabled===true?true:null,ready,displayTables:tables,newTables:tables.filter(t=>tableState(t.number)==='open'),tableState,permitsNew,permitsExisting,permitsPlan});
 }
 
-// Single inactive release gate. Only an authorized full server migration and
-// hosted recipe may deliberately flip this, with the employee adapter wired.
-export const RM384_ROOM_STATE_RACCORD=false;
-// Independent, privacy-sensitive contract: do not probe or write until explicit activation.
-export const RM393_MENTIONS_RACCORD=false;
+// #395: both DEV contracts passed the protected authenticated server recipe.
+// Activation is restricted to the exact HTTPS DEV manager and protected employee QA
+// origins. The server still enforces role, tenant, revision and all business rules.
+// Keep the two switches independent for targeted rollback; local fixtures and all
+// other origins remain closed, including MAIN/V3 and lookalike domains.
+const DEV_RELEASE_ORIGINS = new Set([
+  'https://dev.livefloor.fr',
+  'https://restomanager-v3-supabase-integration.onrender.com',
+  'https://restomanager-employee-qa-dev.onrender.com'
+]);
+function activateDevRelease(approved) {
+  return approved === true && DEV_RELEASE_ORIGINS.has(globalThis.location?.origin);
+}
+export const RM384_ROOM_STATE_RACCORD=activateDevRelease(true);
+// Independent, privacy-sensitive contract: no probe or write outside approved DEV.
+export const RM393_MENTIONS_RACCORD=activateDevRelease(true);
 
 // Derive the projection from a verified snapshot ONLY. No dependence on DOM
 // or manager selection, and no guessing that an absent RPC means inactive.

@@ -40,6 +40,8 @@ import { createCapacityGateway } from '/ui/reception/capacity-gateway.mjs';
 const params = new URLSearchParams(location.search);
 const civil = iso => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 window.capacityCalls = [];
+window.verdictCalls = [];
+window.verdictDelay = {};
 window.capacityMode = params.get('capacity') ?? 'known';   // known | missing | network
 window.capacityDelay = {};                                  // jour → délai de réponse (ms)
 window.fakeNow = Date.now();
@@ -64,6 +66,11 @@ const rpc = async (name, args) => {
       const s = seats(d, t);
       return { start, status: 'known', openSeats: s.open, freeSeats: s.free, observedAt: new Date(window.fakeNow).toISOString() };
     }), error: null };
+  }
+  if (name === 'reception_availability_v1') {
+    window.verdictCalls.push(args);
+    const day = civil(args.p_starts[0]).slice(0, 10);
+    await new Promise(done => setTimeout(done, window.verdictDelay[day] ?? 0));
   }
   return { data: handlers[name](args), error: null };
 };
@@ -216,6 +223,44 @@ async function main() {
       await context.close();
       passed++;
       console.log('PASS couverts, changement de jour, réponses obsolètes, repli réseau');
+    }
+
+    // RM395: the initial load, date change and service-hours event must share one in-flight
+    // request per day (capacity) and date/party-size (verdict); no duplicate server probes.
+    {
+      const { context, page, errors } = await open({ width: 834, height: 1194 });
+      await page.evaluate(() => {
+        window.capacityCalls.length = 0;
+        window.verdictCalls.length = 0;
+        window.capacityDelay['2032-11-09'] = 250;
+        window.verdictDelay['2032-11-09'] = 250;
+        window.space.show('availability');
+        const date = document.querySelector('#rmReceptionAvailDate');
+        date.value = '2032-11-09';
+        date.dispatchEvent(new Event('change'));
+        date.dispatchEvent(new Event('change'));
+        window.dispatchEvent(new Event('restomanager:hours'));
+      });
+      const slot = page.locator('[data-service="dinner"] [data-time="19:00"]');
+      const expected = await page.evaluate(() => window.expectedSeats('2032-11-09', '19:00'));
+      await page.waitForFunction(text => document.querySelector('[data-service="dinner"] [data-time="19:00"] .rmReceptionSeats[data-state="known"]')?.textContent === text, expected.free + ' / ' + expected.open + ' libres');
+      await slot.locator('.rmReceptionSlotState').waitFor();
+      await page.waitForFunction(() => document.querySelector('[data-service="dinner"] [data-time="19:00"]')?.dataset.state === 'available');
+      const batches = await page.evaluate(() => {
+        const inspect = calls => {
+          const selected = calls.filter(a => a.p_starts[0].startsWith('2032-11-09'));
+          return [selected.length, new Set(selected.map(a => JSON.stringify(a.p_starts))).size];
+        };
+        return { capacity: inspect(window.capacityCalls), verdict: inspect(window.verdictCalls) };
+      });
+      for (const [label, [calls, unique]] of Object.entries(batches)) {
+        assert.ok(unique > 0, label + ' : observations serveur reçues');
+        assert.equal(calls, unique, label + ' : aucun lot identique concurrent');
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+      passed++;
+      console.log('PASS partage des requêtes en vol de capacité et de disponibilité');
     }
 
     // 5) prefers-reduced-motion : aucune animation, aucune transition.

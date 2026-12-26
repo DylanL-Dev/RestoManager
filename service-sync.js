@@ -77,12 +77,32 @@ export function projectGuestMentions(reservations,mentions){
   return entry?{...clean,guest_mentions:entry.mentions,guest_mentions_revision:entry.revision}:clean;
  });
 }
+// #405: only the authorized server can announce the capability. No local or
+// simulated claim, no empty-list fallback when the read is unavailable.
+export async function readEscortClaimsProjection(client,state,reservations,monotonic=()=>performance.now()){
+ if(state?.capabilities?.escort_hold!==1||typeof state.revision!=='string')return null;
+ const started=monotonic();
+ try{
+  const {data,error}=await client.rpc('express_claims_v2',{p_revision:state.revision});
+  if(error||data?.revision!==state.revision||!Array.isArray(data.claims))return null;
+  const observed=Date.parse(data.observed_at),until=Date.parse(data.valid_until),ttl=until-observed;
+  if(!Number.isFinite(ttl)||ttl<=0||ttl>5000||!Number.isFinite(started)||monotonic()-started>=ttl)return null;
+  const authorized=new Set((reservations??[]).filter(row=>['reserved','confirmed','late','arrived'].includes(row.status)).map(row=>row.id));
+  const ids=new Set();
+  for(const claim of data.claims){
+   if(typeof claim?.reservation_id!=='string'||claim.own!==false||!authorized.has(claim.reservation_id)||ids.has(claim.reservation_id))return null;
+   ids.add(claim.reservation_id);
+  }
+  return Object.freeze({revision:state.revision,ids:Object.freeze([...ids]),expiresAt:started+ttl});
+ }catch{return null}
+}
 export async function readRevisionSnapshot(client,{attempts=3,pageSize=500,mentionsEnabled=false}={}){
  for(let attempt=0;attempt<attempts;attempt++){
   const before=await readServiceState(client);
   const rows=await Promise.all(collections.map(([name,columns,orders])=>readCollection(client,name,columns,orders,pageSize)));
   // Inside the same revision fence: a mention written meanwhile bumps the revision and retries.
   rows[0]=projectGuestMentions(rows[0],mentionsEnabled===true?await readGuestMentionsProjection(client,rows[0]):null);
+  const escortClaims=await readEscortClaimsProjection(client,before,rows[0]);
   const after=await readServiceState(client);
   const capacityState=state=>[state.rm_release05_first_install,state.revisable_reservations,state.promised_reservations];
   if(before.revision!==after.revision||JSON.stringify(before.capabilities)!==JSON.stringify(after.capabilities)
@@ -90,6 +110,7 @@ export async function readRevisionSnapshot(client,{attempts=3,pageSize=500,menti
   const [reservations,assignments,rooms,tables,holds,fusionLinks,hours]=rows;
   if(hours.length!==1)throw Object.assign(Error('Configuration du service indisponible.'),{code:'SYNC_CONTRACT'});
   return {revision:after.revision,serverTime:after.server_time,capabilities:after.capabilities,
+   ...(after.capabilities?.escort_hold!==undefined?{escortClaims}:{}),
    capacityFirstInstall:after.rm_release05_first_install===true,
    revisableReservations:after.revisable_reservations,promisedReservations:after.promised_reservations,
    reservations,assignments,rooms,tables,holds,fusionLinks,hours:hours[0]};

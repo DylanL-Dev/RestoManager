@@ -60,7 +60,7 @@
   if(!history.length)archive.textContent='Aucune clôture partagée enregistrée.';
  }
  async function getDb(){
-  const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261108-tables-display-rm05c1-mentions1');
+  const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1');
   const {profile}=await requireStaff();
   if(profile.role!=='fb_admin')throw Error('Action réservée au Restaurant.');
   return supabase;

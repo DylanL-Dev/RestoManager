@@ -131,7 +131,8 @@ test('Mentions : verrou fermé, aucune RPC privée même si des mentions histori
   const snapshot = await readRevisionSnapshot(client);
   assert.deepEqual(calls, ['service_sync_state_v1', 'service_sync_state_v1']);
   assert.deepEqual(snapshot.reservations, [{ id: 'a' }]);
-  assert.match(read('service-rooms/placement-scope.mjs'), /export const RM393_MENTIONS_RACCORD=false;/);
+  assert.equal((await load('service-rooms/placement-scope.mjs')).RM393_MENTIONS_RACCORD,false, 'closed outside approved DEV');
+  assert.match(read('service-rooms/placement-scope.mjs'), /export const RM393_MENTIONS_RACCORD=activateDevRelease\(true\);/);
   assert.match(read('supabase-service-bridge.js'), /readRevisionSnapshot\(supabase,\{mentionsEnabled:RM393_MENTIONS_RACCORD\}\)/);
   assert.match(read('ui/reception/connected.mjs'), /RM393_MENTIONS_RACCORD\s*\?\s*createMentionsGateway/);
   assert.match(read('rm-livefloor-connection.mjs'), /RM393_MENTIONS_RACCORD && restaurant\(\)\) void floorApi\(current\).guestMentionsEnabled/);
@@ -176,10 +177,11 @@ test('Mentions : la Réception retient la révision d’une pierre tombale et la
   assert.equal(gateway.entry('a').revision, 5);
 });
 
-test('Périmètre : jauges et salles gardées inactives par le même verrou de release', () => {
+test('Périmètre : jauges et salles partagent le verrou DEV de release', async () => {
   const connected = read('ui/reception/connected.mjs');
   assert.match(connected, /export const RM384_CAPACITY_RACCORD = RM384_ROOM_STATE_RACCORD;/);
-  assert.match(read('service-rooms/placement-scope.mjs'), /export const RM384_ROOM_STATE_RACCORD=false;/);
+  assert.equal((await load('service-rooms/placement-scope.mjs')).RM384_ROOM_STATE_RACCORD,false, 'closed outside approved DEV');
+  assert.match(read('service-rooms/placement-scope.mjs'), /export const RM384_ROOM_STATE_RACCORD=activateDevRelease\(true\);/);
   assert.match(connected, /RM384_CAPACITY_RACCORD\s*\?\s*createCapacityGateway/);
   const space = read('ui/reception/reception-space.mjs');
   assert.doesNotMatch(space, /guests[^\n]*capacity\.read|capacity\.read\([^)]*guests/, 'la capacité ne dépend pas des couverts');
