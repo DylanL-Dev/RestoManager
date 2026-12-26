@@ -136,14 +136,22 @@ async function seed(db) {
   `);
 }
 
+// Fixture only: the employee service is attributed to the previous day until 05:00.
+// A confirmed reservation must also be inside that service's real arrival window.
+// Never clamp to civil midnight, which can fall outside the service's last arrival.
+function bookingFixtureWindow(tenant, at = 'clock_timestamp()') {
+  return `from ${pinSchema}.service_at(${lit(tenant)},${at}) s
+    cross join lateral private.rm384_shift_window_v1(${lit(tenant)},s.service_day,s.service_key) w
+    cross join lateral (select greatest(s.starts_at,w.starts_at,
+      least(w.last_arrival,s.ends_at-interval '1 minute',date_trunc('minute',${at})-interval '10 minutes')) stamp) clock`;
+}
+
 async function prepare(db, {destination = 21, capacity = false, twoBookings = false} = {}) {
   await db.ok(`
     delete from public.reservations where id in (${lit(target)},${lit(neighbour)});
     insert into public.reservations(id,restaurant_id,guest_name,party_size,starts_at,ends_at,status)
       select dossiers.id,${lit(venue)},'Réservation fictive',2,stamp,stamp+interval '90 minutes','confirmed'
-      from employee_isolation_private.service_at(${lit(venue)},clock_timestamp()) s
-      cross join lateral (select greatest(s.starts_at,date_trunc('day',clock_timestamp(),'Europe/Paris'),
-        date_trunc('minute',clock_timestamp())-interval '10 minutes') stamp) clock
+      ${bookingFixtureWindow(venue)}
       cross join unnest(array[${lit(target)}::uuid${twoBookings ? ',' + lit(neighbour) : ''}]) dossiers(id);
     ${destination == null ? '' : `insert into public.reservation_tables(restaurant_id,reservation_id,table_id)
       values (${lit(venue)},${lit(target)},${lit(table(destination))});`}
@@ -200,9 +208,7 @@ function legacy(route,r,revision,destination,changes = []) {
 async function addBooking(db,id,tenant,destination) {
   await db.ok(`insert into public.reservations(id,restaurant_id,guest_name,party_size,starts_at,ends_at,status)
     select ${lit(id)},${lit(tenant)},'Réservation fictive',2,stamp,stamp+interval '90 minutes','confirmed'
-    from ${pinSchema}.service_at(${lit(tenant)},clock_timestamp()) s
-    cross join lateral (select greatest(s.starts_at,date_trunc('day',clock_timestamp(),'Europe/Paris'),
-      date_trunc('minute',clock_timestamp())-interval '10 minutes') stamp) clock;
+    ${bookingFixtureWindow(tenant)};
     insert into public.reservation_tables(restaurant_id,reservation_id,table_id)
     values (${lit(tenant)},${lit(id)},${lit(table(destination))});`);
 }
@@ -371,6 +377,14 @@ async function scenarios(db, before) {
   assert.deepEqual(await act(off,'cancel-claim',offTarget),ok);
   assert.equal(await revision(otherVenue),offRevision,'aucun signal de claim côté OFF');
   pass('tenant OFF intact pendant que le laboratoire est ON, garde temporelle sur ancien snapshot');
+
+  // Deterministic regression of the same fixture query on both sides of civil midnight.
+  const midnight = value => `select (stamp at time zone 'Europe/Paris')::text
+    ${bookingFixtureWindow(venue, `${lit(value)}::timestamptz`)}`;
+  assert.equal(await db.ok(midnight('2032-05-07 23:58 Europe/Paris')),'2032-05-07 23:48:00');
+  assert.equal(await db.ok(midnight('2032-05-08 00:04 Europe/Paris')),'2032-05-07 23:54:00');
+  assert.equal(await db.ok(midnight('2032-05-08 04:50 Europe/Paris')),'2032-05-07 23:59:00');
+  pass('fixture #405 sélectionne une réservation du service de la veille après minuit');
 
   // Real contention on the 3-minute claim. Wait for its actual DB deadline at the end.
   await addBooking(db,timeoutTarget,venue,25);
