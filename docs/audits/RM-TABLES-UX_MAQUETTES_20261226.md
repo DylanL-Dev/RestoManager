@@ -1,66 +1,128 @@
-# RM-TABLES-UX — Écran Tables allégé (maquettes)
+# RM-TABLES-UX — Écran Tables, maquettes V2
 
-**Statut : PROPOSITION, à relire par Alfred.** Issue #409. Documentation uniquement, base DEV `a232c08`. Direction appréciée par Dylan le 26/12/2026 ; intégration non autorisée à ce stade.
+**Statut : PROPOSITION, à relire par Alfred.** Issue #409, PR #410. Base DEV `a232c08`. Maquettes et documentation uniquement. La V2 répond aux recommandations transmises par Dylan le 26/12/2026 et remplace la V1.
 
-## 1. Constat sur l'écran actuel
+**Aucune intégration n'est demandée avant le pilote Mercure du 30 décembre.** Ce dossier ne modifie aucun fichier applicatif et ne réserve aucun fichier partagé.
 
-| Support | Position de la première table | Hauteur de la page |
+Maquette à essayer : [`docs/design/rm-tables-ux/`](../design/rm-tables-ux/README.md).
+
+## 1. Pourquoi changer
+
+| Support | Première table aujourd'hui | Première table en V2 |
 | --- | --- | --- |
-| PC 1440 × 900 | 2 357 px, environ 2,5 écrans plus bas | 2 817 px |
-| Tablette 1180 × 820 | 2 410 px | 3 012 px |
-| Téléphone 390 × 844 | 3 040 px, environ 3,5 écrans plus bas | 4 292 px |
+| PC 1440 × 900 | 2 357 px, après environ 2,5 écrans | 318 px |
+| Téléphone 390 × 844 | 3 040 px, après environ 3,5 écrans | 511 px |
 
-- Le nombre de couverts installés apparaît quatre fois avant la première table.
-- Le bouton « Voir les tables » sert surtout à compenser la longueur de la page.
-- Mesures faites en local avec 16 tables et 11 réservations fictives.
+L'écran actuel est visible en entier ici : [PC](RM-TABLES-UX_assets/actuel-pc-page-entiere.jpg), [téléphone](RM-TABLES-UX_assets/actuel-telephone-page-entiere.jpg).
 
-![Téléphone, avant et après](RM-TABLES-UX_assets/avant-apres-telephone.png)
+![Ordinateur](../design/rm-tables-ux/captures/responsable-pc-clair.jpg)
 
-![PC, avant et après](RM-TABLES-UX_assets/avant-apres-pc.png)
+## 2. Correction de la V1
 
-## 2. Proposition
+La V1 passait une table en « À vérifier » **avant** la fin prévue. C'était faux. La V2 suit `state()` de `rm-livefloor.js` :
 
-| Bloc | Aujourd'hui | Proposé | Code actuel concerné |
+| État affiché | Règle existante | Action rapide |
+| --- | --- | --- |
+| Libre | Aucun client ni réservation proche | Passage |
+| Libre jusqu'à 20:45 | Réservation dans plus de 15 min, contour en pointillés | Ouvrir la fiche |
+| Attendus | Réservation dans 15 min ou moins | Je l'accompagne, puis Installer |
+| Présence ? | Retard d'au moins `PRESENCE_MINUTES` (20 min) | Vérifier, puis accompagner ou marquer absent |
+| Présents | Repas en cours, jauge sur la durée de la réservation | Ouvrir la fiche |
+| À vérifier | Fin prévue atteinte ou dépassée | Vérifier le départ |
+
+Une table « À vérifier » reste occupée. Seule une confirmation la libère.
+
+## 3. Parcours en service
+
+1. **Arrivées simultanées.** Le bandeau regroupe les clients de la même heure : nombre, couverts, délai. Sur téléphone, deux lignes puis « Voir les 3 ».
+2. **Je l'accompagne.** Le client est pris en charge. Les autres postes voient « Noé l'accompagne » et n'ont pas de bouton d'installation.
+3. **Installer.** La table est dite « proposée » jusqu'à ce moment. La personne confirme ou en choisit une autre.
+4. **Départ.** « Les clients sont partis », puis « Oui, libérer la table 6 ».
+
+La carte entière ouvre la fiche. Le bouton de la carte fait l'action la plus probable.
+
+| Attendu | Installer | Départ | Présence |
 | --- | --- | --- | --- |
-| Actions | 4 boutons | Passage, Ajouter un client, Rechercher | `.quickActions` |
-| Bandeau vert | Suivi du service et courbe 14 jours | Prochaine arrivée avec « Installer », puis les quatre chiffres une seule fois | `rm-ux-pack.js`, `#kpis` |
-| Tables | En bas de page | Juste après le bandeau ; salle et filtres avec leur nombre | `.content` |
-| Carte de table | Statut, personnes, places | Nom, temps restant avec barre, allergie ou chambre, « À vérifier » en orange | `service-v3.js` ; un calcul « Reste … » existe dans `rm-ux-pack.js` |
-| Suivi des arrivées | Grand bloc détaillé | Trois barres avec le seuil conseillé | `#rushDashboard` |
-| Occupation et disponibilité | Deux grands blocs | Un bloc « Capacité » | `#currentOccupancy` |
-| Statistiques | Dans le bandeau, en haut | En bas de page | `rm-ux-pack.js` |
+| ![](../design/rm-tables-ux/captures/parcours-1-attendu-telephone.jpg) | ![](../design/rm-tables-ux/captures/parcours-2-installer-telephone.jpg) | ![](../design/rm-tables-ux/captures/parcours-4-confirmer-liberation-telephone.jpg) | ![](../design/rm-tables-ux/captures/parcours-5-presence-telephone.jpg) |
 
-Principe : en haut ce qui sert pendant le service, en bas ce qu'on consulte au calme.
+## 4. Informations sur les cartes
 
-### Tablette
-![Tablette debout](RM-TABLES-UX_assets/tablette-debout.png)
+- **Allergie** : pastille rouge avec le texte, toujours en premier.
+- **VIP** couronne dorée, **Habitué** étoile bleue, **Anniversaire** gâteau, **Anniversaire de mariage** cœur, **Autre occasion** fête. Mêmes icônes, couleurs et ordre que `lf-guest-mentions.mjs`.
+- **Rang et serveur** : point de couleur et nom, en petit au bas de la carte. Absents de la vue Serveur, qui n'affiche que son rang.
+- **Tables fusionnées** : une seule carte double, « 21 » et « 22 » reliées par un maillon ([image](../design/rm-tables-ux/captures/fusion-telephone-clair.jpg)).
 
-![Tablette à plat](RM-TABLES-UX_assets/tablette-a-plat.png)
+## 5. Quatre vues
 
-### Téléphone, page entière
-![Téléphone, page entière](RM-TABLES-UX_assets/telephone-page-entiere.png)
+| Vue | Voit | Ne voit pas |
+| --- | --- | --- |
+| Responsable Restaurant | Tout le service, capacité, suivi, statistiques, Gestion | |
+| Accueil Restaurant | Tout le service, arrivées, tables | Gestion, capacité, statistiques |
+| Serveur (PIN) | Les tables et arrivées de son rang | Les autres rangs, Gestion, statistiques |
+| Réception hôtel | Réservations de l'hôtel, disponibilités, notifications | Tables, rangs, fusions, Live Floor, Coup de feu |
 
-## 3. Découpage suggéré
+La Réception garde ses quatre espaces livrés par #391. La maquette aligne seulement leur présentation. Aucun nombre de places n'y est affiché.
 
-1. **Ordre des blocs** : remonter les tables, regrouper les chiffres, descendre capacité et statistiques.
-2. **Cartes de table** : nom, temps restant, repères.
-3. **Bandeau « Prochaine arrivée »** : « Installer » doit passer par le parcours et les contrôles existants, sans nouvelle écriture.
-4. **Menu réduit sur tablette à plat** et accès direct au Coup de feu sur téléphone.
+| Accueil | Serveur, sombre | Réception |
+| --- | --- | --- |
+| ![](../design/rm-tables-ux/captures/accueil-tablette-debout-clair.jpg) | ![](../design/rm-tables-ux/captures/serveur-telephone-sombre.jpg) | ![](../design/rm-tables-ux/captures/reception-tablette-debout-clair.jpg) |
 
-L'option la moins risquée est une couche de présentation dans `rm-ux-pack.css/js`, comme les versions précédentes. Fichiers à fort risque de conflit si la structure change : `v3-connected.html`, `service-v3.js`, `service-v3.css`, `sw.js`.
+Formats et thèmes : téléphone, tablette debout, tablette à plat, ordinateur, en clair et en sombre, plus le plein écran. États : chargement, hors ligne, erreur, sans client. Toutes les images sont dans [`captures/`](../design/rm-tables-ux/captures/).
 
-## 4. Points à trancher
+## 6. Capacité et statistiques
 
-- **Allergies et mentions** : qui peut les voir sur les cartes ? À aligner sur les mentions privées (#393) avant tout affichage.
-- **« À vérifier »** : dans la maquette, la table passe en orange vers la fin des 1 h 30. Reprendre la règle du Coup de feu et de Live Floor plutôt qu'en créer une autre.
-- **Capacité** : « tables libres sans réservation » est un simple décompte dans la maquette. Le calcul réel doit venir du moteur de disponibilité.
-- **Statistiques** : le total sur 7 jours et l'évolution sont des ajouts. Vérifier que l'historique chargé est complet avant de les afficher.
-- **Affichage de Live Floor** : l'entrée de menu reste sur PC et tablette à plat ; sur téléphone et tablette debout, elle reste dans le menu du compte.
+- La capacité part des **salles ouvertes** (#406). Une salle en réserve est nommée mais non comptée.
+- **Places libres** : personne n'y est assis maintenant. **Réservables** : ce qui reste une fois les tables promises déduites. Les deux chiffres sont côte à côte avec leur définition.
+- Les statistiques sont repliées par défaut, en bas de page, pour le Responsable seulement.
 
-## 5. Limites
+## 7. Mouvement
 
-- Toutes les données des images sont fictives.
-- Écran actuel observé en local avec un serveur simulé, dérivé du banc `tests/browser/rm-ops-live-placement.cjs`. `dev.livefloor.fr` n'a pas été ouvert dans un navigateur, et rien n'a été testé sur un appareil réel.
-- Non dessinés : mode sombre, espace Réception, vue employé, tables fusionnées, états vide, hors ligne et chargement.
-- Accessibilité et performance de la version intégrée non mesurées.
-- `source/` contient les maquettes de référence (structure, tailles, couleurs). Ce n'est pas du code à intégrer tel quel.
+| Moment | Effet | Durée |
+| --- | --- | --- |
+| Table installée ou libérée | Un halo part de la carte, une seule fois | 700 ms |
+| Jauge de repas | Avance en douceur, pointe lumineuse | 320 ms |
+| Ouverture d'une fiche | Monte depuis le bas | 320 ms |
+| Appui sur un bouton | Léger enfoncement | 120 ms |
+
+Rien ne clignote et aucune animation ne retarde une action. Tout s'arrête avec « réduire les animations ».
+
+## 8. Améliorations ajoutées, et pourquoi
+
+1. **Tables, Live Floor et Coup de feu dans un même sélecteur**, au même endroit sur chaque appareil. Aujourd'hui, sur téléphone, Live Floor et Coup de feu sont dans le menu du compte.
+2. **« Libre jusqu'à 20:45 »** au lieu d'« Attendus » pour une réservation lointaine. La table reste utile, et l'écran dit la même chose que Live Floor.
+3. **Filtre « À vérifier »** : tout ce qui demande un contrôle en un geste.
+4. **Clients sans table** visibles dans « Ensuite » avec « Table à choisir », pour ne pas les découvrir à leur arrivée.
+5. **Repères `data-guide`** sur les zones clés (arrivées, tables, filtres, accès rapide, synchronisation), pour accrocher le futur didacticiel LF-ONBOARDING-01.
+
+## 9. Dépendances et points à trancher
+
+| Sujet | État constaté | Décision attendue |
+| --- | --- | --- |
+| Je l'accompagne | #405 ouverte, contrat serveur inactif | N'afficher le bouton au Restaurant partagé qu'une fois ce contrat actif |
+| Nom de la personne qui accompagne | #405 prévoit « Un autre poste accompagne ce client. », sans nom, au Restaurant partagé ; le poste PIN affiche un nom | Garder les deux textes ou les unifier ? |
+| VIP, habitué, occasions | Lecture privée proposée dans #393, activation à confirmer | Ne rien afficher avant activation |
+| Allergies | Déjà transmises par le contrat existant | Confirmer qui voit le détail : Accueil et Serveur compris ? |
+| Passage par un serveur | Droit `walkIn` fourni par le serveur | Bouton visible seulement si ce droit est accordé |
+| Encore à table, 15 min de plus | Présent dans `rm-livefloor.js` ; disponibilité en service réel non vérifiée | Confirmer l'action réelle avant de la proposer |
+| Réservables | Simple décompte dans la maquette | Utiliser le moteur de disponibilité, jamais ce calcul |
+| Sessions et rangs | #407 fusionnée le 26/12, inactive côté serveur selon le registre | Vues Accueil et Serveur à intégrer après activation |
+| LF-ONBOARDING-01 | Aucune issue trouvée sous ce nom | Donner la référence pour vérifier les repères |
+
+## 10. Découpage suggéré, après le pilote et sur accord écrit
+
+1. Ordre des blocs et sélecteur d'affichage, en présentation seule.
+2. Cartes : états, jauge, rang, fusion, allergies.
+3. Fiche de table et départ à vérifier, avec les actions existantes.
+4. Bandeau d'arrivées et « Je l'accompagne », après #405.
+5. Vues Accueil et Serveur, après l'activation des sessions.
+
+Fichiers à fort risque de conflit : `v3-connected.html`, `service-v3.js`, `service-v3.css`, `sw.js`.
+
+## 11. Vérifications et limites
+
+Vérifié dans Chromium, sur la maquette :
+- 31 images sans texte coupé ni débordement, boutons d'au moins 44 px ;
+- contrastes d'au moins 4,5:1 (3:1 pour les grands textes) sur téléphone et ordinateur, vues Responsable, Serveur et Réception, dans les deux thèmes ;
+- 12 contrôles de parcours réussis : prise en charge, installation sur une autre table, confirmation de libération, cloisonnement Serveur et Réception, hors ligne, clavier, aucune requête externe.
+
+Non vérifié : appareils réels, lecteur d'écran, `dev.livefloor.fr` dans un navigateur, performance une fois intégré. Réservations, Ajouter, Passages, Gestion et le plan Live Floor ne sont pas redessinés. Coup de feu est simulé par une mise en avant des tables à traiter. Les données et les statistiques sont fictives.

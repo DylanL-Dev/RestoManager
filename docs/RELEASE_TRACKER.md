@@ -1,8 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
-### RM-TABLES-UX — Écran Tables allégé (maquettes) — PROPOSITION (26/12/2026)
+### RM-TABLES-UX — Écran Tables (maquettes V2) — PROPOSITION (26/12/2026)
 
-- Issue #409, branche `claude/rm-tables-ux-maquettes`, base DEV `a232c08`. Documentation uniquement : constat mesuré, maquettes PC, tablette et téléphone, points à trancher. Direction appréciée par Dylan ; intégration non autorisée, relecture Alfred attendue. Aucun fichier applicatif, SQL, Edge ni déploiement. [Rapport](audits/RM-TABLES-UX_MAQUETTES_20261226.md)
+- Issue #409, PR brouillon #410, base DEV `a232c08`. Maquette interactive autonome et 31 images : quatre formats, clair et sombre, plein écran, vues Responsable, Accueil, Serveur (PIN) et Réception, états chargement, hors ligne, erreur et sans client. « À vérifier » aligné sur `rm-livefloor.js`, sans libération automatique.
+- Aucun fichier applicatif, SQL, Edge ni déploiement. Intégration non autorisée et non demandée avant le pilote du 30/12. Relecture Alfred et accord de Dylan attendus. [Rapport](audits/RM-TABLES-UX_MAQUETTES_20261226.md)
 
 ### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
 
