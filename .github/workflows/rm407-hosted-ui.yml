@@ -1,7 +1,6 @@
-# Reprise ciblée de la négative manager : dossier assigné via seat-v2, preuves antérieures conservées.
-# Reuse the protected synthetic-only QA workflow on the dedicated historical QA branch.
-# No production, secret, environment protection changes, screenshots, or artifacts.
-name: RM405 - accompagnement exclusif authentifie DEV
+# LF366 : recette propriétaire synthétique, candidat 08fa235, aucun SQL dans Actions.
+# Le reçu opérateur est un JSON de références fictives et d'horodatages, jamais un secret.
+name: RM366 - rangs facultatifs authentifies DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -17,49 +16,77 @@ jobs:
       github.repository == 'DylanL-Dev/RestoManager' &&
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
-      startsWith(github.event.head_commit.message, 'test(qa): RM405 claim exact')
+      startsWith(github.event.head_commit.message, 'test(qa): RM366 exact')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
-    timeout-minutes: 24
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          path: qa
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-          ref: 459a740aa4863cdaccd85efd0fcec6d9bb966dd9
+          ref: 08fa235f827d6c3410167334f0ef90b0cd2c90e8
+          fetch-depth: 0
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Candidate exact et garde sans reseau
+      - name: Candidat exact et controles limites
+        working-directory: candidate
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = '459a740aa4863cdaccd85efd0fcec6d9bb966dd9'
-          node qa/tests/browser/lf405-qa/qa407-guard.cjs
-          node --test qa/tests/browser/lf405-qa/guard.test.cjs
-          node --check qa/tests/browser/lf405-qa/qa405-hosted.cjs
-          node qa/tests/browser/lf405-qa/qa405-hosted.cjs --self-test
-      - name: Installation des outils navigateur verrouilles
+          test "$(git rev-parse HEAD)" = '08fa235f827d6c3410167334f0ef90b0cd2c90e8'
+          node --test tests/browser/lf366-qa/guard.test.cjs tests/browser/lf366-qa/pilot.test.cjs
+          node tests/browser/lf366-qa/candidate.cjs
+          node --check tests/browser/lf366-qa/qa366-hosted.cjs
+          node tests/browser/lf366-qa/qa366-hosted.cjs --self-test
+      - name: Parite publique exacte des trois origines DEV
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'08fa235f827d6c3410167334f0ef90b0cd2c90e8'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
+      - name: Installer Chromium et dependances verrouillees
         working-directory: candidate
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Recette authentifiee deux postes fictifs
-        timeout-minutes: 18
+      - name: Attendre le recu proprietaire du laboratoire
+        timeout-minutes: 9
         env:
-          RM405_QA_LIVE: '1'
-          RM405_SHA: 459a740aa4863cdaccd85efd0fcec6d9bb966dd9
-          RM405_LAB_ADDRESS: '2026-12-26:dinner'
-          RM405_LAB_RANK: rm405-qa-20261226
-          RM405_TABLE_A: 0217528c-8723-418d-abaa-2310b3cf7c6e
-          RM405_TABLE_B: 06078f0f-f145-4577-a28a-42f0c78cc970
-          RM405_TABLE_C: 08f1a354-f403-4adc-99f8-55e1dca1bcae
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$GITHUB_REPOSITORY" = DylanL-Dev/RestoManager
+          test "$GITHUB_REF" = refs/heads/alfred/rm-release-04-hosted-dev
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]{0,19}$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]{0,7}$ ]]
+          dest="$RUNNER_TEMP/lf366-attempt.json"
+          route="/repos/DylanL-Dev/RestoManager/contents/tests/browser/lf366-qa/receipts/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json?ref=alfred%2Frm-release-04-hosted-dev"
+          echo "QA366 READY FOR OWNER RECEIPT $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT"
+          for i in $(seq 1 48); do
+            if gh api -H 'Accept: application/vnd.github.raw+json' "$route" > "$dest.tmp" 2>/dev/null; then
+              test "$(wc -c < "$dest.tmp")" -le 16384
+              mv "$dest.tmp" "$dest"
+              break
+            fi
+            sleep 10
+          done
+          test -s "$dest"
+          RM366_QA_LIVE=1 RM366_QA_ENVIRONMENT=rm-qa-render-dev node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync(process.argv[1]));const keys=['repository','environment','runnerRef','approvedRunnerSha','run','attempt','tenant','backend','address','start','end','ranks','tables','reservations','productSha','managerDeploys','stationDeploy','edgeVersion','armedAt','armReceipt','lf405Before'];require('node:assert/strict').deepEqual(Object.keys(p).sort(),keys.sort());require('./candidate/tests/browser/lf366-qa/pilot-contract.cjs').protectedInputs(process.env,p);console.log('PASS owner receipt bound to this run')" "$dest"
+      - name: Recette authentifiee deux postes fictifs
+        timeout-minutes: 12
+        env:
+          RM366_QA_LIVE: '1'
+          RM366_QA_ENVIRONMENT: rm-qa-render-dev
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
           set -euo pipefail
-          unset DEBUG PWDEBUG DEBUG_FILE
-          node qa/tests/browser/lf405-qa/qa405-hosted.cjs
+          export RM366_QA_INPUT="$RUNNER_TEMP/lf366-attempt.json"
+          export RM366_QA_PRODUCT="$GITHUB_WORKSPACE/candidate"
+          export RM366_QA_JOURNAL="$RUNNER_TEMP/lf366-journal.ndjson"
+          bash candidate/tests/browser/lf366-qa/run-protected.example.sh
+      - name: Verdicts controles uniquement, sans trace reseau
+        if: always()
+        run: |
+          set -euo pipefail
+          node -e "const fs=require('node:fs');const p=process.argv[1];if(!fs.existsSync(p))process.exit(0);for(const l of fs.readFileSync(p,'utf8').split('\\n').filter(Boolean)){const a=JSON.parse(l);if(/^[a-z][a-z0-9-]{0,40}$/.test(a.stage??'')&&/^[a-z][a-z0-9-]{0,40}$/.test(a.verdict??''))console.log('QA366',a.stage,a.verdict)}" "$RUNNER_TEMP/lf366-journal.ndjson"
