@@ -1,6 +1,6 @@
-# Contrôle de fermeture des deux postes et diagnostic réseau sûr, sans modifier la garde.
-# Protected synthetic-only recipe; 2026-12-26 lab window; no artifacts with credentials.
-name: RM407 - association et PIN authentifies DEV
+# Recette ciblée des horaires du laboratoire DEV, aucune modification de protection.
+# Protected synthetic-only recipe; no artifacts with credentials.
+name: RM408 - horaires Restaurant authentifies DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -16,7 +16,7 @@ jobs:
       github.repository == 'DylanL-Dev/RestoManager' &&
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
-      startsWith(github.event.head_commit.message, 'test(qa): RM407 UI exact')
+      startsWith(github.event.head_commit.message, 'test(qa): RM408 hours exact')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 42807ace605d2ebce9a4cc41f68462e7b6a84ebe
+          ref: a7512393c1039b0c2398e392088e23cf6580454d
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -36,26 +36,22 @@ jobs:
       - name: Candidate exact et garde sans reseau
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = '42807ace605d2ebce9a4cc41f68462e7b6a84ebe'
-          node --check qa/tests/browser/qa407-guard.cjs
-          node qa/tests/browser/qa407-guard.cjs
-          node --check qa/tests/browser/qa407-hosted.cjs
-          node qa/tests/browser/qa407-hosted.cjs --self-test
+          test "$(git -C candidate rev-parse HEAD)" = 'a7512393c1039b0c2398e392088e23cf6580454d'
+          node --check qa/tests/browser/qa408-hours.cjs
+          node qa/tests/browser/qa408-hours.cjs --self-test
       - name: Installation des outils navigateur verrouilles
         working-directory: candidate
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Recette authentifiee deux postes fictifs
+      - name: Recette authentifiee horaires fictifs et droits Reception
         timeout-minutes: 12
         env:
-          RM407_QA_LIVE: '1'
-          RM407_SHA: 42807ace605d2ebce9a4cc41f68462e7b6a84ebe
-          RM407_LAB_ADDRESS: '2026-12-26:dinner'
-          RM407_LAB_RANK: rm366-qa-20261226
+          RM408_QA_LIVE: '1'
+          RM408_SHA: a7512393c1039b0c2398e392088e23cf6580454d
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
-          node qa/tests/browser/qa407-hosted.cjs
+          node qa/tests/browser/qa408-hours.cjs
