@@ -193,6 +193,6 @@ function invalidate(scope) {
   for (const post of scope.posts.values()) post.snapshots.clear();
 }
 
-module.exports = {BACKEND, TENANT, MANAGERS, STATION, EDGE, DEV, CANDIDATE, PRODUCT_TREE, PROTECTED_REF,
+module.exports = {BACKEND, TENANT, MANAGERS, STATION, EDGE, DEV, CANDIDATE, PRODUCT_TREE, PROTECTED_REF, HEX, UUID,
   scopeFor, actorAllowed, observeManagerList, managerAllowed, stationAllowed, observeSnapshot, observeManagerRevision,
   requestAllowed, invalidate};

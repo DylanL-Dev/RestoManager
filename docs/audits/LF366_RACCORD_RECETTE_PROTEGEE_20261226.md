@@ -1,5 +1,7 @@
 # LF366 — raccord DEV et recette protégée à exécuter sur autorisation
 
+> La [recette exécutable et les phases du connecteur](LF366_PILOTE_EXECUTABLE_20261226.md) complètent ce dossier de raccord. Leur parcours conserve les audits et remplace l’attente d’expiration hébergée par la vérification de l’échéance calculée par le serveur.
+
 ## Raccord du 26 décembre 2026
 
 | Objet | Référence vérifiée |

@@ -51,12 +51,17 @@ for (const file of files.filter(name => /\.(?:mjs|js|html)$/.test(name) && !name
 }
 assert.deepEqual([...references].sort(), [...versioned].sort());
 const versionedAssets = versioned.sort().map(ref => ({path: `/${ref}`, sha256: digest(blob(INTEGRATION, ref.split('?')[0]))}));
+const released = value('rev-parse', 'HEAD');
+git('merge-base', '--is-ancestor', INTEGRATION, released);
 const productPaths = ['employee-station.html', 'v3-connected.html', 'sw.js', 'app-release.json'];
-const inventory = [...productPaths.map(file => ({path: `/${file}`, sha256: digest(blob(INTEGRATION, file))})), ...versionedAssets];
+const productDiff = list('diff', '--name-only', INTEGRATION, released, '--', ...productPaths);
+assert.ok(productDiff.every(file => file === 'app-release.json'));
+const inventory = [...productPaths.map(file => ({path: `/${file}`, sha256: digest(blob(released, file))})), ...versionedAssets];
 const edge = ['supabase/functions/rm-employee/index.ts', 'supabase/functions/_shared/rm-employee-gateway.mjs'];
 const sql = ['PROPOSAL', 'ROLLBACK'].map(kind => `supabase/proposals/rm-release-05-employee-isolation/employee-optional-ranks-v1.${kind}.sql`);
-const manifest = {dev: DEV, candidate: CANDIDATE, integration: INTEGRATION, productTree: PRODUCT_TREE,
-  releaseLabel: JSON.parse(source(INTEGRATION, 'app-release.json')).currentVersion,
+const releases = JSON.parse(source(released, 'app-release.json'));
+const manifest = {dev: DEV, candidate: CANDIDATE, integration: INTEGRATION, productTree: PRODUCT_TREE, productSha: released,
+  releaseLabel: releases.currentVersion, candidateRelease: releases.candidate ?? null,
   managerOrigins: [...MANAGERS], stationOrigin: STATION, assets: inventory,
   files: [...edge, ...sql].map(file => ({file, sha256: digest(blob(INTEGRATION, file))}))};
 if (process.argv.includes('--manifest')) console.log(JSON.stringify(manifest, null, 2));

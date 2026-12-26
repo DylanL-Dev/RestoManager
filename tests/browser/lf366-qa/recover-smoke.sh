@@ -77,5 +77,7 @@ psql -v "manifest=$manifest" -v apply=1 < "$qa/recover.sql"
 psql -v "manifest=$manifest" -v verify_clean=1 < "$qa/recover.sql"
 psql -v "manifest=$manifest" -v apply=1 < "$qa/recover.sql"
 test "$(psql -c 'select count(*) from employee_isolation_private.employee_rank_assignments')" = 0
+test "$(psql -c 'select count(*) from employee_isolation_private.lf366_work_audit where id=51')" = 1
+test "$(psql -c 'select count(*) from employee_isolation_private.employee_actions where id=52')" = 1
 test "$(psql -c "select count(*) from employee_isolation_private.employee_profiles where restaurant_id='$other'")" = 1
 printf 'PASS récupération locale : préflight, 4 refus de forme/scope/état, nettoyage, postflight, reprise et isolement\n'

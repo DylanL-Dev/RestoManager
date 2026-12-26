@@ -1,6 +1,6 @@
 -- Manuel propriétaire, projet DEV attesté hors psql. Ne pas exécuter comme migration.
 -- Vérification par défaut. Pour écrire : -v manifest='...' -v apply=1 après approbation.
--- Tout écart annule la transaction. Aucune découverte par préfixe ni suppression générique.
+-- Tout écart annule la transaction. Les audits sont conservés. Nouveau lanceur : connector.sql.
 \set ON_ERROR_STOP on
 \if :{?apply}
 \else
@@ -115,6 +115,7 @@ begin
      exists (select from employee_isolation_private.lf366_work_policy where restaurant_id=lab and
              updated_at not between start_at and stop_at) or
      exists (select from employee_isolation_private.lf366_work_audit a where a.restaurant_id=lab and
+             (a.id=any(audit_ids) or a.recorded_at between start_at and stop_at) and
              (a.id <> all(audit_ids) or a.actor_id <> all(manager_ids) or
              (a.employee_id is not null and a.employee_id <> all(profile_ids)) or a.recorded_at not between start_at and stop_at)) or
      exists (select from employee_isolation_private.employee_actions a where a.restaurant_id=lab and
@@ -126,8 +127,6 @@ begin
   if verify_clean then
     if exists (select from employee_isolation_private.lf366_work_policy where restaurant_id=lab) or
        exists (select from employee_isolation_private.lf366_work_permissions where restaurant_id=lab) or
-       exists (select from employee_isolation_private.lf366_work_audit where restaurant_id=lab) or
-       exists (select from employee_isolation_private.employee_actions where restaurant_id=lab and id=any(action_ids)) or
        exists (select from employee_isolation_private.employee_profiles where restaurant_id=lab and id=any(profile_ids)) or
        exists (select from employee_isolation_private.employee_post_identities where restaurant_id=lab and auth_user=any(post_ids)) or
        exists (select from public.reservations where restaurant_id=lab and id=any(reservation_ids)) then
@@ -138,16 +137,13 @@ begin
   end if;
   if not apply then raise notice 'LF366: garde validée, transaction en lecture de contrôle'; return; end if;
 
-  delete from employee_isolation_private.employee_actions where restaurant_id=lab and id=any(action_ids);
-  delete from employee_isolation_private.lf366_work_audit where restaurant_id=lab and id=any(audit_ids);
   delete from employee_isolation_private.lf366_work_permissions where restaurant_id=lab and employee_id=any(profile_ids);
   delete from employee_isolation_private.employee_profiles where restaurant_id=lab and id=any(profile_ids);
   delete from employee_isolation_private.employee_post_identities where restaurant_id=lab and auth_user=any(post_ids);
   delete from public.reservations where restaurant_id=lab and id=any(reservation_ids);
   delete from employee_isolation_private.lf366_work_policy where restaurant_id=lab;
   if found then perform employee_isolation_private.lf405_bump_revision(lab); end if;
-  if exists (select from employee_isolation_private.lf366_work_audit where restaurant_id=lab) or
-     exists (select from employee_isolation_private.lf366_work_permissions where restaurant_id=lab) or
+  if exists (select from employee_isolation_private.lf366_work_permissions where restaurant_id=lab) or
      exists (select from employee_isolation_private.lf366_work_policy where restaurant_id=lab) then
     raise exception 'LF366: empreinte de sortie inattendue';
   end if;
