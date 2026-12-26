@@ -23,6 +23,7 @@
   ROOM_CONFLICT:'Une réservation existe déjà pour cette chambre.',
   ROOM_LIMIT:'Deux occupants sont déjà enregistrés pour cette chambre sur ce créneau.',
   CAPABILITY_REQUIRED:'Le service de réservation doit être mis à jour par le responsable.',
+  CLAIMED_ELSEWHERE:'Un autre poste accompagne ce client. Vérifiez la prise en charge.',
   SEATED_ELSEWHERE:'Un collègue venait de changer la table de ce client : il est enregistré sur une autre table. Vérifiez en salle et corrigez si besoin.'
  };
  class RestoEngineError extends Error{
@@ -40,6 +41,7 @@
   if(!error)return 'RESULT_UNKNOWN';
   if(error instanceof RestoEngineError)return error.code;
   const code=String(error.code||''),detail=String(error.details||error.detail||''),msg=String(error.message||'');
+  if(detail==='CLAIMED_ELSEWHERE')return 'CLAIMED_ELSEWHERE';
   if(detail==='FORBIDDEN'||code==='42501')return 'FORBIDDEN';
   if(code==='PGRST202'||code==='42883')return 'RPC_MISSING';
   if(code==='40001'||code==='RM001'||detail==='STALE_VERSION')return 'STALE';
@@ -54,8 +56,20 @@
   return 'RESULT_UNKNOWN';
  }
 
+ // The marker is absent on the unchanged OFF contract. Any advertised but
+ // unverified projection blocks writes, including secondary permutations.
+ function escortClaimsVerdict(state,ids,monotonicNow){
+  if(state?.escortHold===undefined)return null;
+  const claims=state.escortClaims;
+  if(state.escortHold!==1||typeof state.scope!=='string'||!state.scope||!claims||claims.revision!==state.revision||claims.scope!==state.scope||
+   !Number.isFinite(monotonicNow)||!Number.isFinite(claims.expiresAt)||claims.expiresAt<=monotonicNow||!Array.isArray(claims.ids))return 'NOT_SYNCED';
+  return (ids??[]).filter(Boolean).some(id=>claims.ids.includes(String(id)))?'CLAIMED_ELSEWHERE':null;
+ }
  function createPlacementGateway(deps){
-  const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),passageOpen=()=>true,installWalkin,serverFeatures=()=>({}),expressOnly=false}=deps;
+  const {engine,getState,rpc,refresh,requireWrite=()=>{},getRole=async()=>null,isOnline=()=>true,tableId,now=()=>Date.now(),passageOpen=()=>true,installWalkin,serverFeatures=()=>({}),expressOnly=false,monotonic=()=>performance.now()}=deps;
+  const claimsCode=(ids,state=getState())=>escortClaimsVerdict(state,ids,monotonic());
+  const assertClaims=(ids,state=getState())=>{const code=claimsCode(ids,state);if(code)throw new RestoEngineError(code)};
+  const claimFailure=code=>({ok:false,code,message:MESSAGES[code],changes:[]});
   const inflight=new Map();
   const v2=()=>expressOnly&&serverFeatures().expressServiceV2===true;
   const installed=()=>v2()&&serverFeatures().expressInstalled===true;
@@ -80,18 +94,23 @@
   }
 
   function preview(reservationId,targetTables,opts={}){
+   const denied=claimsCode([reservationId]);if(denied)return claimFailure(denied);
    const data=input({reservationId,targetTables,mode:opts.mode,allowRoomChange:!!opts.allowRoomChange,guests:opts.guests,directOnly:opts.directOnly,
     duration:getState()?.duration??90,...(opts.budget?{budget:opts.budget}:{})});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,changes:[]};
    const result=engine.preview(data);
+   const moved=claimsCode([reservationId,...(result.changes??[]).map(move=>move.id)]);if(moved)return claimFailure(moved);
    if(result.firstAssignment&&!(findRecord(reservationId)?.capacityRevisable?capacityInstall():firstSeat()))return {ok:false,code:'CAPABILITY_REQUIRED',message:MESSAGES.CAPABILITY_REQUIRED,changes:[]};
    return result.ok?{...result,status:findRecord(reservationId)?.status,allowRoomChange:!!opts.allowRoomChange,offline:!isOnline(),
     ...(v2()?{contract:2,scope:getState().scope,revision:getState().revision}:{})}:result;
   }
   function suggest(reservationId,opts={}){
+   const denied=claimsCode([reservationId]);if(denied)return {...claimFailure(denied),choices:[]};
    const data=input({reservationId,limit:opts.limit||2,roomId:opts.roomId??null});
    if(!data)return {ok:false,code:'NOT_SYNCED',message:MESSAGES.NOT_SYNCED,choices:[]};
-   return engine.suggest(data);
+   const result=engine.suggest(data);
+   if(getState()?.escortHold===undefined||!result?.ok)return result;
+   return {...result,choices:(result.choices??[]).filter(choice=>!claimsCode([reservationId,...(choice.changes??[]).map(move=>move.id)]))};
   }
   function tableStates(opts={}){
    const data=input(opts);
@@ -114,6 +133,7 @@
     p_walkin:draft,p_confirmation:draft?.confirmation??null});
   }
   async function write(fresh,current,state){
+   assertClaims([current.id,...(fresh.changes??[]).map(move=>move.id)],state??getState());
    if(expressOnly){
     if((fresh.firstAssignment&&current.capacityRevisable)
       ||(fresh.mode==='seat'&&current.capacityPromised&&capacityInstall())){
@@ -171,6 +191,7 @@
    await refresh();
    const state=expressOnly?requireExpressScope(scope):null;
    if(expressOnly)requireWrite();
+   assertClaims([prev.reservationId,...(prev.changes??[]).map(move=>move.id)],state??getState());
    if(prev.contract===2&&(!v2()||prev.revision!==state.revision||prev.scope!==state.scope))
     throw new RestoEngineError('STALE',null,{refreshed:true});
    if(v2()&&prev.contract!==2)throw new RestoEngineError('STALE',null,{refreshed:true});
@@ -215,18 +236,22 @@
    return promise;
   }
   function walkInTables(guests,opts={}){
+   if(claimsCode([]))return [];
    const data=input({guests,duration:opts.duration??getState()?.duration??90,protectUnassigned:opts.protectUnassigned});
    return data?engine.walkInTables(data):[];
   }
   function walkInGroups(guests){
+   if(claimsCode([]))return [];
    const data=input({guests,duration:getState()?.duration??90});
    return v2()&&data?engine.walkInGroups(data):[];
   }
   function passageGroups(guests){
+   if(claimsCode([]))return ()=>undefined;
    const data=input({guests,duration:getState()?.duration??90,protectUnassigned:true});
-   return now=>data?engine.walkInGroups({...data,now}):undefined;
+   return now=>data&&!claimsCode([])?engine.walkInGroups({...data,now}):undefined;
   }
   function moveInstalledGroups(id,guests){
+   if(claimsCode([id]))return [];
    const data=input({guests});
    return data?engine.moveInstalledGroups(data,id):[];
   }
@@ -251,6 +276,7 @@
     requireWrite();
     if(!passageOpen(now()))throw new RestoEngineError('OUT_OF_SERVICE',null,{refreshed:true});
    }
+   assertClaims((draft.plan?.changes??[]).map(move=>move.id),state??getState());
    if(versioned){
     if(!v2()||draft.revision!==state.revision||draft.scope!==state.scope||!isOnline())
      throw new RestoEngineError('STALE',null,{refreshed:true});
@@ -263,6 +289,7 @@
      if(!fresh.ok||fresh.fingerprint!==planned.fingerprint||JSON.stringify(fresh.changes)!==JSON.stringify(planned.changes))
       throw new RestoEngineError('STALE','La réaffectation a changé. Choisissez de nouveau.');
     }else if(!engine.canWalkInGroup(data,tables))throw new RestoEngineError('STALE','Le groupe de tables a changé. Choisissez de nouveau.');
+    assertClaims((fresh?.changes??[]).map(move=>move.id),state);
     let receipt;
     try{
      const named=installed();
@@ -337,6 +364,7 @@
    if(!installed()||!isOnline()||state.revision!==draft.revision||row?.status!=='seated'||
       !draft.version||row.editVersion!==draft.version)
     throw new RestoEngineError('STALE');
+   assertClaims([draft.id],state);
    let response;
    try{
     response=await rpc('express_edit_installed_v1',{p_revision:state.revision,p_id:draft.id,p_version:draft.version,
@@ -367,7 +395,7 @@
   }
   return {preview,suggest,seat,tableStates,walkInTables,walkInGroups,passageGroups,walkIn,editInstalled,moveInstalledGroups,capabilities,classify};
  }
- const api={createPlacementGateway,RestoEngineError,classify,MESSAGES};
+ const api={createPlacementGateway,RestoEngineError,classify,MESSAGES,escortClaimsVerdict};
  root.RestoPlacementGateway=api;
  root.RestoEngineError=RestoEngineError;
  if(typeof module==='object'&&module.exports)module.exports=api;

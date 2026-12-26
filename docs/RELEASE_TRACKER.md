@@ -1,5 +1,16 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
+
+- PR #405 reprise sur DEV exact `c9a5dbb` après #406, #407, #408, sans reprendre les anciens contrats v1 non activables. Codex `58300bf` : proposition v2 inactive et rollback conservés octet pour octet ; 9 groupes isolés PostgreSQL rapportés réussis. Alfred : reprise session personnelle du même poste sans renouvellement, état inconnu/prise étrangère bloque les choix, lecture manager liée à la révision, garde de la cible et de toute permutation secondaire, aucune permission accordée côté UI. L’accompagnement se fait sur poste personnel appairé, pas depuis un compte partagé. Le marqueur de synchronisation ON est préparé hors migrations et ne change pas le contrat OFF.
+- 161/161 tests ciblés locaux, compilation du Live Floor vérifiée, versions exactes des 34 imports et cache strict. Suite locale complète archive : 833/838, 2 ignorés, 3 échecs d’environnement (dépendances npm / métadonnées Git absentes, RM015), pas de verdict CI recyclé. Test navigateur deux postes et groupe PostgreSQL du marqueur préparés pour CI ; aucune recette hébergée de la version intégrée ni activation SQL. La compatibilité du mode sans rang #366 nécessite une décision de droits distincte. Prévoir retour arrière : désarmer après drainage, rollback marqueur puis v2 uniquement sur le laboratoire. DEV exclusivement, aucune modification MAIN/V3/PROD.
+- [Rapport de la proposition et du raccord](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
+
+### RM-003 — Publication DEV #408 (26/12/2026)
+
+- `a7512393` 18/18 CI, recette authentifiée [51940594126](https://github.com/DylanL-Dev/RestoManager/actions/runs/51940594126) : sélecteur d’heure réel, enregistrement et relecture après rechargement, Réception lecture seule, refus d’écriture, zéro requête inattendue. Laboratoire fictif restauré à l’empreinte initiale.
+- Squash DEV `c9a5dbb`, Render `dep-dcnq9gek1f9s739o2v8g` LIVE, 12/12 fichiers Git et 10/10 actifs HTTP exacts sur deux origines. [Preuves](https://github.com/DylanL-Dev/RestoManager/pull/408#issuecomment-8091858200). Retour applicatif `a232c08`, aucune modification MAIN/V3/PROD. Appareil physique reste une vérification distincte.
+
 ### RM-003 — Enregistrement des horaires Restaurant — CANDIDAT DEV (26/12/2026)
 
 - Signalement Dylan : enregistrement difficile. Deux défauts reproduits : blocage de soumission pendant synchronisation avec retour dans le mauvais message, et confirmation sans vérification des horaires et du planning hebdomadaire réellement persistés.

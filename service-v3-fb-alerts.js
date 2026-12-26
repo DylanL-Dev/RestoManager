@@ -11,7 +11,7 @@
  const permitted=()=>context()?.role==='fb_admin'&&window.RestoReception===false&&window.RestoSharedDataLoaded;
  function clear(){window.RestoFbReservationAlerts=[];window.RestoFbChangeAlerts=[];window.RestoFbAlertsError=null;window.RestoFbAlertsStatus='pending';lastFetch=0}
  async function client(){
-  const bridge=await import('./supabase-service-bridge.js?v=20261108-tables-display-rm05c1-mentions2');
+  const bridge=await import('./supabase-service-bridge.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1');
   const {user,profile}=await bridge.requireStaff(),ctx=context();
   if(!ctx||user.id!==ctx.userId||profile.role!=='fb_admin'||profile.restaurant_id!==ctx.restaurantId)throw Object.assign(Error('Accès réservé au Restaurant de cet établissement.'),{code:'NOTIFICATION_ACCESS'});
   return bridge.supabase;

@@ -83,6 +83,28 @@ export function readServerRights(payload) {
   return Object.freeze(rights);
 }
 
+// LF-OPS-P0: the server's own_claim is the only proof accepted for resume.
+// A missing capability keeps the previously deployed OFF path unchanged.
+export function employeeEscortDecision(marker, row, rights, fresh) {
+  if (marker === undefined) return 'legacy';
+  if (marker !== 1 || fresh !== true || !row ||
+      typeof row.claimed !== 'boolean' || typeof row.own_claim !== 'boolean' ||
+      (row.own_claim && !row.claimed)) return 'unknown';
+  if (!['reserved','confirmed','late','arrived'].includes(row.status)) return 'denied';
+  if (row.claimed && !row.own_claim) return 'other';
+  if (rights?.canAccompany !== true) return 'denied';
+  return row.own_claim ? 'resume' : 'acquire';
+}
+
+export function employeeEscortActionAllowed(marker, operation, row, rights, fresh) {
+  const decision = employeeEscortDecision(marker,row,rights,fresh);
+  if (decision === 'legacy') return true;
+  if (operation === 'accompany') return decision === 'acquire';
+  if (operation === 'install') return decision === 'resume' && rights?.canInstall === true;
+  if (operation === 'cancel-claim' || operation === 'reassignment') return decision === 'resume';
+  return false;
+}
+
 export const scopeOptions = rights => rights.scopes.map(id => ({id, label: SCOPE_LABELS[id]}));
 export const dispositionAvailable = (layout, rights) =>
   (layout === 'tablet-landscape' || layout === 'desktop') && rights.canEditLayout === true;
@@ -260,8 +282,11 @@ export function renderArrivalCard(a, rights, {selected = false} = {}) {
     ? `<span class="rmemp-chip h">${icon('bed')}Hôtel${a.room ? ` · Ch. ${esc(a.room)}` : ''}</span>`
     : `<span class="rmemp-chip w">${icon('door')}Extérieur</span>`;
   let action = '';
-  if (a.claimedBy) action = `<p class="rmemp-claim">${icon('lock')}${esc(a.claimedBy)} l’accompagne${a.claimPost ? ` · ${esc(a.claimPost)}` : ''}</p>`;
-  else if (rights.canAccompany) action = `<button type="button" class="rmemp-btn p" data-rmemp-action="accompany" data-arrival-id="${esc(a.id)}">${icon('walk')}${a.state === 'expected' ? 'Il est là · Je l’accompagne' : 'Je l’accompagne'}</button>`;
+  if (a.escortDecision === 'unknown') action = `<p class="rmemp-claim" role="status">${icon('lock')}Prise en charge à vérifier.</p>`;
+  else if (a.escortDecision === 'other') action = `<p class="rmemp-claim">${icon('lock')}Un autre poste accompagne ce client.</p>`;
+  else if (a.escortDecision === 'resume' && rights.canAccompany === true) action = `<button type="button" class="rmemp-btn p" data-rmemp-action="resume-accompany" data-arrival-id="${esc(a.id)}">${icon('walk')}Reprendre l’accompagnement</button>`;
+  else if (a.claimedBy) action = `<p class="rmemp-claim">${icon('lock')}${esc(a.claimedBy)} l’accompagne${a.claimPost ? ` · ${esc(a.claimPost)}` : ''}</p>`;
+  else if (rights.canAccompany === true && (a.escortDecision === undefined || a.escortDecision === 'legacy' || a.escortDecision === 'acquire')) action = `<button type="button" class="rmemp-btn p" data-rmemp-action="accompany" data-arrival-id="${esc(a.id)}">${icon('walk')}${a.escortDecision === 'acquire' ? 'Je l’accompagne' : a.state === 'expected' ? 'Il est là · Je l’accompagne' : 'Je l’accompagne'}</button>`;
   return `<article class="rmemp-arr" aria-current="${selected}" aria-label="${esc(a.name)}, ${Number(a.pax) || 0} personnes, ${esc(a.time)}">
     <div class="rmemp-l1"><span class="rmemp-nm">${esc(a.name)}</span><span class="rmemp-t">${esc(a.time)}</span></div>
     <div class="rmemp-meta"><span class="rmemp-chip ${cls}">${icon(ic)}${label}</span>${a.walkIn ? `<span class="rmemp-chip w">${icon('walk')}Passage · sans réservation</span>` : a.assignedOnly ? '' : `<span class="rmemp-chip c">Confirmée · table à attribuer</span>`}</div>
@@ -289,13 +314,14 @@ export function renderAccompanyPanel({arrival, rights, scope, choice = null, err
   // Le serveur reste responsable du rang des propositions renvoyées.
   const allowed = allowedScope(rights, scope);
   if (!allowed || (allowed === 'mine' && !matchesRank(arrival, rights)) ||
-    !(arrival?.walkIn ? rights.canWalkIn : rights.canAccompany)) {
+    !(arrival?.walkIn ? rights.canWalkIn : rights.canAccompany) ||
+    (arrival?.escortDecision !== undefined && !['legacy','resume'].includes(arrival.escortDecision))) {
     return '<p class="rmemp-empty" role="status">Accompagnement indisponible pour ce poste.</p>';
   }
   const a = arrival || {};
   const recs = Array.isArray(a.proposals) ? a.proposals.slice(0, 2) : [];
   const chosen = choice || (recs[0] && recs[0].tableId) || null;
-  let body = `<button type="button" class="rmemp-btn ghost" data-rmemp-action="accompany-cancel">${icon('back')}${a.walkIn ? 'Modifier le passage' : 'Retour aux arrivées'}</button>
+  let body = `<button type="button" class="rmemp-btn ghost" data-rmemp-action="accompany-cancel">${icon('back')}${a.escortDecision === 'resume' ? 'Annuler la prise en charge' : a.walkIn ? 'Modifier le passage' : 'Retour aux arrivées'}</button>
     <div class="rmemp-guest"><span class="rmemp-nm">${esc(a.name)}</span><span class="rmemp-sub">${Number(a.pax) || 0} pers. · ${esc(a.time)}</span>
     <p class="rmemp-claim">${icon('walk')}${esc(rights.displayName || 'Vous')} l’accompagne · les autres postes le voient</p></div>`;
   if (error) body += `<div class="rmemp-alert e" role="alert">${icon('alert')}<div><b>${esc(error.title)}</b>${esc(error.text)}</div></div>`;

@@ -55,7 +55,7 @@ test('hours release: exact versions, readback fix cannot use stale unversioned a
  const html=fs.readFileSync(path.join(dir,'v3-connected.html'),'utf8'),sw=fs.readFileSync(path.join(dir,'sw.js'),'utf8');
  const release=JSON.parse(fs.readFileSync(path.join(dir,'app-release.json'),'utf8'));
  assert.equal(release.currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
- const refs=[...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-hours-save1)"/g)].map(m=>m[1]);
+ const refs=[...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-hours-save1(?:-lf405-claim1)?)"/g)].map(m=>m[1]);
  assert.equal(refs.length,3);
  const exact=[...new Set(refs)];assert.equal(exact.length,2);
  for(const entry of exact)assert.ok(sw.includes(JSON.stringify(entry)),entry);

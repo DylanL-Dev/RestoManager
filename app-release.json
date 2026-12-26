@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.26-rm003-horaires-dev",
+  "currentVersion": "2026.12.26-lf405-accompagnement-dev",
   "releases": [
+    {
+      "version": "2026.12.26-lf405-accompagnement-dev",
+      "date": "2026-12-26",
+      "title": "Accompagnement sécurisé et reprise du poste",
+      "changes": [
+        "Reprendre la prise en charge du même poste personnel sans la prolonger.",
+        "Identifier une prise en charge par un autre poste et suspendre les actions si son état est inconnu.",
+        "Préserver les contrôles du service partagé et des permissions personnelles."
+      ],
+      "impact": "DEV exclusivement ; contrat désactivé par défaut, activation et recette du laboratoire à valider avant disponibilité. Aucun changement de production.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.26-rm003-horaires-dev",
       "date": "2026-12-26",
