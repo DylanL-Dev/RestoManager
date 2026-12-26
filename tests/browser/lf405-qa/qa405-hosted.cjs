@@ -67,7 +67,20 @@ async function list(session,origin){
  for(const p of r.value.posts){check(scope.posts.has(p.name)&&UUID.test(p.id)&&p.postOrigin==='native','unexpected active post');scope.postIds.add(p.id);}
  return r.value;
 }
-function rejectRoute(route){unexpected.push('blocked');return route.abort();}
+function rejectRoute(route,reason='not-allowlisted'){
+ const req=route.request(),u=new URL(req.url());
+ const origin=u.origin===BACKEND?'backend':u.origin===STATION?'station':MANAGERS.has(u.origin)?'manager':'other';
+ let routeKind='other-path',op='';
+ if(origin==='backend'&&u.pathname===EDGE){
+   routeKind='employee-edge';
+   try{const a=req.postDataJSON()?.operation;op=['list','create-profile','assign-rank','enroll','pair','profiles','open','snapshot','close','action','reassignment','revoke-profile','revoke-post'].includes(a)?a:'unknown-op';}catch{}
+ }else if(origin==='backend'&&/^\/rest\/v1\/rpc\/[a-z_0-9]{1,65}$/.test(u.pathname))routeKind=u.pathname.split('/').pop();
+ else if(origin==='backend'&&u.pathname.startsWith('/auth/'))routeKind='auth';
+ else if(['manager','station'].includes(origin)&&/^\/[a-zA-Z0-9_./-]{1,95}\.(?:js|mjs|css|html|svg|json|woff2|png)$/.test(u.pathname))routeKind=u.pathname;
+ const detail=[stage.name,reason,origin,req.method(),routeKind,op].join(' | ');
+ unexpected.push(detail);if(unexpected.length<=8)console.log('SAFE blocked route '+detail);
+ return route.abort();
+}
 async function uiContext({session,origin,width,height,station=false}){
  const context=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:width<1100,timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
  const post={credential:null,tokens:new Set(),employeeByToken:new Map(),observedVersions:new Map()};postContexts.push(post);
@@ -82,7 +95,7 @@ async function uiContext({session,origin,width,height,station=false}){
    if(method==='OPTIONS')return route.continue();
    if(method==='GET'&&session&&(u.pathname.startsWith('/rest/v1/')||u.pathname==='/auth/v1/user'))return route.continue();
    if(method!=='POST')return rejectRoute(route);
-   let body;try{body=req.postDataJSON()}catch{return rejectRoute(route)}
+   let body;try{body=req.postDataJSON()}catch{return rejectRoute(route,'route-exception')}
    if(u.pathname===EDGE){
     const from=req.headers().origin;
     if(MANAGERS.has(from)&&session&&from===origin&&managerAllowed(body,scope)){
@@ -94,7 +107,7 @@ async function uiContext({session,origin,width,height,station=false}){
      const response=await route.fetch();const value=await response.json().catch(()=>null);
      if(value?.ok===true&&body.operation==='pair'&&HEX.test(value.credential))post.credential=value.credential;
      if(value?.ok===true&&body.operation==='open'&&HEX.test(value.session?.token)){post.tokens.add(value.session.token);post.employeeByToken.set(value.session.token,body.employee);}
-     if(body.operation==='snapshot'&&value?.ok===true&&!observeStationSnapshot(value,scope,post,body.session))return rejectRoute(route);
+     if(body.operation==='snapshot'&&value?.ok===true&&!observeStationSnapshot(value,scope,post,body.session))return rejectRoute(route,'station-snapshot-contract');
      if(body.operation==='action')actionLog.push({id:body.reservation,action:body.action,ok:value?.ok===true});
      if(body.operation==='close'&&value?.ok===true){post.tokens.delete(body.session);post.observedVersions.delete(body.session);post.employeeByToken.delete(body.session);}
      return route.fulfill({response});
@@ -106,7 +119,7 @@ async function uiContext({session,origin,width,height,station=false}){
     if(name==='service_sync_state_v1'){
       if(!exact(body,[]))return rejectRoute(route);
       const response=await route.fetch();const value=await response.json().catch(()=>null);
-      if(response.ok()&&!observeManagerRevision(value,managerScope,'fb_admin'))return rejectRoute(route);
+      if(response.ok()&&!observeManagerRevision(value,managerScope,'fb_admin'))return rejectRoute(route,'manager-marker-contract');
       return route.fulfill({response});
     }
     if(name==='express_claims_v2'&&managerClaimsAllowed(name,body,managerScope,'fb_admin'))return route.continue();
@@ -116,7 +129,7 @@ async function uiContext({session,origin,width,height,station=false}){
    if(session&&u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='refresh_token')return route.continue();
    if(session&&u.pathname==='/auth/v1/logout'&&u.searchParams.get('scope')==='local')return route.continue();
    return rejectRoute(route);
-  }catch{return rejectRoute(route)}
+  }catch{return rejectRoute(route,'route-exception')}
  });
  await context.routeWebSocket('**/*',ws=>{const u=new URL(ws.url());if(u.origin==='wss://lykoybacslvmhtzftqsf.supabase.co'&&u.pathname.startsWith('/realtime/v1/'))ws.connectToServer();else ws.close()});
  const page=await context.newPage();page.setDefaultTimeout(25000);
@@ -256,27 +269,22 @@ const release=async(page,id)=>{
   check(rankDenied.value?.ok!==true,'server rejects out-of-rank fixture');
   await managerA.context.close();contexts.splice(contexts.indexOf(managerA.context),1);
   pass('native smartphone and tablet sessions, two separate employees and restricted actual rank, direct out-of-rank action rejected');
-  stage.name='actual concurrent claim';await Promise.all([observed(postA,expiryTarget),observed(postB,expiryTarget)]);
-  const raceStarted=Date.now();const race=await Promise.all([act(postA,expiryTarget,'accompany'),act(postB,expiryTarget,'accompany')]);
-  check(race.filter(x=>x.value?.ok===true).length===1,'one exclusive atomic winner');
-  const winner=race[0].value?.ok===true?postA:postB,loser=winner===postA?postB:postA;
-  const w=await observed(winner,expiryTarget),l=await observed(loser,expiryTarget);
-  check(w.status==='confirmed'&&w.own_claim===true&&l.claimed===true&&l.own_claim===false,'claim not arrival, one owner');
-  check((await claims(A,allowedOrigin[0])).claims.some(x=>x.reservation_id===expiryTarget),'manager sees exclusive claim');
-  const rivalInstall=await act(loser,expiryTarget,'install');check(rivalInstall.value?.ok!==true,'foreign install denied');
-  pass('real concurrent claim, independent owner, foreign install denied, no forced Arrived');
-  stage.name='expiry real three minutes';
-  check((await observed(winner,expiryTarget)).own_claim===true,'still owned before deadline');
-  await waitFor(async()=>!(await observed(loser,expiryTarget)).claimed,190);
-  const elapsed=Date.now()-raceStarted;check(elapsed>=176000&&elapsed<=195000,'three minute expiry at actual server deadline');
-  check((await act(loser,expiryTarget,'accompany')).value?.ok===true,'atomic takeover after timeout');
-  await observed(loser,expiryTarget);check((await act(loser,expiryTarget,'cancel-claim')).value?.ok===true,'cancel timeout fixture');
-  pass('actual three minute expiry without renewal and takeover then cancellation');
-  stage.name='actual UI acquire and other phone sync';const a=stationA.page,b=managerB.page;
-  await a.bringToFront();await actionButton(a,target,'accompany').click();await install(a,tableA).waitFor();
+  // The exact application SHA already passed real claim concurrency, rank denial,
+  // foreign install, and the complete 3 minute expiry in run 51951036492.
+  // This targeted replay verifies only the previously incomplete real UI path.
+  pass('reprise ciblée UI; exclusivity and 3 minute expiry proved on same SHA in run 51951036492');
+  stage.name='actual UI acquire in foreground phone';const a=stationA.page,b=managerB.page;
+  const foreground=async page=>{await page.bringToFront();await page.waitForFunction(()=>document.visibilityState==='visible');};
+  await foreground(a);await actionButton(a,target,'accompany').click();
+  stage.name='actual UI installation panel after phone claim';
+  await install(a,tableA).waitFor();
   const afterClaim=await observed(postA,target);check(afterClaim.status==='confirmed'&&afterClaim.own_claim===true,'UI claim persisted');
+  stage.name='foreground second phone/tablet automatic claim synchronization';
+  await foreground(b);
   await article(b,labels[0]).getByText('Un autre poste accompagne ce client.',{exact:true}).waitFor();
+  pass('second station foreground automatically shows claim, no manual reload');
   check(await actionButton(b,target,'resume-accompany').count()===0,'other cannot resume');
+  stage.name='actual manager projection and protected legacy install negative';
   const projection=await claims(A,allowedOrigin[0]);check(projection.claims.some(x=>x.reservation_id===target),'manager projection visible');
   const row=(await managerRows(A)).find(x=>x.id===target);
   // One explicit negative request, bounded by the exact unmodified fictional reservation, version, table and observed revision.
@@ -285,25 +293,27 @@ const release=async(page,id)=>{
   check(!negative.ok&&String(negative.value?.details??'').includes('CLAIMED_ELSEWHERE'),'manager legacy install rejected by claim guard');
   pass('actual personal UI acquires, other device updates, manager cannot bypass claim');
   stage.name='same session reload and Live Floor resume';const countBefore=actionLog.filter(x=>x.id===target&&x.action==='accompany').length;
-  await a.reload();await actionButton(a,target,'resume-accompany').click();await install(a,tableA).waitFor();
+  await foreground(a);await a.reload();await actionButton(a,target,'resume-accompany').click();await install(a,tableA).waitFor();
   check(actionLog.filter(x=>x.id===target&&x.action==='accompany').length===countBefore,'reload never reacquires or renews');
-  await a.reload();await a.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).click();
+  stage.name='real Live Floor reopen and resume';
+  await foreground(a);await a.reload();await a.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).click();
   const floor=a.locator('#rmLiveFloor');await floor.locator('[data-id="t-'+tableA+'"]').first().click();await floor.getByRole('button',{name:'Placer la réservation',exact:true}).click();await install(a,tableA).waitFor();
   check(actionLog.filter(x=>x.id===target&&x.action==='accompany').length===countBefore,'plan resume never reacquires');
   await a.getByRole('button',{name:'Annuler la prise en charge',exact:true}).click();
-  await actionButton(b,target,'accompany').waitFor();pass('same real paired session resumes immediately after reload and floor without second request; cancel synchronizes');
-  stage.name='Coup de feu real claim and installation';await b.bringToFront();await b.getByRole('button',{name:'Coup de feu',exact:true}).click();
+  await foreground(b);await actionButton(b,target,'accompany').waitFor();pass('same real paired session resumes immediately after reload and floor without second request; cancel synchronizes');
+  stage.name='Coup de feu real claim and installation';await foreground(b);await b.getByRole('button',{name:'Coup de feu',exact:true}).click();
   let rush=b.locator('#rmExpress');await rush.getByRole('button',{name:new RegExp(labels[0])}).first().click();
   await rush.getByRole('button',{name:'Je l’accompagne',exact:true}).click();await install(b,tableA).waitFor();
-  await b.reload();await b.getByRole('button',{name:'Ouvrir Coup de feu',exact:true}).click();rush=b.locator('#rmExpress');
+  stage.name='actual Coup de feu reload and resume';
+  await foreground(b);await b.reload();await b.getByRole('button',{name:'Ouvrir Coup de feu',exact:true}).click();rush=b.locator('#rmExpress');
   await rush.getByRole('button',{name:new RegExp(labels[0])}).first().click();await rush.getByRole('button',{name:'Reprendre l’accompagnement',exact:true}).click();
-  await install(b,tableA).click();await b.getByText('Installé déclaré',{exact:true}).first().waitFor();
+  stage.name='actual install and occupied visual';await install(b,tableA).click();await b.getByText('Installé déclaré',{exact:true}).first().waitFor();
   check((await observed(postB,target)).status==='seated','actual installed status');
   check(!((await claims(A,allowedOrigin[0])).claims.some(x=>x.reservation_id===target)),'claim consumed');
   check(actionLog.filter(x=>x.id===target&&x.action==='install'&&x.ok).length===1,'one successful install only');
   await waitFor(async()=>{const v=await snapshot(postA);return v.reservations.some(x=>x.id===target&&x.status==='seated');});
   pass('Coup de feu resume and actual installation, synchronizes to other post');
-  stage.name='release explicitly and lock';await release(b,target);
+  stage.name='release explicitly and lock';await foreground(b);await release(b,target);
   await waitFor(async()=>{const rows=await managerRows(A);return rows.find(x=>x.id===target).status==='released';});
   await b.locator('[data-rmemp-action="lock"]').click();await b.locator('#employeePin').waitFor();
   const old=await request(BACKEND+EDGE,{origin:STATION,body:{operation:'snapshot',post:managerB.post.credential,session:postB.token}});

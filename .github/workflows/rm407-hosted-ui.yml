@@ -1,3 +1,4 @@
+# Reprise ciblée UI foreground et diagnostic borné, sans refaire les preuves DB du run 51951036492.
 # Reuse the protected synthetic-only QA workflow on the dedicated historical QA branch.
 # No production, secret, environment protection changes, screenshots, or artifacts.
 name: RM405 - accompagnement exclusif authentifie DEV
