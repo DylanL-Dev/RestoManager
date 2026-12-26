@@ -51,7 +51,7 @@ jobs:
         env:
           RM407_QA_LIVE: '1'
           RM407_SHA: 42807ace605d2ebce9a4cc41f68462e7b6a84ebe
-          RM407_LAB_ADDRESS: '2026-12-25:dinner'
+          RM407_LAB_ADDRESS: '2026-12-26:dinner'
           RM407_LAB_RANK: rm366-qa-20261226
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
