@@ -1,8 +1,6 @@
-# Reprise ciblee : utilisation du selecteur horaire reel, entree intentionnellement readonly.
-# Reprise ciblee : lecture initiale list sans adresse ; instrumentation des etapes.
-# Recette ciblée des horaires du laboratoire DEV, aucune modification de protection.
-# Protected synthetic-only recipe; no artifacts with credentials.
-name: RM408 - horaires Restaurant authentifies DEV
+# Reuse the protected synthetic-only QA workflow on the dedicated historical QA branch.
+# No production, secret, environment protection changes, screenshots, or artifacts.
+name: RM405 - accompagnement exclusif authentifie DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -18,10 +16,10 @@ jobs:
       github.repository == 'DylanL-Dev/RestoManager' &&
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
-      startsWith(github.event.head_commit.message, 'test(qa): RM408 hours exact')
+      startsWith(github.event.head_commit.message, 'test(qa): RM405 claim exact')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -30,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: a7512393c1039b0c2398e392088e23cf6580454d
+          ref: 459a740aa4863cdaccd85efd0fcec6d9bb966dd9
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -38,22 +36,29 @@ jobs:
       - name: Candidate exact et garde sans reseau
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = 'a7512393c1039b0c2398e392088e23cf6580454d'
-          node --check qa/tests/browser/qa408-hours.cjs
-          node qa/tests/browser/qa408-hours.cjs --self-test
+          test "$(git -C candidate rev-parse HEAD)" = '459a740aa4863cdaccd85efd0fcec6d9bb966dd9'
+          node qa/tests/browser/lf405-qa/qa407-guard.cjs
+          node --test qa/tests/browser/lf405-qa/guard.test.cjs
+          node --check qa/tests/browser/lf405-qa/qa405-hosted.cjs
+          node qa/tests/browser/lf405-qa/qa405-hosted.cjs --self-test
       - name: Installation des outils navigateur verrouilles
         working-directory: candidate
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Recette authentifiee horaires fictifs et droits Reception
-        timeout-minutes: 12
+      - name: Recette authentifiee deux postes fictifs
+        timeout-minutes: 18
         env:
-          RM408_QA_LIVE: '1'
-          RM408_SHA: a7512393c1039b0c2398e392088e23cf6580454d
+          RM405_QA_LIVE: '1'
+          RM405_SHA: 459a740aa4863cdaccd85efd0fcec6d9bb966dd9
+          RM405_LAB_ADDRESS: '2026-12-26:dinner'
+          RM405_LAB_RANK: rm405-qa-20261226
+          RM405_TABLE_A: 0217528c-8723-418d-abaa-2310b3cf7c6e
+          RM405_TABLE_B: 06078f0f-f145-4577-a28a-42f0c78cc970
+          RM405_TABLE_C: 08f1a354-f403-4adc-99f8-55e1dca1bcae
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
-          node qa/tests/browser/qa408-hours.cjs
+          node qa/tests/browser/lf405-qa/qa405-hosted.cjs
