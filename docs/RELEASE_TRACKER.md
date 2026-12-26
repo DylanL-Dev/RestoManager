@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-TABLES-UX — Écran Tables allégé (maquettes) — PROPOSITION (26/12/2026)
+
+- Issue #409, branche `claude/rm-tables-ux-maquettes`, base DEV `a232c08`. Documentation uniquement : constat mesuré, maquettes PC, tablette et téléphone, points à trancher. Direction appréciée par Dylan ; intégration non autorisée, relecture Alfred attendue. Aucun fichier applicatif, SQL, Edge ni déploiement. [Rapport](audits/RM-TABLES-UX_MAQUETTES_20261226.md)
+
 ### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
 
 - PR #407, raccord préparé sur DEV `82c8e4c` (#406 livrée). Le socle serveur a passé la recette PostgreSQL isolée (Mission 3 51848049391, job 160294116737), CI backend `0991d760` 17/17. Identifiants de poste natifs, séparation des audiences, code à usage unique et limite technique, date/service/rangs persistés. Pas de modification des privilèges historiques.
