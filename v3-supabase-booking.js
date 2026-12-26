@@ -1,11 +1,11 @@
-import {canWrite} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2';
+import {canWrite} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1';
 // Native V3 -> Supabase reservation creation. No direct table inserts or local writes.
 import {setupBookingDraft} from './booking-draft.js?v=20261117-rm016-readonly-rm05c1';
 import {encodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
-import {supabase,loadSharedService} from './supabase-service-bridge.js?v=20261109-twins1-rm05c1-mentions2';
-import './placement-gateway.js?v=2027.4-first-seat-passage1-rm05c1';
-import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2';
-import {allowsExpressSimulation,passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
+import {supabase,loadSharedService} from './supabase-service-bridge.js?v=20261109-twins1-rm05c1-mentions2-lf405-claim1';
+import './placement-gateway.js?v=2027.4-first-seat-passage1-rm05c1-lf405-claim1';
+import {guardConnectedPlacement} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2-lf405-claim1';
+import {allowsExpressSimulation,passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 
 function requireWrite(){
  if(navigator.onLine===false||!window.RestoSupabaseReady)throw window.RestoErrors?.business('Connexion interrompue. Votre saisie est conservée ; attendez la synchronisation avant d’enregistrer.')||Error('Connexion interrompue.');
@@ -19,7 +19,7 @@ function parisDateTime(date,time){
 async function saveReceptionBooking(candidate,id,{explicitTableChoice=false}={}){
  if(explicitTableChoice)throw Error('Seule l’équipe Restaurant peut choisir ou modifier une table.');
  requireWrite();
- const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const start=parisDateTime(candidate.date,candidate.time);
  const name=String(candidate.client||'').trim()||(candidate.type==='hotel'?'Chambre '+String(candidate.hotelRoom||'').trim():'');
  if(candidate.type==='exterieur'&&(!name||/^(client[ ]+ext[eé]rieur|sans[ ]+nom|anonyme)$/i.test(name)))throw window.RestoErrors?.business('Le nom du client extérieur est obligatoire.')||Error('Nom du client extérieur obligatoire');
@@ -65,7 +65,7 @@ window.RestoCreateSharedBooking=candidate=>{requireWrite();return window.RestoBo
 
 export async function cancelSharedBooking(id){
  requireWrite();
- const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  await requireStaff();
  const {data,error}=await supabase.rpc('cancel_reservation_v3',{p_reservation_id:id});
  if(error)throw error;
@@ -75,7 +75,7 @@ window.RestoCancelSharedBooking=cancelSharedBooking;
 
 export async function deleteCancelledSharedBooking(id){
  requireWrite();
- const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const {profile}=await requireStaff();
  if(profile.role!=='fb_admin')throw Error('Suppression réservée aux administrateurs');
  const {data,error}=await supabase.rpc('delete_cancelled_reservation_v3',{p_reservation_id:id});
@@ -89,7 +89,7 @@ export async function updateSharedBooking(candidate,{explicitTableChoice=false}=
  if(navigator.onLine===false||!window.RestoSupabaseReady)throw Error('Connexion interrompue. Votre saisie est conservée ; attendez la synchronisation avant d’enregistrer.');
  window.ReservationEdit.requireVersion(candidate.editVersion);
  if(window.RestoReception)return saveReceptionBooking(candidate,candidate.id,{explicitTableChoice:false});
- const {supabase,requireStaff,loadSharedService}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff,loadSharedService}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  await requireStaff();
  const snapshot=await loadSharedService();
  const byNumber=new Map(snapshot.tables.filter(t=>t.active).map(t=>[Number(String(t.label).trim().replace(/^table\s*/i,'')),t.id]));
@@ -107,7 +107,7 @@ window.RestoUpdateSharedBooking=updateSharedBooking;
 
 export async function updateRestaurantTableShared({id,label,seats,roomId}){
  requireWrite();
- const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const {profile}=await requireStaff();
  if(profile.role!=='fb_admin')throw Error('Modification réservée aux administrateurs.');
  const {data,error}=await supabase.rpc('update_restaurant_table_v3',{
@@ -120,7 +120,7 @@ window.RestoUpdateRestaurantTable=updateRestaurantTableShared;
 
 export async function createRestaurantTableShared({label,seats,roomId}){
  requireWrite();
- const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const {profile}=await requireStaff();
  if(profile.role!=='fb_admin')throw Error('Action réservée aux administrateurs.');
  const {data,error}=await supabase.rpc('create_restaurant_table_v3',{p_label:label,p_seats:Number(seats),p_room_id:roomId});
@@ -129,7 +129,7 @@ export async function createRestaurantTableShared({label,seats,roomId}){
 }
 export async function setRestaurantTableActiveShared(id,active){
  requireWrite();
- const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const {profile}=await requireStaff();
  if(profile.role!=='fb_admin')throw Error('Action réservée aux administrateurs.');
  const {data,error}=await supabase.rpc('set_restaurant_table_active_v3',{p_table_id:id,p_active:active});
@@ -139,7 +139,7 @@ export async function setRestaurantTableActiveShared(id,active){
 
 async function roomAdminClient(){
  requireWrite();
- const {requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const {profile}=await requireStaff();
  if(profile.role!=='fb_admin')throw window.RestoErrors?.business('Seul le compte Restaurant peut gérer les salles.')||Error('Accès refusé.');
  return profile;
@@ -196,7 +196,7 @@ window.RestoApplySmartPlacement=async function(reservationId,plan){
  requireWrite();
  if(!window.RestoSupabaseReady||window.RestoReception)throw Error('Compte Restaurant connecté requis.');
  if(!plan?.ok||!plan.changes?.length)throw Error('Aucune réorganisation à confirmer.');
- const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase,requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const {profile}=await requireStaff();
  if(profile.role!=='fb_admin')throw Error('Action réservée à l’équipe du restaurant.');
  const tableIds=window.RestoSmartPlacementTableIds;
@@ -230,6 +230,7 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
     !['ok','readonly'].includes(window.RestoSyncState))return null;
    return {reservations:window.RestoSharedReservations,tablePlan:TableStore.get().tables,
     scope:JSON.stringify([context.restaurantId,context.userId]),revision:window.RestoServiceRevision,fusionLinks:window.RestoFusionLinks,
+    escortHold:window.RestoServiceCapabilities?.escort_hold,escortClaims:window.RestoEscortClaims,
     holds:window.RestoDraftHolds||[],duration:Number(window.RestoSharedHours?.duration)||90};
   },
   tableId:number=>window.RestoSmartPlacementTableIds instanceof Map?window.RestoSmartPlacementTableIds.get(number):null,
@@ -243,12 +244,12 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
   requireWrite,
   getRole:async()=>{
    if(window.RestoReception)return 'reception';
-   const {requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+   const {requireStaff}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
    return (await requireStaff())?.profile?.role||null;
   },
   refresh:async()=>{if(typeof window.RestoRefreshSharedService!=='function')throw Error('refresh unavailable');await window.RestoRefreshSharedService()},
   rpc:async(name,args)=>{
-   const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+   const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
    const {data,error}=await supabase.rpc(name,args);
    if(error)throw error;
    return data;
@@ -260,15 +261,28 @@ if(window.RestoPlacementGateway&&window.RestoSmartPlacement){
 window.RestoChangeSharedStatus=async function(reservation,status){
  requireWrite();
  if(!window.RestoSupabaseReady)throw Error('Connexion en cours. Réessayez dans un instant.');
- const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2');
+ const {supabase}=await import('./supabase-service-bridge.js?v=20261109-supabase119-rm05c1-mentions2-lf405-claim1');
  const guarded=status==='seated'&&window.RestoServiceCapabilities?.express_operations===1;
+ if(status==='seated'&&window.RestoServiceCapabilities?.escort_hold!==undefined&&!guarded)throw Object.assign(Error('Placement protégé indisponible.'),{code:'CAPABILITY_REQUIRED'});
  if(guarded){
+  if(window.RestoServiceCapabilities?.escort_hold!==undefined){
+   await window.RestoRefreshSharedService();requireWrite();
+   const context=window.RestoNotificationContext;
+   const code=window.RestoPlacementGateway.escortClaimsVerdict({escortHold:window.RestoServiceCapabilities?.escort_hold,
+    escortClaims:window.RestoEscortClaims,revision:window.RestoServiceRevision,scope:JSON.stringify([context?.restaurantId,context?.userId])},[reservation.id],performance.now());
+   if(code)throw new window.RestoEngineError(code);
+  }
   const current=window.RestoSharedReservations.find(row=>row.id===reservation.id);
   if(current?.editVersion!==reservation.editVersion||current?.status!==reservation.status||
    !current?.tableIds?.length)throw Error('La réservation a changé. Vérifiez la table avant d’installer.');
   const {error}=await supabase.rpc('express_placement_v3',{p_revision:window.RestoServiceRevision,p_mode:'seat',
    p_target:current.id,p_tables:current.tableIds,p_changes:[],p_allow_room_change:false,p_walkin:null,p_confirmation:null});
-  if(error)throw error;
+  if(error){
+   if(String(error.details||error.detail||'')==='CLAIMED_ELSEWHERE'){
+    await window.RestoRefreshSharedService().catch(()=>{});throw new window.RestoEngineError('CLAIMED_ELSEWHERE');
+   }
+   throw error;
+  }
   await window.RestoRefreshSharedService();
   return;
  }

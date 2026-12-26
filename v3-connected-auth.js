@@ -1,15 +1,16 @@
 import {managerLoginPath} from './ui/employee/rm-employee-navigation.mjs?v=rm366-nav1';
 import {RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
-import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2';
+import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2-lf405-claim1';
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
 import {installTutorial} from './service-v3-tutorial.js?v=20261117-rm016';
 import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1-lf382-mentions2';
-import {canWrite,readServiceState} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2';
+import {canWrite,readServiceState,readEscortClaimsProjection} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 function setNotificationContext(context){
  const mount=document.getElementById('liveFloorMount');
  if(mount)mount.dataset.authResolved='true';
  window.RestoNotificationContext=context;
+ window.RestoEscortClaims=null;
  if(!context)window.RestoLiveFloorSnapshotScope=null;
  window.dispatchEvent(new Event('restomanager:notification-context'));
 }
@@ -236,7 +237,7 @@ try{
  const employeeChannel=document.querySelector('meta[name="restomanager-channel"]')?.content;
  if(profile.role==='fb_admin'&&employeeChannel==='dev'&&
     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
-  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1').then(({mountEmployeeManagement})=>
+  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
  }
 
@@ -340,7 +341,7 @@ try{
  // #384: separate Gestion category, only the authenticated Restaurant manager.
  // The module remains dark until the complete capacity release is approved.
  if(RM384_ROOM_STATE_RACCORD&&profile.role==='fb_admin'&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
-  const {connectRoomManagerHost,connectRoomsBoardHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm-design-01-raccord2');
+  const {connectRoomManagerHost,connectRoomsBoardHost,connectManagerRoomProjection}=await import('./ui/service-rooms/room-manager-host.mjs?v=rm-design-01-raccord2-lf405-claim1');
   const {roomsBoardEnabled}=await import('./ui/service-rooms/rooms-board-flag.mjs?v=rm-design-01-raccord2');
   const roomHost={source:window,tableStore:TableStore,root:document.querySelector('[data-screen="administration"]'),rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD};
   // RM-DESIGN-01-ROOMS-RACCORD: Gestion → Salles cards; historical category kept as fallback flag.
@@ -348,7 +349,7 @@ try{
   else connectRoomManagerHost(roomHost);
   connectManagerRoomProjection({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
   // Responsible quick access from Live Floor / Coup de feu: same fb_admin gate and #395 controller.
-  const {connectRoomsQuickAccess}=await import('./ui/service-rooms/rooms-quick-access.mjs?v=rm-design-01-raccord2');
+  const {connectRoomsQuickAccess}=await import('./ui/service-rooms/rooms-quick-access.mjs?v=rm-design-01-raccord2-lf405-claim1');
   connectRoomsQuickAccess({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
  }
  // RM-DESIGN-01-ROOMS-RACCORD: arrival threshold on the server's open seats for the date/service
@@ -558,6 +559,11 @@ try{
   TableStore.setShared(prepared.plan);
   Object.assign(window,prepared.values);
   window.RestoLiveFloorSnapshotScope=JSON.stringify([profile.restaurant_id,authUser.id]);
+  const claimScope=window.RestoNotificationContext;
+  window.RestoEscortClaims=snapshot.capabilities?.escort_hold===1&&snapshot.escortClaims&&
+    prepared.values.RestoExpressSnapshotRestaurantId===profile.restaurant_id&&claimScope?.role==='fb_admin'&&
+    claimScope.restaurantId===profile.restaurant_id&&claimScope.userId===authUser.id
+    ? Object.freeze({...snapshot.escortClaims,scope:window.RestoLiveFloorSnapshotScope}):null;
   window.RestoSharedDataLoaded=true;
   lastAppliedSequence=Number(snapshot.syncSequence||0);
   if(navigator.onLine===false)showError({code:'HORS_LIGNE'});
@@ -572,6 +578,34 @@ try{
   try{const snapshot=await loadSharedService();applySharedSnapshot(snapshot);return snapshot;}
   catch(error){showError(error);throw error;}
  });
+ // Refresh only the small read-only claims projection while the gated manager
+ // service is visible. No polling in Reception or on the unchanged OFF contract.
+ let escortReading=false;
+ const notifyEscort=()=>window.dispatchEvent(new Event('restomanager:escort-claims'));
+ async function refreshEscortClaims(){
+  if(window.RestoServiceCapabilities?.escort_hold!==1)return;
+  const context=window.RestoNotificationContext;
+  if(context?.role!=='fb_admin'||document.visibilityState!=='visible'||navigator.onLine===false||
+    !window.RestoSharedDataLoaded||context.restaurantId!==window.RestoExpressSnapshotRestaurantId||
+    !['ok','readonly'].includes(window.RestoSyncState)){
+   if(window.RestoEscortClaims!==null){window.RestoEscortClaims=null;notifyEscort();}return;
+  }
+  if(escortReading)return;
+  const seq=lastAppliedSequence,revision=window.RestoServiceRevision,scope=JSON.stringify([context.restaurantId,context.userId]);
+  escortReading=true;
+  try{
+   const claims=await readEscortClaimsProjection(supabase,{revision,capabilities:window.RestoServiceCapabilities},window.RestoSharedReservations);
+   if(context!==window.RestoNotificationContext||seq!==lastAppliedSequence||revision!==window.RestoServiceRevision||window.RestoServiceCapabilities?.escort_hold!==1||
+     document.visibilityState!=='visible'||navigator.onLine===false)return;
+   window.RestoEscortClaims=claims?Object.freeze({...claims,scope}):null;
+   notifyEscort();
+  }finally{escortReading=false;}
+ }
+ if(!window.RestoReception){
+  setInterval(()=>void refreshEscortClaims(),3000);
+  document.addEventListener('visibilitychange',()=>void refreshEscortClaims());
+  window.addEventListener('offline',()=>{window.RestoEscortClaims=null;notifyEscort();});
+ }
  if(!window.RestoReceptionSpace)try{
   await subscribeSharedService(applySharedSnapshot,showError,connected=>{
    channelReady=connected;

@@ -4,7 +4,7 @@
 // exact revision, server read-back. Same fb_admin gate as the Gestion host: never a
 // Reception, PIN/employee or foreign-venue session. The dialog is created inside the
 // caller's container so it stays in the native fullscreen tree.
-import { managerRoomHostInputs, watchRoomWrites } from './room-manager-host.mjs?v=rm-design-01-raccord2';
+import { managerRoomHostInputs, watchRoomWrites } from './room-manager-host.mjs?v=rm-design-01-raccord2-lf405-claim1';
 import { mountRoomsQuickAccess } from './rooms-board.mjs?v=rm-design-01-raccord2';
 
 const EVENTS = ['restomanager:supabase-snapshot', 'restomanager:room-state-changed', 'restomanager:connection-state', 'restomanager:notification-context', 'restomanager:v3-tables', 'restomanager:screen', 'offline', 'online'];

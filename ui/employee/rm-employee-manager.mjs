@@ -4,9 +4,9 @@
 // opération passe par le gateway #355 qui revérifie l'identité, l'établissement et le module.
 // Le PIN n'existe qu'en mémoire le temps de son envoi ; un code d'association n'est affiché
 // que brièvement et n'est jamais stocké.
-import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2';
+import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2-lf405-claim1';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
-import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2';
+import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2-lf405-claim1';
 
 const PAIR_SECONDS = 600;
 const SHOW_SECONDS = 120;

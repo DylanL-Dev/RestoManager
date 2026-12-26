@@ -2,7 +2,7 @@
 // no inference from hostname alone and no private employee RPC from this path.
 import { mountRoomManager } from './room-manager.mjs?v=rm-design-01-raccord2';
 import { createRoomProjectionController } from '../../service-rooms/placement-projection.mjs?v=rm384-placement2';
-import { serviceFrame } from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
+import { serviceFrame } from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 
 
 export function managerRoomHostInputs(source, identity, stamp = Date.now(), tableStore = source.TableStore) {

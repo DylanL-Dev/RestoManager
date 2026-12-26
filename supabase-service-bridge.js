@@ -3,7 +3,7 @@ import {supabaseEnvironment} from './restomanager-env.js?v=20261109-twins1';
 // Import only on the authenticated development preview; never on published V3.
 // No localStorage fallback and no direct reservation writes.
 import {RM393_MENTIONS_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
-import {readRevisionSnapshot} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2';
+import {readRevisionSnapshot} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1';
 import { createClient } from './vendor/supabase-js.mjs?v=20261125-rmsec03';
 export const supabase=createClient(
  supabaseEnvironment.url,

@@ -196,6 +196,7 @@ export function liveSnapshot(source,readPlan,stamp=Date.now()){
  const snapshot={now,service,capacityService,reservations,tables,rooms,inactiveTables,loaded,fresh,updatedAt:loaded?source.RestoLastSyncAt??null:null,
   catalogInactive:loaded?source.RestoUnavailablePlacementTables??[]:[],fusionLinks:loaded?source.RestoFusionLinks??[]:[],
   revision:loaded?source.RestoServiceRevision??null:null,
+  ...(loaded&&source.RestoServiceCapabilities?.escort_hold!==undefined?{escortHold:source.RestoServiceCapabilities.escort_hold,escortClaims:source.RestoEscortClaims}:{}),
   scope:loaded?JSON.stringify([context.restaurantId,context.userId]):null,
   charge:charge?.limit?charge:null};
  const frame=RM384_ROOM_STATE_RACCORD&&loaded&&engine?serviceFrame(engine,stamp):null;

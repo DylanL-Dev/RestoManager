@@ -1,5 +1,5 @@
-import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
-import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2';
+import {PASSAGE_MAX_GUESTS,allowsExpressSimulation,assignedRoom,belongsToService,findServiceRecords,isWaiting,serviceArrivals,liveSnapshot,parisTime,passageService,roomViews,serviceFrame,serviceIndicators,tableStatus} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
+import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2-lf405-claim1';
 import {hasMentions,readGuestMentions} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import {badgesHTML} from './ui/live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
@@ -221,7 +221,7 @@ export function mountExpress(main,readPlan,{employee}={}){
   }
  });
 
- const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2-menu1-arr1-menualias1-cfux1',import.meta.url);
+ const style=element('link');style.rel='stylesheet';style.href=new URL('./service-v3-express.css?v=2027.4-ops051-lf11-passage1-passage2-menu1-arr1-menualias1-cfux1-lf405-claim1',import.meta.url);
  // The regular screens remain usable while the optional stylesheet is loading.
  let styled=false,openAfterStyle=false;style.addEventListener('load',()=>{
   styled=true;update();if(openAfterStyle)setOpen(true);window.dispatchEvent(new Event('restomanager:express-ready'));
@@ -564,12 +564,21 @@ export function mountExpress(main,readPlan,{employee}={}){
   if(employee){
    const tables=tableLabel(row.tables);
    booking.append(element('p',row.status==='seated'?`Installé · ${tables}`:`Affectation prévue · ${tables}`));
-   if(row.claimed&&!row.own_claim){
+   const escort=snapshot.escortHold===undefined?'legacy':employee.escortDecision?.(row)??'unknown';
+   if(escort==='legacy'&&row.claimed&&!row.own_claim){
     booking.append(element('p','Un autre poste accompagne ce dossier.','rmExpressMuted'));
-   }else{
-    const control=button(row.status==='seated'?'Libérer la table':'Je l’accompagne','employee-record',row.id);
-    control.disabled=!snapshot.fresh;
-    booking.append(control);
+   }else if(row.status==='seated'){
+    const control=button('Libérer la table','employee-record',row.id);
+    control.disabled=!snapshot.fresh;booking.append(control);
+   }else if(escort==='other'){
+    booking.append(element('p','Un autre poste accompagne ce dossier.','rmExpressClaimOther'));
+   }else if(escort==='unknown'){
+    booking.append(element('p','Prise en charge à vérifier.','rmExpressMuted'));
+   }else if(escort==='denied'){
+    booking.append(element('p','Accompagnement indisponible pour ce poste.','rmExpressMuted'));
+   }else if(['legacy','resume','acquire'].includes(escort)){
+    const control=button(escort==='resume'?'Reprendre l’accompagnement':'Je l’accompagne','employee-record',row.id);
+    control.disabled=!snapshot.fresh;booking.append(control);
    }
    return;
   }
@@ -602,6 +611,15 @@ export function mountExpress(main,readPlan,{employee}={}){
    return;
   }
   if(!demo){
+   if(snapshot.escortHold!==undefined){
+    const verdict=window.RestoPlacementGateway?.escortClaimsVerdict?.(snapshot,[row.id],performance.now())??(window.RestoPlacementGateway?.escortClaimsVerdict?null:'NOT_SYNCED');
+    if(verdict){
+     selectedTable=selectedPlan=null;
+     booking.append(element('p',verdict==='CLAIMED_ELSEWHERE'?'Un autre poste accompagne ce client. Reprenez-le depuis son poste personnel.':'Prise en charge à vérifier. Les propositions restent suspendues.',verdict==='CLAIMED_ELSEWHERE'?'rmExpressClaimOther':'rmExpressMuted'));
+     return;
+    }
+    booking.append(element('p','L’accompagnement se fait depuis votre session personnelle Restaurant.','rmExpressMuted'));
+   }
    if(row.capacityRevisable)booking.append(element('p','Table à attribuer'));
    else if(row.tables.length)booking.append(element('p',`Affectation prévue · ${row.tables.map(number=>'T'+number).join(' + ')}`));
    if(!writesAvailable('seat'))booking.append(element('p','Aperçu uniquement. Utilisez le mode complet pour enregistrer une installation.','rmExpressMuted'));
@@ -931,7 +949,7 @@ export function mountExpress(main,readPlan,{employee}={}){
    const requestedScope=scope;
    simulationToggle.disabled=true;
    try{
-    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2');
+    simulation??=await import('./service-v3-express-simulation.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2-lf405-claim1');
     if(requestedScope!==currentScope()||!open||floorSession)return;
     demo=simulation.createSimulation(window,window.RestoNotificationContext.restaurantId);demoRelease=releaseHook(demo);demo.subscribe(update);
    }catch{if(requestedScope===currentScope())message('Impossible de charger la simulation Express. Réessayez.');return;}
@@ -1066,8 +1084,9 @@ export function mountExpress(main,readPlan,{employee}={}){
   const {action,value}=target.dataset;
   if(action==='close'){setOpen(false);return;}
   if(employee&&action==='employee-record'){
-   const row=snapshot().reservations.find(item=>item.id===value);
-   if(row&&snapshot().fresh){setOpen(false);employee.openReservation(row.id);}
+   const state=snapshot();const row=state.reservations.find(item=>item.id===value);
+   const escort=state.escortHold===undefined?'legacy':employee.escortDecision?.(row)??'unknown';
+   if(row&&state.fresh&&(row.status==='seated'||['legacy','resume','acquire'].includes(escort))){setOpen(false);employee.openReservation(row.id);}
    return;
   }
   if(action==='simulation'){void switchSource();return;}
@@ -1190,7 +1209,7 @@ export function mountExpress(main,readPlan,{employee}={}){
  });
 
  for(const event of ['restomanager:notification-context','restomanager:placement-ready'])window.addEventListener(event,update);
- for(const event of ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:employee-snapshot','online','offline'])window.addEventListener(event,()=>{if(!live)update();});
+ for(const event of ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:employee-snapshot','restomanager:escort-claims','online','offline'])window.addEventListener(event,()=>{if(!live)update();});
  window.addEventListener('restomanager:screen',()=>{if(open)setOpen(false);});
  window.setInterval(()=>{if(open&&!demo)update();},30000);
  update();
