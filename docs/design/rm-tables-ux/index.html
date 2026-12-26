@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>LiveFloor Tables, maquette</title>
+<meta name="claude:search" content="Maquette interactive de l'écran Tables de LiveFloor, une application de service en restaurant. On change de vue (Responsable, Accueil, Serveur, Réception), d'appareil, de thème et d'état, puis on touche les tables pour accompagner, installer ou libérer. Prototype vert sapin, données fictives.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="tables-maquette.css">
+<style>
+html,body{height:100%}
+body{margin:0;background:#c9d3ce;color:#12261f;font:14px/1.35 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+#cmd{flex:none;display:flex;gap:6px 14px;flex-wrap:wrap;padding:8px 12px;background:#fff;border-bottom:2px dashed #8aa197}
+#cmd label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+#cmd select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #6b8a7c;background:#fff;color:#12261f;padding:0 6px}
+#zone{flex:1;min-height:0;overflow:hidden;position:relative}
+#app{transform-origin:0 0;position:absolute;left:0;top:0}
+@media (max-width:600px){#cmd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px 8px}#cmd label{display:block;font-size:12px}#cmd select{width:100%;padding:0 2px;font-size:14px}}
+</style>
+</head>
+<body>
+<div id="cmd" role="group" aria-label="Commandes de la maquette, données fictives">
+<label>Vue <select id="vue"><option value="responsable">Responsable</option><option value="accueil">Accueil</option><option value="serveur">Serveur</option><option value="reception">Réception</option></select></label>
+<label>Appareil <select id="app-w"><option value="0">Mon écran</option><option value="390">Téléphone</option><option value="834">Tablette debout</option><option value="1194">Tablette à plat</option><option value="1440">Ordinateur</option></select></label>
+<label>Thème <select id="theme"><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
+<label>État <select id="etat"><option value="normal">Service</option><option value="pin">Code PIN</option><option value="chargement">Chargement</option><option value="horsligne">Hors ligne</option><option value="erreur">Erreur</option><option value="vide">Sans client</option></select></label>
+</div>
+<div id="zone"><div id="app"></div></div>
+<script src="icones.js"></script>
+<script src="tables-maquette.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),app=$('app'),zone=$('zone'),H={390:844,834:1194,1194:834,1440:900};
+const fit=()=>{const w=+$('app-w').value,W=zone.clientWidth,Z=zone.clientHeight;if(!w){app.style.cssText=`width:${W}px;height:${Z}px`;return}const h=H[w],s=Math.min(1,W/w,Z/h);app.style.cssText=`width:${w}px;height:${h}px;transform:translate(${Math.max(0,(W-w*s)/2)}px,0) scale(${s})`};
+fit();
+const m=window.maquette=new Maquette(app);
+$('vue').onchange=e=>{const s=e.target.value==='serveur';$('etat').value=s?'pin':'normal';m.set({vue:e.target.value,etat:$('etat').value})};
+$('theme').onchange=e=>m.set({theme:e.target.value});
+$('etat').onchange=e=>m.set({etat:e.target.value});
+$('app-w').onchange=()=>{fit();m.draw()};
+new ResizeObserver(fit).observe(zone);
+}
+</script>
+</body>
+</html>

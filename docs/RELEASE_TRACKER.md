@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-TABLES-UX — Écran Tables (maquettes V2) — PROPOSITION (26/12/2026)
+
+- Issue #409, PR brouillon #410, base DEV `a232c08`. Maquette interactive autonome et 31 images : quatre formats, clair et sombre, plein écran, vues Responsable, Accueil, Serveur (PIN) et Réception, états chargement, hors ligne, erreur et sans client. « À vérifier » aligné sur `rm-livefloor.js`, sans libération automatique.
+- Aucun fichier applicatif, SQL, Edge ni déploiement. Intégration non autorisée et non demandée avant le pilote du 30/12. Relecture Alfred et accord de Dylan attendus. [Rapport](audits/RM-TABLES-UX_MAQUETTES_20261226.md)
+
 ### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
 
 - PR #407, raccord préparé sur DEV `82c8e4c` (#406 livrée). Le socle serveur a passé la recette PostgreSQL isolée (Mission 3 51848049391, job 160294116737), CI backend `0991d760` 17/17. Identifiants de poste natifs, séparation des audiences, code à usage unique et limite technique, date/service/rangs persistés. Pas de modification des privilèges historiques.
