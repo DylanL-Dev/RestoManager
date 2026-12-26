@@ -1,3 +1,4 @@
+# Reprise ciblee : lecture initiale list sans adresse ; instrumentation des etapes.
 # Recette ciblée des horaires du laboratoire DEV, aucune modification de protection.
 # Protected synthetic-only recipe; no artifacts with credentials.
 name: RM408 - horaires Restaurant authentifies DEV
