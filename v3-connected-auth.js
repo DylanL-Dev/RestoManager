@@ -393,7 +393,7 @@ try{
   const permittedWeb=!window.RestoReception&&window.RestoServiceCapabilities?.public_booking===1&&form?.id==='rm015WebSettings';
   const permittedEmployees=!window.RestoReception&&form?.dataset?.employeeOperation&&form.closest('#manageEmployees');
   const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees);
-  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
+  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
   if(e.type==='click'){
    const btn=target.closest?.('button');
    if(!btn||btn===logout||btn.id==='reportIssueSubmit')return;
@@ -445,15 +445,36 @@ try{
   for(const key of ['lunch','dinner']){
    for(const field of ['enabled','start','end'])values[key+'_'+field]=shifts[key][field];
   }
-  if(weeklySchedule&&window.RestoSharedHours?.weeklySchedule)values.weekly_schedule=weeklySchedule;
+  if(weeklySchedule){
+   if(!window.RestoSharedHours?.weeklySchedule)throw Object.assign(Error('Horaires par jour indisponibles. Actualisez la gestion puis réessayez.'),{code:'SYNC_CONTRACT',business:true});
+   values.weekly_schedule=weeklySchedule;
+  }
   // Backward compatible with schemas where weekly closure columns are not deployed.
   if(weekend&&window.RestoSharedHours?.weekend?.supported){
    values.saturday_lunch_closed=weekend.saturdayLunchClosed===true;
    values.sunday_lunch_closed=weekend.sundayLunchClosed===true;
   }
-  const {error}=await supabase.from('restaurant_hours').update(values).eq('id',1).select('id').single();
+  const {error}=await supabase.from('restaurant_hours').update(values).eq('restaurant_id',profile.restaurant_id).eq('id',1).select('id').single();
   if(error)throw Error('Impossible d’enregistrer les horaires. Vérifiez votre connexion et réessayez.');
-  await window.RestoRefreshSharedService();
+  const snapshot=await window.RestoRefreshSharedService();
+  const actual=snapshot?.hours;
+  // Postgres time may include zero seconds; JSON object key order is irrelevant.
+  const comparableTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d(?::00(?:\.0+)?)?$/.test(value)?value.slice(0,5):null;
+  const same=(expected,received,key)=>{
+   if(expected&&typeof expected==='object'){
+    return Boolean(received&&typeof received==='object'&&!Array.isArray(received)&&
+     Object.keys(expected).length===Object.keys(received).length&&
+     Object.entries(expected).every(([name,value])=>Object.hasOwn(received,name)&&same(value,received[name],name)));
+   }
+   if(/(?:^|_)(start|end)$/.test(key)){
+    const time=comparableTime(expected);
+    return time!==null&&time===comparableTime(received);
+   }
+   return expected===received;
+  };
+  if(!actual||!Object.entries(values).every(([key,value])=>Object.hasOwn(actual,key)&&same(value,actual[key],key)))
+   throw Object.assign(Error('Enregistrement reçu, mais horaires partagés non confirmés. Actualisez les horaires avant de réessayer.'),{code:'RESULT_UNKNOWN',business:true});
+  return actual;
  };
  const idsFor=numbers=>numbers.map(n=>{
   const t=TableStore.get().tables.find(t=>t.number===n);
