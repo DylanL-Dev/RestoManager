@@ -1,8 +1,16 @@
 // Both manager origins point to the same DEV application. The station must
 // remain independent of either manager address.
 const DEV_MANAGER_ALIAS = 'https://dev.livefloor.fr';
+const NATIVE_STATION_DEV = 'https://livefloor-employee-dev.onrender.com';
+const nativePrefix = 'rm366-native-v1:';
 const keyPattern = /^[a-f0-9]{64}$/;
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+function validServiceAddress(value) {
+  if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}:(?:lunch|dinner)$/.test(value) || value.startsWith('0000-')) return false;
+  const day = value.slice(0,10), stamp = Date.parse(day+'T12:00:00Z');
+  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0,10) === day;
+}
+
 const management = new Set(['list','enroll','rotate-post','revoke-post','create-profile','rename-profile','reset-pin','revoke-profile','assign-rank',
   'set-role','unlock-profile']);
 const actions = new Set(['accompany','install','release','cancel-claim']);
@@ -25,12 +33,15 @@ export function employeeConfig(env, devProject) {
   }
   const managerOrigin = origin('RM_EMPLOYEE_MANAGER_ORIGIN');
   const stationOrigin = origin('RM_EMPLOYEE_STATION_ORIGIN');
+  const nativeRaw = env('RM_EMPLOYEE_NATIVE_STATION_ORIGIN');
+  const nativeStationOrigin = nativeRaw == null || nativeRaw === '' ? null : origin('RM_EMPLOYEE_NATIVE_STATION_ORIGIN');
+  if ((nativeRaw != null && nativeRaw !== '' && nativeStationOrigin !== NATIVE_STATION_DEV) || stationOrigin === NATIVE_STATION_DEV) return null;
   const pepper = env('RM_EMPLOYEE_PIN_PEPPER');
   const project = 'https://' + devProject + '.supabase.co';
   if (env('RM_EMPLOYEE_GATEWAY') !== 'protected-dev' || env('SUPABASE_URL') !== project ||
       managerOrigin !== 'https://restomanager-v3-supabase-integration.onrender.com' || !stationOrigin ||
       (managerOrigin === stationOrigin || stationOrigin === DEV_MANAGER_ALIAS) || !keyPattern.test(pepper ?? '')) return null;
-  return {managerOrigin,managerOrigins:Object.freeze([managerOrigin,DEV_MANAGER_ALIAS]),stationOrigin,pepper,project};
+  return {managerOrigin,managerOrigins:Object.freeze([managerOrigin,DEV_MANAGER_ALIAS]),stationOrigin,nativeStationOrigin,pepper,project};
 }
 
 async function parseBody(request) {
@@ -66,12 +77,20 @@ export function employeeHandler({config, managerId, database}) {
       return encode(await crypto.subtle.sign('HMAC',await pepperKey,encoder.encode(data.pin)));
     } finally { delete data.pin; }
   }
-  const digest = async value => encode(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+  // Domain-separate native credentials, pair codes and session tokens. The SQL issuer
+  // must use exactly this prefix for new native posts. Historical QA hashes remain unchanged.
+  const digest = async (value, native) => encode(await crypto.subtle.digest('SHA-256',encoder.encode((native ? nativePrefix : '') + value)));
+  function stationFor(provenance, legacyFallback = false) {
+    if (provenance === 'native') return config.nativeStationOrigin ? config.nativeStationOrigin + '/employee-station.html' : null;
+    if (provenance === 'legacy_auth' || (legacyFallback && provenance === undefined && !config.nativeStationOrigin)) return config.stationOrigin + '/employee-station.html';
+    return null;
+  }
 
   return async request => {
     const origin = request.headers.get('Origin');
     const manager = config && (origin === config.managerOrigin || config.managerOrigins?.includes(origin));
-    const station = config && origin === config.stationOrigin;
+    const native = Boolean(config?.nativeStationOrigin && origin === config.nativeStationOrigin);
+    const station = config && (origin === config.stationOrigin || native);
     const headers = {
       'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin',
       'X-Content-Type-Options':'nosniff'
@@ -94,8 +113,8 @@ export function employeeHandler({config, managerId, database}) {
             (requiresName.has(data.operation) && (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 40)) ||
             (data.rank != null && (typeof data.rank !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(data.rank)))) return respond(400,denied);
         if (requiresRole.has(data.operation) && !roles.has(data.role)) return respond(400,denied);
-        if (data.operation === 'assign-rank' &&
-            (typeof data.address !== 'string' || !/^\d{4}-\d{2}-\d{2}:(lunch|dinner)$/.test(data.address))) return respond(400,denied);
+        if ((data.operation === 'assign-rank' || (data.operation === 'list' && data.address != null))
+            && !validServiceAddress(data.address)) return respond(400,denied);
         const authorization = request.headers.get('Authorization');
         if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization ?? '')) return respond(403,denied);
         const actor = await managerId(authorization);
@@ -104,19 +123,37 @@ export function employeeHandler({config, managerId, database}) {
         if (requiresPin.has(data.operation) && !proof) return respond(400,denied);
         const result = await database.manage(actor,data.operation,requiresId.has(data.operation) ? data.id : null,
           requiresName.has(data.operation) ? data.name : null,data.operation === 'assign-rank' ? data.rank ?? null : null,
-          data.operation === 'assign-rank' ? data.address : null,proof,requiresRole.has(data.operation) ? data.role : null);
+          ['list','assign-rank'].includes(data.operation) ? data.address ?? null : null,proof,requiresRole.has(data.operation) ? data.role : null);
         // The manager page needs the protected station address to pair a device.
-        if (data.operation === 'list' && result?.ok) result.station = config.stationOrigin + '/employee-station.html';
-        return respond(result?.ok ? 200 : result?.code === 'no_station' ? 409 : 403,result ?? denied);
+        if (data.operation === 'list' && result?.ok) {
+          if (config.nativeStationOrigin && (typeof result.autonomousEnrollment !== 'boolean' || !Array.isArray(result.posts))) return respond(403,denied);
+          if (result.autonomousEnrollment === true && !config.nativeStationOrigin) return respond(403,denied);
+          result.station = (result.autonomousEnrollment === true ? config.nativeStationOrigin : config.stationOrigin) + '/employee-station.html';
+          if (Array.isArray(result.posts)) {
+            for (const post of result.posts) {
+              const station = stationFor(post?.postOrigin,true);
+              if (!station) return respond(403,denied);
+              post.station = station;
+            }
+          }
+        }
+        if (['enroll','rotate-post'].includes(data.operation) && result?.ok) {
+          const station = stationFor(result.postOrigin,true);
+          if (!station) return respond(403,denied);
+          result.station = station;
+        }
+        const status = result?.ok ? 200 : data.operation === 'enroll' && result?.code === 'pairing_rate_limited' ? 429
+          : result?.code === 'no_station' ? 409 : 403;
+        return respond(status,result ?? denied);
       }
       if (request.headers.has('Authorization')) return respond(403,denied);
       if (data.operation === 'pair') {
         if (typeof data.code !== 'string' || !keyPattern.test(data.code)) return respond(403,denied);
-        const result = await database.pair(await digest(data.code));
+        const result = await database.pair(await digest(data.code,native));
         return respond(result?.ok ? 200 : 403,result ?? denied);
       }
       if (typeof data.post !== 'string' || !keyPattern.test(data.post)) return respond(403,denied);
-      const post = await digest(data.post);
+      const post = await digest(data.post,native);
       if (data.operation === 'profiles') return respond(200,{ok:true,profiles:await database.profiles(post)});
       if (data.operation === 'open') {
         if (!uuidPattern.test(data.employee ?? '')) return respond(403,denied);
@@ -126,7 +163,7 @@ export function employeeHandler({config, managerId, database}) {
         return respond(result?.ok ? 200 : 403,result ?? denied);
       }
       if (typeof data.session !== 'string' || !keyPattern.test(data.session)) return respond(403,denied);
-      const token = await digest(data.session);
+      const token = await digest(data.session,native);
       if (data.operation === 'close') {
         await database.close(post,token);
         return respond(200,{ok:true});

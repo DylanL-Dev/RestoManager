@@ -1,8 +1,20 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.25-rm406-salles-ux-dev",
+  "currentVersion": "2026.12.26-rm366-postes-autonomes-dev",
   "releases": [
+    {
+      "version": "2026.12.26-rm366-postes-autonomes-dev",
+      "date": "2026-12-26",
+      "title": "Association des appareils et profils personnels",
+      "changes": [
+        "Préparer l’association autonome et sécurisée d’un appareil depuis Gestion → Employés.",
+        "Sélectionner un service et un rang réellement configurés pour le profil Restaurant.",
+        "Préserver le verrouillage de session et le changement de poste, y compris après actualisation."
+      ],
+      "impact": "DEV uniquement : disponibilité conditionnée à la migration, à la passerelle et à la recette authentifiée autorisées ; aucun accès administrateur par PIN.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.25-rm406-salles-ux-dev",
       "date": "2026-12-25",

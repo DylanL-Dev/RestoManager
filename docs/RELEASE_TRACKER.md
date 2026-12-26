@@ -1,5 +1,12 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM366 — Association autonome et rangs des employés — CANDIDAT DEV (26/12/2026)
+
+- PR #407, raccord préparé sur DEV `82c8e4c` (#406 livrée). Le socle serveur a passé la recette PostgreSQL isolée (Mission 3 51848049391, job 160294116737), CI backend `0991d760` 17/17. Identifiants de poste natifs, séparation des audiences, code à usage unique et limite technique, date/service/rangs persistés. Pas de modification des privilèges historiques.
+- Raccord manager/station : déconnexion locale confirmée, retour d'association canonique après authentification, verrouillage après actualisation et hors ligne, choix de rang réel ; versions/cache exacts. Candidat inactif côté serveur, nouvelle CI et recette authentifiée obligatoires ; aucun nouveau SQL/Edge/Auth/secret, aucune activation ni publication. PIN Réception demeure distinct. Le site station est encore inerte.
+- #406 publiée : candidat exact `4cea5fe` 18/18 CI, recette authentifiée 51857742596 et contrôle ciblé 51863407890 tentative 2 PASS, laboratoire vide. Squash DEV `82c8e4c`, Render `dep-dcng2pkipgvc73ce4po0` LIVE, 32/32 blobs candidats et 17/17 actifs modifiés exacts sur chaque domaine DEV. Retour applicatif `585f1e6`, aucun nouveau SQL.
+
+
 ### RM-DESIGN-01-ROOMS-RACCORD — Gestion → Salles raccordé, seuil d'arrivée sur capacité ouverte — CANDIDAT DEV (25/12/2026)
 
 - PR #406 (brouillon), branche `claude/rm-design-01-rooms-ux`, base DEV `585f1e6`. Cartes montées dans Gestion → Salles (rubrique historique en repli `?salles=historique`), accès rapide responsable Live Floor / Coup de feu, seuil RestoRush = places ouvertes du jour/service (zéro = 0, inconnu bloquant) ; fb_admin via `rm384_room_states_v1`, Réception via `rm384_reception_slot_capacity_v1` uniquement. Aucun SQL/Edge/Auth, aucun workflow.

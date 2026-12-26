@@ -1,3 +1,4 @@
+import {managerLoginPath} from './ui/employee/rm-employee-navigation.mjs?v=rm366-nav1';
 import {RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
 import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2';
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
@@ -235,7 +236,7 @@ try{
  const employeeChannel=document.querySelector('meta[name="restomanager-channel"]')?.content;
  if(profile.role==='fb_admin'&&employeeChannel==='dev'&&
     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
-  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2').then(({mountEmployeeManagement})=>
+  void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
  }
 
@@ -565,5 +566,5 @@ try{
  }catch(error){showError(error);}
 
 }catch(error){
- location.replace('login.html');
+ location.replace(managerLoginPath(location));
 }

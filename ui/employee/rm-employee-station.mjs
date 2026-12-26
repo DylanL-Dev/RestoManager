@@ -3,7 +3,7 @@ import {bindEmployeeUI,esc,mountPinPad,readServerRights,renderAccompanyPanel,ren
   renderServiceShell,watchLayout} from './rm-employee-ui.mjs?v=sess2-rm364';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
 import {ROLE_LABELS,TABS,applyTheme,createClosureConfirmation,createIdleLock,idleSeconds,managerLinks,managerOrigin,nextTheme,
-  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment} from './rm-employee-session.mjs?v=sess2';
+  renderNotice,renderOpening,renderPinScreen,renderSessionTools,svg,takePairFragment,stationOriginAllowed} from './rm-employee-session.mjs?v=sess2-rm366';
 import {decodeBookingDetails} from '../../reservation-details.js?v=20261108-tables-display';
 import {MINUTE,isWaiting,parisTime,roomViews} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2';
 
@@ -143,6 +143,12 @@ function startPin(id,{locked = false} = {}) {
   });
 }
 
+function showOfflineSession() {
+  message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
+  showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
+  <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+}
+
 function showClosing(waiting = false) {
   message = waiting ? 'Fermeture de la session en cours…'
     : 'Vue du service masquée. Fermeture non confirmée : reconnectez-vous au réseau puis réessayez.';
@@ -176,12 +182,16 @@ async function closeBefore(next) {
 }
 
 function lock(reason = '') {
-  if (!session || !lockedProfile) return;
+  if (!session) return;
   const profile = lockedProfile;
-  void closeBefore(()=>{
+  void closeBefore(async()=>{
     lockedProfile = profile;
     message = reason;
-    startPin(profile.id,{locked:true});
+    if (profile && typeof profile.id === 'string' && profile.id) startPin(profile.id,{locked:true});
+    else {
+      lockedProfile = null;
+      await chooseProfileList();
+    }
   });
 }
 
@@ -431,7 +441,7 @@ async function openRush() {
   rush.open();
 }
 
-if (isHistoricOrigin) {
+if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
   message = 'Ouvrez le poste sur l’adresse protégée dédiée.';
   showEntry('');
 } else {
@@ -446,12 +456,22 @@ if (isHistoricOrigin) {
 
   // Redeems a one-time pairing code issued in Gestion (fragment link or manual entry).
   async function redeem(candidate) {
-    if (pending || closing.pending() || !/^[a-f0-9]{64}$/.test(candidate)) return;
+    if (pending || closing.pending() || !online() || !/^[a-f0-9]{64}$/.test(candidate)) return;
     if (session) {await closeBefore(()=>redeem(candidate)); return;}
+    const expected = ++generation, previousPost = post;
     pending = true;
-    const result = await request('pair',{code:candidate});
-    pending = false;
-    if (!result.ok || !result.credential) {
+    let result;
+    try { result = await request('pair',{code:candidate}); }
+    catch { result = {ok:false,code:'unavailable'}; }
+    finally { pending = false; }
+    if (olderResponse(expected) || post !== previousPost || session || closing.pending() || !online() || document.visibilityState === 'hidden') {
+      if (!session && post === previousPost && !closing.pending()) {
+        message = 'Association non confirmée sur cet appareil. Vérifiez le poste avec le responsable et demandez un nouveau code si nécessaire.';
+        if (online() && document.visibilityState !== 'hidden') showPairing();
+      }
+      return;
+    }
+    if (result?.ok !== true || typeof result.credential !== 'string' || !/^[a-f0-9]{64}$/.test(result.credential)) {
       message = 'Association indisponible : code expiré ou déjà utilisé. Demandez un nouveau code au responsable.';
       showPairing();
       return;
@@ -465,7 +485,11 @@ if (isHistoricOrigin) {
   }
   if (closing.pending()) {clearSession(); void finishClosing();}
   else if (fragmentCode) void redeem(fragmentCode);
-  else if (post && session) { idle.arm(); void refresh(); }
+  else if (post && session) {
+    idle.arm();
+    if (online()) void refresh();
+    else showOfflineSession();
+  }
   else void chooseProfileList();
 
   root.addEventListener('submit',event=>{
@@ -572,9 +596,7 @@ if (isHistoricOrigin) {
     generation++;
     clearSnapshot();
     if (session) {
-      message = 'Hors ligne : les vues du service sont masquées et les actions suspendues. Reprise automatique au retour du réseau.';
-      showEntry(`<button class="rmemp-btn" type="button" data-rmemp-action="lock">${svg('lock')}Verrouiller</button>
-        <button class="rmemp-btn" type="button" data-rmemp-action="switch-user">Changer d’utilisateur</button>`);
+      showOfflineSession();
     } else showOpening();
   });
   window.addEventListener('online',()=>{
