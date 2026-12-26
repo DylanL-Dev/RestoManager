@@ -80,13 +80,13 @@ export function projectGuestMentions(reservations,mentions){
 // #405: only the authorized server can announce the capability. No local or
 // simulated claim, no empty-list fallback when the read is unavailable.
 export async function readEscortClaimsProjection(client,state,reservations,monotonic=()=>performance.now()){
- if(state?.capabilities?.escort_hold!==1||typeof state.revision!=='string')return null;
+ if(state?.capabilities?.escort_hold!==1||typeof state.revision!=='string'||!/^\d+$/.test(state.revision))return null;
  const started=monotonic();
  try{
   const {data,error}=await client.rpc('express_claims_v2',{p_revision:state.revision});
   if(error||data?.revision!==state.revision||!Array.isArray(data.claims))return null;
-  const observed=Date.parse(data.observed_at),until=Date.parse(data.valid_until),ttl=until-observed;
-  if(!Number.isFinite(ttl)||ttl<=0||ttl>5000||!Number.isFinite(started)||monotonic()-started>=ttl)return null;
+  const observed=Date.parse(data.observed_at),until=Date.parse(data.valid_until),ttl=until-observed,completed=monotonic();
+  if(!Number.isFinite(ttl)||ttl<=0||ttl>5000||!Number.isFinite(started)||!Number.isFinite(completed)||completed<started||completed-started>=ttl)return null;
   const authorized=new Set((reservations??[]).filter(row=>['reserved','confirmed','late','arrived'].includes(row.status)).map(row=>row.id));
   const ids=new Set();
   for(const claim of data.claims){

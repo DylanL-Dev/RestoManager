@@ -61,7 +61,7 @@
  function escortClaimsVerdict(state,ids,monotonicNow){
   if(state?.escortHold===undefined)return null;
   const claims=state.escortClaims;
-  if(state.escortHold!==1||!claims||claims.revision!==state.revision||claims.scope!==state.scope||
+  if(state.escortHold!==1||typeof state.scope!=='string'||!state.scope||!claims||claims.revision!==state.revision||claims.scope!==state.scope||
    !Number.isFinite(monotonicNow)||!Number.isFinite(claims.expiresAt)||claims.expiresAt<=monotonicNow||!Array.isArray(claims.ids))return 'NOT_SYNCED';
   return (ids??[]).filter(Boolean).some(id=>claims.ids.includes(String(id)))?'CLAIMED_ELSEWHERE':null;
  }

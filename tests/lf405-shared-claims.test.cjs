@@ -14,7 +14,7 @@ test('la lecture des prises est bornée à la révision, aux dossiers autorisés
  const result=await read();assert.equal(result?.revision,'9');assert.deepEqual(result?.ids,[a]);assert.equal(result?.expiresAt,6000);
  const empty=await read({...raw,claims:[]});assert.deepEqual(empty?.ids,[]);
  for(const value of [{...raw,revision:'8'},{...raw,valid_until:'2026-12-26T11:00:06Z'},{...raw,valid_until:stamp},{...raw,claims:[{reservation_id:a,own:true}]},{...raw,claims:[{reservation_id:a,own:false},{reservation_id:a,own:false}]},{...raw,claims:[{reservation_id:'foreign',own:false}]}])assert.equal(await read(value),null);
- let ticks=0;assert.equal(await read(raw,()=>ticks++===0?1000:7000),null);
+ let ticks=0;assert.equal(await read(raw,()=>ticks++===0?1000:7000),null);ticks=0;assert.equal(await read(raw,()=>ticks++===0?1000:NaN),null);ticks=0;assert.equal(await read(raw,()=>ticks++===0?1000:999),null);
 });
 test('la consultation OFF ne lance aucun appel et le doute ON est bloquant',async()=>{
  const {readEscortClaimsProjection}=await source;
@@ -22,10 +22,12 @@ test('la consultation OFF ne lance aucun appel et le doute ON est bloquant',asyn
  assert.equal(await readEscortClaimsProjection({rpc:async()=>({data:null,error:{code:'42501'}})},before,reservations,()=>1000),null);
  assert.equal(escortClaimsVerdict({revision:'9'},[a],1000),null);
  assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:null},[a],1000),'NOT_SYNCED');
- assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:{revision:'8',ids:[],expiresAt:6000}},[a],1000),'NOT_SYNCED');
- assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:{revision:'9',ids:[a],expiresAt:6000}},[b,a],1000),'CLAIMED_ELSEWHERE');
- assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:{revision:'9',ids:[a],expiresAt:6000}},[b],1000),null);
- assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:{revision:'9',ids:[],expiresAt:1000}},[a],1000),'NOT_SYNCED');
+ assert.equal(escortClaimsVerdict({scope:'A',revision:'9',escortHold:1,escortClaims:{scope:'A',revision:'8',ids:[],expiresAt:6000}},[a],1000),'NOT_SYNCED');
+ assert.equal(escortClaimsVerdict({scope:'A',revision:'9',escortHold:1,escortClaims:{scope:'A',revision:'9',ids:[a],expiresAt:6000}},[b,a],1000),'CLAIMED_ELSEWHERE');
+ assert.equal(escortClaimsVerdict({scope:'A',revision:'9',escortHold:1,escortClaims:{scope:'A',revision:'9',ids:[a],expiresAt:6000}},[b],1000),null);
+ assert.equal(escortClaimsVerdict({scope:'B',revision:'9',escortHold:1,escortClaims:{scope:'A',revision:'9',ids:[],expiresAt:6000}},[b],1000),'NOT_SYNCED');
+ assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:{revision:'9',ids:[],expiresAt:6000}},[b],1000),'NOT_SYNCED');
+ assert.equal(escortClaimsVerdict({scope:'A',revision:'9',escortHold:1,escortClaims:{scope:'A',revision:'9',ids:[],expiresAt:1000}},[a],1000),'NOT_SYNCED');
  assert.equal(escortClaimsVerdict({revision:'9',escortHold:2,escortClaims:{revision:'9',ids:[],expiresAt:6000}},[a],1000),'NOT_SYNCED');
  assert.equal(classify({code:'23514',details:'CLAIMED_ELSEWHERE'}),'CLAIMED_ELSEWHERE');
 });
