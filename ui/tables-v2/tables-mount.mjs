@@ -1,0 +1,75 @@
+// RM-TABLES-UX — drapeau, points de montage et repli. NON RACCORDÉ : aucun fichier partagé n'importe
+// ce module (voir docs/audits/RM-UI-PILOT_TABLES-V2_20261226.md). Drapeau OFF par défaut : les
+// fonctions renvoient null sans rien modifier. La Réception n'est jamais montée.
+import { employeeAccess, managerAccess } from './tables-access.mjs?v=rmtv1';
+import { employeeSnapshot, managerSnapshot } from './tables-sources.mjs?v=rmtv1';
+import { mountTablesView } from './tables-view.mjs?v=rmtv1';
+
+export const RM_TABLES_V2_DEFAULT = false;
+const LEGACY = 'historique';
+
+/** Actif seulement sur décision explicite de l'intégrateur ; `?tables=historique` rend l'ancien écran. */
+export function tablesV2Enabled(source, { approved = false } = {}) {
+  if (RM_TABLES_V2_DEFAULT !== true && approved !== true) return false;
+  try { if (new URL(source.location?.href ?? '').searchParams.get('tables') === LEGACY) return false; } catch { /* sans URL : drapeau seul */ }
+  return true;
+}
+
+function mount(source, { container, legacy = [], events, read, stillAllowed, actions, onFallback }) {
+  const doc = source.document, hidden = [], host = doc.createElement('div');
+  let view = null, stopped = false;
+  const update = () => { if (!stillAllowed()) { restore(); onFallback('session'); } else view?.refresh(); };
+  function restore() {
+    if (stopped) return; stopped = true;
+    for (const name of events) source.removeEventListener(name, update);
+    try { view?.destroy(); } finally {
+      host.remove();
+      for (const [node, value, priority] of hidden) { if (value) node.style.setProperty('display', value, priority); else node.style.removeProperty('display'); }
+    }
+  }
+  try {
+    host.dataset.tablesV2 = '';
+    container.prepend(host);
+    view = mountTablesView(host, { read, actions });
+    // L'ancien écran n'est masqué qu'une fois le nouveau rendu.
+    for (const node of legacy) { hidden.push([node, node.style.getPropertyValue('display'), node.style.getPropertyPriority('display')]); node.style.setProperty('display', 'none', 'important'); }
+    for (const name of events) source.addEventListener(name, update);
+  } catch (error) {
+    source.RestoErrors?.diagnostic('tables-v2-mount', error);
+    restore(); onFallback('mount');
+    return null;
+  }
+  return Object.freeze({ get view() { return view.view; }, refresh: () => view.refresh(), fallback() { restore(); onFallback('user'); }, destroy: restore });
+}
+
+const MANAGER_EVENTS = ['restomanager:supabase-snapshot', 'restomanager:connection-state', 'restomanager:notification-context', 'restomanager:escort-claims', 'restomanager:arrival-basis', 'restomanager:room-state-changed', 'online', 'offline'];
+
+/**
+ * Compte Restaurant, présentation seule.
+ *  enabled  résultat de tablesV2Enabled() ; container  parent de l'écran ; legacy  nœuds à masquer ;
+ *  plan     () => TableStore.get() (constante lexicale, non exposée sur window) ;
+ *  actions? à laisser absent tant que les recettes #405 et #412 ne sont pas validées.
+ */
+export function mountManagerTables(source, { enabled = false, container, legacy = [], plan, actions = null, onFallback = () => {} } = {}) {
+  const owner = managerAccess(source);
+  if (enabled !== true || !container || owner.kind === 'none') return null;
+  return mount(source, {
+    container, legacy, actions, onFallback, events: MANAGER_EVENTS, stillAllowed: () => managerAccess(source).key === owner.key,
+    read: () => ({ access: managerAccess(source), snapshot: managerSnapshot(source, plan) }),
+  });
+}
+
+/**
+ * Poste employé (PIN). `session()` → { payload, fresh, updatedAt } : réponse serveur courante et preuve
+ * de fraîcheur du poste, ou null après verrouillage. `decodeDetails` : decodeBookingDetails() de
+ * reservation-details.js. `events` : événements de l'hôte qui la changent.
+ */
+export function mountEmployeeTables(source, { enabled = false, container, legacy = [], session, decodeDetails, events = [], firstNameOf, actions = null, onFallback = () => {} } = {}) {
+  if (enabled !== true || !container || typeof session !== 'function' || typeof decodeDetails !== 'function' || source.RestoReception) return null;
+  const identity = () => employeeAccess(session()?.payload?.rights);
+  if (identity().kind === 'none') return null;
+  return mount(source, {
+    container, legacy, actions, onFallback, events: [...events, 'online', 'offline'], stillAllowed: () => session() !== null && identity().kind === 'employee',
+    read: () => { const s = session(), access = employeeAccess(s?.payload?.rights); return { access, snapshot: employeeSnapshot(s?.payload, access, { decodeDetails, fresh: s?.fresh === true && source.navigator?.onLine !== false, updatedAt: s?.updatedAt, ...(firstNameOf ? { firstNameOf } : {}) }) }; },
+  });
+}
