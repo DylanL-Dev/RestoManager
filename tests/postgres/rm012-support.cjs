@@ -7,6 +7,21 @@ const uid=n=>'20000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const rid=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const booking=n=>'50000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const lit=v=>v===null||v===undefined?'null':typeof v==='number'?String(v):"'"+String(v).replaceAll("'","''")+"'";
+async function waitForPostgresReady({logs,probe,wait=()=>new Promise(resolve=>setTimeout(resolve,100)),attempts=100}){
+ let lastProbe='';
+ for(let i=0;i<attempts;i++){
+  const r=await logs();
+  // The official entrypoint prints this after stopping its temporary init server,
+  // but BEFORE the final server has opened its socket. Only probe after that banner.
+  if((r.stdout+r.stderr).includes('PostgreSQL init process complete; ready for start up.')){
+   const check=await probe();
+   if(check.code===0&&check.stdout.trim()==='1')return;
+   lastProbe=check.stderr||check.stdout;
+  }
+  await wait();
+ }
+ const result=await logs();throw Error('Disposable PostgreSQL did not start: '+result.stdout+'\n'+result.stderr+'\nLast read-only readiness probe: '+lastProbe)
+}
 async function start({applyMigration=true,withPolicy=false}={}){
  const container='rm012-tests-'+process.pid+'-'+Math.random().toString(16).slice(2,8),env={...process.env};
  for(const key of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])delete env[key];
@@ -27,7 +42,7 @@ async function start({applyMigration=true,withPolicy=false}={}){
    for(const [src,dest] of [[folder+'/usr/lib/postgresql/17/lib/pg_cron.so','/usr/lib/postgresql/17/lib/pg_cron.so'],[folder+'/usr/share/postgresql/17/extension/.','/usr/share/postgresql/17/extension/']]){const copy=await docker(['cp',src,container+':'+dest]);assert.equal(copy.code,0,copy.stderr)}
    const launched=await docker(['start',container]);assert.equal(launched.code,0,launched.stderr);
   }
-  let ready=false;for(let i=0;i<100;i++){const r=await docker(['logs',container]);if((r.stdout+r.stderr).includes('PostgreSQL init process complete; ready for start up.')){ready=true;break}await new Promise(resolve=>setTimeout(resolve,100))}if(!ready){const logs=await docker(['logs',container]);throw Error('Disposable PostgreSQL did not start: '+logs.stdout+'\n'+logs.stderr)}
+  await waitForPostgresReady({logs:()=>docker(['logs',container]),probe:()=>sql('select 1')});
   const apply=file=>ok(fs.readFileSync(path.join(root,file),'utf8'));
   await apply('tests/postgres/fixture.sql');
   for(const file of ['mission2_reservation_edits.sql','mission3_validation_integration.sql','reception_right_size_recommendations.sql','platform_owner_foundation.sql','bug01_private_reports.sql'])await apply('supabase/scripts/'+file);
@@ -67,4 +82,4 @@ async function start({applyMigration=true,withPolicy=false}={}){
   return {container,docker,sql,ok,json,ctx,clock,reset,rpc,snapshot,stop,body,migration,policyBody,policyMigration};
  }catch(error){await stop();throw error}
 }
-module.exports={start,uid,rid,booking,lit};
+module.exports={start,uid,rid,booking,lit,waitForPostgresReady};

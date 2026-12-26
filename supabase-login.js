@@ -1,3 +1,4 @@
+import {managerAfterLoginPath} from './ui/employee/rm-employee-navigation.mjs?v=rm366-nav1';
 import {supabaseEnvironment} from './restomanager-env.js?v=20261109-twins1';
 import { createClient } from './vendor/supabase-js.mjs?v=20261125-rmsec03';
 // GitHub Pages may retain a stale browser-wide Supabase auth lock from an old PWA.
@@ -65,7 +66,7 @@ form.addEventListener('submit',async event=>{
    void withTimeout(client.auth.signOut(),5000).catch(()=>{});
    return;
   }
-  window.location.assign('v3-connected.html');
+  window.location.assign(managerAfterLoginPath(window.location,data.role));
  }catch(error){
   showError(error);
  }finally{
@@ -81,7 +82,7 @@ async function resumeExistingSession(){
   const {data:profile,error:profileError}=await withTimeout(client.from('staff_profiles').select('role,active').eq('user_id',session.user.id).single(),7000);
   if(submitting)return;
   if(!profileError&&profile?.active&&staffRoles.includes(profile.role)){
-   window.location.replace('v3-connected.html');
+   window.location.replace(managerAfterLoginPath(window.location,profile.role));
   }
  }catch{
   // Keep login available when stored session cannot be checked.

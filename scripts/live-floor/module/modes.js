@@ -40,7 +40,7 @@ function menuRender() {
   $('#menu').innerHTML = `<h4>Espace</h4>${prof.map(([id, n, d, c, i]) => `<button role="menuitemradio" aria-checked="${S.role === id}" data-prof="${esc(id)}"><i style="background:${c}">${esc(i)}</i><div>${esc(n)}<span>${esc(d)}</span></div></button>`).join('')}
     ${!S.waiters.length && rankHint ? `<p class="hint" style="margin:4px 8px">${esc(rankHint)}</p>` : ''}
     <button class="phone-source" data-sp="source">${I(REAL ? IC.layers : IC.check)}<div>${REAL ? 'Ouvrir la simulation' : 'Revenir au service réel'}<span>${esc(sourceStatus())}</span></div></button>${!REAL ? '<button class="phone-source" data-sp="demo">'+I(IC.users)+'Démo de synchronisation</button>' : ''}
-    ${rankScope ? '<button data-sp="ranks">Rangs du service</button>' : ''}
+    ${rankScope ? '<button data-sp="ranks">Rangs du service</button>' : ''}${REAL && S.role === 'resp' && window.RestoRoomsQuickAccess?.available?.() ? `<button data-sp="rooms">${I('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>')}Salles du service</button>` : ''}
     <hr><button data-sp="floor">${I('<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><rect x="4" y="14" width="16" height="6" rx="2"/>')}Live Floor</button>${canEdit() && S.role === 'resp' ? `<button data-sp="edit">${I('<path d="M3 21h6"/><path d="M14.5 4.5l5 5L9 20H4v-5z"/>')}Gestion · disposition du plan</button>` : ''}<button data-sp="rush">${I(IC.swap)}Coup de feu</button><button data-sp="quit">${I('<path d="m15 18-6-6 6-6"/>')}Mode complet</button>`;
 }
 function fitMenu() {
@@ -85,6 +85,8 @@ $('#menu').addEventListener('click', e => {
   if (sp) {
     toggleMenu(false);
     if (sp.dataset.sp === 'ranks') return void openRankEditor();
+    // RM-DESIGN-01-ROOMS-RACCORD: responsible quick access, dialog kept inside the Live Floor (fullscreen) tree.
+    if (sp.dataset.sp === 'rooms') return void (window.RestoRoomsQuickAccess?.open(lfEl, $('#meBtn')) || toast('Salles indisponibles : synchronisation ou droits à vérifier.', null));
     if (sp.dataset.sp === 'source' || sp.dataset.sp === 'demo') {
       if (!bridge.restaurant() || !phoneMenuQuery.matches) return;
       if (sp.dataset.sp === 'ranks') return void openRankEditor();

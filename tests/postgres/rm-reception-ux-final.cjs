@@ -125,10 +125,13 @@ async function startDocker(){
    await refused(as(3,write(1,1,VIP)),'RM001');                          // révision périmée (poste concurrent)
    assert.deepEqual((await json(3,read([1])))[0].mentions,OTHER,'Rien n’est écrasé');
    saved=await json(3,write(1,2,{v:1,vip:false,regular:false,occasion:null}));
-   assert.deepEqual(saved,{id:res(1),revision:0,mentions:null},'Sans mention active, la ligne est supprimée');
-   assert.equal(await ok('select count(*) from private.rm_guest_mentions_v1'),'0');
+   assert.deepEqual(saved,{id:res(1),revision:3,mentions:null},'Sans mention active : pierre tombale, révision monotone');
+   assert.equal(await ok('select count(*) from private.rm_guest_mentions_v1 where mentions is null'),'1');
+   assert.deepEqual((await json(1,read([1])))[0],{id:res(1),revision:3,mentions:null},'Effacement visible par le Restaurant');
    assert.deepEqual(await json(3,write(2,0,VIP)),{id:res(2),revision:1,mentions:VIP});
-   assert.deepEqual(await json(3,write(2,1,null)),{id:res(2),revision:0,mentions:null});
+   assert.deepEqual(await json(3,write(2,1,null)),{id:res(2),revision:2,mentions:null});
+   assert.deepEqual(await json(3,write(4,0,null)),{id:res(4),revision:0,mentions:null},'Effacer sans mention : aucune écriture');
+   assert.equal(await ok(`select count(*) from private.rm_guest_mentions_v1 where reservation_id=${lit(res(4))}`),'0');
    assert.equal(await ok("select string_agg(id||':'||edit_version||':'||coalesce(notes,''),',' order by id) from public.reservations"),before,
     'public.reservations jamais modifiée (ni version, ni consignes, ni allergies)');
   });
@@ -158,12 +161,60 @@ async function startDocker(){
    assert.equal(await ok('select count(*) from private.rm_guest_mentions_v1'),'0');
   });
 
-  await test('MEN-06 repli : objets retirés, réservations conservées',async()=>{
+  await test('MEN-06 repli sûr : RPC retirées, mentions et réservations conservées, ré-application',async()=>{
    const count=await ok('select count(*) from public.reservations');
+   await json(3,write(1,0,VIP));
    await ok(fs.readFileSync(path.join(dir,'guest-mentions-private-v1.ROLLBACK.sql'),'utf8'));
-   assert.equal(await ok("select to_regclass('private.rm_guest_mentions_v1') is null and to_regprocedure('public.guest_mentions_read_v1(uuid[])') is null and to_regprocedure('public.guest_mentions_write_v1(uuid,integer,jsonb)') is null"),'t');
+   assert.equal(await ok("select to_regprocedure('public.guest_mentions_read_v1(uuid[])') is null and to_regprocedure('public.guest_mentions_write_v1(uuid,integer,jsonb)') is null and to_regprocedure('private.rm_guest_mentions_actor_v1()') is null"),'t');
+   assert.equal(await ok("select count(*) from private.rm_guest_mentions_v1 where mentions->>'vip'='true'"),'1','Repli sûr : les mentions sont conservées');
+   assert.equal(await ok("select count(*) from information_schema.role_table_grants where table_schema='private' and table_name='rm_guest_mentions_v1' and grantee in ('anon','authenticated','public')"),'0');
    assert.equal(await ok('select count(*) from public.reservations'),count);
    await ok(fs.readFileSync(path.join(dir,'guest-mentions-private-v1.PROPOSAL.sql'),'utf8'));   // ré-application propre
+   assert.deepEqual((await json(1,read([1])))[0],{id:res(1),revision:1,mentions:VIP},'Ré-application : mentions retrouvées');
+  });
+
+  await test('MEN-07 ABA : suppression puis recréation, un poste resté sur une lecture ancienne est refusé',async()=>{
+   const stale=(await json(3,read([1])))[0].revision;                        // poste B lit : jamais de mention (0)
+   assert.equal(stale,0);
+   await json(1,write(1,0,VIP));                                             // poste A crée (1)
+   await json(1,write(1,1,null));                                            // poste A efface (2, pierre tombale)
+   await refused(as(3,write(1,stale,OTHER)),'RM001');                        // B réécrit sur 0 : refusé
+   assert.deepEqual((await json(1,read([1])))[0],{id:res(1),revision:2,mentions:null},'Rien n’est réécrit');
+   assert.deepEqual(await json(3,write(1,2,OTHER)),{id:res(1),revision:3,mentions:OTHER},'Recréation sur la révision relue');
+  });
+
+  await test('MEN-08 conflit concurrent : deux postes écrivent la même révision, un seul l’emporte',async()=>{
+   const first=sql(as(1,write(1,0,VIP)+';select pg_sleep(1.2)'));
+   await new Promise(done=>setTimeout(done,300));
+   const second=await sql(as(3,write(1,0,OTHER)));
+   const winner=await first;
+   assert.equal(winner.code,0,winner.stderr);
+   assert.notEqual(second.code,0,'le second poste doit être refusé');
+   assert.match(second.stderr,/RM001/);
+   assert.deepEqual((await json(3,read([1])))[0],{id:res(1),revision:1,mentions:VIP});
+  });
+
+  await test('MEN-09 synchronisation : révision partagée incrémentée, aucune mention dans le signal ni hors fenêtre',async()=>{
+   const revision=async()=>BigInt(await ok(`select coalesce((select revision from public.restaurant_service_changes where restaurant_id='10000000-0000-4000-8000-000000000001'),0)`));
+   const other=async()=>await ok(`select coalesce((select revision::text from public.restaurant_service_changes where restaurant_id='10000000-0000-4000-8000-000000000002'),'0')`);
+   const before=await revision(),otherBefore=await other();
+   await json(3,write(1,0,VIP));
+   const afterWrite=await revision();
+   assert.ok(afterWrite>before,'écriture : révision de l’établissement incrémentée');
+   await refused(as(3,write(1,0,VIP)),'RM001');
+   assert.equal(await revision(),afterWrite,'refus : aucun signal');
+   assert.equal(await other(),otherBefore,'autre établissement : aucun signal');
+   const columns=await ok("select string_agg(column_name,',' order by column_name) from information_schema.columns where table_schema='public' and table_name='restaurant_service_changes'");
+   assert.ok(!/mention/.test(columns),'le signal Realtime ne porte que la révision');
+  });
+
+  await test('MEN-10 aucun accès historique : réservation terminée depuis plus de 24 h ni lue ni écrite',async()=>{
+   await json(1,write(2,0,VIP));
+   await ok(`update public.reservations set starts_at=now()-interval '3 days',ends_at=now()-interval '3 days'+interval '90 minutes' where id=${lit(res(2))}`);
+   assert.deepEqual(await json(1,read([2])),[],'Restaurant : historique non lisible');
+   assert.deepEqual(await json(3,read([2])),[],'Réception : historique non lisible');
+   await refused(as(1,write(2,1,null)),'P0002');
+   assert.equal(await ok(`select count(*) from private.rm_guest_mentions_v1 where reservation_id=${lit(res(2))} and mentions is not null`),'1','Aucune perte : la mention reste conservée');
   });
 
   console.log(`\n${passed} cas PostgreSQL mentions privées réussis.`);

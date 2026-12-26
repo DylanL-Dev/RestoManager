@@ -4,15 +4,57 @@
 // opération passe par le gateway #355 qui revérifie l'identité, l'établissement et le module.
 // Le PIN n'existe qu'en mémoire le temps de son envoi ; un code d'association n'est affiché
 // que brièvement et n'est jamais stocké.
-import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2';
+import {bindEmployeeUI,esc,mountPinPad} from './rm-employee-ui.mjs?v=sess2-lf405-claim1';
 import {employeeRequest} from './rm-employee-api.mjs?v=sess2';
-import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2';
+import {ROLE_LABELS,svg} from './rm-employee-session.mjs?v=sess2-lf405-claim1';
 
 const PAIR_SECONDS = 600;
 const SHOW_SECONDS = 120;
 const HEX = /^#[0-9a-f]{6}$/i;
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 const POST_STATES = {active:['ok','Associé'],pending:['warn','En attente d’association'],expired:['err','Code expiré']};
+
+export function enrollmentStatus(state) {
+  const unknown = {canEnroll:false, message:'Association indisponible. Actualisez la gestion puis réessayez.'};
+  if (state?.ok !== true) return unknown;
+  const newContract = Object.hasOwn(state,'canEnroll') || Object.hasOwn(state,'autonomousEnrollment');
+  if (newContract) {
+    if (typeof state.canEnroll !== 'boolean' || typeof state.autonomousEnrollment !== 'boolean') return unknown;
+    if (state.canEnroll) return {canEnroll:true,message:''};
+    return {canEnroll:false,message:state.autonomousEnrollment
+      ? 'Association momentanément indisponible. Réessayez un peu plus tard.'
+      : 'Aucun appareil supplémentaire ne peut être associé actuellement. Contactez l’assistance.'};
+  }
+  if (!Number.isSafeInteger(state.available) || state.available < 0) return unknown;
+  return {canEnroll:state.available > 0,message:state.available > 0 ? ''
+    : 'Aucun appareil supplémentaire ne peut être associé actuellement. Contactez l’assistance.'};
+}
+
+export function rankManagement(state) {
+  const {day,key,open} = state?.service ?? {};
+  const address = serviceSelectionAddress(day,key);
+  if (!address || state?.ok === false) return {address:null,ranks:[],message:'Aucun service ouvert. Vérifiez le planning du service.'};
+  if (open === false) return {address:null,ranks:[],message:'Ce service est fermé. Choisissez un autre jour ou service.'};
+  const source = state?.ranks;
+  if (!Array.isArray(source) || source.some(rank=>typeof rank?.id !== 'string'
+      || !/^[a-z0-9_-]{1,64}$/i.test(rank.id) || typeof rank.name !== 'string' || !rank.name.trim())
+      || new Set(source.map(rank=>rank.id)).size !== source.length) {
+    return {address,ranks:[],message:'Impossible de vérifier les rangs du service. Actualisez la gestion.'};
+  }
+  return {address,ranks:source,message:source.length ? ''
+    : 'Aucun rang enregistré pour le ' + (key === 'dinner' ? 'dîner' : 'déjeuner') + ' du ' + day.split('-').reverse().join('/')
+      + ' : ouvrez « Rangs du service » dans Live Floor, puis enregistrez les rangs.'};
+}
+
+export function serviceSelectionAddress(day,key) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000-') || !['lunch','dinner'].includes(key)) return null;
+  const stamp=Date.parse(day+'T12:00:00Z');
+  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0,10) === day ? day+':'+key : null;
+}
+export function selectedServiceMatches(result,address) {
+  return result?.ok === true && (address === null ||
+    (typeof result.service?.open === 'boolean' && serviceSelectionAddress(result.service.day,result.service.key) === address));
+}
 
 /* Lien d'association : le code voyage dans le fragment (#), jamais envoyé au serveur web. */
 export function stationPairLink(station, code) {
@@ -22,6 +64,42 @@ export function stationPairLink(station, code) {
     if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.hash || url.search) return null;
     return /^[a-f0-9]{64}$/.test(code) ? url.href + '#pair=' + code : null;
   } catch { return null; }
+}
+
+const LEGACY_STATION = 'https://restomanager-employee-qa-dev.onrender.com/employee-station.html';
+const NATIVE_STATION = 'https://livefloor-employee-dev.onrender.com/employee-station.html';
+/** A pairing credential must never be embedded in an unapproved origin. */
+export function approvedStationUrl(value, current, provenance) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    if (url.href !== value || url.username || url.password || url.search || url.hash || url.pathname !== '/employee-station.html') return null;
+    if (value === NATIVE_STATION && (provenance === undefined || provenance === 'native')) return value;
+    if (value === LEGACY_STATION && (provenance === undefined || provenance === 'legacy_auth')) return value;
+    const here = new URL(current.href);
+    const local = ['localhost','127.0.0.1'].includes(here.hostname);
+    if (local && url.origin === here.origin && ['http:','https:'].includes(url.protocol)
+        && (provenance === undefined || provenance === 'legacy_auth')) return value;
+  } catch {}
+  return null;
+}
+export function pairingStation(result, state, operation, fields, current) {
+  if (result?.ok !== true || state?.ok !== true || !['enroll','rotate-post'].includes(operation)) return null;
+  const target = operation === 'rotate-post' && Array.isArray(state.posts)
+    ? state.posts.find(post=>post.id === fields.id) : null;
+  if (operation === 'rotate-post' && !target) return null;
+  const expected = operation === 'rotate-post' ? (target.postOrigin ?? 'legacy_auth')
+    : (state.autonomousEnrollment === true ? 'native' : 'legacy_auth');
+  if (!['legacy_auth','native'].includes(expected)) return null;
+  if (Object.hasOwn(result,'postOrigin')) {
+    if (result.postOrigin !== expected || !Object.hasOwn(result,'station')) return null;
+    return approvedStationUrl(result.station,current,expected);
+  }
+  // Old gateway: only legacy, never fall back from native or a provenance-aware post.
+  if (expected !== 'legacy_auth' || state.autonomousEnrollment === true || target?.postOrigin != null) return null;
+  const fallback = approvedStationUrl(state.station,current,'legacy_auth');
+  if (Object.hasOwn(result,'station') && result.station !== fallback) return null;
+  return fallback;
 }
 
 function qrSvg(doc, text) {
@@ -89,6 +167,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   }
 
   let state = first;
+  let selectedService = null;
   let pad;
   let busy = false;
   let revision = 0;
@@ -108,12 +187,14 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     pin.replaceChildren();
     data.hidden = false;
   }
-  const rankOf = id => (state.ranks ?? []).find(rank=>rank.id === id);
+  const rankOf = id => rankManagement(state).ranks.find(rank=>rank.id === id);
   function profileCard(profile) {
     const rank = rankOf(profile.rank);
     const color = HEX.test(rank?.color ?? '') ? rank.color : '#e9b872';
     const role = profile.role === 'host' ? 'host' : 'server';
-    const serviceOpen = Boolean(state.service?.key);
+    const assignment = rankManagement(state);
+    const serviceOpen = Boolean(assignment.address);
+    const rankEditable = serviceOpen && assignment.ranks.length > 0;
     const chips = [
       `<span class="rmtm-chip ${role === 'host' ? 'info' : ''}">${ROLE_LABELS[role]}</span>`,
       role === 'host' ? '<span class="rmtm-chip">Tout l’établissement</span>'
@@ -123,7 +204,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       profile.locked ? `<span class="rmtm-chip err">${svg('lock')}PIN verrouillé</span>` : ''
     ].join('');
     const confirm = confirming?.id === profile.id && confirming.operation === 'revoke-profile';
-    const rankOptions = '<option value="">Aucun rang</option>' + (state.ranks ?? []).map(r =>
+    const rankOptions = '<option value="">Aucun rang</option>' + assignment.ranks.map(r =>
       `<option value="${esc(r.id)}" ${r.id === profile.rank ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
     return `<li class="employee-manager-row rmtm-card" data-profile="${esc(profile.id)}" data-name="${esc(profile.name)}">
       <div class="rmtm-card-head">
@@ -143,9 +224,9 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
           <button class="rmemp-btn" type="submit">Changer le rôle</button>
         </form>
         ${role === 'server' ? `<form class="rmtm-inline" data-employee-operation="assign-rank" data-id="${esc(profile.id)}">
-          <label>Rang du service <select name="rank" ${serviceOpen ? '' : 'disabled'}>${rankOptions}</select></label>
-          <button class="rmemp-btn" type="submit" ${serviceOpen ? '' : 'disabled'}>Attribuer</button>
-        </form>` : ''}
+          <label>Rang du service <select name="rank" ${rankEditable ? '' : 'disabled'}>${rankOptions}</select></label>
+          <button class="rmemp-btn" type="submit" ${rankEditable ? '' : 'disabled'}>Attribuer</button>
+        </form>${assignment.message ? `<p class="rmtm-help">${esc(assignment.message)}</p>` : ''}` : ''}
       </div>
       <div class="rmtm-actions">
         ${confirm ? `<span class="rmtm-confirm" role="group" aria-label="Confirmer la révocation de ${esc(profile.name)}">
@@ -176,10 +257,17 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   function render() {
     if (!details.open) return;
     const profiles = state.profiles ?? [];
+    const selectionOnly = state?.ok !== true;
     const servers = profiles.filter(p=>p.role !== 'host');
-    const service = state.service?.key ? `${state.service.key === 'dinner' ? 'Dîner' : 'Déjeuner'} du ${new Date(state.service.day+'T12:00:00Z')
-      .toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}` : 'Aucun service ouvert';
-    const available = Number.isInteger(state.available) ? state.available : null;
+    const [day,key] = (selectedService || serviceSelectionAddress(state.service?.day,state.service?.key)
+      || (new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+':dinner')).split(':');
+    const service = serviceSelectionAddress(state.service?.day,state.service?.key) ? `${state.service.key === 'dinner' ? 'Dîner' : 'Déjeuner'} du ${new Date(state.service.day+'T12:00:00Z')
+      .toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}${state.service.open === false ? ' · fermé' : ''}` : 'Aucun service ouvert';
+    const enrollment = enrollmentStatus(state);
+    const serviceStation = approvedStationUrl(state.station,location,state.autonomousEnrollment === true ? 'native' : 'legacy_auth');
+    const association = enrollment.canEnroll && !serviceStation
+      ? {canEnroll:false,message:'Adresse du poste indisponible. Actualisez la gestion puis réessayez.'}
+      : enrollment;
     data.innerHTML = `
       <dl class="rmtm-kpi">
         <div><dt>Profils actifs</dt><dd>${profiles.length}</dd></div>
@@ -189,42 +277,50 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       </dl>
       <div class="rmtm-columns"><section class="rmtm-section" aria-labelledby="rmtmTeam"><h3 id="rmtmTeam">${svg('users')}Équipe</h3>
       <p class="rmtm-help">Chaque employé utilise son code personnel à 4 chiffres. Un Serveur voit son rang ; l’Accueil Restaurant voit tout l’établissement.</p>
-      <details class="rmtm-add" ${adding ? 'open' : ''}><summary>Ajouter un employé</summary>
+      <form class="rmtm-create" data-employee-operation="select-service">
+        <label>Jour des rangs <input type="date" name="day" required value="${esc(day)}"></label>
+        <label>Service <select name="key"><option value="lunch" ${key === 'lunch' ? 'selected' : ''}>Déjeuner</option><option value="dinner" ${key === 'dinner' ? 'selected' : ''}>Dîner</option></select></label>
+        <button class="rmemp-btn" type="submit">${svg('calendar')}Afficher les rangs</button>
+        <button class="rmemp-btn ghost" type="submit" name="current" value="1" formnovalidate>Service en cours</button>
+      </form>
+      ${selectionOnly ? '<p class="rmtm-empty">Gestion non confirmée pour ce service.</p>' : `<details class="rmtm-add" ${adding ? 'open' : ''}><summary>Ajouter un employé</summary>
       <form class="rmtm-create" data-employee-operation="create-profile">
         <label>Nom de l’employé <input name="name" maxlength="40" required autocomplete="off"></label>
         <label>Rôle <select name="role">${Object.entries(ROLE_LABELS).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
         <button class="rmemp-btn p" type="submit">${svg('key')}Créer et définir le PIN</button>
       </form></details>
       ${profiles.length ? `<ul class="rmtm-list" role="list">${profiles.map(profileCard).join('')}</ul>`
-        : '<p class="rmtm-empty">Aucun profil pour le moment.</p>'}
+        : '<p class="rmtm-empty">Aucun profil pour le moment.</p>'}`}
       </section>
       <section class="rmtm-section" aria-labelledby="rmtmPosts"><h3 id="rmtmPosts">${svg('monitor')}Appareils de service</h3>
       <p class="rmtm-help">Associez une tablette, un téléphone ou un ordinateur à cet établissement. Sur chaque appareil associé, les employés ouvrent leur propre session avec leur PIN.
-        ${available === null ? '' : `<b>${available}</b> identité${available > 1 ? 's' : ''} de poste disponible${available > 1 ? 's' : ''}.`}</p>
-      <form class="rmtm-create" data-employee-operation="enroll" id="rmtmEnroll">
+        </p>
+      ${selectionOnly ? '' : `<form class="rmtm-create" data-employee-operation="enroll" id="rmtmEnroll">
         <label>Nom de l’appareil <input name="name" maxlength="40" required autocomplete="off" placeholder="iPad accueil, Tablette salle Prestige…"></label>
-        <button class="rmemp-btn p" type="submit" ${available === 0 ? 'disabled' : ''}>${svg('link')}Générer un code d’association</button>
-        <button class="rmemp-btn" type="submit" name="here" value="1" ${available === 0 ? 'disabled' : ''}>${svg('monitor')}Associer cet appareil</button>
+        <button class="rmemp-btn p" type="submit" ${association.canEnroll ? '' : 'disabled'}>${svg('link')}Générer un code d’association</button>
+        <button class="rmemp-btn" type="submit" name="here" value="1" ${association.canEnroll ? '' : 'disabled'}>${svg('monitor')}Associer cet appareil</button>
       </form>
-      ${available === 0 ? '<p class="rmtm-help">Aucune identité de poste disponible : à préparer par l’opérateur DEV (contrat RM-RELEASE-05).</p>' : ''}
+      ${association.message ? `<p class="rmtm-help" role="status">${esc(association.message)}</p>` : ''}
       ${(state.posts ?? []).length ? `<ul class="rmtm-list" role="list">${state.posts.map(postRow).join('')}</ul>` : ''}
-      ${state.station ? `<p class="rmtm-help">${svg('external')}Ouvrir l’espace de service : <a href="${esc(state.station)}" target="_blank" rel="noopener noreferrer">${esc(state.station)}</a></p>` : ''}
+      ${serviceStation ? `<p class="rmtm-help">${svg('external')}Ouvrir l’espace de service : <a href="${esc(serviceStation)}" target="_blank" rel="noopener noreferrer">${esc(serviceStation)}</a></p>` : ''}`}
       </section></div>`;
   }
   async function reload(expected = revision) {
-    const next = await request('list');
-    if (expected !== revision) return;
-    if (!next?.ok) {
+    const address = selectedService;
+    const next = address === null ? await request('list') : await request('list',{address});
+    if (expected !== revision || address !== selectedService) return;
+    if (!selectedServiceMatches(next,address)) {
+      state = {ok:false,profiles:[],posts:[],service:null};
       data.replaceChildren();
-      message.textContent = 'Gestion des employés indisponible.';
+      render();
+      message.textContent = address ? 'Service non confirmé. Choisissez un autre jour ou revenez au service en cours.' : 'Gestion des employés indisponible.';
       return;
     }
     state = next;
     render();
   }
-  function showCredential(code, name) {
+  function showCredential(code, name, link) {
     clearCredential();
-    const link = state.station ? stationPairLink(state.station,code) : null;
     const box = doc.createElement('section');
     box.className = 'rmtm-pair';
     box.setAttribute('aria-label','Association du poste '+name);
@@ -283,24 +379,43 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
       if (revision !== expected) return result;
       if (!result?.ok) {
         message.textContent = result?.code === 'no_station'
-          ? 'Aucune identité de poste disponible pour cet établissement.'
+          ? 'Aucun appareil supplémentaire ne peut être associé actuellement. Contactez l’assistance.'
+          : result?.code === 'pairing_rate_limited' ? 'Association momentanément indisponible. Réessayez un peu plus tard.'
           : 'Enregistrement indisponible. Actualisez la gestion puis réessayez.';
         return result;
       }
       confirming = null;
       editing = null;
-      if (typeof result.pairCode === 'string') {
+      if (['enroll','rotate-post'].includes(operation)) {
+        const station = pairingStation(result,state,operation,fields,location);
+        const link = station && typeof result.pairCode === 'string' ? stationPairLink(station,result.pairCode) : null;
+        if (!link) {
+          clearCredential();
+          await reload(expected);
+          if (revision === expected) message.textContent = 'Adresse ou code d’association non confirmé. Vérifiez la liste des appareils avant de réessayer.';
+          return {ok:false,code:'unavailable'};
+        }
         const name = fields.name ?? (state.posts ?? []).find(post=>post.id === fields.id)?.name ?? 'Poste';
-        const link = here && state.station ? stationPairLink(state.station,result.pairCode) : null;
-        if (link) {
-          // Pair this very device: leave the manager session, then open the protected station
-          // origin with the one-time code in its fragment. Nothing is stored here.
+        if (here && link) {
+          // Pair only this browser session; never revoke the manager's other devices.
           message.textContent = 'Association de cet appareil…';
-          await supabase.auth.signOut().catch(()=>{});
-          location.assign(link);
+          try {
+            await window.RestoBookingDraft?.close();
+            const logout = await supabase.auth.signOut({scope:'local'});
+            const current = logout?.error ? null : await supabase.auth.getSession();
+            if (!logout || logout.error || current?.error || current?.data?.session !== null) {
+              message.textContent = 'Déconnexion non confirmée. Reconnectez-vous puis réassociez cet appareil.';
+              return {ok:false,code:'unavailable'};
+            }
+          } catch {
+            message.textContent = 'Déconnexion non confirmée. Reconnectez-vous puis réassociez cet appareil.';
+            return {ok:false,code:'unavailable'};
+          }
+          if (revision !== expected || !details.open || doc.visibilityState !== 'visible') return {ok:false,code:'unavailable'};
+          location.replace(link);
           return result;
         }
-        showCredential(result.pairCode,name);
+        showCredential(result.pairCode,name,link);
       }
       if (!requiresPad(operation)) await reload(expected);
       if (revision === expected) message.textContent = 'Enregistré.';
@@ -338,6 +453,7 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     adding = false;
     if (details.open) {
       // Read the current service before exposing any editable fields.
+      selectedService = null;
       void reload();
     } else {
       clearCredential();
@@ -372,7 +488,45 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
     const here = event.submitter?.name === 'here';
     const fields = Object.fromEntries(new FormData(form));
     if (form.dataset.id) fields.id = form.dataset.id;
-    if (operation === 'assign-rank') fields.address = state.service?.day + ':' + state.service?.key;
+    if (busy) return;
+    if (operation === 'select-service') {
+      const current = event.submitter?.name === 'current';
+      const address = current ? null : serviceSelectionAddress(fields.day,fields.key);
+      if (!current && address === null) { message.textContent = 'Choisissez une date et un service valides.'; return; }
+      selectedService = address;
+      const expected = ++revision;
+      clearCredential(); clearPin(); confirming = editing = expandedProfile = null;
+      busy = true;
+      for (const control of data.querySelectorAll('button,input,select')) control.disabled = true;
+      message.textContent = 'Vérification des rangs du service…';
+      void (async()=>{
+        try {
+          await reload(expected);
+          if (revision === expected && state?.ok === true) message.textContent = '';
+        } finally { busy = false; }
+      })();
+      return;
+    }
+    if (operation === 'enroll') {
+      const association = enrollmentStatus(state);
+      if (!association.canEnroll) { message.textContent = association.message; return; }
+      if (!approvedStationUrl(state.station,location,state.autonomousEnrollment === true ? 'native' : 'legacy_auth')) {
+        message.textContent = 'Adresse du poste indisponible. Actualisez la gestion puis réessayez.';
+        return;
+      }
+    }
+    if (operation === 'assign-rank') {
+      const assignment = rankManagement(state);
+      const profile = (state.profiles ?? []).find(row=>row.id === fields.id && row.role !== 'host');
+      if (!profile || !assignment.address || !assignment.ranks.length
+          || typeof fields.rank !== 'string'
+          || (fields.rank !== '' && !assignment.ranks.some(rank=>rank.id === fields.rank))) {
+        message.textContent = assignment.message || 'Le rang sélectionné n’est plus disponible. Actualisez la gestion.';
+        return;
+      }
+      fields.address = assignment.address;
+      if (fields.rank === '') fields.rank = null;
+    }
     if (requiresPad(operation)) askPin(operation,fields,fields.name);
     else void change(operation,fields,{here});
   });

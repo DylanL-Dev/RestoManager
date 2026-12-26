@@ -266,3 +266,26 @@ html.rmReceptionConnected :is(.rmLiveFloorLaunch, .rmExpressLaunch) { display: n
 .rmReceptionLegend [data-tone="ok"] { background: var(--rmds-success-text, green); }
 .rmReceptionLegend [data-tone="full"] { background: var(--rmds-danger-text, darkred); }
 .rmReceptionLegend [data-tone="unknown"] { background: var(--rmrc-line); }
+
+/* ——— RM-RECEPTION-UX-FINAL-SUITE : jauges « Places libres sur tables ouvertes » (contrat #384) ———
+   Affichées uniquement avec des valeurs serveur vérifiées. Remplissage de la maquette 37650fe :
+   720 ms de gauche à droite, 35 ms de décalage par ligne, à l'ouverture et au changement de jour ;
+   ensuite, les valeurs glissent sur place sans rejouer (changement de couverts, actualisation). */
+.rmReceptionMeter { position: relative; display: block; inline-size: 100%; max-inline-size: 7.5em; block-size: 6px; border-radius: 99px; overflow: hidden; background: var(--rmrc-panel-2); box-shadow: inset 0 0 0 1px var(--rmrc-line); }
+.rmReceptionMeterFill { display: block; block-size: 100%; width: 0; border-radius: inherit; background: var(--rmds-success-text, green); }
+.rmReceptionMeter[data-tone="few"] .rmReceptionMeterFill { background: var(--rmds-warning-text, #8a5a00); }
+.rmReceptionMeter[data-tone="full"] .rmReceptionMeterFill { background: var(--rmds-danger-text, darkred); }
+.rmReceptionSlot .rmReceptionSeats { font-size: 11.5px; font-weight: 650; color: var(--rmrc-ink-2); font-variant-numeric: tabular-nums; }
+.rmReceptionSlot .rmReceptionSeats[data-state="unknown"] { font-style: italic; }
+.rmReceptionCapLegend { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--rmrc-ink-2); }
+.rmReceptionCapLegend .rmReceptionMeter { flex: 0 0 3em; }
+.rmReceptionCapLegend .rmReceptionMeterFill { width: 40%; }
+.rmReceptionCapLegend[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .rmReceptionMeterFill { transition: width 320ms cubic-bezier(.22, 1, .36, 1), background-color 200ms ease; }
+  .rmReceptionSlots.is-filling .rmReceptionMeterFill { animation: rmReceptionFill 720ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 35ms); }
+  @keyframes rmReceptionFill { from { width: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rmReceptionMeterFill, .rmReceptionSlots.is-filling .rmReceptionMeterFill { animation: none; transition: none; }
+}

@@ -16,9 +16,10 @@ function syncFullRooms() {
   const available = S?.rooms ?? [];
   fullRoom.hidden = !focusRooms() || !available.length;
   if (fullRoom.hidden) return;
-  const key = JSON.stringify(available.map(r => [r.id,r.name]));
+  const label = r => { const state=REAL&&mode==='serve' ? bridge.roomStateLabel?.(snapshot,r.id) : ''; return state?`${r.name} · ${state}`:r.name; };
+  const key = JSON.stringify(available.map(r => [r.id,label(r)]));
   if (key !== roomOptions) {
-    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(r.name,r.id)));
+    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(label(r),r.id)));
     roomOptions = key;
   }
   fullRoom.value = available.some(r => r.id===roomF) ? roomF : 'all';

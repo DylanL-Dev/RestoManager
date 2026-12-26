@@ -17,6 +17,7 @@ const apiModule=`export const supabase={
 };`;
 const allowed=new Set(['/reservation-engine.js','/rm-livefloor-connection.mjs','/rm-livefloor-data.mjs',
   '/service-v3-express-data.mjs','/placement-express-adapter.mjs','/rm-livefloor.js',
+  '/service-rooms/placement-scope.mjs', // Exact local module required by the production connection (RM384/RM393).
   '/ui/live-floor/lf-toolbar.mjs','/ui/live-floor/lf-expected-panel.mjs','/ui/live-floor/lf-passage.mjs',
   '/ui/live-floor/lf-guest-mentions.mjs','/ui/live-floor/lf-guest-mentions-ui.mjs','/ui/live-floor/lf-icons.mjs']);
 let head=null,publishedCount=0;

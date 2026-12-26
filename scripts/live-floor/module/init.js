@@ -1,4 +1,4 @@
-const refreshEvents = ['restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','restomanager:employee-snapshot','restomanager:livefloor-mentions-ready','online','offline'];
+const refreshEvents = ['restomanager:room-state-projection','restomanager:supabase-snapshot','restomanager:connection-state','restomanager:placement-ready','restomanager:express-ready','restomanager:employee-snapshot','restomanager:livefloor-mentions-ready','online','offline'];
 let pollT = null, observer = null, previousFocus = null, previousOverflow = '';
 const inert = new Map();
 const clock = () => {
@@ -100,7 +100,7 @@ function refresh(event) {
   }
   $('#svcName').textContent = mode === 'edit' ? 'Gestion · plan de salle' :
     SV.key ? `${SV.name} · ${hm(SV.s)} – ${hm(SV.e)}` : SV.name;
-  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || ['restomanager:express-ready','restomanager:placement-ready','restomanager:livefloor-mentions-ready'].includes(event?.type)) {
+  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || ['restomanager:room-state-projection','restomanager:express-ready','restomanager:placement-ready','restomanager:livefloor-mentions-ready'].includes(event?.type)) {
     after(); popRender();
     if (q.value && root.activeElement === q) q.dispatchEvent(new Event('input'));
   }

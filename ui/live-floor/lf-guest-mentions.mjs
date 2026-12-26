@@ -104,13 +104,26 @@ export function createMentionsStore({persistence = null} = {}) {
   return Object.freeze({
     available,
     reason: available ? '' : 'Informations client non enregistrables : champ serveur en attente de migration.',
-    async write({reservationId, revision, version, before, after}) {
+    async write({reservationId, revision, version, mentionsRevision, before, after}) {
       if (!available) throw Object.assign(Error('Informations client non enregistrables pour le moment.'), {code: 'MENTIONS_NOT_PERSISTED'});
       if (typeof reservationId !== 'string' || !reservationId) throw Object.assign(Error('Réservation requise.'), {code: 'INVALID'});
       const patch = mentionsPatch(before, after);
       if (!patch) return {ok: true, changed: false};
-      const result = await persistence.write({reservationId, revision, ...(version == null ? {} : {version}), patch});
+      const result = await persistence.write({reservationId, revision, ...(version == null ? {} : {version}), ...(mentionsRevision == null ? {} : {mentionsRevision}), patch});
       return {ok: true, changed: true, result};
     }
   });
+}
+
+// Private contract: only a revision obtained in the same authenticated shared snapshot may be used.
+export function privateMentionsWriteArgs(input,snapshot) {
+  const {reservationId,revision,mentionsRevision,patch}=input;
+  const row=snapshot?.reservations?.find(r=>r.id===reservationId);
+  if (!snapshot?.fresh || revision==null || snapshot.revision!==revision || !row ||
+      !Object.hasOwn(row,'guestMentions') || !Number.isSafeInteger(mentionsRevision) ||
+      mentionsRevision<0 || row.guestMentionsRevision!==mentionsRevision ||
+      !patch || !Object.hasOwn(patch,'guest_mentions')) {
+    throw Object.assign(Error('La fiche a changé ou reste à synchroniser.'),{code:'40001'});
+  }
+  return {p_id:reservationId,p_revision:mentionsRevision,p_mentions:patch.guest_mentions};
 }

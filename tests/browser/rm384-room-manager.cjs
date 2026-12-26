@@ -1,0 +1,32 @@
+// Isolated browser fixture. No hosted database, auth credentials, or real data.
+const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs/promises');const path=require('node:path');const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'../..'),A='38400000-0000-4000-8000-000000000011',B='38400000-0000-4000-8000-000000000012';const fixture=`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui/tokens.css"><link rel="stylesheet" href="/ui/service-rooms/room-manager.css"><style>body{margin:0;padding:16px;background:var(--rmds-canvas)}</style><main id="root"></main><script type="module">
+import {mountRoomManager} from '/ui/service-rooms/room-manager.mjs';
+let online=true,allowed=true;const names=new Map([['${A}','Salle principale'],['${B}','Prestige']]);
+window.manager=mountRoomManager(document.querySelector('#root'),{initial:{day:'2026-12-30',key:'dinner'},authorized:()=>allowed,online:()=>online,roomName:id=>names.get(id),rpc:async(name,args)=>await (await fetch('/fixture',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,args})})).json()});
+window.offline=()=>{online=false;window.manager.invalidate();};window.deny=()=>{allowed=false;window.manager.invalidate();};</script></html>`;
+let revision=10,states,blocked=true,writes=0;const reset=()=>{revision=10;states=new Map([[A,'open'],[B,'open']]);blocked=true;writes=0;};reset();
+const files=new Set(['/ui/tokens.css','/ui/service-rooms/room-manager.css','/ui/service-rooms/room-manager.mjs']);
+const server=http.createServer(async(req,res)=>{try{
+ if(req.url==='/'){res.writeHead(200,{'content-type':'text/html'}).end(fixture);return;}
+ if(req.url==='/fixture'&&req.method==='POST'){
+  let body='';for await(const chunk of req)body+=chunk;const {name,args}=JSON.parse(body);let response;
+  if(name==='rm384_room_states_v1'){response={data:{revision:String(revision),capacity:{physical_seats:18,open_seats:(states.get(A)==='open'?8:0)+(states.get(B)==='open'?10:0)},rooms:[...states].map(([room_id,state])=>({room_id,state,active:true}))}};}
+  else if(name==='rm384_set_room_state_v1'){writes++;if(args.p_expected_revision!==String(revision))response={error:{code:'40001',details:'STALE_VERSION'}};else if(args.p_room===A&&blocked&&args.p_state!=='open')response={error:{code:'23P01',details:'ROOM_COMMITMENTS'}};else{states.set(args.p_room,args.p_state);revision++;response={data:{state:args.p_state,revision:String(revision),changed:true}}}}
+  else throw Error('unexpected RPC');res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(response));return;
+ }
+ if(!files.has(req.url)){res.writeHead(404).end();return;}res.writeHead(200,{'content-type':req.url.endsWith('.mjs')?'text/javascript':'text/css'}).end(await fs.readFile(path.join(root,req.url.slice(1))));
+}catch(e){res.writeHead(500).end(String(e));}});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser;try{
+ browser=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
+ for(const [width,height] of [[390,844],[844,390],[834,1194],[1194,834],[1440,900]])for(const colorScheme of ['light','dark']){
+  reset();const ctx=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:'reduce'});await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);await p.getByRole('heading',{name:'Prestige'}).waitFor();
+  const cap=p.locator('.rmRoomCapacity strong');assert.deepEqual(await cap.allTextContents(),['18','18']);
+  const reserve=p.getByRole('combobox',{name:'État de Prestige'});await reserve.selectOption('reserve');assert.equal(writes,0,'selection never writes');await p.getByRole('button',{name:'Appliquer l’état de Prestige'}).click();await p.locator('.rmRoomState').getByText('En réserve',{exact:true}).waitFor();assert.deepEqual(await cap.allTextContents(),['18','8']);assert.equal(writes,1);
+  await p.getByRole('combobox',{name:'État de Salle principale'}).selectOption('closed');await p.getByRole('button',{name:'Appliquer l’état de Salle principale'}).click();await p.getByText(/Des engagements protègent cette salle/).waitFor();await p.getByRole('heading',{name:'Prestige'}).waitFor();assert.deepEqual(await cap.allTextContents(),['18','8']);assert.equal(writes,2);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal clipping');for(const button of await p.locator('button:visible').all())assert.ok((await button.boundingBox()).height>=44,'touch target');
+  await p.evaluate(()=>window.offline());assert.equal(await cap.count(),0);assert.equal(await p.getByText(/Hors connexion/).count(),1);assert.equal(writes,2);assert.deepEqual(errors,[]);await ctx.close();console.log(width+'×'+height+' '+colorScheme+' OK');
+ }
+ // Two independent pages: stale revision rejected, second station reads committed state.
+ reset();const c1=await browser.newContext(),c2=await browser.newContext();for(const c of [c1,c2])await c.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());const [p1,p2]=await Promise.all([c1.newPage(),c2.newPage()]);await Promise.all([p1.goto(origin),p2.goto(origin)]);await Promise.all([p1.getByRole('heading',{name:'Prestige'}).waitFor(),p2.getByRole('heading',{name:'Prestige'}).waitFor()]);await p1.getByRole('combobox',{name:'État de Prestige'}).selectOption('reserve');await p1.getByRole('button',{name:'Appliquer l’état de Prestige'}).click();await p1.locator('.rmRoomState').getByText('En réserve',{exact:true}).waitFor();await p2.getByRole('combobox',{name:'État de Prestige'}).selectOption('closed');await p2.getByRole('button',{name:'Appliquer l’état de Prestige'}).click();await p2.getByText(/Le service a changé/).waitFor();await p2.getByRole('heading',{name:'Prestige'}).waitFor();assert.equal(states.get(B),'reserve');assert.deepEqual(await p2.locator('.rmRoomCapacity strong').allTextContents(),['18','8']);assert.equal(writes,2);await c1.close();await c2.close();console.log('Deux postes fixture : conflit versionné, convergence OK');
+ }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

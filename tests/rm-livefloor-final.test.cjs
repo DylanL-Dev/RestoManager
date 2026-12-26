@@ -300,3 +300,44 @@ test('Passage : fiche rendue dans Live Floor, libellés et icône UserPlus', asy
   assert.match(html, /en attente de migration/);
   assert.equal(passageSheetHTML({step: 'closed'}), '');
 });
+
+test('écriture privée : révision réelle des mentions distincte de celle du service, sans valeur supposée ni repli public', async () => {
+  const {privateMentionsWriteArgs,createMentionsStore}=await M();
+  const patch={guest_mentions:{v:1,vip:true,regular:false,occasion:null}};
+  const snapshot={fresh:true,revision:'9',reservations:[{id:'r1',guestMentions:null,guestMentionsRevision:4}]};
+  const input={reservationId:'r1',revision:'9',mentionsRevision:4,patch};
+  assert.deepEqual(privateMentionsWriteArgs(input,snapshot),{p_id:'r1',p_revision:4,p_mentions:patch.guest_mentions});
+  for(const bad of [{...input,mentionsRevision:undefined},{...input,mentionsRevision:0},{...input,reservationId:'outside'},{...input,revision:'8'}])
+    assert.throws(()=>privateMentionsWriteArgs(bad,snapshot),{code:'40001'});
+  assert.throws(()=>privateMentionsWriteArgs(input,{...snapshot,fresh:false}),{code:'40001'});
+  assert.throws(()=>privateMentionsWriteArgs(input,{...snapshot,reservations:[{id:'r1',guestMentionsRevision:4}]}),{code:'40001'});
+  const calls=[];
+  const store=createMentionsStore({persistence:{available:true,write:async args=>calls.push(privateMentionsWriteArgs(args,snapshot))}});
+  await store.write({reservationId:'r1',revision:'9',mentionsRevision:4,before:null,after:{vip:true}});
+  assert.deepEqual(calls,[{p_id:'r1',p_revision:4,p_mentions:patch.guest_mentions}]);
+});
+
+test('Passage : les mentions ne sont enregistrées que sur une nouvelle ligne fraîche et encore vide', async()=>{
+ const {createPassageFlow}=await F();
+ const {createMentionsStore,privateMentionsWriteArgs}=await M();
+ for(const initial of [0,2,undefined]){
+  const {state,writes,adapter}=await engineSetup();
+  const calls=[];
+  const store=createMentionsStore({persistence:{available:true,write:async args=>calls.push(privateMentionsWriteArgs(args,state))}});
+  const flow=createPassageFlow({adapter,read:()=>state,view:viewStub(),rights:{canWelcome:true,scope:'all'},mentionsStore:store,
+   synchronize:async()=>{
+    if(!state.reservations.some(r=>r.id==='fictif-1')){
+     state.reservations.push({id:'fictif-1',status:'seated',guestMentions:initial===2?{v:1,vip:false,regular:true,occasion:null}:null,guestMentionsRevision:initial});
+     state.revision='2';
+    }
+   }});
+  flow.open();flow.setGuests(4);flow.setMentions({vip:true});
+  const done=await flow.confirm();
+  assert.equal(done.step,'done');
+  assert.equal(writes.length,1,'une seule installation, même si les mentions sont indisponibles');
+  assert.equal(done.mentionsSaved,initial===0);
+  assert.equal(done.mentionsPending,initial!==0);
+  assert.equal(calls.length,initial===0?1:0);
+  if(initial===0)assert.equal(calls[0].p_revision,0);
+ }
+});

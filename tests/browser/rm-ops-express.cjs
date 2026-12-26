@@ -1599,6 +1599,19 @@ async function testMobileHeader(){
  console.log('PASS bandeau opaque en défilement, menu RM en haut à droite, simulation rangée, Réception inchangée et tablette/PC préservés');
 }
 
+// Le plan Live Floor reconstruit ses nœuds SVG à chaque rendu (événements de synchronisation, animation
+// d'ajustement) : boundingBox() renvoie null sur un nœud détaché entre résolution et mesure. On mesure
+// donc la géométrie stabilisée : deux lectures consécutives identiques d'un nœud visible.
+async function settledBox(locator,timeout=5000){
+ const end=Date.now()+timeout;let prev=null,last=null;
+ while(Date.now()<end){
+  last=await locator.boundingBox();
+  if(last&&prev&&['x','y','width','height'].every(k=>Math.abs(last[k]-prev[k])<.5))return last;
+  prev=last;await locator.page().waitForTimeout(80);
+ }
+ throw new Error('géométrie instable ou cible invisible après '+timeout+' ms : '+JSON.stringify(last));
+}
+
 async function testRushRoomFocus(){
  for(const [width,height] of [[1024,768],[1280,800]]){
   ops05State=ops05.service();ops05Calls=[];
@@ -1608,13 +1621,13 @@ async function testRushRoomFocus(){
    const p=await newPage(ctx,'fb_admin',tenantA,'ops051','#live-floor');
    const f=p.locator('#rmLiveFloor'),plan=f.locator('#plan'),table=f.getByRole('button',{name:/^T7 · .*Libre/});
    await waitFloorSource(f,'Service réel · synchronisé');
-   const count=f.locator('#drawerN'),initialCount=await count.innerText(),all=await table.boundingBox();
+   const count=f.locator('#drawerN'),initialCount=await count.innerText(),all=await settledBox(table);
    await f.getByRole('button',{name:'Plan en plein écran',exact:true}).tap();
    const picker=f.getByRole('combobox',{name:'Salle affichée'});
    await picker.waitFor({timeout:3000});
    assert.equal(await picker.locator('option:checked').innerText(),'Salle principale');
    await p.waitForTimeout(600);
-   const fit=await table.boundingBox();
+   const fit=await settledBox(table);
    assert.ok(fit.width>=44&&fit.height>=44&&fit.width>all.width,'la cible de T7 grandit dans la salle ciblée');
    const iso=await plan.getAttribute('viewBox');
    await picker.selectOption({label:'Salon'});
