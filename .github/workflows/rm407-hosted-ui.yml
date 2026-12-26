@@ -1,4 +1,4 @@
-# LF366 : recette propriétaire synthétique, candidat 08fa235, aucun SQL dans Actions.
+# LF366 : reprise après annulation avant job ; candidat 08fa235, aucun SQL dans Actions.
 # Le reçu opérateur est un JSON de références fictives et d'horodatages, jamais un secret.
 name: RM366 - rangs facultatifs authentifies DEV
 on:
