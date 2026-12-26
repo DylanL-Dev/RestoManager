@@ -1,3 +1,4 @@
+# Contrôle de fermeture des deux postes et diagnostic réseau sûr, sans modifier la garde.
 # Protected synthetic-only recipe; no artifacts with credentials.
 name: RM407 - association et PIN authentifies DEV
 on:
