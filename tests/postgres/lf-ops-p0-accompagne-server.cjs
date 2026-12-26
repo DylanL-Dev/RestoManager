@@ -42,6 +42,7 @@ async function installBaseline(db) {
     try { await db.apply(proposals + file); }
     catch (error) { throw new Error(file + ': ' + error.message.split('\n')[0]); }
   }
+  await db.apply(proposals + 'rm-release-05-employee-isolation/employee-native-post-v1.PROPOSAL.sql');
   const routing = read(proposals + 'rm-service-rooms/full-release.PROPOSAL.sql');
   for (const [signature, expectedMd5] of Object.entries(roomRoutes)) {
     const name = signature.split('(')[0];
@@ -113,17 +114,25 @@ async function seed(db) {
         'dinner',jsonb_build_object('enabled',true,'start',case when overnight then '00:00' else '17:00' end,'end','23:59')))
         from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d
         cross join (select (clock_timestamp() at time zone 'Europe/Paris')::time < time '05:00' overnight) clock)
-      where restaurant_id=${lit(venue)};
+      where restaurant_id in (${lit(venue)},${lit(otherVenue)});
+    update employee_isolation_private.employee_module set enabled=true,autonomous_enroll_per_hour=10
+      where restaurant_id in (${lit(venue)},${lit(otherVenue)});
+    insert into public.restaurant_rooms(id,restaurant_id,name) values (${lit(room(10))},${lit(otherVenue)},'Salle fictive');
     insert into public.restaurant_tables(id,restaurant_id,room_id,label,seats)
       values (${lit(table(24))},${lit(venue)},${lit(room(8))},'Table 24',4),
-        (${lit(table(25))},${lit(venue)},${lit(room(8))},'Table 25',4);
+        (${lit(table(25))},${lit(venue)},${lit(room(8))},'Table 25',4),
+        (${lit(table(26))},${lit(otherVenue)},${lit(room(10))},'Table 26',4),
+        (${lit(table(27))},${lit(otherVenue)},${lit(room(10))},'Table 27',4);
+    insert into public.live_floor_service_ranks(restaurant_id,service_day,service_key,revision,sections)
+      select ${lit(otherVenue)},service_day,service_key,1,jsonb_build_array(
+        jsonb_build_object('id','rang-a','name','Rang A','color','#112233','tables',jsonb_build_array(${lit(table(26))},${lit(table(27))})))
+      from employee_isolation_private.service_at(${lit(otherVenue)},clock_timestamp());
     update public.live_floor_service_ranks
       set sections=jsonb_set(sections,'{0,tables}',(sections#>'{0,tables}')||jsonb_build_array(${lit(table(24))}::text,${lit(table(25))}::text))
       where restaurant_id=${lit(venue)};
     create or replace function private.rm012_now() returns timestamptz language sql volatile
       security invoker set search_path='' as $$select clock_timestamp()$$;
   `);
-  await db.enable();
 }
 
 async function prepare(db, {destination = 21, capacity = false, twoBookings = false} = {}) {
@@ -145,7 +154,14 @@ async function prepare(db, {destination = 21, capacity = false, twoBookings = fa
 }
 
 function catalogue(db) {
-  const names = [actSignature, snapshotSignature, reassignSignature, ...Object.keys(roomRoutes),
+  const names = [actSignature, snapshotSignature, reassignSignature,
+    'employee_isolation_private.work_scope(bytea,bytea,timestamptz)',
+    'employee_isolation_private.can_accompany_at(bytea,bytea,uuid,timestamptz)',
+    'employee_isolation_private.session_context(bytea,bytea,timestamptz)',
+    'employee_isolation_private.service_at(uuid,timestamptz)',
+    'employee_isolation_private.open_session(bytea,uuid,bytea)',
+    'employee_isolation_private.redeem_post(bytea)',
+    'private.rm384_shift_window_v1(uuid,date,text)', ...Object.keys(roomRoutes),
     'public.express_placement_v3(text,text,uuid,uuid[],jsonb,boolean,jsonb,uuid)',
     'public.express_seat_v2(text,uuid,text,uuid,uuid[],jsonb)',
     'public.express_seat_v1(text,uuid,text,uuid,jsonb)',
@@ -159,318 +175,348 @@ function catalogue(db) {
     'action_check',(select pg_get_constraintdef(oid) from pg_constraint where conname='employee_actions_action_check'))`);
 }
 
-async function scenarios(db) {
+const offTarget = guest(6);
+const timeoutTarget = guest(7);
+const nativeHash = raw => hash('rm366-native-v1:' + raw);
+const digest = value => `decode(${lit(value)},'hex')`;
+const guard = /DETAIL:\s+CLAIMED_ELSEWHERE/;
+const assertCode = (result, code, label) => assert.deepEqual(result, {ok:false,code}, label);
+const ok = {ok:true};
+
+function legacy(route,r,revision,destination,changes = []) {
+  const rev = lit(revision), id = lit(r.id), version = lit(r.edit_version), status = lit(r.status);
+  const tables = seats([destination]), dest = lit(table(destination)), moves = json(changes);
+  switch (route) {
+    case 'placement-v3': return `express_placement_v3(${rev},'seat',${id},${tables},${moves},false,null,null)`;
+    case 'capacity': return `rm_release05_install_v1(${rev},${id},${version},${tables})`;
+    case 'first-seat': return `express_first_seat_v1(${rev},${id},${status},${version},${dest})`;
+    case 'seat-v2': return `express_seat_v2(${rev},${id},${status},${version},${tables},${moves})`;
+    case 'seat-v1': return `express_seat_v1(${rev},${id},${status},${dest},${moves})`;
+    default: assert.fail('route inattendue');
+  }
+}
+
+async function addBooking(db,id,tenant,destination) {
+  await db.ok(`insert into public.reservations(id,restaurant_id,guest_name,party_size,starts_at,ends_at,status)
+    select ${lit(id)},${lit(tenant)},'Réservation fictive',2,stamp,stamp+interval '90 minutes','confirmed'
+    from ${pinSchema}.service_at(${lit(tenant)},clock_timestamp()) s
+    cross join lateral (select greatest(s.starts_at,date_trunc('day',clock_timestamp(),'Europe/Paris'),
+      date_trunc('minute',clock_timestamp())-interval '10 minutes') stamp) clock;
+    insert into public.reservation_tables(restaurant_id,reservation_id,table_id)
+    values (${lit(tenant)},${lit(id)},${lit(table(destination))});`);
+}
+
+async function waitForLock(db,application) {
+  for (let probe=0; probe<20; probe++) {
+    if (await db.ok(`select exists(select from pg_locks l join pg_stat_activity a using(pid)
+      where a.application_name=${lit(application)} and l.locktype='advisory' and not l.granted)`) === 't') return;
+  }
+  assert.fail('attente réelle du verrou absente');
+}
+
+async function calendar(db,paired) {
+  const inWindow = (day,key,stamp) => `${pinSchema}.lf405_booking_in_service(${lit(venue)},${lit(day)},${lit(key)},${lit(stamp)})`;
+  // The November fixture check forbids storing overnight legacy hours. Lift
+  // it only inside this rolled-back fixture so the real #395 reader sees them.
+  const fixture = await db.json(`begin;
+    alter table public.restaurant_hours drop constraint restaurant_hours_check;
+    update public.restaurant_hours set weekly_schedule=null,dinner_start='18:00',dinner_end='01:30' where restaurant_id=${lit(venue)};
+    select jsonb_build_array(${inWindow('2032-05-07','dinner','2032-05-08 01:30:59 Europe/Paris')},
+      ${inWindow('2032-05-07','dinner','2032-05-08 01:31 Europe/Paris')},
+      ${inWindow('2032-05-08','dinner','2032-05-08 01:30 Europe/Paris')});rollback;`);
+  assert.deepEqual(fixture,[true,false,false]);
+  const specific = await db.json(`begin;
+    update public.restaurant_hours set weekly_schedule=jsonb_set(weekly_schedule,'{friday,dinner}',
+      '{"enabled":true,"start":"19:05","end":"20:30"}') where restaurant_id=${lit(venue)};
+    select jsonb_build_array(${inWindow('2032-05-07','dinner','2032-05-07 19:04 Europe/Paris')},
+      ${inWindow('2032-05-07','dinner','2032-05-07 19:05 Europe/Paris')},
+      ${inWindow('2032-05-07','dinner','2032-05-07 20:30:59 Europe/Paris')},
+      ${inWindow('2032-05-07','dinner','2032-05-07 20:31 Europe/Paris')},
+      ${inWindow('2032-05-08','dinner','2032-05-08 22:00 Europe/Paris')});rollback;`);
+  assert.deepEqual(specific,[false,true,true,false,true]);
+  // The actual PIN eligibility uses the earlier session boundary and can see
+  // a later booking even with the legacy calendar. Only the booking is bounded
+  // by the real arrival window.
+  const future = guest(8);
+  const actualPin = await db.json(`begin;
+    insert into public.reservations(id,restaurant_id,guest_name,party_size,starts_at,ends_at,status)
+      values (${lit(future)},${lit(venue)},'Réservation fictive anticipée',2,'2032-05-07 19:00 Europe/Paris',
+        '2032-05-07 21:00 Europe/Paris','confirmed');
+    insert into public.reservation_tables(restaurant_id,reservation_id,table_id)
+      values (${lit(venue)},${lit(future)},${lit(table(21))});
+    update public.restaurant_hours set weekly_schedule=null,dinner_start='18:00',dinner_end='23:59' where restaurant_id=${lit(venue)};
+    update ${pinSchema}.employee_sessions set service_day='2032-05-07',service_key='dinner',expires_at='2032-05-08 05:00 Europe/Paris'
+      where token_hash=${digest(paired.session)};
+    select jsonb_build_array(
+      ${pinSchema}.can_accompany_at(${digest(paired.credential)},${digest(paired.session)},${lit(future)},'2032-05-07 17:15 Europe/Paris'),
+      ${pinSchema}.can_accompany_at(${digest(paired.credential)},${digest(paired.session)},${lit(future)},'2032-05-08 00:15 Europe/Paris')
+    );rollback;`);
+  assert.deepEqual(actualPin,[true,true]);
+  pass('calendrier #395 legacy NULL, créneau du jour, dernière minute et attribution du service après minuit');
+}
+
+async function scenarios(db, before) {
   const api = db.database;
   const call = (expression, options) => db.json(staff(`select to_jsonb(${expression})`, options));
   const revision = tenant => db.ok(`select coalesce((select revision::text from public.restaurant_service_changes
     where restaurant_id=${lit(tenant || venue)}),'0')`);
   const row = (id = target) => db.json(`select to_jsonb(r) from public.reservations r where id=${lit(id)}`);
-  const readClaims = (rev, proofs = {}, options) => call(`public.express_claims_v2(${lit(rev)},${json(proofs)})`, options);
-  const claimSql = (r, rev, action = 'accompany', proof = null) =>
-    `public.express_claim_v2(${lit(rev)},${lit(r.id)},${lit(r.edit_version)},${lit(action)},${lit(proof)})`;
-  const claim = async (action, proof, options) => call(claimSql(await row(), await revision(), action, proof), options);
-  const auditCount = () => db.ok(`select count(*) from ${pinSchema}.employee_actions where reservation_id=${lit(target)}`);
-  const contextCount = () => db.ok(`select count(*) from ${pinSchema}.lf405_context`);
-  const guard = /DETAIL:\s+CLAIMED_ELSEWHERE/;
-  const free = async () => (await readClaims(await revision())).claims;
-  const open = async (name, rank) => {
+  const readClaims = (rev, options) => call(`public.express_claims_v2(${lit(rev)})`, options);
+  const expiry = id => db.ok(`select expires_at::text from ${pinSchema}.employee_claims where reservation_id=${lit(id)}`);
+  const mode = (enabled,tenant = venue) => `select ${pinSchema}.lf405_set_lab(${lit(tenant)},${enabled})`;
+  const manage = (actor, op, f = {}) => api.manage(actor,op,f.id??null,f.name??null,f.rank??null,f.address??null,f.proof??null,f.role??null);
+  const profile = async (actor,name,role,rank) => {
     const pin = token();
-    const manage = (action, id, label, section, address, proof) => api.manage(manager,action,id,label,section,address,proof);
-    assert.ok((await manage('create-profile',null,name,null,null,pin)).ok, 'création du profil PIN fictif');
-    const list = await manage('list');
-    const profile = list.profiles.find(item => item.name === name).id;
-    const address = list.service.day + ':' + list.service.key;
-    assert.ok((await manage('assign-rank',profile,null,rank,address,null)).ok, 'attribution du rang');
-    const enrolled = await manage('enroll',null,name);
-    const paired = await api.pair(hash(enrolled.pairCode));
-    const post = hash(paired.credential);
-    const login = async () => {
-      const result = await api.open(post,profile,pin);
-      assert.ok(result.ok, 'ouverture de la session PIN fictive');
-      return hash(result.session.token);
+    assert.deepEqual(await manage(actor,'create-profile',{name,proof:pin,role}),ok);
+    const list = await manage(actor,'list');
+    const id = list.profiles.find(item => item.name === name).id;
+    if (rank) assert.deepEqual(await manage(actor,'assign-rank',{id,rank,address:list.service.day+':'+list.service.key}),ok);
+    return {id,pin};
+  };
+  const post = async (actor,employee,name) => {
+    const enrolled = await manage(actor,'enroll',{name});
+    assert.equal(enrolled.postOrigin,'native');
+    const paired = await api.pair(nativeHash(enrolled.pairCode));
+    assert.equal(paired.ok,true);
+    const credential = nativeHash(paired.credential);
+    const resume = async () => {
+      const opened = await api.open(credential,employee.id,employee.pin);
+      assert.equal(opened.ok,true);
+      return nativeHash(opened.session.token);
     };
-    return {post, session: await login(), profile, address, login};
+    return {credential, session:await resume(), resume, employee};
   };
-  const pin = await open('Serveur fictif A','rang-a');
-  const otherPin = await open('Serveur fictif B','rang-b');
-  const action = async (actionName, employee = pin) => api.action(employee.post,employee.session,actionName,target,(await row()).edit_version);
-  const pinRow = async (employee = pin) => (await api.snapshot(employee.post,employee.session)).reservations?.find(r => r.id === target);
+  const act = async (p,op,id = target) => api.action(p.credential,p.session,op,id,(await row(id)).edit_version);
+  const snapshot = p => api.snapshot(p.credential,p.session);
+  const observed = async (p,id = target) => (await snapshot(p)).reservations?.find(r => r.id === id);
+  const reassignment = async (p,n,id = target) => api.reassignment(p.credential,p.session,id,(await row(id)).edit_version,table(n));
+  const employee = await profile(manager,'Accueil commun','host');
+  const a = await post(manager,employee,'Appareil A');
+  const b = await post(manager,employee,'Appareil B');
+  assert.notEqual(a.credential,b.credential);
+  const ranked = await post(manager,await profile(manager,'Serveur A','server','rang-a'),'Serveur A');
+  const wrongRank = await post(manager,await profile(manager,'Serveur B','server','rang-b'),'Serveur B');
+  const off = await post(otherManager,await profile(otherManager,'Serveur OFF','server','rang-a'),'Autre tenant');
+  const other = {actor:otherManager,session:sessionOther};
 
   await prepare(db);
-  const original = await row();
-  const clearRev = await revision();
-  assert.deepEqual(await free(),[]);
-  await reject(db,staff(`select public.express_claims_v2(null,'{}')`),/NOT_SYNCED/,'révision inconnue');
-  await reject(db,staff(`select public.express_claims_v2(${lit(clearRev)},'[]')`),/NOT_SYNCED/,'projection malformée');
-  await reject(db,staff(`select ${claimSql(original, clearRev)}`,{session: null}),/42501/,'JWT sans session');
-  await reject(db,staff(`select ${claimSql(original, clearRev)}`,{session: 'inconnue'}),/42501/,'session Auth malformée');
-  await reject(db,staff(`select ${claimSql(original, clearRev)}`,{session: uid(99)}),/42501/,'session Auth inconnue');
-  await reject(db,staff(`select ${claimSql(original, clearRev)}`,{session: sessionOther}),/42501/,'session Auth d’un autre acteur');
-  await reject(db,staff(`select ${claimSql(original, clearRev)}`,{actor: receiver, session: sessionReception}),/42501/,'Réception sans droit Responsable');
-  const otherRevision = await revision(otherVenue);
-  const otherManagerContext = {actor: otherManager, session: sessionOther};
-  await reject(db,staff(`select ${claimSql(original, otherRevision)}`,otherManagerContext),/42501/,'dossier d’un autre tenant');
-  assert.deepEqual((await readClaims(otherRevision, {}, otherManagerContext)).claims,[]);
-  assert.deepEqual(await row(),original);
-  assert.equal(await revision(),clearRev);
-  pass('révision inconnue, Auth invalide, Réception et autre tenant sans effet');
+  await addBooking(db,offTarget,otherVenue,26);
+  const readFixed = async (p, stamp) => db.json(`select ${pinSchema}.snapshot_at(${digest(p.credential)},${digest(p.session)},${lit(stamp)})`);
+  const fixed = await db.ok('select clock_timestamp()::text');
+  const beforeOffView = await readFixed(off,fixed);
+  await db.apply(contract + 'PROPOSAL.sql');
+  assert.deepEqual(await readFixed(off,fixed),beforeOffView,'projection OFF identique, NULL compris');
+  assert.deepEqual((await catalogue(db)).relations,before.relations);
+  assert.deepEqual((await catalogue(db)).action_check,before.action_check);
+  const saved = await db.json(`select jsonb_agg(signature order by signature) from ${pinSchema}.lf405_original_functions`);
+  for (const [signature,value] of Object.entries((await catalogue(db)).functions)) {
+    assert.deepEqual(saved.includes(signature)?value.slice(0,-1):value,saved.includes(signature)?before.functions[signature].slice(0,-1):before.functions[signature]);
+  }
+  assert.equal(await db.ok("select to_regprocedure('public.express_claim_install_v1(text,uuid,uuid,text,text,text,uuid[],jsonb,boolean)') is null and to_regprocedure('public.express_claim_v2(text,uuid,uuid,text,text)') is null"),'t');
+  await reject(db,staff(`select public.express_claims_v2(${lit(await revision())})`),/CAPABILITY_REQUIRED/,'RPC OFF par défaut');
+  await reject(db,mode(true,otherVenue),/QA tenant required/,'activation d’un autre tenant');
+  await reject(db,staff(mode(true)),/42501/,'contrôle inaccessible au role Auth');
+  await reject(db,staff(`select count(*) from ${pinSchema}.lf405_context`),/42501/,'contexte inaccessible au role Auth');
+  assert.deepEqual(await act(a,'accompany'),ok);
+  assert.equal((await row()).status,'arrived');
+  await reject(db,mode(true),/drain claims/,'activation avec une ancienne claim active');
+  assert.deepEqual(await act(a,'cancel-claim'),ok);
+  await prepare(db);
+  pass('défaut OFF, ACL conservées et activation réservée au laboratoire après drainage');
 
-  const accessCheck = await db.json(`select coalesce(jsonb_agg(role),'[]') from unnest(array['anon','authenticated','service_role',
-    'resto_service_writer','rm_employee_gateway_login','rm_employee_isolation_service']) role
-    where has_schema_privilege(role,'employee_isolation_private','CREATE')
-      or has_table_privilege(role,'${pinSchema}.lf405_context','SELECT,INSERT,UPDATE,DELETE')
-      or has_table_privilege(role,'${pinSchema}.employee_claims','INSERT,UPDATE,DELETE')
-      or has_function_privilege(role,'${pinSchema}.lf405_open_context(uuid,uuid,text,${pinSchema}.employee_claims)','EXECUTE')`);
-  assert.deepEqual(accessCheck,[]);
-  assert.equal(await db.ok("select has_schema_privilege('resto_service_writer','private','CREATE')"),'f');
-  assert.equal(await db.ok("select has_schema_privilege('resto_service_writer','public','CREATE')"),'f');
-  await reject(db,staff("select public.express_claims_v2('0','{}')",{role:'anon'}),/42501/,'RPC anonyme');
-  pass('ACL de la preuve et du contexte fermées aux roles historiques');
-
-  // Two independent psql backends, same account and same Auth session. The
-  // first keeps the restaurant lock until the second request has been started.
+  // A transaction opened before arming must not see the old flag on mutation.
   let notify;
-  const firstHeld = new Promise(resolve => { notify = resolve; });
-  const acquire = claimSql(original, clearRev);
-  const winner = db.sql(staff(`select ${acquire};\n\\echo LF405_LOCK_HELD\nselect pg_sleep(3)`), output => {
-    if (output.includes('LF405_LOCK_HELD')) notify();
-  });
-  await Promise.race([firstHeld, winner.then(() => assert.fail('Le premier poste n’a pas tenu le verrou'))]);
-  const contender = db.sql(staff(`set local application_name='lf405-contender';select ${acquire}`));
-  let observedWait = false;
-  for (let probe = 0; probe < 8 && !observedWait; probe++) {
-    observedWait = await db.ok(`select exists(select from pg_locks l join pg_stat_activity a using(pid)
-      where a.application_name='lf405-contender' and l.locktype='advisory' and not l.granted)`) === 't';
-  }
-  const contenderResult = await contender;
-  const winnerResult = await winner;
-  assert.ok(observedWait,'verrou restaurant observé sur le second backend');
-  assert.ok(contenderResult.code !== 0 && /STALE_VERSION/.test(contenderResult.stderr),'poste concurrent même compte et session');
-  assert.equal(winnerResult.code,0,'le poste titulaire termine');
-  const receipt = winnerResult.stdout.split('\n').filter(line => line.startsWith('{')).map(JSON.parse).find(x => x.status === 'claimed');
-  assert.ok(receipt && /^[0-9a-f]{64}$/.test(receipt.proof),'preuve opaque renvoyée une fois');
-  const currentRev = await revision();
-  assert.notEqual(currentRev,clearRev);
-  assert.deepEqual(await row(),original);
-  assert.equal(await auditCount(),'0');
-  await reject(db,staff(`select ${claimSql(original, currentRev)}`),guard,'autre poste ne récupère pas la preuve');
-  assert.deepEqual((await readClaims(currentRev)).claims,[{reservation_id:target,own:false}]);
-  const readOwn = await readClaims(currentRev,{[target]:receipt.proof});
-  assert.deepEqual(readOwn.claims,[{reservation_id:target,own:true}]);
-  assert.equal(Date.parse(readOwn.valid_until)-Date.parse(readOwn.observed_at),5000);
-  assert.deepEqual((await readClaims(currentRev,{[target]:receipt.proof},{session:sessionB})).claims,[{reservation_id:target,own:false}]);
-  const pinView = await api.snapshot(pin.post,pin.session);
-  assert.deepEqual(pinView.room_fixture.rooms.map(item => item.room_id),[room(8)]);
-  const observed = pinView.reservations.find(item => item.id === target);
-  assert.equal(observed.claimed,true);
-  assert.equal(observed.own_claim,false);
-  assert.deepEqual(await action('accompany'),{ok:false,code:'conflict'});
-  assert.deepEqual(await action('cancel-claim'),{ok:false,code:'conflict'});
-  assert.deepEqual(await action('install'),{ok:false,code:'conflict'});
-  await reject(db,staff(`select ${claimSql(original, currentRev,'cancel-claim')}`),guard,'annulation sans preuve');
-  await reject(db,staff(`select ${claimSql(original, currentRev,'cancel-claim',receipt.proof)}`,{session:sessionB}),guard,'annulation autre session');
-  await reject(db,staff(`select public.express_claims_v2(${lit(clearRev)},'{}')`),/NOT_SYNCED/,'avant le changement de révision');
-  const renewed = await claim('accompany',receipt.proof);
-  assert.equal(renewed.status,'claimed');
-  assert.equal('proof' in renewed,false);
-  await claim('cancel-claim',receipt.proof);
-  const cancelledRev = await revision();
-  await claim('cancel-claim',receipt.proof);
-  assert.equal(await revision(),cancelledRev);
-  assert.deepEqual(await free(),[]);
-  assert.deepEqual(await row(),original);
-  pass('deux backends même compte et même session, preuve non récupérable, projection et annulation synchronisées');
+  const oldSnapshot = new Promise(resolve => { notify = resolve; });
+  const stale = db.sql(`begin isolation level repeatable read;
+    select ${pinSchema}.lf405_enabled(${lit(venue)});
+    \\echo LF405_OFF_SNAPSHOT
+    select pg_sleep(3);
+    select ${pinSchema}.lf405_write_enabled(${lit(venue)});commit;`,output => {
+      if (output.includes('LF405_OFF_SNAPSHOT')) notify();
+    });
+  await Promise.race([oldSnapshot,stale.then(() => assert.fail('snapshot avant activation absent'))]);
+  await db.ok(mode(true));
+  const staleResult = await stale;
+  assert.ok(staleResult.code !== 0 && /40001/.test(staleResult.stderr),'ancien snapshot OFF rejeté après activation');
+  await reject(db,staff(`select public.express_claims_v2(${lit(await revision(otherVenue))})`,other),/CAPABILITY_REQUIRED/,'RPC sur tenant OFF');
+  await reject(db,staff(`select public.express_claims_v2(${lit(await revision())})`,{actor:receiver,session:sessionReception}),/42501/,'lecture Réception');
+  await reject(db,staff('select public.express_claims_v2(null)'),/NOT_SYNCED/,'lecture inconnue');
+  assert.deepEqual((await readClaims(await revision())).claims,[]);
 
-  const legacy = (route,r,rev,destination,changes = []) => {
-    const revSql = lit(rev), idSql = lit(r.id), versionSql = lit(r.edit_version), statusSql = lit(r.status);
-    const choice = seats([destination]), dest = lit(table(destination)), moves = json(changes);
-    switch (route) {
-      case 'placement-v3': return `express_placement_v3(${revSql},'seat',${idSql},${choice},${moves},false,null,null)`;
-      case 'capacity': return `rm_release05_install_v1(${revSql},${idSql},${versionSql},${choice})`;
-      case 'first-seat': return `express_first_seat_v1(${revSql},${idSql},${statusSql},${versionSql},${dest})`;
-      case 'seat-v2': return `express_seat_v2(${revSql},${idSql},${statusSql},${versionSql},${choice},${moves})`;
-      case 'seat-v1': return `express_seat_v1(${revSql},${idSql},${statusSql},${dest},${moves})`;
-      default: assert.fail('route inattendue');
+  assert.deepEqual(await act(off,'accompany',offTarget),ok);
+  assert.equal((await row(offTarget)).status,'arrived');
+  assert.equal((await observed(off,offTarget)).own_claim,true);
+  assert.equal((await snapshot(off)).escort_hold,undefined);
+  assert.deepEqual(await reassignment(off,27,offTarget),ok);
+  const offAssigned = await row(offTarget);
+  const offExpiry = await expiry(offTarget);
+  await call(`public.${legacy('placement-v3',offAssigned,await revision(otherVenue),27)}`,other);
+  assert.equal((await row(offTarget)).status,'seated');
+  assert.equal(await expiry(offTarget),offExpiry,'aucun nettoyage automatique côté OFF');
+  const offRevision = await revision(otherVenue);
+  assert.deepEqual(await act(off,'cancel-claim',offTarget),ok);
+  assert.equal(await revision(otherVenue),offRevision,'aucun signal de claim côté OFF');
+  pass('tenant OFF intact pendant que le laboratoire est ON, garde temporelle sur ancien snapshot');
+
+  // Real contention on the 3-minute claim. Wait for its actual DB deadline at the end.
+  await addBooking(db,timeoutTarget,venue,25);
+  const timeoutBefore = await row(timeoutTarget);
+  const claimCommand = p => `select ${pinSchema}.act(${digest(p.credential)},${digest(p.session)},'accompany',
+    ${lit(timeoutTarget)},${lit(timeoutBefore.edit_version)})`;
+  const raceForClaim = async (winner,loser,checkDisarm = false) => {
+    let taken;
+    const held = new Promise(resolve => { taken = resolve; });
+    const first = db.sql(`begin;set local role rm_employee_isolation_service;${claimCommand(winner)};
+      \\echo LF405_LOCK_HELD
+      select pg_sleep(4);commit;`,output => { if (output.includes('LF405_LOCK_HELD')) taken(); });
+    await Promise.race([held,first.then(() => assert.fail('premier backend absent'))]);
+    const competing = db.json(`begin;set local application_name='lf405-contender';set local role rm_employee_isolation_service;
+      ${claimCommand(loser)};commit;`);
+    const disarming = checkDisarm ? db.sql(`begin;set local application_name='lf405-disarm';${mode(false)};commit;`) : null;
+    await waitForLock(db,'lf405-contender');
+    if (disarming) {
+      await waitForLock(db,'lf405-disarm');
+      const result = await disarming;
+      assert.ok(result.code !== 0 && /drain claims/.test(result.stderr),'désactivation concurrente refusée');
     }
+    assertCode(await competing,'conflict','exclusivité poste');
+    assert.equal((await first).code,0);
   };
-  const install = (route,r,rev,proof,destination = 21,changes = []) =>
-    `public.express_claim_install_v1(${lit(rev)},${lit(r.id)},${lit(r.edit_version)},${lit(r.status)},
-      ${lit(proof)},${lit(route)},${seats([destination])},${json(changes)},false)`;
+  await raceForClaim(a,b,true);
+  const deadline = await expiry(timeoutTarget);
+  assert.equal(await db.ok(`select expires_at between clock_timestamp()+interval '155 seconds' and clock_timestamp()+interval '180 seconds'
+    from ${pinSchema}.employee_claims where reservation_id=${lit(timeoutTarget)}`),'t');
+  assert.deepEqual(await row(timeoutTarget),timeoutBefore,'aucun Arrivé à la prise');
+  assert.equal((await snapshot(a)).escort_hold,1);
+  assert.equal((await observed(a,timeoutTarget)).own_claim,true,'même session restaurée côté poste');
+  assert.equal((await observed(b,timeoutTarget)).own_claim,false,'même employé, autre poste');
+  assert.equal((await snapshot({...a,session:b.session})).ok,false,'association poste/token croisée');
+  assert.equal((await observed(a,timeoutTarget)).version,timeoutBefore.edit_version);
+  const sameAccount = await readClaims(await revision(),{session:sessionB});
+  assert.deepEqual(sameAccount.claims,[{reservation_id:timeoutTarget,own:false}]);
+  assert.deepEqual(await act(a,'accompany',timeoutTarget),ok,'clic répété par titulaire');
+  assert.equal(await expiry(timeoutTarget),deadline,'lectures et clic répété sans renouvellement');
+  await reject(db,mode(false),/drain claims/,'désactivation pendant prise active');
+  await reject(db,read(contract + 'ROLLBACK.sql'),/rollback blocked/,'rollback pendant prise active');
+  await db.ok(`update private.rm_release05_qa_control set enabled=false`);
+  const frozen = await row(timeoutTarget);
+  await reject(db,staff(`select public.${legacy('placement-v3',frozen,await revision(),25)}`),guard,'autre interrupteur QA sans effet sur la garde');
+  await db.ok('update private.rm_release05_qa_control set enabled=true');
+  pass('course observée et reprise immédiate avec la paire #407, sans renouvellement ni désarmement');
 
-  for (const route of ['placement-v3','capacity','first-seat','seat-v2','seat-v1']) {
-    await prepare(db,{destination:route === 'first-seat' ? null : 21,capacity:route === 'capacity'});
-    const r = await row();
-    const claimed = await claim('accompany');
-    const rev = claimed.revision;
-    const old = `select public.${legacy(route,r,rev,21)}`;
-    await reject(db,staff(old),guard,route + ' historique sans preuve');
-    await reject(db,staff(`select ${install(route,r,rev,claimed.proof)}`,{session:sessionB}),guard,route + ' autre session');
-    assert.deepEqual(await row(),r);
-    assert.equal(await revision(),rev);
-    assert.equal(await contextCount(),'0');
-    const receipt = await call(install(route,r,rev,claimed.proof));
-    assert.ok(receipt.seated_at,route + ' retour installation');
-    const seated = await row();
-    assert.equal(seated.status,'seated');
-    assert.equal(seated.arrived_at,null);
-    assert.deepEqual(await free(),[]);
-    assert.equal(await contextCount(),'0');
-    assert.ok(await call(`public.quick_release_v1(${lit(target)},${lit(seated.edit_version)},${seats()},false)`));
-    assert.equal((await row()).status,'released');
-    pass(route + ' historique bloquée, installation prouvée et libération historique autorisée');
+  await calendar(db,a);
+  await prepare(db,{capacity:true});
+  const waiting = await row();
+  assertCode(await act(wrongRank,'accompany'),'denied','autre rang');
+  assertCode(await act(off,'accompany'),'denied','autre tenant');
+  assert.deepEqual(await act(a,'accompany'),ok);
+  assert.equal((await observed(a)).own_claim,true);
+  assertCode(await act(b,'cancel-claim'),'conflict','annulation croisée');
+  assertCode(await act(b,'install'),'conflict','installation croisée');
+  assertCode(await reassignment(ranked,24),'denied','RM364 sur prise d’un autre');
+  const guardedRevision = await revision();
+  for (const route of ['placement-v3','capacity','seat-v2','seat-v1']) {
+    await reject(db,staff(`select public.${legacy(route,waiting,guardedRevision,21)}`),guard,route);
   }
-
-  await prepare(db,{destination:null});
-  const roomTarget = await row();
-  await db.ok(`insert into private.rm384_room_states(restaurant_id,service_day,service_key,room_id,state)
-    select ${lit(venue)},service_day,service_key,${lit(room(8))},'reserve'
-    from private.rm384_arrival_window_v1(${lit(venue)},${lit(roomTarget.starts_at)})`);
-  const roomClaim = await claim('accompany');
-  await reject(db,staff(`select ${install('first-seat',roomTarget,roomClaim.revision,roomClaim.proof)}`),/ROOM_UNAVAILABLE/,
-    'salle en réserve malgré une preuve valide');
-  assert.equal(await contextCount(),'0');
-  assert.deepEqual(await row(),roomTarget);
-  assert.equal(await revision(),roomClaim.revision);
-  await claim('cancel-claim',roomClaim.proof);
-  await db.ok(`delete from private.rm384_room_states where restaurant_id=${lit(venue)}`);
-  pass('la preuve ne lève pas la protection #395 des salles en réserve');
-
-  await prepare(db,{twoBookings:true});
-  const passenger = await row(neighbour);
-  const assigned = await row();
-  const plan = [
-    {id:neighbour,from_table:table(24),to_table:table(21),expected_status:passenger.status,expected_version:passenger.edit_version},
-    {id:target,from_table:table(21),to_table:table(24),expected_status:assigned.status,expected_version:assigned.edit_version}
-  ];
-  const placed = await claim('accompany');
-  const pairClaim = await call(claimSql(passenger,placed.revision));
-  await reject(db,staff(`select ${install('placement-v3',passenger,pairClaim.revision,pairClaim.proof,21,plan)}`),guard,
-    'la preuve du dossier cible ne couvre pas un autre dossier de la permutation');
-  assert.deepEqual(await row(),assigned);
-  assert.deepEqual(await row(neighbour),passenger);
-  assert.equal(await revision(),pairClaim.revision);
-  await call(claimSql(passenger,pairClaim.revision,'cancel-claim',pairClaim.proof));
-  await claim('cancel-claim',placed.proof);
-  assert.equal(await contextCount(),'0');
-  pass('la permutation est atomique et sa preuve ne porte que sur la réservation cible');
-
-  await prepare(db);
-  const pinBefore = await row();
-  const auditBefore = Number(await auditCount());
-  assert.deepEqual(await action('accompany',otherPin),{ok:false,code:'denied'});
-  assert.deepEqual(await action('accompany'),{ok:true});
-  assert.deepEqual(await row(),pinBefore);
-  assert.equal((await pinRow()).own_claim,true);
-  assert.deepEqual((await readClaims(await revision())).claims,[{reservation_id:target,own:false}]);
-  assert.deepEqual(await action('cancel-claim',otherPin),{ok:false,code:'denied'});
-  assert.deepEqual(await action('cancel-claim'),{ok:true});
-  assert.deepEqual(await action('cancel-claim'),{ok:true});
-  assert.equal(Number(await auditCount()),auditBefore+1);
-  assert.deepEqual(await row(),pinBefore);
-  assert.deepEqual(await action('install'),{ok:false,code:'conflict'});
-  assert.deepEqual(await action('accompany'),{ok:true});
-  await db.ok(`update ${pinSchema}.employee_rank_assignments set rank_id='rang-a' where employee_id=${lit(otherPin.profile)}`);
-  assert.deepEqual(await action('accompany',otherPin),{ok:false,code:'conflict'});
-  assert.deepEqual(await action('cancel-claim',otherPin),{ok:false,code:'conflict'});
-  assert.deepEqual(await action('install',otherPin),{ok:false,code:'conflict'});
-  await db.ok(`update ${pinSchema}.employee_rank_assignments set rank_id='rang-b' where employee_id=${lit(otherPin.profile)}`);
-  const otherRankMove = [{id:target,from_table:table(21),to_table:table(22),
-    expected_status:pinBefore.status,expected_version:pinBefore.edit_version}];
-  await reject(db,staff(`select public.express_placement_v3(${lit(await revision())},'reassign',
-    ${lit(target)},${seats([22])},${json(otherRankMove)},true,null,null)`),guard,
-    'ancien déplacement tenté avant une installation PIN');
-  assert.deepEqual((await pinRow()).table_ids,[table(21)]);
-  assert.deepEqual(await api.reassignment(pin.post,pin.session,target,pinBefore.edit_version,table(22)),{ok:false,code:'denied'});
-  assert.ok((await api.reassignment(pin.post,pin.session,target,pinBefore.edit_version,table(24))).ok);
-  const moved = await pinRow();
-  assert.deepEqual(moved.table_ids,[table(24)]);
-  assert.equal(moved.status,'confirmed');
-  assert.equal(moved.own_claim,true);
-  assert.equal(await contextCount(),'0');
-  assert.deepEqual(await action('install'),{ok:true});
+  await reject(db,staff(`select public.${legacy('first-seat',waiting,guardedRevision,21)}`),/STALE_VERSION/,
+    'first-seat n’accepte que les dossiers sans affectation, incompatibles avec une claim PIN');
+  assert.deepEqual(await row(),waiting);
+  assert.equal(await revision(),guardedRevision);
+  await db.ok("alter table public.placement_events add constraint lf405_event_test check (action <> 'seat') not valid");
+  await db.ok(`alter table ${pinSchema}.employee_actions add constraint lf405_action_test check (action <> 'install') not valid`);
+  assertCode(await act(a,'install'),'conflict','échec aval atomique');
+  assert.deepEqual(await row(),waiting);
+  assert.equal(await revision(),guardedRevision);
+  assert.equal((await observed(a)).own_claim,true);
+  assert.equal(await db.ok(`select count(*) from ${pinSchema}.lf405_context`),'0');
+  await db.ok(`alter table ${pinSchema}.employee_actions drop constraint lf405_action_test;
+    alter table public.placement_events drop constraint lf405_event_test`);
+  assert.deepEqual(await act(a,'install'),ok);
   assert.equal((await row()).status,'seated');
   assert.equal((await row()).arrived_at,null);
-  assert.deepEqual(await action('release'),{ok:true});
+  assert.deepEqual(await act(a,'release'),ok);
   assert.equal((await row()).status,'released');
-  assert.deepEqual(await free(),[]);
-  assert.equal(await contextCount(),'0');
-  pass('PIN rang et annulation idempotente, RM364, installation et libération sans événement Arrivé');
+  assert.equal(await expiry(target),'');
+  pass('rang et tenant, quatre routes historiques et précondition de first-seat, installation PIN atomique et libération');
 
-  for (const [label, change, undo] of [
-    ['poste révoqué',`update ${pinSchema}.employee_post_identities set revoked_at=clock_timestamp() where credential_hash=decode(${lit(pin.post)},'hex')`,
-      `update ${pinSchema}.employee_post_identities set revoked_at=null where credential_hash=decode(${lit(pin.post)},'hex')`],
-    ['poste désapparié',`update ${pinSchema}.employee_post_identities set pair_hash=decode(repeat('a',64),'hex'),pair_expires_at=clock_timestamp()+interval '1 minute' where credential_hash=decode(${lit(pin.post)},'hex')`,
-      `update ${pinSchema}.employee_post_identities set pair_hash=null,pair_expires_at=null where credential_hash=decode(${lit(pin.post)},'hex')`],
-    ['session PIN révoquée',`update ${pinSchema}.employee_sessions set revoked_at=clock_timestamp() where token_hash=decode(${lit(pin.session)},'hex')`,
-      `update ${pinSchema}.employee_sessions set revoked_at=null where token_hash=decode(${lit(pin.session)},'hex')`],
-    ['session PIN expirée',`update ${pinSchema}.employee_sessions set expires_at=clock_timestamp()-interval '1 second' where token_hash=decode(${lit(pin.session)},'hex')`,
-      `update ${pinSchema}.employee_sessions set expires_at=clock_timestamp()+interval '8 minutes' where token_hash=decode(${lit(pin.session)},'hex')`],
-    ['rang réattribué',`update ${pinSchema}.employee_rank_assignments set rank_id='rang-b' where employee_id=${lit(pin.profile)}`,
-      `update ${pinSchema}.employee_rank_assignments set rank_id='rang-a' where employee_id=${lit(pin.profile)}`],
-    ['service fermé',`update public.restaurant_hours set weekly_schedule=(select jsonb_object_agg(d,
-      jsonb_set(jsonb_set(day,'{lunch,enabled}','false'),'{dinner,enabled}','false'))
-      from jsonb_each(weekly_schedule) schedule(d,day)) where restaurant_id=${lit(venue)}`,
-      `update public.restaurant_hours set weekly_schedule=(select hours from lf405_hours_fixture) where restaurant_id=${lit(venue)}`],
-    ['claim PIN expirée',`update ${pinSchema}.employee_claims set expires_at=clock_timestamp()-interval '1 second' where reservation_id=${lit(target)}`,null]
+  await prepare(db,{destination:null});
+  assertCode(await act(a,'accompany'),'denied','PIN sans table');
+  const unassigned = await row();
+  assert.ok((await call(`public.${legacy('first-seat',unassigned,await revision(),21)}`)).seated_at);
+  await prepare(db,{twoBookings:true});
+  const primary = await row(neighbour);
+  const secondary = await row();
+  assert.deepEqual(await act(ranked,'accompany'),ok);
+  const swap = [{id:neighbour,from_table:table(24),to_table:table(21),expected_status:primary.status,expected_version:primary.edit_version},
+    {id:target,from_table:table(21),to_table:table(24),expected_status:secondary.status,expected_version:secondary.edit_version}];
+  await reject(db,staff(`select public.${legacy('placement-v3',primary,await revision(),21,swap)}`),guard,'permutation dossier secondaire');
+  await reject(db,`update public.reservation_tables set reservation_id=${lit(target)} where reservation_id=${lit(neighbour)}`,guard,
+    'déplacement OLD libre vers NEW réclamé');
+  assert.deepEqual(await row(),secondary);
+  assert.deepEqual(await row(neighbour),primary);
+  assert.deepEqual(await act(ranked,'cancel-claim'),ok);
+  assert.deepEqual(await act(ranked,'cancel-claim'),ok);
+  await prepare(db);
+  assert.deepEqual(await act(ranked,'accompany'),ok);
+  assert.deepEqual(await reassignment(ranked,24),ok);
+  assert.equal((await observed(ranked)).own_claim,true);
+  assert.deepEqual(await act(ranked,'cancel-claim'),ok);
+  pass('permutation secondaire refusée, contrôle OLD et NEW, RM364 titulaire et annulation idempotente');
+
+  const putClosure = `insert into public.service_closures(restaurant_id,service_date,closed_by,close_mode,
+    served_covers,served_groups,walkin_covers,hotel_covers,no_show_groups,cancelled_groups)
+    select ${lit(venue)},service_day,${lit(manager)},'manual',0,0,0,0,0,0
+    from ${pinSchema}.service_at(${lit(venue)},clock_timestamp())`;
+  for (const [name,mutate,restore] of [
+    ['session révoquée',`update ${pinSchema}.employee_sessions set revoked_at=clock_timestamp() where token_hash=${digest(ranked.session)}`,
+      `update ${pinSchema}.employee_sessions set revoked_at=null where token_hash=${digest(ranked.session)}`],
+    ['session périmée',`update ${pinSchema}.employee_sessions set expires_at=clock_timestamp()-interval '1 second' where token_hash=${digest(ranked.session)}`,
+      `update ${pinSchema}.employee_sessions set expires_at=clock_timestamp()+interval '10 minutes' where token_hash=${digest(ranked.session)}`],
+    ['poste révoqué',`update ${pinSchema}.employee_post_identities set revoked_at=clock_timestamp() where credential_hash=${digest(ranked.credential)}`,
+      `update ${pinSchema}.employee_post_identities set revoked_at=null where credential_hash=${digest(ranked.credential)}`],
+    ['fermeture du service',putClosure,`delete from public.service_closures where restaurant_id=${lit(venue)}`]
   ]) {
-    await prepare(db);
-    assert.deepEqual(await action('accompany'),{ok:true},label);
-    await db.ok(change);
-    assert.deepEqual(await free(),[],label);
-    const installPin = await action('install');
-    assert.equal(installPin.ok,false,label);
-    const restored = await row();
-    assert.equal(restored.status,'confirmed');
-    assert.equal(restored.arrived_at,null);
-    if (undo) await db.ok(undo);
-    if (undo) await action('cancel-claim');
-    else await call(`public.${legacy('placement-v3',restored,await revision(),21)}`);
-    pass(label + ' rend la claim non vivante et invalide l’installation PIN');
+    assert.deepEqual(await act(ranked,'accompany'),ok,name);
+    await db.ok(mutate);
+    assert.equal(await observed(ranked),undefined,name);
+    assertCode(await act(ranked,'install'),'denied',name);
+    assert.ok(!(await readClaims(await revision())).claims.some(c=>c.reservation_id===target),name);
+    if (name === 'fermeture du service') await reject(db,mode(false),/drain claims/,'une fermeture temporaire ne permet pas de désarmer');
+    await db.ok(restore);
+    assert.deepEqual(await act(ranked,'cancel-claim'),ok);
   }
+  assert.deepEqual(await act(ranked,'accompany'),ok);
+  const old = {...ranked};
+  ranked.session = await ranked.resume();
+  assert.equal((await snapshot(old)).ok,false);
+  assert.equal((await observed(ranked)).own_claim,false);
+  assertCode(await act(ranked,'install'),'conflict','nouvelle session sans acquisition');
+  pass('révocation, expiration de session, fermeture et changement de token empêchent la reprise');
 
-  await prepare(db);
-  const expiredClaim = await claim('accompany');
-  await db.ok(`update auth.sessions set not_after=clock_timestamp()-interval '1 second' where id=${lit(sessionA)}`);
-  assert.deepEqual((await readClaims(await revision(),{},{session:sessionB})).claims,[]);
-  await reject(db,staff(`select ${install('placement-v3',await row(),await revision(),expiredClaim.proof)}`),/42501/,'session Auth expirée');
-  await db.ok(`update auth.sessions set not_after=null where id=${lit(sessionA)}`);
-  await claim('cancel-claim',expiredClaim.proof);
-  const revokedClaim = await claim('accompany');
-  await db.ok(`delete from auth.sessions where id=${lit(sessionA)}`);
-  assert.deepEqual((await readClaims(await revision(),{},{session:sessionB})).claims,[]);
-  await reject(db,staff(`select ${install('placement-v3',await row(),await revision(),revokedClaim.proof)}`),/42501/,'session Auth révoquée');
-  await db.ok(`insert into auth.sessions(id,user_id) values (${lit(sessionA)},${lit(manager)})`);
-  await claim('cancel-claim',revokedClaim.proof);
-  const disabledClaim = await claim('accompany');
-  await db.ok(`update public.staff_profiles set active=false where user_id=${lit(manager)}`);
-  await reject(db,staff(`select ${install('placement-v3',await row(),await revision(),disabledClaim.proof)}`),/42501/,'profil Responsable inactif');
-  await db.ok(`update public.staff_profiles set active=true where user_id=${lit(manager)}`);
-  await claim('cancel-claim',disabledClaim.proof);
-  pass('session Auth expirée ou retirée et profil Responsable inactif invalident la preuve');
+  // The actual 3-minute deadline must pass in PostgreSQL, without shortening it
+  // or using a fake timestamp to test the handover.
+  const remaining = () => db.ok(`select greatest(0,extract(epoch from (${lit(deadline)}::timestamptz-clock_timestamp())))::text`).then(Number);
+  for (let seconds = await remaining(); seconds > 0; seconds = await remaining()) {
+    await new Promise(resolve => setTimeout(resolve,Math.min(seconds*1000+120,20000)));
+  }
+  assert.equal((await observed(a,timeoutTarget)).own_claim,false);
+  assert.equal((await observed(b,timeoutTarget)).claimed,false);
+  await raceForClaim(b,a);
+  assert.equal((await observed(b,timeoutTarget)).own_claim,true);
+  assertCode(await act(a,'cancel-claim',timeoutTarget),'conflict','ancien titulaire après expiration');
+  assert.deepEqual(await act(b,'cancel-claim',timeoutTarget),ok);
+  pass('expiration réelle des trois minutes et acquisition atomique par le second poste');
 
-  await prepare(db);
-  const active = await claim('accompany');
-  const saved = await row();
-  const revBefore = await revision();
-  await reject(db,read(contract + 'ROLLBACK.sql'),/rollback blocked/,'repli avec une claim Responsable vivante');
-  assert.deepEqual((await readClaims(revBefore,{[target]:active.proof})).claims,[{reservation_id:target,own:true}]);
-  await db.ok("alter table public.placement_events add constraint lf405_event_test check (action <> 'seat') not valid");
-  await reject(db,staff(`select ${install('placement-v3',saved,revBefore,active.proof)}`),/lf405_event_test/,'échec atomique en fin d’installation');
-  assert.deepEqual(await row(),saved);
-  assert.equal(await revision(),revBefore);
-  assert.equal(await contextCount(),'0');
-  await reject(db,staff(`select public.${legacy('placement-v3',saved,revBefore,21)}`),guard,'pas de contexte après une écriture avortée');
-  await db.ok('alter table public.placement_events drop constraint lf405_event_test');
-  await claim('cancel-claim',active.proof);
-  assert.deepEqual(await action('accompany'),{ok:true});
-  await reject(db,read(contract + 'ROLLBACK.sql'),/rollback blocked/,'repli avec une claim PIN vivante');
-  await db.ok(`update ${pinSchema}.employee_claims set expires_at=clock_timestamp()-interval '1 second'`);
-  const pinClaimBefore = await db.ok(`select md5(row(reservation_id,token_hash,expires_at)::text) from ${pinSchema}.employee_claims`);
+  await db.ok(`update public.reservations set status='confirmed',seated_at=null,arrived_at=null where id=${lit(offTarget)}`);
+  assert.deepEqual(await act(off,'accompany',offTarget),ok);
+  const untouched = await expiry(offTarget);
+  await db.ok(mode(false));
+  assert.equal(await db.ok(`select ${pinSchema}.lf405_enabled(${lit(venue)})`),'f');
   await db.apply(contract + 'ROLLBACK.sql');
-  const pinClaimAfter = await db.ok(`select md5(row(reservation_id,token_hash,expires_at)::text) from ${pinSchema}.employee_claims`);
-  assert.equal(pinClaimAfter,pinClaimBefore);
-  assert.equal(await db.ok(`select to_regclass('${pinSchema}.lf405_context') is null and to_regprocedure('public.express_claims_v2(text,jsonb)') is null`),'t');
-  pass('échec de journal atomique, contexte supprimé, rollback protégé et claim PIN conservée');
+  assert.equal(await expiry(offTarget),untouched,'claim active OFF conservée');
+  assert.equal(await db.ok(`select to_regclass('${pinSchema}.lf405_context') is null and to_regprocedure('public.express_claims_v2(text)') is null`),'t');
+  assert.deepEqual(await catalogue(db),before);
+  pass('désactivation après drainage et rollback catalogue exact avec claim active OFF intacte');
 }
 
 async function main() {
@@ -478,26 +524,9 @@ async function main() {
   try {
     await installBaseline(db);
     await seed(db);
-    await db.ok(`create table lf405_hours_fixture as select weekly_schedule as hours from public.restaurant_hours where restaurant_id=${lit(venue)}`);
-    const before = await catalogue(db);
-    await db.apply(contract + 'PROPOSAL.sql');
     assert.match(await db.ok('show server_version'),/^17\./);
-    const during = await catalogue(db);
-    assert.deepEqual(during.relations,before.relations);
-    assert.equal(during.action_check,before.action_check);
-    for (const [signature, properties] of Object.entries(during.functions)) {
-      if ([actSignature,snapshotSignature,reassignSignature].includes(signature)) {
-        assert.deepEqual(properties.slice(0,-1),before.functions[signature].slice(0,-1));
-      } else assert.deepEqual(properties,before.functions[signature]);
-    }
-    assert.equal(await db.ok(staff("select (public.service_sync_state_v1()->'capabilities'->'express_escort_hold') is null")).then(s=>s.split('\n').at(-1)),'t');
-    pass('PostgreSQL 17, définitions #395 vérifiées, ACL et moteur historiques préservés, capacité inactive');
-    await scenarios(db);
-    assert.deepEqual(await catalogue(db),before);
-    pass('les définitions, OID, propriétaires, ACL, RLS et contrainte du journal sont identiques après repli');
-  } finally {
-    await db.stop();
-  }
+    await scenarios(db,await catalogue(db));
+  } finally { await db.stop(); }
 }
 
 main().catch(error => { console.error(error.message.split('\n')[0]); process.exitCode = 1; });
