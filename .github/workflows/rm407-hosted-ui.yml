@@ -1,4 +1,4 @@
-# LF366 : reprise après preuve driver JSONB ; candidat 3815709, aucun SQL dans Actions.
+# LF366 : reprise après raccord #400, candidat exact à épingler, aucun SQL dans Actions.
 # Le reçu opérateur est un JSON de références fictives et d'horodatages, jamais un secret.
 name: RM366 - rangs facultatifs authentifies DEV
 on:
@@ -19,12 +19,12 @@ jobs:
       startsWith(github.event.head_commit.message, 'test(qa): RM366 exact')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 38157091e7a38bede636d0afb358dddd9ae42aad
+          ref: 185ae93144c959e0439dec7775790fb026eeb494
           fetch-depth: 0
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -34,7 +34,7 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '38157091e7a38bede636d0afb358dddd9ae42aad'
+          test "$(git rev-parse HEAD)" = '185ae93144c959e0439dec7775790fb026eeb494'
           node --test tests/browser/lf366-qa/guard.test.cjs tests/browser/lf366-qa/pilot.test.cjs
           node tests/browser/lf366-qa/candidate.cjs
           node --check tests/browser/lf366-qa/qa366-hosted.cjs
@@ -43,14 +43,14 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'38157091e7a38bede636d0afb358dddd9ae42aad'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
+          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'185ae93144c959e0439dec7775790fb026eeb494'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
       - name: Installer Chromium et dependances verrouillees
         working-directory: candidate
         run: |
           npm ci
           npx playwright install --with-deps chromium
       - name: Attendre le recu proprietaire du laboratoire
-        timeout-minutes: 9
+        timeout-minutes: 25
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -62,7 +62,7 @@ jobs:
           dest="$RUNNER_TEMP/lf366-attempt.json"
           route="/repos/DylanL-Dev/RestoManager/contents/tests/browser/lf366-qa/receipts/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json?ref=alfred%2Frm-release-04-hosted-dev"
           echo "QA366 READY FOR OWNER RECEIPT $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT"
-          for i in $(seq 1 48); do
+          for i in $(seq 1 138); do
             if gh api -H 'Accept: application/vnd.github.raw+json' "$route" > "$dest.tmp" 2>/dev/null; then
               test "$(wc -c < "$dest.tmp")" -le 16384
               mv "$dest.tmp" "$dest"
