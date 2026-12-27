@@ -30,7 +30,19 @@ const ASSETS=Object.freeze([
   "ui/live-floor/lf-icons.mjs",
   "smart-placement-engine.js",
   "ui/live-floor/lf-final.css",
-  "service-v3-express.css"
+  "service-v3-express.css",
+  "service-rooms/capacity.mjs",
+  "service-rooms/policy.mjs",
+  "ui/tables-v2/tables-entry.mjs",
+  "ui/tables-v2/tables-station.mjs",
+  "ui/tables-v2/tables-mount.mjs",
+  "ui/tables-v2/tables-access.mjs",
+  "ui/tables-v2/tables-sources.mjs",
+  "ui/tables-v2/tables-model.mjs",
+  "ui/tables-v2/tables-view.mjs",
+  "ui/tables-v2/tables-badges.mjs",
+  "ui/tables-v2/tables-icons.mjs",
+  "ui/tables-v2/tables-v2.css"
 ]);
 const MANAGERS=new Set(['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com']);
 function stationOrigin(raw){

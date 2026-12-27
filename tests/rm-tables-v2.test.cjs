@@ -208,3 +208,27 @@ test('RM-TABLES-V2: flag off by default and the Reception is never mounted', asy
     assert.equal(m.mountEmployeeTables({}, { enabled: true, container: {}, decodeDetails() {}, session: () => rights && { fresh: true, payload: payload(rights) } }), null, 'l’interface actuelle reste en place');
   }
 });
+
+test('RM-TABLES-V2 raccord: both pages ship OFF, exact versions are cached, the employee post stays self-contained', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('v3-connected.html'), station = read('employee-station.html'), worker = read('sw.js');
+  assert.match(html, /<meta name="restomanager-tables-v2" content="off">/); assert.match(station, /<meta name="rm-employee-tables-v2" content="off">/);
+  assert.equal(html.split('ui/tables-v2/').length, 2, 'un seul point d’entrée'); assert.match(worker, /-rmsec0304b-[\w-]*rmtv1-/);
+  const { ASSETS } = require('../scripts/build-rm366-station.cjs'), seen = new Set();
+  const walk = (file, ref, keep) => {
+    if (seen.has(ref + keep)) return; seen.add(ref + keep);
+    assert.ok(keep === 'sw' ? worker.includes(JSON.stringify(ref)) : ASSETS.includes(file), keep + ' : ' + ref);
+    if (!file.endsWith('.mjs')) return;
+    for (const [, value] of read(file).matchAll(/(?:from |import\(|new URL\()'(\.{1,2}\/[^']+)'/g)) {
+      const next = path.posix.join(path.posix.dirname(file), value), name = next.split('?')[0];
+      if (keep === 'poste' && name.endsWith('tables-connect.mjs')) continue; // page Responsable seulement
+      walk(name, next, keep);
+    }
+  };
+  walk('ui/tables-v2/tables-entry.mjs', html.match(/ui\/tables-v2\/tables-entry\.mjs\?v=[\w-]+/)[0], 'sw');
+  walk('ui/tables-v2/tables-station.mjs', 'ui/tables-v2/tables-station.mjs?v=rmtv1', 'poste');
+  assert.ok(seen.size > 20);
+  // Le poste ne transmet jamais son jeton à l'écran, et le détruit avant de vider sa racine.
+  const post = read('ui/employee/rm-employee-station.mjs');
+  assert.match(post, /generation:sessionSeal/); assert.doesNotMatch(post, /generation:session[,}]/);
+  assert.ok(post.slice(post.indexOf('function hideFloor()'), post.indexOf('function clearSnapshot()')).includes('tables?.close();')); assert.match(post, /function clearSnapshot\(\) \{\s*hideFloor\(\);/);
+});

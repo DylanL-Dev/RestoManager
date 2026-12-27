@@ -1,6 +1,6 @@
-# RM-UI-PILOT-PARALLELE — Tables V2, prêt à raccorder (26/12/2026)
+# LF-TABLES-UX — Tables V2, raccordé en brouillon, drapeaux OFF (27/12/2026)
 
-Base DEV `dbda9a8`, mise à jour avec `1535b1d` (#400 et #412). Reprend les maquettes V2 validées (#410, `3fdacbf`). **Non raccordé, drapeau OFF, lecture seule.** Aucun fichier partagé n'est modifié, aucune RPC ni migration n'est ajoutée.
+Base DEV `dbda9a8`, mise à jour avec `1535b1d` (#400 et #412). Reprend les maquettes V2 validées (#410, `3fdacbf`). **Raccordé à l'écran Tables du Responsable (lecture seule) et au poste employé. Les deux drapeaux sont OFF.** Aucune RPC, migration, permission ni règle n'est ajoutée.
 
 ## 1. Fichiers
 
@@ -11,8 +11,12 @@ Base DEV `dbda9a8`, mise à jour avec `1535b1d` (#400 et #412). Reprend les maqu
 | `ui/tables-v2/tables-model.mjs` | États, fusions, tri, filtres, arrivées |
 | `ui/tables-v2/tables-view.mjs`, `tables-badges.mjs`, `tables-icons.mjs`, `tables-v2.css` | Écran, repères, icônes Lucide |
 | `ui/tables-v2/tables-mount.mjs` | Drapeau, montage, session, repli |
-| `tests/rm-tables-v2.test.cjs` | 14 tests, inclus dans `npm test` |
-| `tests/browser/rm-tables-v2.cjs` | Composant seul, puis vraie page |
+| `ui/tables-v2/tables-entry.mjs`, `tables-connect.mjs` | Drapeau et raccord à `v3-connected.html` |
+| `ui/tables-v2/tables-station.mjs` | Raccord au poste employé |
+| `tests/rm-tables-v2.test.cjs` | 15 tests, inclus dans `npm test` |
+| `tests/browser/rm-tables-v2.cjs`, `-connect.cjs`, `-station.cjs` | Composant, vraie page Responsable, vrai poste employé |
+
+Fichiers partagés modifiés : `v3-connected.html` (balise et script), `sw.js` (versions exactes), `package.json` (tests), `employee-station.html` (balise, version), `ui/employee/rm-employee-station.mjs` (ouverture, fermeture, gestes), `scripts/build-rm366-station.cjs` et son test (12 fichiers de plus dans le paquet du poste). `app-release.json` est inchangé : rien n'est publié.
 
 ## 2. Règles
 
@@ -20,7 +24,7 @@ Base DEV `dbda9a8`, mise à jour avec `1535b1d` (#400 et #412). Reprend les maqu
 - **Filtres** : chaque carte est dans un seul filtre. Toutes = Libres + Attendus + Présents + À vérifier + salles non ouvertes. Une fusion compte une fois.
 - **Tri** : numéro (1, 2, 10), à traiter d'abord, nombre de places.
 - **Recherche** : `findServiceRecords()`, dans toutes les salles.
-- **Actions** : aucune en présentation Responsable. Le port `actions` existe, mais reste vide. Ni « Arrivé », ni libération, ni déplacement, ni « 15 min de plus ».
+- **Actions** : aucune côté Responsable, voir le lot 3. Ni « Arrivé », ni libération, ni déplacement, ni « 15 min de plus ».
 
 ### Capacités
 
@@ -48,41 +52,57 @@ Les deux dernières ne s'affichent que si le total ouvert du moteur est celui du
 - **Mentions** : seulement depuis `guestMentions` (#393).
 - **« Je l'accompagne »** (#405) : seulement si attesté et frais. La projection actuelle ne donne pas de prénom : on lit « Un autre poste accompagne ». Le port `firstNameOf` attend un champ serveur autorisé.
 
-## 3. Raccord, réservé à Alfred
+## 3. Raccord
 
-```js
-const m = await import('./ui/tables-v2/tables-mount.mjs?v=rmtv1'), box = document.getElementById('tables');
-const screen = m.mountManagerTables(window, {
-  enabled: m.tablesV2Enabled(window, { approved: true }), // sans approved : null, rien ne change
-  container: box, legacy: [...box.children], plan: () => TableStore.get(),
-});
-```
+### Lot 1 — Responsable, lecture seule : raccordé
+- Balise `restomanager-tables-v2`, livrée à `off`, canal DEV seulement. OFF : un seul petit fichier est lu, rien ne change.
+- ON : l'écran remplace les indicateurs, l'occupation, les tables et les prochaines arrivées. Ces blocs restent dans la page, masqués et à jour.
+- **« Agir sur une table »** rend l'ancien écran et ses actions jusqu'à la prochaine visite.
+- L'ancien écran revient aussi si un guide est ouvert, si le compte change, si un fichier est illisible ou avec `?tables=historique`.
 
-1. Charger `ui/tokens.css`, puis `ui/tables-v2/tables-v2.css`. Ajouter les fichiers au cache de `sw.js` et le script navigateur à `package.json`.
-2. Pour avoir les tables dès le premier écran, passer aussi les blocs placés au-dessus (indicateurs, occupation) dans `legacy`. Dans cet exemple, ils restent au-dessus.
-3. Poste employé : `mountEmployeeTables(window, { enabled, container, legacy, session, decodeDetails: decodeBookingDetails, events })`. #412 est livrée : les salles s'affichent aussi avec les rangs désactivés. `session()` peut fournir `generation`, une valeur opaque qui change à chaque nouvelle session.
-4. Poste employé : appeler `destroy()` avant tout remplacement de la racine (`paint()` de #412). Garder ce branchement OFF jusqu'à la recette authentifiée de #412.
-5. Actions : brancher les gestes existants par `actions` après les recettes #405 et #412. L'hôte relit le serveur et la permission du rang ou du renfort au moment du clic.
+### Lot 2 — Poste employé : raccordé
+- Balise `rm-employee-tables-v2`, livrée à `off`. ON : bouton « Ouvrir les tables », visible seulement avec la politique 1 et un périmètre attesté.
+- `generation` est un identifiant opaque créé à chaque ouverture de session. Il est obligatoire et sans lien avec le jeton. La même personne qui revient retrouve un écran vide.
+- L'écran est détruit avec le plan Live Floor, avant le remplacement de la racine : verrouillage, autre utilisateur, hors ligne, onglet masqué, droit, rang, renfort ou service changé.
+- Donnée de plus de 5 s : clients retirés, même sans réponse du réseau.
 
-**Repli** : `?tables=historique`, `screen.fallback()`, échec du montage ou changement de compte.
-
-## 4. Tests
-
-- `npm test` : 879 tests, 877 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 469 fichiers, 0 erreur.
-- `node tests/browser/rm-tables-v2.cjs` : 17 sur 17. Téléphone, tablette et PC, portrait et paysage, plein écran, clair et sombre, avec et sans mouvements réduits. Vérifie débordements, cibles d'au moins 44 px, contrastes, clavier, droits et vraie page `v3-connected.html` avec un serveur fictif.
-- L'audit visuel et le test des allergies échouent bien quand on injecte un défaut.
-- Mêmes tests réussis après fusion locale jetable avec #412 (`08fa235`).
-
-| Téléphone sombre | Employé, rang B |
+### Lot 3 — Actions
+| Poste | État |
 |---|---|
-| ![](RM-UI-PILOT_TABLES-V2_assets/responsable-telephone-sombre.jpg) | ![](RM-UI-PILOT_TABLES-V2_assets/employe-rang-tablette.jpg) |
+| Employé : « Je l'accompagne », « Installer », « Vérifier le départ » | Raccordées aux gestes existants du poste. Relecture du serveur et du droit au clic, puis contrôle serveur de l'action. L'installation et le départ se confirment dans le panneau actuel |
+| Employé : passage, changement de durée | Non raccordés |
+| Responsable : toutes | Neutralisées. Le compte partagé ne permet pas de savoir qui accompagne ; il faut d'abord décider qui peut agir depuis cet écran |
 
-![Responsable](RM-UI-PILOT_TABLES-V2_assets/responsable-pc-clair.jpg)
+Aucune libération automatique. Le serveur n'envoie pas de prénom : on lit « Un autre poste accompagne ».
 
-## 5. Risques et limites
+### Rapprochement avec #413
+Essai de fusion jetable avec `16f995c` : un seul conflit, la ligne `CACHE` de `sw.js`. `npm test` et les deux vraies pages passent une fois la ligne résolue. Les deux drapeaux activés ensemble n'ont pas été essayés.
 
-- Compte Responsable hors ligne : les données restent consultables avec un avertissement, comme dans l'écran actuel. Seul le poste employé les efface.
-- Jamais essayé avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
-- Places libres et réservables : prouvées en test unitaire, pas dans la vraie page, où elles affichent « À vérifier » faute de projection des salles.
-- « Suivi des arrivées », statistiques et sélecteur Tables / Live Floor / Coup de feu de la maquette ne sont pas repris : ils appartiennent à la page partagée.
-- `docs/RELEASE_TRACKER.md` est réservé par la mission : son entrée reste à ajouter.
+1. Fusionner #413 d'abord, puis mettre #414 à jour avec DEV.
+2. `sw.js` : garder les deux marqueurs, dans l'ordre `-rmsec0304b-rmac3-rmtv1-`, et les deux listes de fichiers.
+3. `v3-connected.html`, `package.json`, `docs/RELEASE_TRACKER.md` : fusion automatique, garder les deux ajouts.
+4. `app-release.json` : une entrée par activation, au moment de la publication seulement.
+5. Relancer la CI, puis activer un seul drapeau à la fois : Responsable, puis poste employé.
+
+### Retour arrière
+Remettre la balise à `off` : aucune donnée à défaire. Lot complet : annuler la fusion.
+
+## 4. Tests, données fictives
+
+- `npm test` : 880 tests, 878 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
+- **Vraie page Responsable : 18 sur 18.** OFF, mêmes chiffres que l'ancien écran, salles et capacités, retour aux actions, deux établissements, compte retiré, réseau perdu, guide, fichiers illisibles, quatre formats en clair et sombre, plein écran, avec et sans mouvements réduits.
+- **Vrai poste employé : 16 sur 16.** Deux employés, même personne reconnectée, réponse tardive, rang, renfort, rangs OFF, allergies, salle en réserve, réseau perdu ou lent, double appui, client pris ailleurs, droit retiré au clic.
+- Composant : 17 sur 17. Reprise #405 et Live Floor : réussis, sans changement.
+- Sans la fermeture, sans la limite de 5 s ou sans la relecture au clic, le test correspondant échoue.
+- Le navigateur de test ne peut joindre aucun serveur distant.
+
+| Responsable | Poste employé |
+|---|---|
+| ![](RM-UI-PILOT_TABLES-V2_assets/raccord-responsable-pc.jpg) | ![](RM-UI-PILOT_TABLES-V2_assets/raccord-poste-tablette.jpg) |
+
+## 5. Limites
+
+- Aucun essai avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
+- **Salles sur le poste natif** : `livefloor-employee-dev.onrender.com` ne figure pas dans les adresses qui activent la projection des salles (`placement-scope.mjs`). Une salle en réserve n'y est donc pas signalée, comme dans l'interface actuelle. À décider avant d'activer le poste.
+- Responsable hors ligne : les données restent consultables avec un avertissement, comme aujourd'hui. Le poste employé les efface.
+- « Suivi des arrivées » reste sous le nouvel écran, inchangé.

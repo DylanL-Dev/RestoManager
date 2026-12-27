@@ -1,20 +1,12 @@
-// RM-TABLES-UX — drapeau, points de montage et repli. NON RACCORDÉ : aucun fichier partagé n'importe
-// ce module (voir docs/audits/RM-UI-PILOT_TABLES-V2_20261226.md). Drapeau OFF par défaut : les
-// fonctions renvoient null sans rien modifier. La Réception n'est jamais montée.
+// RM-TABLES-UX — points de montage et repli. Appelé par tables-connect.mjs (Responsable) et
+// tables-station.mjs (poste employé), chacun derrière son drapeau OFF : les fonctions renvoient null
+// sans rien modifier si elles ne sont pas activées. La Réception n'est jamais montée.
 import { employeeWorkScopeKey } from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2-lf366-policy1';
 import { employeeAccess, managerAccess } from './tables-access.mjs?v=rmtv1';
 import { employeeSnapshot, managerSnapshot } from './tables-sources.mjs?v=rmtv1';
 import { mountTablesView } from './tables-view.mjs?v=rmtv1';
 
-export const RM_TABLES_V2_DEFAULT = false;
-const LEGACY = 'historique';
-
-/** Actif seulement sur décision explicite de l'intégrateur ; `?tables=historique` rend l'ancien écran. */
-export function tablesV2Enabled(source, { approved = false } = {}) {
-  if (RM_TABLES_V2_DEFAULT !== true && approved !== true) return false;
-  try { if (new URL(source.location?.href ?? '').searchParams.get('tables') === LEGACY) return false; } catch { /* sans URL : drapeau seul */ }
-  return true;
-}
+export { RM_TABLES_V2_DEFAULT, tablesV2Enabled } from './tables-entry.mjs?v=rmtv1';
 
 function mount(source, { container, legacy = [], events, read, stillAllowed, actions, onFallback, tick }) {
   const doc = source.document, hidden = [], host = doc.createElement('div');

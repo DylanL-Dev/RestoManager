@@ -3,11 +3,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {ASSETS,stationOrigin,buildStation}=require('../scripts/build-rm366-station.cjs');
 const root=path.resolve(__dirname,'..');
 const candidate='https://station-livefloor-dev.example.invalid';
-test('exclusive station package: exact origin and 28 assets, no manager login, SW, or secrets',()=>{
+test('exclusive station package: exact origin and 40 assets, no manager login, SW, or secrets',()=>{
  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'rm366-station-test-')),out=path.join(scratch,'dist');
  try{
   const result=buildStation({source:root,output:out,origin:candidate});
-  assert.equal(ASSETS.length,28);assert.equal(result.files.length,29);
+  assert.equal(ASSETS.length,40);assert.equal(result.files.length,41);
   assert.deepEqual(result.files.map(x=>x.path).sort(),[...ASSETS,'robots.txt'].sort());
   assert.equal(result.requiredHeaders['Cache-Control'],'no-store');
   assert.match(result.requiredHeaders['Content-Security-Policy'],/frame-ancestors 'none'/);

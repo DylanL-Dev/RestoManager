@@ -196,3 +196,11 @@
 @keyframes rmtv-up { from { translate: 0 16px; opacity: 0; } }
 @keyframes rmtv-sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .rmtv.rmtv *, .rmtv.rmtv *::before, .rmtv.rmtv *::after { animation: none !important; transition: none !important; } }
+
+/* Raccord : barre au-dessus (Responsable) ou retour (poste employé), hors de `.rmtv` */
+.rmtv-slot { margin-block: 12px; }
+.rmtv-act { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 0 0 10px; color: var(--rmds-text, #173c30); font: 400 .9375rem/1.35 var(--rmds-font, Inter, system-ui, sans-serif); }
+.rmtv-act.rmtv-act.rmtv-act.rmtv-act .rmtv-btn { min-height: 46px; width: auto; margin: 0; padding: 0 16px; border-radius: 14px; border: 1px solid var(--rmds-border-strong, #b8cfc2); background: var(--rmds-surface, #fff); color: var(--rmds-text, #173c30); font: 600 .9375rem/1.2 var(--rmds-font, Inter, system-ui, sans-serif); cursor: pointer; }
+.rmtv-act.rmtv-act.rmtv-act.rmtv-act .rmtv-btn:focus-visible { outline: 3px solid var(--rmds-focus, #1f5fae); outline-offset: 2px; }
+.rmtv-station { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 12px max(12px, env(safe-area-inset-right)) 24px max(12px, env(safe-area-inset-left)); background: var(--rmds-canvas, #f2f7f4); color: var(--rmds-text, #173c30); }
+.rmtv-station .rmtv-act { justify-content: flex-start; }
