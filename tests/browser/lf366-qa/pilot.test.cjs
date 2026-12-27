@@ -107,3 +107,42 @@ test('Edge work-policy JSONB uses a single serialization and exact text cast', (
     assert.deepEqual(JSON.parse(text),settings,'explicit text parameter parses once');
   }
 });
+
+// Independent admission guard regression, exact source implementation.
+const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../../supabase/functions/rm-employee/index.ts'),'utf8');
+// Actual production helper extracted only from a named bounded region; no duplicated production implementation.
+const body=source.match(/\/\/ BEGIN LF366 bounded admission\n([\s\S]*?)\n\/\/ END LF366 bounded admission/);
+const fn=body ? Function(`${require('node:module').stripTypeScriptTypes(body[1])}; return withAdmission;`)() : null;
+const saturated=()=>Object.assign(Error('startup refusal'),{code:'53300'});
+const invoke=(callback,attempts,failures,afterError)=>async wrapped=>{
+  ++attempts.count;
+  if(attempts.count<=failures)throw saturated();
+  const value=await wrapped({});
+  if(afterError)throw afterError;
+  return value;
+};
+test('bounded admission helper is present',()=>assert.equal(typeof fn,'function'));
+test('only retry startup 53300 and execute callback once',async()=>{
+  const attempts={count:0};let writes=0;const delays=[];
+  const value=await fn(invoke(null,attempts,2),async()=>++writes,async ms=>delays.push(ms));
+  assert.equal(value,1);assert.equal(writes,1);assert.equal(attempts.count,3);assert.equal(delays.length,2);
+});
+test('do not retry 53300 after callback begins or returns',async()=>{
+  const attempts={count:0};let writes=0;
+  await assert.rejects(fn(invoke(null,attempts,0,saturated()),async()=>++writes,async()=>assert.fail('retry after callback')),e=>e.code==='53300');
+  assert.equal(writes,1);assert.equal(attempts.count,1);
+});
+test('do not retry serialization, connection loss, denial or other errors',async()=>{
+ for(const code of ['40001','08006','28P01','42501','57014']){
+   let attempts=0;await assert.rejects(fn(async()=>{attempts++;throw Object.assign(Error('refusal'),{code});},async()=>assert.fail('never entered'),async()=>assert.fail('never retry')),e=>e.code===code);assert.equal(attempts,1);
+ }
+});
+test('permanent saturation stops after four attempts',async()=>{
+ let attempts=0,delays=0;await assert.rejects(fn(async()=>{attempts++;throw saturated()},async()=>assert.fail('never entered'),async()=>delays++),e=>e.code==='53300');assert.equal(attempts,4);assert.equal(delays,3);
+});
+test('pool has one connection and brief idle window, keeps TLS and timeout',()=>{
+ assert.match(source,/ssl:'verify-full',max:1,prepare:false,connect_timeout:5,idle_timeout:1,debug:false/);
+ assert.match(source,/set local role rm_employee_isolation_service/);
+ assert.match(source,/set local statement_timeout = '4s'/);
+ assert.match(source,/JSON\.stringify\(settings\)\}::text::jsonb/);
+});

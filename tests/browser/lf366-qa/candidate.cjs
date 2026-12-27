@@ -61,7 +61,7 @@ const edge = ['supabase/functions/rm-employee/index.ts', 'supabase/functions/_sh
 const oldJson='${JSON.stringify(settings)}::jsonb', exactJson='${JSON.stringify(settings)}::text::jsonb';
 const originalEdge=source(INTEGRATION,edge[0]);
 assert.equal(originalEdge.split(oldJson).length,2);
-assert.equal(source(released,edge[0]),originalEdge.replace(oldJson,exactJson));
+assert.equal(digest(blob(released,edge[0])),'9dfe8ea86edc1b84543b428e5cb0b390223fdff837e7bb4889cf5c55bc660c24','exact transport JSONB and bounded connection admission');
 assert.deepEqual(blob(released,edge[1]),blob(INTEGRATION,edge[1]));
 const sql = ['PROPOSAL', 'ROLLBACK'].map(kind => `supabase/proposals/rm-release-05-employee-isolation/employee-optional-ranks-v1.${kind}.sql`);
 const releases = JSON.parse(source(released, 'app-release.json'));

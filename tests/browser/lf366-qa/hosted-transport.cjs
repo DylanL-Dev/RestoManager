@@ -30,7 +30,7 @@ function candidate(root,input) {
   const edgeIndex='supabase/functions/rm-employee/index.ts';
   const originalEdge=execFileSync('git',['show',`${G.CANDIDATE}:${edgeIndex}`],{cwd}).toString();
   const oldJson='${JSON.stringify(settings)}::jsonb', exactJson='${JSON.stringify(settings)}::text::jsonb';
-  check(originalEdge.split(oldJson).length===2 && readFileSync(path.join(cwd,edgeIndex),'utf8')===originalEdge.replace(oldJson,exactJson),'correctif transport JSONB exact');
+  check(originalEdge.split(oldJson).length===2 && require('node:crypto').createHash('sha256').update(readFileSync(path.join(cwd,edgeIndex))).digest('hex')==='9dfe8ea86edc1b84543b428e5cb0b390223fdff837e7bb4889cf5c55bc660c24','correctif transport JSONB et admission PostgreSQL exact');
   const baseline=execFileSync('git',['show',`${G.CANDIDATE}:v3-connected.html`],{cwd}).toString();
   const meta=/<meta name="restomanager-version" content="[^"]+">/g;
   const file=rel=>readFileSync(path.join(cwd,rel));
