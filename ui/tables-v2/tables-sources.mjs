@@ -4,7 +4,7 @@
 //                 rang ni aucune note n'est reconstitué ici ; ce que le serveur n'envoie pas n'existe pas.
 import { isWaiting, liveSnapshot, MINUTE, parisTime, serviceFrame } from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 import { calculateServiceRoomCapacity } from '../../service-rooms/capacity.mjs';
-import { employeeRoomPlacement } from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2';
+import { employeeRoomPlacement } from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2-lf366-policy1';
 
 const dayBefore = date => new Date(Date.parse(date + 'T12:00Z') - 86_400_000).toISOString().slice(0, 10);
 

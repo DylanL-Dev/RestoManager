@@ -211,6 +211,20 @@ async function roles(browser, base) {
   assert.equal(await page.locator('.rmtv-sheet[open]').count(), 0);
   assert.doesNotMatch(await html(), /Leroy|Moreau|Sésame/);
   assert.match(await text(), /Rang C/);
+  // Même employé, même rang : service, droit, session ou renfort changés → fiche fermée, vue reconstruite.
+  for (const [name, change] of Object.entries({
+    service: "s => { s.payload = { ...s.payload, service: { ...s.payload.service, key: 'lunch' } }; }",
+    droit: 's => { s.payload = { ...s.payload, rights: { ...s.payload.rights, can: { ...s.payload.rights.can, install: false } } }; }',
+    allergies: 's => { s.payload = { ...s.payload, rights: { ...s.payload.rights, can: { ...s.payload.rights.can, allergies: false } } }; }',
+    session: 's => { s.generation = 2; }',
+    renfort: "s => { s.payload = { ...s.payload, rights: { ...s.payload.rights, rank: { id: 'renfort', name: 'Rang D' } } }; }",
+  })) {
+    await use(rights); await page.locator('input[name="query"]').fill('Leroy'); await page.locator('[data-key="open-t7"]').click();
+    await push(change);
+    assert.deepEqual([await page.locator('.rmtv-sheet[open]').count(), await page.locator('input[name="query"]').inputValue()], [0, ''], name);
+    if (name === 'droit') assert.equal(await page.locator('[data-id="install"]').count(), 0);
+    if (name === 'allergies') assert.doesNotMatch(await html(), /Sésame/);
+  }
   // Autre employé, périmètre retiré, verrouillage : écran détruit, interface actuelle rendue.
   for (const change of ["s => { s.payload = { ...s.payload, rights: { ...s.payload.rights, employeeId: 'e2', displayName: 'Autre' } }; }", "s => { s.payload = { ...s.payload, rights: { ...s.payload.rights, rank: null, scopes: [], defaultScope: null } }; }", '() => { window.session = null; }']) {
     await use(rights); await page.locator('[data-key="open-t7"]').click();

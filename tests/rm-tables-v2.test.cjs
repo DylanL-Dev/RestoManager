@@ -156,6 +156,19 @@ test('RM-TABLES-V2: ranks ON gives the projected rank, ranks OFF needs an explic
   assert.equal((await employee(payload({}))).v.status, 'denied');
 });
 
+test('RM-TABLES-V2: ranks OFF reads the open rooms through the #412 projection', async () => {
+  const m = await all(), { employeeRoomPlacement } = await load('service-rooms/employee-placement-projection.mjs');
+  const off = payload({ ...RIGHTS, rank: null, scopes: ['all'], defaultScope: 'all' });
+  off.room_states = { day: DAY, key: 'dinner', observedAt: off.at, rooms: [{ room_id: 'main', state: 'open', active: true }] };
+  const scope = employeeRoomPlacement(off, [{ number: 5, roomId: 'main' }], true);
+  assert.deepEqual([scope.ready, scope.tableState(5)], [true, 'open']);
+  // Une seule version de la projection : celle que le service worker #412 met en cache.
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), pin = /employee-placement-projection\.mjs\?v=[\w.-]+/g;
+  const [canonical] = read('sw.js').match(pin);
+  for (const f of ['ui/tables-v2/tables-sources.mjs', 'ui/tables-v2/tables-mount.mjs']) assert.deepEqual(read(f).match(pin), [canonical], f);
+  assert.equal(typeof m.mountEmployeeTables, 'function');
+});
+
 test('RM-TABLES-V2: a forbidden allergy never reaches the view', async () => {
   const yes = await employee(payload());
   assert.equal(card(yes.v, 5).guest.badges[0].detail, 'Noix');

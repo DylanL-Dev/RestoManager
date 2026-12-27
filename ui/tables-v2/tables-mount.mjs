@@ -1,6 +1,7 @@
 // RM-TABLES-UX — drapeau, points de montage et repli. NON RACCORDÉ : aucun fichier partagé n'importe
 // ce module (voir docs/audits/RM-UI-PILOT_TABLES-V2_20261226.md). Drapeau OFF par défaut : les
 // fonctions renvoient null sans rien modifier. La Réception n'est jamais montée.
+import { employeeWorkScopeKey } from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2-lf366-policy1';
 import { employeeAccess, managerAccess } from './tables-access.mjs?v=rmtv1';
 import { employeeSnapshot, managerSnapshot } from './tables-sources.mjs?v=rmtv1';
 import { mountTablesView } from './tables-view.mjs?v=rmtv1';
@@ -62,8 +63,17 @@ export function mountManagerTables(source, { enabled = false, container, legacy 
   });
 }
 
+function employeeSession(session) {
+  // Une seule lecture : droits et données viennent toujours de la même réponse.
+  const current = session(), access = employeeAccess(current?.payload?.rights), scopeKey = employeeWorkScopeKey(current?.payload);
+  // La même personne ne prouve pas la même portée. Employé, service, rang ou renfort, chaque droit et
+  // session (`generation`, valeur opaque de l'hôte) : tout changement repart d'un écran vide, fiche fermée.
+  if (access.kind === 'none' || access.scope === null || scopeKey === null) return { current, access: { ...access, scope: null } };
+  return { current, access: { ...access, key: JSON.stringify([scopeKey, current.generation ?? null]) } };
+}
+
 /**
- * Poste employé (PIN). `session()` → { payload, fresh, updatedAt } : réponse serveur courante et preuve
+ * Poste employé (PIN). `session()` → { payload, fresh, updatedAt, generation? } : réponse serveur courante et preuve
  * de fraîcheur du poste, ou null après verrouillage. `decodeDetails` : decodeBookingDetails() de
  * reservation-details.js.
  * Monté seulement avec la politique 1 (#412) et un périmètre attesté ; sinon null, et l'interface
@@ -74,11 +84,11 @@ export function mountManagerTables(source, { enabled = false, container, legacy 
  */
 export function mountEmployeeTables(source, { enabled = false, container, legacy = [], session, decodeDetails, events = [], firstNameOf, actions = null, onFallback = () => {} } = {}) {
   if (enabled !== true || !container || typeof session !== 'function' || typeof decodeDetails !== 'function' || source.RestoReception) return null;
-  const identity = () => employeeAccess(session()?.payload?.rights), owner = identity();
-  if (owner.scope === undefined || owner.scope === null) return null;
+  const identity = () => employeeSession(session).access, owner = identity();
+  if (owner.scope === null) return null;
   return mount(source, {
     container, legacy, actions, onFallback, events: [...events, 'online', 'offline'], tick: 1000,
     stillAllowed: () => { const now = identity(); return now.employeeId === owner.employeeId && now.scope !== null; },
-    read: () => { const s = session(), access = employeeAccess(s?.payload?.rights); return { access, snapshot: employeeSnapshot(s?.payload, access, { decodeDetails, fresh: s?.fresh === true && source.navigator?.onLine !== false, updatedAt: s?.updatedAt, ...(firstNameOf ? { firstNameOf } : {}) }) }; },
+    read: () => { const { current: s, access } = employeeSession(session); return { access, snapshot: employeeSnapshot(s?.payload, access, { decodeDetails, fresh: s?.fresh === true && source.navigator?.onLine !== false, updatedAt: s?.updatedAt, ...(firstNameOf ? { firstNameOf } : {}) }) }; },
   });
 }
