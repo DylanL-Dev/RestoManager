@@ -34,7 +34,7 @@ test('RM-ADD-CLIENT raccord: the guard wraps the very client used by booking-dra
   assert.match(read('v3-supabase-booking.js'), /setupBookingDraft\(supabase,parisDateTime\)/);
   const { GUARDED } = { GUARDED: read('ui/add-client/booking-account-guard.mjs').match(/GUARDED = Object\.freeze\(\[([^\]]+)\]/)[1] };
   for (const [, name] of read('booking-draft.js').matchAll(/supabase\.rpc\('([^']+)'/g)) assert.ok(GUARDED.includes(name), name + ' doit être gardée');
-  assert.ok(read('booking-draft.js').includes(read('ui/add-client/booking-account-guard.mjs').match(/PENDING_KEY = '([^']+)'/)[1]));
+  assert.ok(read('booking-draft.js').includes(read('ui/add-client/add-client-entry.mjs').match(/PENDING_KEY = '([^']+)'/)[1]));
 });
 
 async function guarded(over = {}) {
@@ -123,10 +123,58 @@ test('RM-ADD-CLIENT receipts: unknown stays, pending is released, orphan entry i
   assert.equal(await a.guard.resolve(), 'unknown'); assert.equal(a.guard.waiting, true);
   state.reply = (name, args) => ({ data: { state: args.p_action === 'release' ? 'released' : 'pending' }, error: null });
   assert.equal(await a.guard.resolve(), 'none'); assert.equal(a.guard.waiting, false);
-  const { setOrphanAside, clearOrphan } = await load('ui/add-client/add-client-entry.mjs');
-  for (const key of ['o1', 'o2']) { g.store.set(g.PENDING_KEY, entry(key)); assert.equal(setOrphanAside(g.source), true); }
-  assert.equal(g.store.has(g.PENDING_KEY), false); assert.match([...g.store.values()].join(), /o1[^]*o2/);
-  clearOrphan(g.source); assert.equal(setOrphanAside(g.source), false);
+  const { quarantine } = await load('ui/add-client/add-client-entry.mjs'); let o;
+  for (const key of ['o1', 'o2']) { g.store.set(g.PENDING_KEY, entry(key)); o = quarantine(g.source); assert.equal(o.inPlace, false); }
+  assert.equal(g.store.has(g.PENDING_KEY), false); assert.match([...g.store.values()].join(), /o1[^]*o2/); assert.deepEqual([o.owns('o1'), o.owns('o2'), o.owns('o3')], [true, true, false]);
+  o.acknowledge('A'); const later = quarantine(g.source); assert.deepEqual([later.pending('A'), later.pending('B')], [false, true], 'chaque compte averti une fois, original gardé');
   const html = read('v3-connected.html');
   assert.ok(html.indexOf('ui/add-client/add-client-entry.mjs') < html.indexOf('src="v3-supabase-booking.js'), 'évalué avant booking-draft.js');
+});
+
+/** Stockage en panne : `throws` (quota, refus) ou écriture sans effet, pour toutes les clés ou seulement celles du lot. */
+function faulty(store, mode, only = () => true) {
+  const broken = { on: true };
+  return { broken, sessionStorage: { getItem: k => store.get(k) ?? null, removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size; },
+    setItem(k, v) { if (broken.on && only(k)) { if (mode === 'quota') throw Object.assign(Error('plein'), { name: 'QuotaExceededError' }); return; } store.set(k, v); } } };
+}
+test('RM-ADD-CLIENT receipts: no proof of the receipt, no confirmation', async () => {
+  for (const mode of ['quota', 'silence']) for (const action of ['confirm', 'confirm_promised']) {
+    const store = new Map(), f = faulty(store, mode, k => k.includes(':')), g = await guarded({ sessionStorage: f.sessionStorage }); g.state.recovery = 'confirming';
+    store.set(g.PENDING_KEY, entry('k1'));
+    const refused = await g.client.rpc('booking_draft_v3', { p_action: action, p_key: 'k1' });
+    assert.deepEqual([refused.data, refused.error.code, refused.error.business, g.sent.length], [null, 'RECEIPT_UNSAVED', true, 0], mode + ' ' + action);
+    assert.match(refused.error.message, /n’a pas été envoyée[^]*Contrôlez la liste/); assert.equal(store.get(g.PENDING_KEY), entry('k1'), 'original gardé');
+    // La clé est la sienne : la reprise existante peut la vérifier et la libérer.
+    await g.client.rpc('booking_draft_status_v1', { p_key: 'k1' }); assert.equal(g.sent.length, 1);
+    f.broken.on = false; await g.client.rpc('booking_draft_v3', { p_action: action, p_key: 'k1' }); assert.equal(g.sent.length, 2, 'réessai possible');
+  }
+  // Aucune entrée écrite du tout : même refus.
+  const none = await guarded(); assert.equal((await none.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'k' })).error.code, 'RECEIPT_UNSAVED'); assert.equal(none.sent.length, 0);
+});
+
+test('RM-ADD-CLIENT receipts: an unmovable orphan stays intact, unreadable and never sent', async () => {
+  const { quarantine } = await load('ui/add-client/add-client-entry.mjs'), { installBookingAccountGuard } = await load('ui/add-client/booking-account-guard.mjs');
+  for (const mode of ['quota', 'silence']) {
+    const store = new Map(), f = faulty(store, mode), g = await guarded({ sessionStorage: f.sessionStorage }); store.set(g.PENDING_KEY, entry('k9'));
+    const orphan = quarantine(g.source), sent = [], client = { auth: g.client.auth, rpc: async (n, a) => { sent.push(a.p_key); return { data: {}, error: null }; } };
+    assert.deepEqual([orphan.inPlace, g.source.sessionStorage.getItem(g.PENDING_KEY), store.get(g.PENDING_KEY)], [true, null, entry('k9')], mode);
+    const guard = installBookingAccountGuard(g.source, client, { orphan });
+    for (const [name, args] of [['booking_draft_status_v1', {}], ['booking_draft_v3', { p_action: 'release' }], ['booking_draft_v3', { p_action: 'confirm' }]]) assert.equal((await client.rpc(name, { p_key: 'k9', ...args })).error.details, 'FOREIGN_KEY');
+    assert.equal((await client.rpc('booking_draft_v3', { p_action: 'hold', p_key: 'k1' })).error.code, 'REVIEW_REQUIRED');
+    guard.reviewed('orphan'); assert.equal((await client.rpc('booking_draft_v3', { p_action: 'hold', p_key: 'k1' })).error.code, 'RECEIPT_UNSAVED', 'rien tant que le stockage refuse');
+    assert.deepEqual([sent, store.get(g.PENDING_KEY)], [[], entry('k9')]);
+    f.broken.on = false; await client.rpc('booking_draft_v3', { p_action: 'hold', p_key: 'k1' });
+    assert.deepEqual([sent, store.has(g.PENDING_KEY), orphan.owns('k9')], [['k1'], false, true], 'déplacée dès que possible, jamais perdue');
+  }
+});
+
+test('RM-ADD-CLIENT receipts: a lost tab asks its own account to check, without guessing', async () => {
+  const local = new Map(), localStorage = { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v), removeItem: k => local.delete(k), key: i => [...local.keys()][i] ?? null, get length() { return local.size; } };
+  const g = await guarded({ localStorage }); g.state.recovery = 'confirming'; g.store.set(g.PENDING_KEY, entry('k1')); await g.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'k1' });
+  assert.equal(local.size, 1); assert.equal((await reopen(g, 'u')).guard.review, null, 'reçu présent : vérifié, pas signalé perdu');
+  g.store.clear();
+  assert.equal((await reopen(g, 'b')).guard.review, null, 'jamais montré à un autre compte');
+  const a = await reopen(g, 'u'); assert.equal(a.guard.review, 'lost');
+  assert.equal((await a.client.rpc('booking_draft_v3', { p_action: 'hold', p_key: 'k2' })).error.code, 'REVIEW_REQUIRED'); assert.deepEqual(a.sent, [], 'aucune clé rejouée');
+  a.guard.reviewed('lost'); assert.deepEqual([a.guard.review, local.size], [null, 0]);
 });

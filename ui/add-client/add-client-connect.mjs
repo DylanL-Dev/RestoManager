@@ -6,7 +6,7 @@
 // Même instance du client que v3-supabase-booking.js, donc que booking-draft.js : la version de l'import
 // doit rester identique (vérifiée par tests/rm-add-client-raccord.test.cjs).
 import { supabase } from '../../supabase-service-bridge.js?v=20261109-twins1-rm05c1-mentions2-lf405-claim1';
-import { clearOrphan, ORPHAN_NOTICE } from './add-client-entry.mjs?v=rmac3';
+import { LOST_NOTICE, ORPHAN_NOTICE } from './add-client-entry.mjs?v=rmac3';
 import { accountScope, installBookingAccountGuard } from './booking-account-guard.mjs?v=rmac3';
 import { mountAddClientScreen, promiseInactive, restaurantAccess } from './add-client-mount.mjs?v=rmac3';
 
@@ -20,13 +20,15 @@ function loadStyles(doc) {
   });
 }
 
-export async function connectAddClient(source, { plan, client = supabase, orphan = false, roomsEnabled } = {}) {
+export async function connectAddClient(source, { plan, client = supabase, orphan = null, screenEnabled = true, onGuard = () => {}, roomsEnabled } = {}) {
   const doc = source.document;
   let styled = false, guard = null, asking = false, screen = null, closed = false, touched = false, reason = 'waiting';
 
   const refusal = () => {
     if (!guard?.valid) return 'session';
     if (guard.waiting) return 'receipt';                               // confirmation d'une page précédente à solder
+    if (guard.review) return 'review';                                 // la liste doit d'abord être contrôlée
+    if (!screenEnabled) return 'legacy';                               // `?ajout=historique` : garde seule
     if (!styled) return 'loading';
     if (source.RestoTutorial?.isReading?.()) return 'guide';           // les repères du guide visent l'ancien formulaire
     if (!promiseInactive(source)) return 'promise';                    // « Promettre les tables » actif ou non attesté
@@ -37,6 +39,7 @@ export async function connectAddClient(source, { plan, client = supabase, orphan
   function open() {
     if (screen || closed || source.RestoScreens?.current() !== SCREEN) return;
     reason = refusal();
+    if (reason === 'review') { void reviewList(); return; }
     if (reason === 'receipt') { void settleReceipts(); return; }
     if (reason) return;
     // Données arrivées après l'ouverture : ne jamais remplacer un formulaire déjà commencé à la main.
@@ -47,6 +50,16 @@ export async function connectAddClient(source, { plan, client = supabase, orphan
       onSaved: () => source.RestoScreens.markBookingSaved?.(),
       onFallback: why => { screen = null; closed = true; reason = why; }, // jusqu'à la prochaine ouverture
     });
+  }
+  async function reviewList() {
+    if (asking) return;
+    asking = true;
+    try {
+      const kind = guard.review;
+      await source.RestoDialog?.alert(kind === 'lost' ? LOST_NOTICE : ORPHAN_NOTICE, { title: 'Réservation à vérifier' });
+      if (source.RestoDialog) guard.reviewed(kind);
+    } finally { asking = false; }
+    open();
   }
   /** Confirmation laissée par une page précédente de CE compte. Tant qu'elle n'est pas soldée, rien d'autre ne part. */
   async function settleReceipts() {
@@ -69,23 +82,27 @@ export async function connectAddClient(source, { plan, client = supabase, orphan
   }
   function close() { screen?.destroy(); screen = null; }
   function attach() {
-    if (guard || !accountScope(source)) return;
-    guard = installBookingAccountGuard(source, client);
+    if (guard || !source.RestoNotificationContext) return;
+    if (!accountScope(source)) { // Réception : pas de garde ni de nouvel écran, mais l'avis n'est pas perdu
+      if (orphan?.pending(null) && !asking) { asking = true; void Promise.resolve(source.RestoDialog?.alert(ORPHAN_NOTICE, { title: 'Réservation à vérifier' })).then(() => { orphan.acknowledge(null); asking = false; }); }
+      return;
+    }
+    guard = installBookingAccountGuard(source, client, { orphan });
+    if (!guard) return;
+    source.RestoAddClientGuarded = true; onGuard();
     open();
   }
   source.addEventListener('restomanager:notification-context', attach);
   source.addEventListener('restomanager:screen', event => {
     close(); closed = false; touched = false;
     // L'ancien formulaire vient d'être remis à zéro ; sa référence « non modifié » est prise juste après.
-    if (event.detail !== SCREEN) return;
-    if (!orphan) { source.queueMicrotask(() => open()); return; }
-    orphan = false;
-    void Promise.resolve(source.RestoDialog?.alert(ORPHAN_NOTICE, { title: 'Réservation à vérifier' })).then(() => { clearOrphan(source); open(); });
+    if (event.detail === SCREEN) source.queueMicrotask(() => open());
   });
   for (const name of ['restomanager:supabase-snapshot', 'restomanager:connection-state']) source.addEventListener(name, () => { attach(); open(); });
   for (const name of ['input', 'change']) doc.getElementById('bookingForm')?.addEventListener(name, event => { if (event.isTrusted) touched = true; }, true);
   attach(); // la garde d'abord : aucune réservation ne doit partir sans elle
-  await loadStyles(doc); styled = true; // sans styles, l'ancien formulaire reste
+  if (screenEnabled) await loadStyles(doc);
+  styled = true; // sans styles, l'ancien formulaire reste
   open();
   return Object.freeze({ get mounted() { return screen !== null; }, get reason() { return reason; }, get guard() { return guard; }, fallback: () => screen?.fallback() });
 }

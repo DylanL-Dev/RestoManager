@@ -43,8 +43,16 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 - **Compte et établissement** : une page appartient au compte qui l'a ouverte. La garde vérifie le compte, l'établissement et le jeton avant chaque `booking_draft_v3` ou `booking_draft_status_v1`, puis à la réponse. Après un changement : aucun envoi, réponse tardive ignorée même si c'est un succès, champs vidés, page révoquée jusqu'au rechargement. Le maintien de l'ancien compte expire côté serveur.
 - **Confirmation incertaine** : avant l'envoi, la clé est rattachée à un reçu « établissement + utilisateur + clé » dans l'onglet, sans donnée client. L'entrée d'origine n'est retirée qu'après relecture du reçu, et un reçu n'en écrase jamais un autre. Un autre compte ne le lit pas et n'envoie rien, même après un rechargement brutal.
 - **Retour du bon compte** : l'écran vérifie le reçu avant toute nouvelle saisie. Enregistrée : message et bouton « Commencer ». Rien de créé : message, saisie à refaire. Inconnue : nouvelle réservation bloquée jusqu'à la réponse.
-- **Entrée sans propriétaire** (écrite sans la garde) : mise de côté avant le démarrage de `booking-draft.js`, jamais envoyée. Un message demande de contrôler la liste.
-- **Limites des reçus** : ils vivent dans l'onglet ; onglet fermé, reçu perdu, comme aujourd'hui. Si le stockage refuse le reçu, l'entrée d'origine reste, puis devient « sans propriétaire » au rechargement. Après un passage de ON à OFF, les reçus ne sont plus lus : contrôler la liste des réservations.
+- **Pas de reçu relu, pas d'envoi** : stockage plein, refus ou écriture sans effet, la confirmation (avec ou sans promesse de table) est refusée avant l'appel. La saisie reste et un message demande de contrôler la liste.
+- **Clé sans propriétaire** : déplacée avant le démarrage de `booking-draft.js`, jamais envoyée ni effacée. Chaque compte de l'onglet est averti une fois. Si le déplacement échoue, l'original reste intact mais illisible pour `booking-draft.js` dans cette page ; ni maintien ni confirmation tant qu'il n'est pas protégé.
+- **Clé d'un autre compte ou établissement** : aucune RPC, même de lecture ou de libération.
+- **Onglet fermé ou stockage effacé pendant une confirmation inconnue** : au retour du même compte, contrôle de la liste demandé avant toute saisie. L'état n'est ni deviné ni rejoué. Une trace locale (identifiants d'établissement et d'utilisateur, clé opaque) le permet, sans donnée client.
+- **`?ajout=historique`** : ancien écran, mêmes protections.
+- **Drapeau OFF** : la garde n'est pas chargée. S'il reste un reçu ou une trace de ce compte, un message demande de contrôler la liste.
+- **Limites** :
+  - Drapeau OFF, `booking-draft.js` relit toujours une clé sans propriétaire, comme aujourd'hui sur DEV. L'empêcher demanderait de le modifier ; le serveur refuse déjà un autre compte.
+  - Si le navigateur refuse aussi le stockage local, un onglet fermé ne laisse aucune trace.
+  - Garde illisible : l'ancien formulaire n'envoie que si le stockage fonctionne, sans rattachement au compte.
 - **Mentions** (#393) : désactivées, avec le motif. Voir le point 3 ci-dessous.
 
 ## 4. Raccord, activation et retour arrière
@@ -58,17 +66,18 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 **Retour arrière** :
 1. Écran activé : remettre la balise à `off`. Rien d'autre à défaire, aucune donnée ni structure n'est créée.
 2. Lot complet : annuler le commit de fusion. DEV revient à `1535b1d`. Les onglets ouverts gardent leur version jusqu'au rechargement.
-3. Une clé `restomanager_pending_booking_v1:…` peut rester dans l'onglet. Elle ne contient aucune donnée client et disparaît avec lui.
+3. Des clés `restomanager_pending_booking_v1:…` peuvent rester dans l'onglet, et une trace dans le navigateur après une confirmation incertaine. Elles ne contiennent aucune donnée client.
 
 **Mentions** : pour les activer, la confirmation doit renvoyer l'identifiant créé. La RPC du dépôt le renvoie déjà (`booking`), mais `booking-draft.js` ne le transmet pas.
 
 ## 5. Tests
 
-- `npm test` : 892 tests, 890 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
-- **Vrai point d'entrée : 22 sur 22.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
+- `npm test` : 895 tests, 893 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
+- **Vrai point d'entrée : 35 sur 35.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
   - OFF : un seul petit fichier lu, client Supabase intact, ancien formulaire inchangé.
   - Changement de compte pendant maintien, libération et confirmation, avec jeton changé avant l'événement et réponse tardive. Puis arrivée de l'autre établissement et retour du premier.
   - Rechargement brutal sous un autre compte avant tout événement ou réponse : aucun appel avec la clé du premier compte, qui retrouve ensuite sa confirmation, sans doublon. Reçus multiples et entrée sans propriétaire.
+  - Quota plein et écriture sans effet, sur tout le stockage ou sur le seul reçu ; clé impossible à déplacer sous un autre compte ; `?ajout=historique` ; retour à OFF ; onglet perdu ; garde illisible.
   - Même utilisateur dans un autre établissement, réponse perdue et rechargement, double envoi, changement manuel de table, « Promettre les tables », guide, fichier illisible.
   - Téléphone portrait et paysage, tablette, PC, clair et sombre.
 - Composant : 12 vues sur 12. Montage direct : 6 parcours sur 6.
@@ -88,3 +97,4 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 - Drapeau OFF, l'ancien formulaire garde son comportement actuel, sans cette garde.
 - Le guide « Ajouter une réservation » utilise toujours l'ancien formulaire.
 - Le panneau garde son résumé « Nouvelle réservation » au-dessus du nouvel écran.
+- Sur la version précédente (`16f995c`), 12 des 13 nouveaux scénarios échouent ; le dernier était déjà arrêté par `booking-draft.js`. Sans la preuve du reçu ou sans la mise à l'écart, les scénarios correspondants échouent aussi.

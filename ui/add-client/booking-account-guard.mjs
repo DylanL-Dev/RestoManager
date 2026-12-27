@@ -11,13 +11,11 @@
 // démarrage par le compte présent. Drapeau ON, cette entrée est aussitôt déplacée vers un reçu
 // « établissement + utilisateur + clé » : un reçu n'en écrase jamais un autre, n'est supprimé qu'une fois
 // son résultat connu, et seul son compte peut le lire ou l'envoyer. Aucune donnée client n'y figure.
-export const GUARDED = Object.freeze(['booking_draft_v3', 'booking_draft_status_v1']);
-export const PENDING_KEY = 'restomanager_pending_booking_v1'; // clé de booking-draft.js
+// Une confirmation ne part que si son reçu a été relu dans le stockage. Sinon elle est refusée avant tout envoi.
+import { accountScope, PENDING_KEY, traces, UNPROTECTED_NOTICE } from './add-client-entry.mjs?v=rmac3';
 
-export const accountScope = source => {
-  const c = source.RestoNotificationContext;
-  return c?.role === 'fb_admin' && !source.RestoReception && c.restaurantId && c.userId ? JSON.stringify([c.restaurantId, c.userId]) : null;
-};
+export const GUARDED = Object.freeze(['booking_draft_v3', 'booking_draft_status_v1']);
+export { accountScope, PENDING_KEY };
 const parse = raw => { try { const v = JSON.parse(raw ?? 'null'); return typeof v?.key === 'string' && v.key && ['confirming', 'committed'].includes(v.phase) ? { key: v.key, phase: v.phase } : null; } catch { return null; } };
 
 function receiptStore(source, scope) {
@@ -38,15 +36,21 @@ function receiptStore(source, scope) {
     list() {
       try { const s = store(); return Array.from({ length: s?.length ?? 0 }, (_, i) => s.key(i)).filter(k => k?.startsWith(prefix)).map(k => parse(s.getItem(k))).filter(Boolean); } catch { return []; }
     },
+    has(key) { try { return parse(store()?.getItem(prefix + key))?.key === key; } catch { return false; } },
+    /** Clé d'un autre compte, encore présente dans cet onglet. */
+    foreign(key) { try { const s = store(); return Array.from({ length: s?.length ?? 0 }, (_, i) => s.key(i)).some(k => k?.startsWith(PENDING_KEY + ':[') && !k.startsWith(prefix) && k.endsWith(':' + key)); } catch { return false; } },
     mark(key) { try { store()?.setItem(prefix + key, JSON.stringify({ key, phase: 'committed' })); } catch { /* le reçu « confirming » reste valable */ } },
     settle(key) { try { store()?.removeItem(prefix + key); } catch { /* il sera revérifié */ } },
   };
 }
 
-export function installBookingAccountGuard(source, client, { onRevoke = () => {} } = {}) {
+export function installBookingAccountGuard(source, client, { onRevoke = () => {}, orphan = null } = {}) {
   const scope = accountScope(source);
   if (!scope || typeof client?.rpc !== 'function' || typeof client.auth?.getSession !== 'function') return null;
   const [restaurantId, userId] = JSON.parse(scope), send = client.rpc, receipts = receiptStore(source, scope);
+  const trace = traces(source);
+  let lost = trace.list(scope).filter(key => !receipts.has(key)); // confirmations d'un onglet fermé ou effacé
+  const settle = key => { receipts.settle(key); trace.drop(scope, key); };
   const live = new Set(); // confirmations de cette page : booking-draft.js en connaît l'issue
   let revoked = false, generation = 0;
 
@@ -61,7 +65,7 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
   function sweep() {
     capture();
     if (!check() || source.RestoBookingDraft?.recoveryState?.() !== null) return;
-    for (const key of live) { receipts.settle(key); live.delete(key); }
+    for (const key of live) { settle(key); live.delete(key); }
   }
   /** Reçus d'une page précédente du même compte, encore sans conclusion. */
   const waiting = () => (check() ? receipts.list().filter(r => !live.has(r.key)) : []);
@@ -73,6 +77,8 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
     return check();
   }
   const refuse = (message, code, details) => ({ data: null, error: Object.assign(new Error(message), { code, details }) });
+  const business = (message, code) => { const out = refuse(message, code, code); out.error.business = true; return out; };
+  const review = () => (!check() ? null : lost.length ? 'lost' : orphan?.pending(scope) ? 'orphan' : null);
   const blocked = () => refuse('Le compte connecté a changé. Rechargez la page.', '42501', 'ACCOUNT_CHANGED');
   async function transmit(name, args, options) {
     if (!check() || !await sameSession()) return blocked();
@@ -83,7 +89,18 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
   async function guarded(name, args, options) {
     // booking-draft.js vient d'écrire son entrée : elle est rattachée au compte avant tout envoi.
     capture();
-    if (['hold', 'confirm'].includes(args?.p_action) && waiting().length) return refuse('Une confirmation précédente reste à vérifier.', 'RESULT_UNKNOWN', 'RESULT_UNKNOWN');
+    const key = args?.p_key, confirming = String(args?.p_action).startsWith('confirm');
+    // Clé non attribuée ou d'un autre compte : ni vérifiée, ni libérée, ni confirmée.
+    if (orphan?.owns(key) || (!live.has(key) && receipts.foreign(key))) return refuse('Cette confirmation appartient à un autre compte.', '42501', 'FOREIGN_KEY');
+    if (args?.p_action === 'hold' || confirming) {
+      if (waiting().length) return refuse('Une confirmation précédente reste à vérifier.', 'RESULT_UNKNOWN', 'RESULT_UNKNOWN');
+      if (review()) return business('Contrôlez d’abord la liste des réservations, puis rouvrez cet écran.', 'REVIEW_REQUIRED');
+      if (orphan && !orphan.aside()) return business(UNPROTECTED_NOTICE, 'RECEIPT_UNSAVED');
+    }
+    if (confirming) {
+      if (!receipts.has(key)) return business(UNPROTECTED_NOTICE, 'RECEIPT_UNSAVED');
+      trace.add(scope, key);
+    }
     const response = await transmit(name, args, options);
     source.setTimeout(sweep, 0); // après la suite immédiate de booking-draft.js
     return response;
@@ -103,7 +120,7 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
       if (!error && data?.state === 'pending') ({ data, error } = await transmit('booking_draft_v3', { p_key: key, p_action: 'release' }));
       if (error || !check()) { found.push('unknown'); continue; }
       if (data?.state === 'committed') { receipts.mark(key); found.push('committed'); }
-      else if (['released', 'missing', 'expired'].includes(data?.state)) { receipts.settle(key); found.push('none'); }
+      else if (['released', 'missing', 'expired'].includes(data?.state)) { settle(key); found.push('none'); }
       else found.push('unknown');
     }
     return ['unknown', 'committed', 'none'].find(s => found.includes(s)) ?? null;
@@ -114,6 +131,9 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
     /** 'unknown' : encore à vérifier ; 'committed' : enregistrée ; 'none' : rien n'a été créé ; null : aucun reçu. */
     resolve() { resolving ??= resolve().finally(() => { resolving = null; }); return resolving; },
     /** La personne a pris connaissance de la réservation enregistrée. */
-    acknowledge() { for (const r of waiting()) if (r.phase === 'committed') receipts.settle(r.key); },
+    acknowledge() { for (const r of waiting()) if (r.phase === 'committed') settle(r.key); },
+    /** 'lost' ou 'orphan' : la liste des réservations doit être contrôlée avant toute nouvelle saisie. */
+    get review() { return review(); },
+    reviewed(kind) { if (!check()) return; if (kind === 'lost') { for (const key of lost) trace.drop(scope, key); lost = []; } else orphan?.acknowledge(scope); },
   });
 }

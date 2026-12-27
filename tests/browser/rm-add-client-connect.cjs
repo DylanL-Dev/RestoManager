@@ -275,7 +275,102 @@ async function orphan(browser, origin) {
   assert.equal(await page.evaluate(() => window.RestoBookingDraft.recoveryState()), null);
   await show(page); await page.getByText(/n’a pas pu être vérifiée/).waitFor();
   assert.equal((await stored(page)).length, 1, 'gardée jusqu’à la lecture'); await page.keyboard.press('Enter'); await ready(page);
-  assert.equal(b.calls.some(c => c.key === 'k9'), false); assert.deepEqual(await stored(page), []);
+  // L'original reste ; A n'est plus averti, un autre compte l'est à son tour.
+  await page.reload(); await boot(page); await show(page); await ready(page);
+  await token(page, 'B'); await page.reload(); await boot(page); await show(page); await page.getByText(/n’a pas pu être vérifiée/).waitFor(); await page.keyboard.press('Enter'); await ready(page);
+  assert.equal(b.calls.some(c => c.key === 'k9'), false); assert.ok((await stored(page)).includes(PENDING + ':sans-compte'));
+  await done();
+}
+/** Panne de stockage pilotée par le test : 'quota' lève, 'silence' n'écrit rien ; '-recu' ne touche que les clés du lot. */
+const failing = p => p.addInitScript(k => {
+  const write = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    const mode = this === sessionStorage ? localStorage.getItem('panne') ?? '' : '';
+    if (mode && String(key).startsWith(k) && (!mode.endsWith('-recu') || key !== k)) { if (mode.startsWith('quota')) throw new DOMException('plein', 'QuotaExceededError'); return; }
+    return write.call(this, key, value);
+  };
+  if (localStorage.getItem('seme')) { write.call(sessionStorage, k, localStorage.getItem('seme')); localStorage.removeItem('seme'); }
+}, PENDING);
+const fault = (page, mode) => page.evaluate(m => (m ? localStorage.setItem('panne', m) : localStorage.removeItem('panne')), mode);
+const seed = (page, key) => page.evaluate(k => localStorage.setItem('seme', JSON.stringify({ key: k, phase: 'confirming' })), key);
+const raw = page => page.evaluate(k => Object.entries(sessionStorage).filter(([x]) => x.startsWith(k)).map(([, v]) => v).join(), PENDING);
+const creates = b => b.calls.filter(c => String(c.action).startsWith('confirm')).length;
+/** Remplit et valide l'ancien formulaire. */
+async function classic(page, room) {
+  await page.evaluate(r => { const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; set('bookingHotelRoom', r); set('bookingTime', '22:00'); set('bookingGuests', '2'); }, room);
+  await page.waitForFunction(() => /Maintien pour vous/.test(document.getElementById('draftMessage').textContent)); await page.locator('.bookingSubmitPrimary').click();
+}
+
+/** Reçu non enregistré : rien ne part, la saisie reste, le message est clair ; stockage rétabli : une seule création. */
+async function unsaved(browser, origin, mode, query = '') {
+  const { b, page, done } = await open(browser, origin, { prepare: failing, query });
+  await show(page);
+  if (query) { await legacy(page); await fault(page, mode); await classic(page, '225'); }
+  else { await fill(page, '225', '22:00'); await held(page); await fault(page, mode); await page.locator('.rmac-submit').click(); }
+  await page.getByText(/ne peut pas (sécuriser|être sécurisée)/).first().waitFor(); await page.waitForTimeout(300);
+  assert.equal(creates(b), 0, 'aucune confirmation envoyée'); assert.equal(await page.locator(query ? '#bookingHotelRoom' : '.rmac input[name="room"]').inputValue(), '225', 'saisie conservée');
+  assert.equal(b.tenants.A.reservations.filter(r => r.hotelRoom === '225').length, 0);
+  // B recharge aussitôt : aucune clé de A ne part.
+  const keys = new Set(b.calls.filter(c => c.key).map(c => c.key)); await token(page, 'B'); await page.reload(); await boot(page); await show(page); await page.waitForTimeout(300);
+  assert.deepEqual(b.calls.filter(c => c.user === 'B' && keys.has(c.key)), []);
+  // A revient, stockage rétabli : une seule réservation.
+  await fault(page, ''); await token(page, 'A'); await page.reload(); await boot(page); await show(page);
+  if (query) { await legacy(page); await classic(page, '225'); await page.locator('#bookingSuccessDialog').waitFor(); }
+  else { await fill(page, '225', '22:00'); await held(page); await page.locator('.rmac-submit').click(); await page.locator('.rmac-alert').filter({ hasText: 'Chambre 225' }).waitFor(); }
+  assert.equal(creates(b), 1); assert.equal(b.tenants.A.reservations.filter(r => r.hotelRoom === '225').length, 1);
+  await done();
+}
+/** Clé d'origine inconnue et déplacement impossible : jamais lue par booking-draft.js, jamais envoyée, jamais perdue. */
+async function stuck(browser, origin, mode, query = '') {
+  const { b, page, done } = await open(browser, origin, { prepare: failing, query });
+  b.drafts.set('k9', { user: 'A', state: 'committed' });
+  await seed(page, 'k9'); await fault(page, mode); await token(page, 'B'); await page.reload(); await boot(page);
+  assert.equal(await page.evaluate(() => window.RestoBookingDraft.recoveryState()), null, 'booking-draft.js démarre sans elle');
+  await show(page); await page.getByText(/n’a pas pu être vérifiée/).waitFor(); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('fixture:push')); const g = document.getElementById('bookingGuests'); g.value = '3'; g.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(500);
+  assert.deepEqual(b.calls.filter(c => c.key), [], 'aucun appel tant que l’original ne peut pas être protégé'); assert.match(await raw(page), /k9/, 'original conservé');
+  await fault(page, ''); await page.reload(); await boot(page); await show(page); await page.getByText(/n’a pas pu être vérifiée/).waitFor(); await page.keyboard.press('Enter');
+  if (query) { await legacy(page); await classic(page, '410'); await page.locator('#bookingSuccessDialog').waitFor(); }
+  else { await fill(page, '410', '22:00', 'Lait de B'); await held(page); await page.locator('.rmac-submit').click(); await page.locator('.rmac-alert').filter({ hasText: 'Chambre 410' }).waitFor(); }
+  assert.equal(b.calls.some(c => c.key === 'k9'), false); assert.match(await raw(page), /k9/); assert.equal(creates(b), 1);
+  await done();
+}
+/** Résultat inconnu, puis retour à l'ancien parcours : par l'adresse, puis drapeau remis à OFF. */
+async function backwards(browser, origin) {
+  const { b, page, done } = await open(browser, origin);
+  await show(page); await fill(page, '225', '22:00'); await held(page); b.lose = 'tout'; await page.locator('.rmac-submit').click(); await legacy(page);
+  const key = b.of('A', 'confirm')[0].key, go = async q => { await page.goto(origin + '/v3-connected.html' + q); await boot(page); await show(page); };
+  // ?ajout=historique : protections actives, ancien écran, aucun doublon possible.
+  await go('?ajout=historique'); await page.getByText(/reste à vérifier\. Patientez/).waitFor(); await page.keyboard.press('Enter');
+  const holds = b.of('A', 'hold').length; await page.evaluate(() => { const g = document.getElementById('bookingGuests'); g.value = '3'; g.dispatchEvent(new Event('change', { bubbles: true })); }); await page.waitForTimeout(500); assert.equal(b.of('A', 'hold').length, holds);
+  // Drapeau OFF : la garde n'est pas chargée, la personne est prévenue, rien n'est rejoué.
+  const mark = b.calls.length; await go('?livre=1'); await page.getByText(/Contrôlez la liste/).waitFor(); await page.keyboard.press('Enter');
+  assert.deepEqual(b.calls.slice(mark).filter(c => c.key === key), []); assert.equal(await page.evaluate(() => window.__client.rpc === window.__original), true);
+  await token(page, 'B'); await go('?livre=1'); await page.waitForTimeout(300); assert.equal(await page.getByText(/Contrôlez la liste/).count(), 0, 'rien pour B'); assert.deepEqual(b.calls.filter(c => c.user === 'B' && c.key === key), []);
+  // Retour à l'ancien parcours protégé sous A : confirmation retrouvée, sans nouveau formulaire.
+  b.lose = ''; await token(page, 'A'); await go('?ajout=historique'); await page.getByText(/La réservation précédente a déjà été enregistrée/).waitFor(); await page.getByRole('button', { name: 'Commencer', exact: true }).click(); await legacy(page);
+  assert.equal(await page.locator('.rmac').count(), 0); assert.equal(creates(b), 1); assert.deepEqual(await stored(page), []);
+  await done();
+}
+/** Onglet fermé pendant une confirmation inconnue : reçu perdu, contrôle de la liste demandé au même compte seulement. */
+async function vanished(browser, origin) {
+  const { b, page, done } = await open(browser, origin);
+  await show(page); await fill(page, '225', '22:00'); await held(page); b.lose = 'tout'; await page.locator('.rmac-submit').click(); await legacy(page);
+  const key = b.of('A', 'confirm')[0].key, reopenAs = async user => { await token(page, user); await page.evaluate(() => { addEventListener('pagehide', () => sessionStorage.clear()); }); await page.reload(); await boot(page); await page.evaluate(() => 0); await show(page); };
+  b.lose = ''; const mark = b.calls.length;
+  await reopenAs('B'); await ready(page); assert.equal(await page.getByText(/onglet fermé/).count(), 0);
+  await reopenAs('A'); await page.getByText(/onglet fermé ou effacé/).waitFor(); assert.equal(await page.locator('.rmac').count(), 0, 'contrôle demandé avant toute saisie');
+  await page.keyboard.press('Enter'); await ready(page);
+  assert.deepEqual(b.calls.slice(mark).filter(c => c.key === key), [], 'aucun état inventé, aucune clé rejouée'); assert.equal(creates(b), 1);
+  await reopenAs('A'); await ready(page); await done();
+}
+/** Garde illisible ET stockage en panne : l'ancien formulaire refuse d'envoyer ; stockage sain : il enregistre comme avant. */
+async function unguarded(browser, origin) {
+  const { b, page, done } = await open(browser, origin, { prepare: async p => { await failing(p); await p.route('**/ui/add-client/booking-account-guard.mjs*', r => r.fulfill({ status: 404 })); } });
+  await show(page); await legacy(page); await fault(page, 'silence'); await classic(page, '225'); await page.getByText(/ne peut pas sécuriser/).waitFor(); await page.keyboard.press('Enter');
+  assert.equal(creates(b), 0);
+  await fault(page, ''); await page.locator('.bookingSubmitPrimary').click(); await page.locator('#bookingSuccessDialog').waitFor(); assert.equal(creates(b), 1);
   await done();
 }
 async function promise(browser, origin) {
@@ -328,7 +423,10 @@ async function layout(browser, origin, [name, width, height], theme) {
     browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
     const jobs = [['drapeau OFF', () => off(browser, origin)], ['parcours complet', () => journey(browser, origin)],
       ...['hold', 'release', 'confirm'].map(a => ['changement de compte pendant ' + a, () => switching(browser, origin, a)]),
-      ['rechargement avant événement', () => abrupt(browser, origin)], ['autre établissement, même utilisateur', () => venue(browser, origin)], ['réponse perdue et rechargement', () => lost(browser, origin)], ['entrée sans compte', () => orphan(browser, origin)], ['reçus multiples', () => receipts(browser, origin)], ['promettre les tables', () => promise(browser, origin)], ['saisie déjà commencée', () => started(browser, origin)],
+      ['rechargement avant événement', () => abrupt(browser, origin)], ['autre établissement, même utilisateur', () => venue(browser, origin)], ['réponse perdue et rechargement', () => lost(browser, origin)], ['entrée sans compte', () => orphan(browser, origin)], ['reçus multiples', () => receipts(browser, origin)],
+      ...['quota', 'quota-recu', 'silence', 'silence-recu'].map(m => ['reçu refusé ' + m, () => unsaved(browser, origin, m)]), ...['quota', 'silence-recu'].map(m => ['reçu refusé, ancien écran ' + m, () => unsaved(browser, origin, m, '?ajout=historique')]),
+      ...['quota', 'silence'].flatMap(m => [['clé bloquée ' + m, () => stuck(browser, origin, m)], ['clé bloquée, ancien écran ' + m, () => stuck(browser, origin, m, '?ajout=historique')]]),
+      ['retour à l’ancien parcours', () => backwards(browser, origin)], ['onglet perdu', () => vanished(browser, origin)], ['garde illisible', () => unguarded(browser, origin)], ['promettre les tables', () => promise(browser, origin)], ['saisie déjà commencée', () => started(browser, origin)],
       ...['add-client-connect.mjs', 'add-client-view.mjs'].map(f => ['fichier illisible ' + f, () => broken(browser, origin, f)]),
       ...[['telephone', 390, 844], ['telephone-paysage', 844, 390], ['tablette', 820, 1180], ['pc', 1440, 900]].flatMap(v => ['light', 'dark'].map(t => [`format ${v[0]} ${t}`, () => layout(browser, origin, v, t)]))]
       .filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));
