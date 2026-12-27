@@ -164,7 +164,8 @@ export function createRestaurantAdapter(ports) {
     async holdTable(q, { signal } = {}) { assertReady(); return proposal(await bridge.hold(q, { signal })); },
     // Capacité révisable (RM-RELEASE-05) : la table n'est qu'indicative, on ne la dit pas maintenue.
     isHeld: q => access() === 'ready' && bridge.provisional?.() !== true && Boolean(bridge.held(q)),
-    releaseTable: () => (owned() ? bridge.release() : Promise.resolve()),
+    // Résultat inconnu : aucune libération, la reprise existante décide.
+    releaseTable: () => (owned() && !bridge.recoveryState() ? bridge.release() : Promise.resolve()),
     ...(bridge.choose ? { async chooseTable({ signal } = {}) { assertReady(); return proposal(await bridge.choose({ signal })); } } : {}),
     blocked: blockedReason,
     get mentions() { return mentions?.available === true ? { available: true, reason: '' } : { available: false, reason: mentions?.reason || MENTIONS_REASON }; },

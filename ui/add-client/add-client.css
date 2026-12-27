@@ -28,6 +28,8 @@
 .rmac.rmac.rmac .rmac-i, .rmac.rmac.rmac .lfx-i { width: 18px; height: 18px; flex: none; }
 
 .rmac.rmac.rmac .rmac-head { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+/* Monté dans l'application, qui affiche déjà le titre de l'écran. */
+[data-add-client] .rmac.rmac.rmac .rmac-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .rmac.rmac.rmac .rmac-title { margin: 0; font-size: var(--rmds-text-xl, 1.375rem); font-weight: 800; letter-spacing: -.01em; }
 .rmac.rmac.rmac .rmac-back, .rmac.rmac.rmac .rmac-ghost {
   min-height: 44px; min-width: 44px; display: inline-grid; place-items: center; padding: 0 14px;
@@ -131,11 +133,11 @@
 .rmac.rmac.rmac .rmac-info-sum { font-size: var(--rmds-text-sm, .875rem); font-weight: 600; }
 .rmac.rmac.rmac .rmac-info-body { display: none; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
 .rmac.rmac.rmac-info-open .rmac-info-body { display: flex; }
-.rmac.rmac.rmac .lfx-mentions { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.rmac.rmac.rmac .lfx-mentions { margin: 0; padding: 0; border: 0; background: none; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .rmac.rmac.rmac .lfx-mentions legend { padding: 0; margin-bottom: 8px; font-size: var(--rmds-text-sm, .875rem); font-weight: 600; }
 .rmac.rmac.rmac .lfx-flags, .rmac.rmac.rmac .lfx-occs { display: flex; flex-wrap: wrap; gap: 8px; }
 .rmac.rmac.rmac .lfx-toggle, .rmac.rmac.rmac .lfx-occ {
-  min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 700; font-size: var(--rmds-text-sm, .875rem);
+  min-height: 44px; display: inline-flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 14px; font-weight: 700; font-size: var(--rmds-text-sm, .875rem);
   border-radius: var(--rmds-radius-md, 12px); border: 1px solid var(--rmds-border-strong, #b8cfc2); background: var(--rmds-surface, #fff); cursor: pointer;
 }
 .rmac.rmac.rmac .lfx-toggle[aria-pressed="true"], .rmac.rmac.rmac .lfx-occ:has(input:checked) { border: 2px solid var(--rmds-action, #17634b); background: var(--rmds-surface-soft, #edf5ef); }

@@ -203,7 +203,7 @@ test('RM-ADD-CLIENT mount: flag off by default, mounts nothing, legacy escape wi
   assert.equal(addClientEnabled(at('https://x.test/'), { approved: true }), true);
   assert.equal(addClientEnabled(at('https://x.test/?ajout=historique'), { approved: true }), false);
   assert.equal(mountAddClientScreen({}, { body: {} }), null);
-  const source = { navigator: { onLine: true }, RestoNotificationContext: { role: 'fb_admin', restaurantId: 'r', userId: 'u' }, RestoSharedDataLoaded: true, RestoSupabaseReady: true, RestoSyncState: 'ok', RestoLiveFloorSnapshotScope: '["r","u"]', RestoSharedReservations: [] };
+  const source = { navigator: { onLine: true }, RestoNotificationContext: { role: 'fb_admin', restaurantId: 'r', userId: 'u' }, RestoSharedDataLoaded: true, RestoSupabaseReady: true, RestoSyncState: 'ok', RestoLiveFloorSnapshotScope: '["r","u"]', RestoExpressSnapshotRestaurantId: 'r', RestoSharedReservations: [] };
   assert.equal(restaurantAccess(source), 'ready');
   // « Promettre les tables » : seul un « inactif » attesté autorise le nouvel écran.
   const caps = { booking_recovery: 1 };
@@ -214,6 +214,7 @@ test('RM-ADD-CLIENT mount: flag off by default, mounts nothing, legacy escape wi
   }
   assert.equal(restaurantAccess({ ...source, RestoSyncState: 'readonly' }), 'NOT_SYNCED');
   assert.equal(restaurantAccess({ ...source, RestoLiveFloorSnapshotScope: '["autre","u"]' }), 'NOT_SYNCED');
+  assert.equal(restaurantAccess({ ...source, RestoExpressSnapshotRestaurantId: 'autre' }), 'NOT_SYNCED');
   assert.equal(restaurantAccess({ ...source, RestoReception: true }), 'FORBIDDEN');
   assert.equal(restaurantAccess({ ...source, RestoNotificationContext: { role: 'reception', restaurantId: 'r', userId: 'u' } }), 'FORBIDDEN');
 });

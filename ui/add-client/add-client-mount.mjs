@@ -1,41 +1,30 @@
-// RM-ADD-CLIENT-UX — drapeau, point de montage et repli. NON RACCORDÉ : aucun fichier partagé
-// n'importe ce module. Le raccord est réservé à Alfred (docs/audits/RM-UI-PILOT_AJOUTER-CLIENT_20261226.md).
+// RM-ADD-CLIENT-UX — montage de l'écran dans le panneau existant et repli.
 //
-// Drapeau OFF par défaut : mountAddClientScreen() renvoie null et ne touche à rien. L'ancien
-// formulaire reste la seule interface. Si le montage échoue ou si le compte change, l'ancien
-// formulaire revient avec la saisie déjà reportée dans ses champs.
+// Drapeau OFF par défaut (add-client-entry.mjs) : rien ici n'est chargé. Si le montage échoue ou n'est
+// plus permis, l'ancien formulaire revient avec la saisie déjà reportée dans ses champs, vidé si le
+// compte a changé.
 import { createRoomPlacementScope, RM384_ROOM_STATE_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 import { createRoomProjectionController } from '../../service-rooms/placement-projection.mjs?v=rm384-placement2';
-import { createRestaurantAdapter } from './add-client-adapter.mjs?v=rmac2';
-import { createBookingFormBridge } from './booking-form-bridge.mjs?v=rmac2';
-import { mountAddClient } from './add-client-view.mjs?v=rmac2';
+import { createRestaurantAdapter } from './add-client-adapter.mjs?v=rmac3';
+import { createBookingFormBridge } from './booking-form-bridge.mjs?v=rmac3';
+import { accountScope as scopeOf } from './booking-account-guard.mjs?v=rmac3';
+import { mountAddClient } from './add-client-view.mjs?v=rmac3';
 
-export const RM_ADD_CLIENT_DEFAULT = false;
-const LEGACY = 'historique';
-
-/** Actif seulement sur décision explicite de l'intégrateur ; `?ajout=historique` rend l'ancien écran. */
-export function addClientEnabled(source, { approved = false } = {}) {
-  if (RM_ADD_CLIENT_DEFAULT !== true && approved !== true) return false;
-  try { if (new URL(source.location?.href ?? '').searchParams.get('ajout') === LEGACY) return false; } catch { /* sans URL : drapeau seul */ }
-  return true;
-}
+export { addClientEnabled, RM_ADD_CLIENT_DEFAULT } from './add-client-entry.mjs?v=rmac3';
 
 export const parisNow = (stamp = Date.now()) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(stamp).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 };
 
-const scopeOf = source => {
-  const c = source.RestoNotificationContext;
-  return c?.role === 'fb_admin' && !source.RestoReception && c.restaurantId && c.userId ? JSON.stringify([c.restaurantId, c.userId]) : null;
-};
 /** État de session : compte Restaurant, instantané de ce compte, écriture permise, en ligne. */
 export function restaurantAccess(source) {
   const scope = scopeOf(source);
   if (!scope) return 'FORBIDDEN';
   if (source.navigator?.onLine === false) return 'OFFLINE';
   const loaded = source.RestoSharedDataLoaded === true && source.RestoSupabaseReady === true && source.RestoSyncState === 'ok' &&
-    source.RestoLiveFloorSnapshotScope === scope && Array.isArray(source.RestoSharedReservations);
+    source.RestoLiveFloorSnapshotScope === scope &&
+    source.RestoExpressSnapshotRestaurantId === source.RestoNotificationContext.restaurantId && Array.isArray(source.RestoSharedReservations);
   return loaded ? 'ready' : 'NOT_SYNCED';
 }
 
@@ -75,18 +64,22 @@ const REFRESH = ['restomanager:supabase-snapshot', 'restomanager:arrival-basis',
  *  plan      () => TableStore.get() (constante lexicale, non exposée sur window) ;
  *  rpc       (nom, args) => supabase.rpc(nom, args), pour la lecture des salles ;
  *  mentions? { available, write } — laisser absent tant que la création ne renvoie pas d'identifiant ;
+ *  ownerValid? () => boolean : garde de compte de la page (booking-account-guard.mjs) ;
+ *  suspended? () => motif de repli immédiat ('guide', 'recovery') ou '' ;
  *  onSaved(booking, result), onBack?, onFallback?(motif).
  * @returns {null | { view, fallback(), destroy() }}
  */
-export function mountAddClientScreen(source, { enabled = false, body, plan, rpc, mentions = null, roomsEnabled, onSaved = () => {}, onBack = null, onFallback = () => {} } = {}) {
-  if (enabled !== true || !body || scopeOf(source) === null || !promiseInactive(source)) return null;
+export function mountAddClientScreen(source, { enabled = false, body, plan, rpc, mentions = null, roomsEnabled, ownerValid = () => true, suspended = () => '', onSaved = () => {}, onBack = null, onFallback = () => {} } = {}) {
+  if (enabled !== true || !body || scopeOf(source) === null || !promiseInactive(source) || !ownerValid()) return null;
   const doc = source.document, hidden = [];
   const owner = scopeOf(source);
-  let host = null, view = null, rooms = null, bridge = null, stopped = false;
+  let host = null, view = null, rooms = null, bridge = null, timer = null, stopped = false;
+  const owned = () => ownerValid() && scopeOf(source) === owner;
   const listeners = [];
   const listen = (name, fn) => { source.addEventListener(name, fn); listeners.push([name, fn]); };
   const restore = () => {
     if (stopped) return; stopped = true;
+    if (timer !== null) source.clearInterval(timer);
     for (const [name, fn] of listeners) source.removeEventListener(name, fn);
     try { view?.destroy(); } finally {
       rooms?.stop(); host?.remove();
@@ -98,7 +91,7 @@ export function mountAddClientScreen(source, { enabled = false, body, plan, rpc,
     rooms = createRoomScopeReader(source, { rpc, plan, ...(roomsEnabled === undefined ? {} : { enabled: roomsEnabled }) });
     const adapter = createRestaurantAdapter({
       engine: source.ReservationEngine, availability: source.RestoAvailability, rush: source.RestoRush, slotCapacity: source.RestoSlotCapacity,
-      owner: () => scopeOf(source), access: () => (promiseInactive(source) ? restaurantAccess(source) : 'NOT_SYNCED'), revision: () => JSON.stringify([scopeOf(source), String(source.RestoServiceRevision ?? '')]),
+      owner: () => (owned() ? owner : null), access: () => (promiseInactive(source) ? restaurantAccess(source) : 'NOT_SYNCED'), revision: () => JSON.stringify([scopeOf(source), String(source.RestoServiceRevision ?? '')]),
       tables: () => plan().tables, reservations: () => source.ReservationEngine.normalizeReservations(source.RestoSharedReservations),
       fusionGroups: () => source.RestoFusion?.pairs() ?? [], paris: () => parisNow(), rooms: rooms.read, bridge, mentions,
       refresh: () => source.RestoRefreshSharedService?.(), diagnostic: (context, error) => source.RestoErrors?.diagnostic(context, error),
@@ -112,25 +105,31 @@ export function mountAddClientScreen(source, { enabled = false, body, plan, rpc,
     const dock = () => { const nav = doc.querySelector('.mobileBottomNav'); host.style.setProperty('--rmac-dock', (nav && source.getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0) + 'px'); };
     dock(); listen('resize', dock);
     const today = parisNow().date;
-    const start = () => {
+    const start = (notice = '') => {
       host.replaceChildren();
       const root = host.appendChild(doc.createElement('div'));
       view = mountAddClient(root, {
-        adapter, today, initial: bridge.readDraft(), onStateChange: bridge.mirror, onBack,
+        adapter, today, notice, initial: bridge.readDraft(), onStateChange: bridge.mirror, onBack,
         onDone: result => {
-          if (stopped || scopeOf(source) !== owner) return;
-          view.destroy(); bridge.reset(); start(); onSaved(result.booking, result);
+          if (stopped || !owned()) return;
+          const b = result.booking;
+          view.destroy(); bridge.reset();
+          onSaved(b, result);
+          start(`Réservation enregistrée : ${b.client}, ${b.guests} pers., ${b.time}, ${b.tables.length > 1 ? 'tables' : 'table'} ${b.tables.join(' + ')}.` + (result.notice ? ' ' + result.notice : ''));
         },
       });
     };
     start();
     // Déconnexion, autre compte ou autre rôle : l'écran se retire aussitôt.
     const whenOwned = act => () => {
-      if (scopeOf(source) !== owner) { restore(); bridge.forget(); onFallback('session'); }
+      if (stopped) return;
+      if (!owned()) { restore(); bridge.forget(); onFallback('session'); }
       // Même compte, capacité activée ou plus attestée : l'ancien formulaire reprend, avec la saisie.
       else if (!promiseInactive(source)) { restore(); onFallback('promise'); }
+      else if (!view.busy && suspended()) { const why = suspended(); restore(); onFallback(why); }
       else act?.();
     };
+    timer = source.setInterval(whenOwned(), 500); // guide ouvert ou confirmation incertaine : aucun événement dédié
     listen('restomanager:notification-context', whenOwned());
     for (const name of REFRESH) listen(name, whenOwned(() => view.refresh()));
     listen('restomanager:room-state-changed', whenOwned(() => { rooms.invalidate(); view.refresh(); }));

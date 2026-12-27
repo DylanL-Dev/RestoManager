@@ -14,7 +14,7 @@
 //   blocked?()                     -> '' ou le motif qui interdit l'enregistrement
 //   mentions?                      -> { available: boolean|null, reason: string }
 //   submit(request)                -> Promise<{ ok: true, notice? } | { ok: false, message, suggestedTime? }>
-import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac2';
+import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac3';
 import { bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc, lfxIcon } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 
@@ -28,13 +28,13 @@ const ICONS = {
 const reduceMotion = win => win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 const pressed = on => ` aria-pressed="${on ? 'true' : 'false'}"`;
 
-export function mountAddClient(root, { adapter, today, initial = {}, onDone = () => {}, onCancel = null, onBack = null, onStateChange = () => {}, clock = () => Date.now(), roomDelay = 300 } = {}) {
+export function mountAddClient(root, { adapter, today, initial = {}, onDone = () => {}, onCancel = null, onBack = null, onStateChange = () => {}, clock = () => Date.now(), roomDelay = 300, notice: firstNotice = '' } = {}) {
   if (!root) throw new TypeError('root is required');
   if (!adapter || typeof adapter.evaluateSlots !== 'function' || typeof adapter.submit !== 'function') throw new TypeError('adapter.evaluateSlots and adapter.submit are required');
   const doc = root.ownerDocument, win = doc.defaultView;
   // « Pour le service » : replié sur téléphone et tablette, ouvert sur PC (maquettes).
   let state = { ...createState({ today, ...initial }), infoOpen: initial.infoOpen ?? win?.matchMedia?.('(min-width: 1024px)').matches === true };
-  let slots = [], slotsStatus = 'idle', evaluation = null, table = null, held = false, busy = false, errors = {}, failure = '', notice = '';
+  let slots = [], slotsStatus = 'idle', evaluation = null, table = null, held = false, busy = false, errors = {}, failure = '', notice = firstNotice;
   let request = null, tableRequest = null, roomTimer = null, destroyed = false;
   let saved = false; // une vue n'enregistre qu'une réservation ; la suivante part d'un nouvel écran
   const id = 'rmac' + Math.random().toString(36).slice(2, 8);
@@ -182,7 +182,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     const blocked = adapter.blocked?.() || '';
     R('alert').innerHTML = failure || blocked
       ? `<div class="rmac-alert" role="alert">${lfxIcon('triangle-alert')}<span>${esc(failure || blocked)}</span></div>`
-      : notice ? `<div class="rmac-alert" role="status">${lfxIcon('clock')}<span>${esc(notice)}</span></div>`
+      : notice ? `<div class="rmac-alert" role="status">${lfxIcon(notice === firstNotice ? 'check' : 'clock')}<span>${esc(notice)}</span></div>`
       : alert ? `<div class="rmac-alert" role="status">${lfxIcon('triangle-alert')}<span>${esc(alert.text)}</span>${alert.alternative ? `<button type="button" data-act="time" data-value="${esc(alert.alternative)}">Proposer ${esc(alert.alternative)} au client</button>` : ''}</div>` : '';
     const submit = $('.rmac-submit');
     submit.disabled = busy || saved || Boolean(blocked);

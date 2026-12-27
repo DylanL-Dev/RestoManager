@@ -1,6 +1,6 @@
-# RM-UI-PILOT-PARALLELE — « Ajouter un client », prêt à raccorder (26/12/2026)
+# LF-UI-PILOT — « Ajouter un client » raccordé, drapeau OFF (26 et 27/12/2026)
 
-Base DEV `dbda9a8`, mise à jour avec `8af26aa` (#400). Reprend le module #399 (`deb5b9f`) et les maquettes #398. **Non raccordé, drapeau OFF.** Aucun fichier partagé n'est modifié, aucune RPC ni migration n'est ajoutée.
+Base DEV `1535b1d`. Reprend le module #399 (`deb5b9f`) et les maquettes #398. **L'écran est raccordé au vrai point d'entrée Restaurant, mais livré OFF** : sans changement de la balise du drapeau, l'application se comporte comme avant. Aucun moteur, SQL, RPC, permission, workflow ni secret n'est modifié.
 
 ## 1. Fichiers
 
@@ -10,9 +10,14 @@ Base DEV `dbda9a8`, mise à jour avec `8af26aa` (#400). Reprend le module #399 (
 | `ui/add-client/add-client-view.mjs`, `add-client.css` | Écran, réponses tardives, envoi unique |
 | `ui/add-client/add-client-adapter.mjs` | Lien avec les moteurs existants |
 | `ui/add-client/booking-form-bridge.mjs` | Lien avec `#bookingForm`, le maintien et la création existants |
-| `ui/add-client/add-client-mount.mjs` | Drapeau, montage, session, repli |
-| `tests/rm-add-client-ux.test.cjs`, `tests/rm-add-client-adapter.test.cjs` | 19 tests, inclus dans `npm test` |
-| `tests/browser/rm-add-client-ux.cjs`, `rm-add-client-raccord.cjs` | Composant seul, puis vraie page |
+| `ui/add-client/add-client-entry.mjs` | Point d'entrée et drapeau. OFF : ne charge rien d'autre |
+| `ui/add-client/add-client-connect.mjs` | Ouverture et fermeture avec l'écran « Ajouter un client » |
+| `ui/add-client/booking-account-guard.mjs` | Frontière de compte autour des RPC de maintien et de confirmation |
+| `ui/add-client/add-client-mount.mjs` | Montage dans le panneau, repli |
+| `tests/rm-add-client-{ux,adapter,raccord}.test.cjs` | 24 tests, inclus dans `npm test` |
+| `tests/browser/rm-add-client-{ux,raccord,connect}.cjs` | Composant, montage direct, vrai point d'entrée |
+
+Fichiers partagés, ajouts seulement : `v3-connected.html` (balise du drapeau et script d'entrée), `sw.js` (9 fichiers versionnés, nom de cache), `package.json` (tests navigateur dans la CI existante), `docs/RELEASE_TRACKER.md`. `service-v3.js` et `app-release.json` n'ont pas eu besoin de changer.
 
 ## 2. Règles réutilisées
 
@@ -35,39 +40,36 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 - **Table** : « maintenue pour vous » seulement si `RestoBookingDraft.pinned()` le prouve, relu chaque seconde. Sinon « proposée ».
 - **Textes** : nom 100, chambre `225` ou `225A`, allergies 500, notes 1000, couverts 1 à 50. Au-delà, refus avec le nombre de caractères. Rien n'est coupé.
 - **Envoi unique** : double clic, puis verrou après succès. Résultat inconnu : tout nouvel envoi est bloqué jusqu'à la vérification existante.
-- **Compte** : l'écran appartient au compte qui l'a ouvert. Si le compte change, rien ne reprend : ni création, ni libération de l'ancien maintien (il expire côté serveur), ni actualisation. Les textes du client quittent l'ancien formulaire, sauf si une confirmation reste à vérifier.
+- **Compte et établissement** : une page appartient au compte qui l'a ouverte. La garde vérifie le compte, l'établissement et le jeton avant chaque `booking_draft_v3` ou `booking_draft_status_v1`, puis à la réponse. Après un changement : aucun envoi, réponse tardive ignorée même si c'est un succès, champs vidés, page révoquée jusqu'au rechargement. Le maintien de l'ancien compte expire côté serveur.
+- **Confirmation incertaine** : si le compte change, sa clé est mise de côté pour lui dans l'onglet. Le compte suivant ne la lit ni ne la vérifie. Au retour du premier compte, la page se recharge une fois et la reprise existante conclut.
+- **Résultat inconnu sans changement de compte** : l'ancien formulaire revient avec la saisie et ses boutons de reprise.
 - **Mentions** (#393) : désactivées, avec le motif. Voir le point 3 ci-dessous.
 
-## 4. Raccord, réservé à Alfred
+## 4. Raccord, activation et retour arrière
 
-```js
-const m = await import('./ui/add-client/add-client-mount.mjs?v=rmac2');
-const screen = m.mountAddClientScreen(window, {
-  enabled: m.addClientEnabled(window, { approved: true }), // sans approved : null, rien ne change
-  body: document.querySelector('#reservationForm .actionPanelBody'),
-  plan: () => TableStore.get(), rpc: (name, args) => supabase.rpc(name, args),
-  onSaved: booking => {}, onFallback: reason => {},
-});
-```
+**Drapeau** : `<meta name="restomanager-add-client" content="off">` dans `v3-connected.html`. Seul `on`, sur le canal `dev`, active l'écran. Ni l'URL ni le stockage ne peuvent l'activer.
 
-1. Charger `ui/tokens.css`, puis `ui/add-client/add-client.css`. Monter après `restomanager:supabase-snapshot`, quand `RestoBookingDraft` existe.
-2. Ajouter les fichiers au cache de `sw.js`, avec leurs versions, et les scripts navigateur à `package.json`.
-3. Pour les mentions, `RestoBookingDraft.confirm()` doit renvoyer l'identifiant créé. Aujourd'hui il ne renvoie rien, donc rien ne peut être écrit dans le stockage privé. Le port `mentions` est prêt.
-4. `onSaved` doit afficher la confirmation actuelle (`showBookingSuccess`, interne à `service-v3.js`).
-5. L'écran a son propre titre. Le résumé « Nouvelle réservation » du panneau fait doublon.
+**L'ancien formulaire reste ou revient si** : drapeau OFF, `?ajout=historique`, service non synchronisé, saisie déjà commencée, « Promettre les tables » actif ou non attesté, confirmation à reprendre, guide ouvert, compte changé, fichier illisible.
 
-**Repli** : `?ajout=historique`, `screen.fallback()`, échec du montage ou changement de compte. L'ancien formulaire revient avec les textes saisis, vidé si le compte a changé.
+**Avant d'activer, sur accord distinct** : recette authentifiée sur DEV avec deux établissements fictifs, puis passage de la balise à `on`, note dans `app-release.json` et `restomanager-version`.
+
+**Retour arrière** :
+1. Écran activé : remettre la balise à `off`. Rien d'autre à défaire, aucune donnée ni structure n'est créée.
+2. Lot complet : annuler le commit de fusion. DEV revient à `1535b1d`. Les onglets ouverts gardent leur version jusqu'au rechargement.
+3. Une clé `restomanager_pending_booking_v1:…` peut rester dans l'onglet. Elle ne contient aucune donnée client et disparaît avec lui.
+
+**Mentions** : pour les activer, la confirmation doit renvoyer l'identifiant créé. La RPC du dépôt le renvoie déjà (`booking`), mais `booking-draft.js` ne le transmet pas.
 
 ## 5. Tests
 
-- `npm test` : 876 tests, 874 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 469 fichiers, 0 erreur.
-- Composant : 12 vues sur 12 (téléphone, tablette et PC, portrait et paysage, 1920 × 1080, clair et sombre, avec et sans mouvements réduits), plus les réponses tardives et le double envoi.
-- Vraie page `v3-connected.html`, vrais moteurs, serveur fictif en mémoire : 6 parcours sur 6. Maintien, libération, expiration, une seule création, conflit de chambre, salle en réserve ou inconnue, réponse perdue, coupure, déconnexion, repli.
-- Même parcours réussi après fusion locale jetable avec #412 (`08fa235`), puis avec #400 (`03bfb3d`).
-
-Défauts trouvés et corrigés : un double clic envoyait deux fois si la réponse était immédiate ; les styles `.bookingTools` et du thème sombre cassaient l'écran dans la vraie page.
-
-Corrigé après la relecture du 27/12 : une confirmation d'affluence pouvait créer la réservation sous un autre compte connecté entre-temps. Cas reproduit par un test avant correction.
+- `npm test` : 889 tests, 887 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
+- **Vrai point d'entrée : 19 sur 19.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
+  - OFF : un seul petit fichier lu, client Supabase intact, ancien formulaire inchangé.
+  - Changement de compte pendant maintien, libération et confirmation, avec jeton changé avant l'événement et réponse tardive. Puis arrivée de l'autre établissement et retour du premier.
+  - Même utilisateur dans un autre établissement, réponse perdue et rechargement, double envoi, changement manuel de table, « Promettre les tables », guide, fichier illisible.
+  - Téléphone portrait et paysage, tablette, PC, clair et sombre.
+- Composant : 12 vues sur 12. Montage direct : 6 parcours sur 6.
+- Sans la garde de compte, les tests de maintien et de libération échouent : ils la vérifient bien.
 
 | Téléphone | Tablette sombre |
 |---|---|
@@ -77,8 +79,9 @@ Corrigé après la relecture du 27/12 : une confirmation d'affluence pouvait cr�
 
 ## 6. Risques et limites
 
-- Jamais essayé avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
-- Un changement de compte **pendant** la RPC de maintien ou de confirmation relève de `booking-draft.js`, réservé : à vérifier lors du raccord, avec le verdict du serveur.
-- La case « Promettre les tables » (`rm_release05_first_install`) n'est pas reprise. Le module refuse donc de se monter si cette capacité est active ou non attestée, et rend l'ancien formulaire avec la saisie si elle s'active en cours de session.
-- À couvrir en recette de raccord : changement de compte pendant un maintien, une libération ou une confirmation, avec deux établissements fictifs et une réponse tardive.
-- `docs/RELEASE_TRACKER.md` est réservé par la mission : son entrée reste à ajouter.
+- Aucun essai avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
+- La garde enveloppe `rpc` sur le client partagé, drapeau ON seulement, pour ne pas modifier `booking-draft.js`. À terme, sa place naturelle est l'argument passé à `setupBookingDraft` dans `v3-supabase-booking.js`.
+- Entre la dernière vérification du jeton et l'envoi, il reste un instant que le navigateur ne peut pas couvrir. Le serveur refuse alors la clé d'un autre utilisateur (`42501`).
+- Drapeau OFF, l'ancien formulaire garde son comportement actuel, sans cette garde.
+- Le guide « Ajouter une réservation » utilise toujours l'ancien formulaire.
+- Le panneau garde son résumé « Nouvelle réservation » au-dessus du nouvel écran.

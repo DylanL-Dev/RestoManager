@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-UI-PILOT — « Ajouter un client » : nouvel écran raccordé, drapeau OFF — CANDIDAT DEV (27/12/2026)
+
+- PR #413 (brouillon) sur DEV exact `1535b1d`, suite de #398/#399. Écran relié à `RestoBookingDraft` et à la création existante. Livré OFF par la balise `restomanager-add-client` : l'ancien formulaire est inchangé. Garde de compte et d'établissement sur les RPC de maintien, sans modifier le moteur, `booking-draft.js`, SQL, Edge ni permissions. Repli si « Promettre les tables » est actif ou inconnu ; mentions désactivées faute d'identifiant transmis.
+- Tests locaux, données fictives : `npm test` 887/889 (2 ignorés), vrai point d'entrée 19/19, montage 6/6, composant 12/12. Aucune recette hébergée, aucun essai sur appareil, aucune activation, fusion ni publication. Retour arrière : balise à `off`, ou annulation de la fusion vers `1535b1d`. [Rapport](audits/RM-UI-PILOT_AJOUTER-CLIENT_20261226.md).
+
 ### RM-ADD-CLIENT-UX-LOT0 — « Charge des arrivées » sans `undefined` dans « Ajouter un client » — CANDIDAT DEV (23/12/2026)
 
 - Lot 0 seul de RM-ADD-CLIENT-UX, base DEV `5df2f3a`. `service-v3.js` : charge invalide (`RestoRush.evaluate` → `invalid:true`) expliquée au lieu de « undefined / undefined », plus de faux « seuil dépassé » quand le seuil partagé n’est pas synchronisé, message hors service listant les services du jour réel. Moteur et règles inchangés, formulaire actuel conservé. Tests : ciblé 5/5 (5/5 en échec avant), `npm test` 650/652 (2 échecs RM015 identiques sur DEV), Chromium 12/12. Entrées #398/#399 à conserver à l’intégration. [Rapport](audits/RM-ADD-CLIENT-UX-LOT0_20261223.md).

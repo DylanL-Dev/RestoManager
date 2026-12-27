@@ -82,8 +82,18 @@ export function createBookingFormBridge(source, { wait = ms => new Promise(r => 
     },
     /** Formulaire vierge pour la saisie suivante (fonction existante). */
     reset: () => source.RestoPrepareNewReservation?.(),
-    /** Compte changé : les textes du client précédent quittent la page. Une confirmation encore à vérifier garde sa saisie. */
-    forget() { if (!draft().recoveryState()) mirror({}); },
+    /**
+     * Compte changé : rien du client précédent ne reste à l'écran, même si sa confirmation est encore à
+     * vérifier (sa clé, sans donnée client, est mise de côté par booking-account-guard.mjs).
+     */
+    forget() {
+      field.room.disabled = false; field.room.value = '';
+      mirror({});
+      field.guests.value = '1'; field.table.replaceChildren();
+      for (const id of ['bookingFeedback', 'draftMessage', 'availabilityInsight', 'fusionSuggestions']) doc.getElementById(id)?.replaceChildren();
+      const panel = doc.getElementById('bookingDraft'); if (panel) panel.hidden = true;
+      doc.getElementById('bookingSuccessDialog')?.remove();
+    },
     /** Saisie déjà présente dans l'ancien formulaire (brouillon ou retour d'écran). */
     readDraft() {
       const guests = Number(field.guests.value);
