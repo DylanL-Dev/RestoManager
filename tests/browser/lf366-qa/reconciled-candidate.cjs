@@ -8,6 +8,8 @@ const DEV='8af26aabfc70ea84c5859f08052c3cd4be6a9cbb';
 const RECONCILED='a196d8235034deabe3580abe7fe9502cf66ac034';
 const OLD_TREE='64391ea5b1baef29cb3f91c718e2c3bf05ba63bf';
 const MERGE_TREE='ad253c939b1fe50d71bfa92e688bef90476e8a59';
+const FIRST_QA='185ae93144c959e0439dec7775790fb026eeb494';
+const FIRST_QA_TREE='f832fa168c408a27580cdf0c30972a822106b99e';
 const DELTA=Object.freeze({
   "app-release.json": "fc791228301cac047be6abd55dc5779e31733555",
   "docs/audits/RM-ADD-CLIENT-UX-LOT0_20261223.md": "4b9905cd97088d783328458fff85c99de55d8937",
@@ -36,6 +38,7 @@ const DELTA=Object.freeze({
   "v3-connected.html": "e4e71de9dcd997c10556f0e472ba27dd18572e66"
 });
 const QA_ONLY=['tests/browser/lf366-qa/candidate.cjs','tests/browser/lf366-qa/hosted-transport.cjs','tests/browser/lf366-qa/reconciled-candidate.cjs'].sort();
+const RETRY_ONLY=['tests/browser/lf366-qa/pilot.test.cjs','tests/browser/lf366-qa/reconciled-candidate.cjs'].sort();
 const LOT0='service-v3.js?v=20261116-rm013a1-rmux02.2d-rm05c1-roomsraccord2-lot0fix1';
 function verifyReconciled(root,released) {
  const git=(...args)=>execFileSync('git',args,{cwd:root}).toString().trim();
@@ -48,8 +51,12 @@ function verifyReconciled(root,released) {
  assert.equal(git('show','-s','--format=%P',RECONCILED),OLD+' '+DEV);
  assert.deepEqual(paths(OLD,RECONCILED),Object.keys(DELTA).sort());
  for(const [file,sha] of Object.entries(DELTA))assert.equal(git('rev-parse',RECONCILED+':'+file),sha,file);
- assert.equal(git('show','-s','--format=%P',released),RECONCILED,'exact QA-only child');
- assert.deepEqual(paths(RECONCILED,released),QA_ONLY);
+ assert.equal(git('rev-parse',FIRST_QA+'^{tree}'),FIRST_QA_TREE);
+ assert.equal(git('show','-s','--format=%P',FIRST_QA),RECONCILED,'first exact QA-only child');
+ assert.deepEqual(paths(RECONCILED,FIRST_QA),QA_ONLY);
+ assert.equal(git('show','-s','--format=%P',released),FIRST_QA,'retry exact QA-only child');
+ assert.deepEqual(paths(FIRST_QA,released),RETRY_ONLY);
+ assert.deepEqual(paths(RECONCILED,released),[...new Set([...QA_ONLY,...RETRY_ONLY])].sort());
  const html=git('show',released+':v3-connected.html'), sw=git('show',released+':sw.js');
  assert.ok(html.includes(LOT0) && sw.includes(JSON.stringify(LOT0)));
  assert.ok(sw.includes('-lf366-policy1-lot0fix1'));

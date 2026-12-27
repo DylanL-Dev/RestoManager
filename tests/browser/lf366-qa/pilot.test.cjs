@@ -90,7 +90,12 @@ test('manifeste #366 inactif et identité de publication PWA concordante', () =>
   assert.deepEqual(release.candidate,{version:'2026.12.26-lf366-rangs-facultatifs-dev',status:'validation-required',activation:'inactive-by-default'});
   assert.equal(release.currentVersion,release.releases[0].version);
   assert.equal(release.currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
-  assert(release.releases[0].changes.some(change=>change.includes(release.candidate.version)));
+  // The published #400 entry remains first; the #366 inactive candidate is
+  // documented in the exact preceding #405 entry, not promoted as a release.
+  assert.equal(release.currentVersion,'2026.12.26-rm-add-client-lot0-dev');
+  const documented=release.releases.filter(entry=>entry.changes.some(change=>change.includes(release.candidate.version)));
+  assert.deepEqual(documented.map(entry=>entry.version),['2026.12.26-lf405-accompagnement-dev']);
+  assert(documented[0].changes.some(change=>change.includes(release.candidate.version)&&change.includes('inactif par défaut')&&change.includes('Validation protégée requise avant activation')));
 });
 
 // Regression at the real postgres.js 3.4.7 binding site: the server infers
