@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 185ae93144c959e0439dec7775790fb026eeb494
+          ref: a0890a654c6ab391a0f5761ca5376f35d462062d
           fetch-depth: 0
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -34,7 +34,7 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '185ae93144c959e0439dec7775790fb026eeb494'
+          test "$(git rev-parse HEAD)" = 'a0890a654c6ab391a0f5761ca5376f35d462062d'
           node --test tests/browser/lf366-qa/guard.test.cjs tests/browser/lf366-qa/pilot.test.cjs
           node tests/browser/lf366-qa/candidate.cjs
           node --check tests/browser/lf366-qa/qa366-hosted.cjs
@@ -43,7 +43,7 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'185ae93144c959e0439dec7775790fb026eeb494'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
+          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'a0890a654c6ab391a0f5761ca5376f35d462062d'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
       - name: Installer Chromium et dependances verrouillees
         working-directory: candidate
         run: |
