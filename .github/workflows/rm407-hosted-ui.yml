@@ -1,4 +1,4 @@
-# LF366 : reprise après raccord #400, candidat exact à épingler, aucun SQL dans Actions.
+# LF366 : recette de confirmation Edge après raccord #400, candidat exact épinglé, aucun SQL dans Actions.
 # Le reçu opérateur est un JSON de références fictives et d'horodatages, jamais un secret.
 name: RM366 - rangs facultatifs authentifies DEV
 on:
