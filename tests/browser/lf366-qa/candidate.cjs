@@ -54,9 +54,10 @@ const versionedAssets = versioned.sort().map(ref => ({path: `/${ref}`, sha256: d
 const released = value('rev-parse', 'HEAD');
 git('merge-base', '--is-ancestor', INTEGRATION, released);
 const productPaths = ['employee-station.html', 'v3-connected.html', 'sw.js', 'app-release.json'];
-const productDiff = list('diff', '--name-only', INTEGRATION, released, '--', ...productPaths);
-assert.ok(productDiff.every(file => file === 'app-release.json'));
-const inventory = [...productPaths.map(file => ({path: `/${file}`, sha256: digest(blob(released, file))})), ...versionedAssets];
+const {verifyReconciled,LOT0}=require('./reconciled-candidate.cjs');
+verifyReconciled(`${__dirname}/../../..`,released);
+const inventory = [...productPaths.map(file => ({path: `/${file}`, sha256: digest(blob(released, file))})), ...versionedAssets,
+  {path:`/${LOT0}`,sha256:digest(blob(released,LOT0.split('?')[0]))}];
 const edge = ['supabase/functions/rm-employee/index.ts', 'supabase/functions/_shared/rm-employee-gateway.mjs'];
 const oldJson='${JSON.stringify(settings)}::jsonb', exactJson='${JSON.stringify(settings)}::text::jsonb';
 const originalEdge=source(INTEGRATION,edge[0]);

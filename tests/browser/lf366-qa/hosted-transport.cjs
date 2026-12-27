@@ -24,17 +24,13 @@ function candidate(root,input) {
   const git=(...args)=>execFileSync('git',args,{cwd}).toString().trim();
   check(git('rev-parse','HEAD')===input.productSha && !git('status','--porcelain','--untracked-files=no') &&
     git('merge-base',input.productSha,'99a195273938c55ad8d7f51d6fc76768577cea05')==='99a195273938c55ad8d7f51d6fc76768577cea05', 'checkout produit exact');
-  const delta=git('diff','--name-only',G.CANDIDATE,input.productSha).split('\n').filter(Boolean);
-  check(delta.every(file=>file==='app-release.json' || file==='v3-connected.html' ||
-    file==='supabase/functions/rm-employee/index.ts' || file.startsWith('tests/browser/lf366-qa/') || /^docs\/audits\/LF366_/.test(file)), 'périmètre du checkout produit');
+  const {verifyReconciled,LOT0}=require('./reconciled-candidate.cjs');
+  verifyReconciled(cwd,input.productSha);
   const edgeIndex='supabase/functions/rm-employee/index.ts';
   const originalEdge=execFileSync('git',['show',`${G.CANDIDATE}:${edgeIndex}`],{cwd}).toString();
   const oldJson='${JSON.stringify(settings)}::jsonb', exactJson='${JSON.stringify(settings)}::text::jsonb';
   check(originalEdge.split(oldJson).length===2 && require('node:crypto').createHash('sha256').update(readFileSync(path.join(cwd,edgeIndex))).digest('hex')==='9dfe8ea86edc1b84543b428e5cb0b390223fdff837e7bb4889cf5c55bc660c24','correctif transport JSONB et admission PostgreSQL exact');
-  const baseline=execFileSync('git',['show',`${G.CANDIDATE}:v3-connected.html`],{cwd}).toString();
-  const meta=/<meta name="restomanager-version" content="[^"]+">/g;
   const file=rel=>readFileSync(path.join(cwd,rel));
-  check(baseline.replace(meta,'')===file('v3-connected.html').toString().replace(meta,''),'métadonnée HTML seule');
   const api=file('restomanager-env.js').toString().match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);
   check(api?.[1]===G.BACKEND && api[2].length>20,'projet DEV épinglé');
   const tracked=new Set(git('ls-files','-z').split('\0').filter(Boolean));
@@ -61,7 +57,7 @@ function candidate(root,input) {
       check(versions.some(value=>value.equals(contents)),'actif hébergé identique au candidat');
     };
     for(const origin of G.MANAGERS) {
-      const names=['v3-connected.html','app-release.json','sw.js',...references];
+      const names=['v3-connected.html','app-release.json','sw.js',LOT0,...references];
       // Limit the number of in-flight asset reads while preserving exact paths.
       for(let start=0;start<names.length;start+=5)await Promise.all(names.slice(start,start+5).map(
         name=>matchBytes(origin,name,[file(name.split('?')[0])])
