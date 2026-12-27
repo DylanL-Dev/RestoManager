@@ -1,4 +1,4 @@
-# LF366 : reprise après preuve driver JSONB ; candidat ea14c69, aucun SQL dans Actions.
+# LF366 : reprise après preuve driver JSONB ; candidat 3815709, aucun SQL dans Actions.
 # Le reçu opérateur est un JSON de références fictives et d'horodatages, jamais un secret.
 name: RM366 - rangs facultatifs authentifies DEV
 on:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: ea14c690d1e1ee39b232c173e8c6a45f77c0c347
+          ref: 38157091e7a38bede636d0afb358dddd9ae42aad
           fetch-depth: 0
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -34,7 +34,7 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'ea14c690d1e1ee39b232c173e8c6a45f77c0c347'
+          test "$(git rev-parse HEAD)" = '38157091e7a38bede636d0afb358dddd9ae42aad'
           node --test tests/browser/lf366-qa/guard.test.cjs tests/browser/lf366-qa/pilot.test.cjs
           node tests/browser/lf366-qa/candidate.cjs
           node --check tests/browser/lf366-qa/qa366-hosted.cjs
@@ -43,7 +43,7 @@ jobs:
         working-directory: candidate
         run: |
           set -euo pipefail
-          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'ea14c690d1e1ee39b232c173e8c6a45f77c0c347'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
+          node -e "require('./tests/browser/lf366-qa/hosted-transport.cjs').candidate(process.cwd(),{productSha:'38157091e7a38bede636d0afb358dddd9ae42aad'}).verifyPublicAssets().then(()=>console.log('PASS exact hosted parity')).catch(()=>{console.error('STOP parity');process.exitCode=1})"
       - name: Installer Chromium et dependances verrouillees
         working-directory: candidate
         run: |
