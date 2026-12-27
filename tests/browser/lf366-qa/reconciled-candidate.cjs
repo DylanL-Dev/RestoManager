@@ -10,6 +10,8 @@ const OLD_TREE='64391ea5b1baef29cb3f91c718e2c3bf05ba63bf';
 const MERGE_TREE='ad253c939b1fe50d71bfa92e688bef90476e8a59';
 const FIRST_QA='185ae93144c959e0439dec7775790fb026eeb494';
 const FIRST_QA_TREE='f832fa168c408a27580cdf0c30972a822106b99e';
+const HOSTED_ATTEMPT='a0890a654c6ab391a0f5761ca5376f35d462062d';
+const HOSTED_ATTEMPT_TREE='069950559e704572f328aa9717a988110be0146a';
 const DELTA=Object.freeze({
   "app-release.json": "fc791228301cac047be6abd55dc5779e31733555",
   "docs/audits/RM-ADD-CLIENT-UX-LOT0_20261223.md": "4b9905cd97088d783328458fff85c99de55d8937",
@@ -39,6 +41,7 @@ const DELTA=Object.freeze({
 });
 const QA_ONLY=['tests/browser/lf366-qa/candidate.cjs','tests/browser/lf366-qa/hosted-transport.cjs','tests/browser/lf366-qa/reconciled-candidate.cjs'].sort();
 const RETRY_ONLY=['tests/browser/lf366-qa/pilot.test.cjs','tests/browser/lf366-qa/reconciled-candidate.cjs'].sort();
+const RELEASE_ONLY=[...RETRY_ONLY,'tests/browser/lf366-qa/qa366-hosted.cjs'].sort();
 const LOT0='service-v3.js?v=20261116-rm013a1-rmux02.2d-rm05c1-roomsraccord2-lot0fix1';
 function verifyReconciled(root,released) {
  const git=(...args)=>execFileSync('git',args,{cwd:root}).toString().trim();
@@ -54,9 +57,13 @@ function verifyReconciled(root,released) {
  assert.equal(git('rev-parse',FIRST_QA+'^{tree}'),FIRST_QA_TREE);
  assert.equal(git('show','-s','--format=%P',FIRST_QA),RECONCILED,'first exact QA-only child');
  assert.deepEqual(paths(RECONCILED,FIRST_QA),QA_ONLY);
- assert.equal(git('show','-s','--format=%P',released),FIRST_QA,'retry exact QA-only child');
- assert.deepEqual(paths(FIRST_QA,released),RETRY_ONLY);
- assert.deepEqual(paths(RECONCILED,released),[...new Set([...QA_ONLY,...RETRY_ONLY])].sort());
+ assert.equal(git('rev-parse',HOSTED_ATTEMPT+'^{tree}'),HOSTED_ATTEMPT_TREE);
+ assert.equal(git('show','-s','--format=%P',HOSTED_ATTEMPT),FIRST_QA,'retry exact QA-only child');
+ assert.deepEqual(paths(FIRST_QA,HOSTED_ATTEMPT),RETRY_ONLY);
+ const releaseDelta=released===HOSTED_ATTEMPT?[]:RELEASE_ONLY;
+ if(releaseDelta.length)assert.equal(git('show','-s','--format=%P',released),HOSTED_ATTEMPT,'release QA-only child of the exact hosted attempt');
+ assert.deepEqual(paths(HOSTED_ATTEMPT,released),releaseDelta);
+ assert.deepEqual(paths(RECONCILED,released),[...new Set([...QA_ONLY,...RETRY_ONLY,...releaseDelta])].sort());
  const html=git('show',released+':v3-connected.html'), sw=git('show',released+':sw.js');
  assert.ok(html.includes(LOT0) && sw.includes(JSON.stringify(LOT0)));
  assert.ok(sw.includes('-lf366-policy1-lot0fix1'));

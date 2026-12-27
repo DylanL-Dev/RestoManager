@@ -4,6 +4,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {randomInt}=require('node:crypto');
+const {isDeepStrictEqual}=require('node:util');
 const G=require('./guard.cjs');
 const {candidate,createTransport}=require('./hosted-transport.cjs');
 const {protectedInputs,stepPayload,frame,deadline,safeEvent,stamp,check}=require('./pilot-contract.cjs');
@@ -38,6 +39,23 @@ function withStep(principal,payload,action) {
     await poll(()=>principal.next===null,'requête exacte non observée');
     return value;
   }).finally(()=>{principal.next=null;});
+}
+
+async function releaseInRush({page,principal},payload,readBack) {
+  // The one-shot guard clears next before Edge finishes the reservation write.
+  const [response]=await Promise.all([
+    page.waitForResponse(result=>{
+      const request=result.request();
+      return result.url()===G.BACKEND+G.EDGE && request.method()==='POST' &&
+        isDeepStrictEqual(request.postDataJSON(),payload);
+    }),
+    withStep(principal,payload,async()=>{
+      await page.locator(`${mode('offer-release')}[data-id="${payload.reservation}"]`).click();
+      await page.locator(`${mode('release')}[data-id="${payload.reservation}"]`).click();
+    })
+  ]);
+  check(response.ok() && (await response.json())?.ok===true,'libération Edge non confirmée');
+  await readBack();
 }
 
 function pins() {
@@ -344,12 +362,15 @@ async function run(env) {
     checkedStatus(await transport.rows(mainActor),'RA','seated');
     check(actionLog.filter(entry=>entry.action==='install'&&entry.ok).length===1,'une installation unique');
     check((await transport.claims(actorB)).claims.every(row=>row.reservation_id!==byRef('RA')),'prise consommée');
-    await doAction(station2,'P2','RA','release',async()=>{
-      await b.locator(`${mode('offer-release')}[data-id="${byRef('RA')}"]`).click();
-      await b.locator(`${mode('release')}[data-id="${byRef('RA')}"]`).click();
-    });
-    checkedStatus(await transport.rows(mainActor),'RA','released');
+    advance('rush-release-edge');
+    await releaseInRush(station2,stepPayload('release',bindPost('P2'),'P2','RA'),
+      async()=>{
+        advance('rush-release-readback');
+        checkedStatus(await transport.rows(mainActor),'RA','released');
+      });
+    advance('rush-clear-reinforcement');
     await managerForm(manager,'clear-reinforcement','A','work-policy-clear-reinforcement',async()=>{});
+    advance('rush-close-sessions');
     await close(station1,'P1');
     await close(station2,'P2');
     completed=true;
@@ -383,6 +404,8 @@ async function run(env) {
     return completed&&clean&&blocked===0;
   }
 }
+
+module.exports={releaseInRush};
 
 if(require.main===module) {
   if(process.argv.length===3&&process.argv[2]==='--self-test') {

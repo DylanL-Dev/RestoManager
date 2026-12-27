@@ -151,3 +151,50 @@ test('pool has one connection and brief idle window, keeps TLS and timeout',()=>
  assert.match(source,/set local statement_timeout = '4s'/);
  assert.match(source,/JSON\.stringify\(settings\)\}::text::jsonb/);
 });
+
+const {releaseInRush}=require('./qa366-hosted.cjs');
+
+for(const [label,httpOk,edgeOk] of [
+  ['relit released seulement après la réponse exacte',true,true],
+  ['arrête la relecture sur refus HTTP',false,false],
+  ['arrête la relecture sur refus métier',true,false]
+]) test('Coup de feu '+label,async()=>{
+  const endpoint=G.BACKEND+G.EDGE;
+  const payload={operation:'action',action:'release',reservation:ids.RA,version:uid(18),post:'e'.repeat(64),session:'f'.repeat(64)};
+  const post={credential:payload.post,tokens:new Set([payload.session]),snapshots:new Map([[payload.session,{
+    versions:new Map([[ids.RA,payload.version]]),tables:new Set([tables.TA])
+  }]])};
+  const scope={prefix:'QA366-123-1',posts:new Map([['P2',post]])};
+  const principal={scope:scope.prefix,post};
+  const sent=Promise.withResolvers(),acknowledged=Promise.withResolvers();
+  let responseFilter,readCount=0,writes=0,status='seated';
+  const response=(body,httpOk,edgeOk)=>({url:()=>endpoint,request:()=>({method:()=> 'POST',postDataJSON:()=>body}),
+    ok:()=>httpOk,json:async()=>({ok:edgeOk})});
+  const dispatch=item=>{if(responseFilter?.(item))acknowledged.resolve(item);};
+  const page={
+    waitForResponse(filter){responseFilter=filter;return acknowledged.promise;},
+    locator(selector){return {click:async()=>{
+      if(selector.includes('offer-release'))return;
+      assert.equal(selector,`[data-rmemp-action="release"][data-id="${ids.RA}"]`);
+      assert(G.requestAllowed({url:endpoint,method:'POST',origin:G.STATION,body:payload},scope,principal));
+      writes++;
+      dispatch(response({...payload,version:uid(19)},true,true));
+      sent.resolve();
+    }};}
+  };
+  const statuses=[];
+  const outcome=releaseInRush({page,principal},payload,async()=>{
+    readCount++;
+    statuses.push(status);
+  });
+  await sent.promise;
+  await new Promise(resolve=>setImmediate(resolve));
+  const readsBeforeAck=readCount;
+  if(edgeOk)status='released';
+  dispatch(response(payload,httpOk,edgeOk));
+  if(edgeOk)await outcome;
+  else await assert.rejects(outcome,/libération Edge non confirmée/);
+  assert.equal(readsBeforeAck,0,'la consommation par le garde est antérieure à la réponse Edge');
+  assert.deepEqual(statuses,edgeOk?['released']:[]);
+  assert.equal(writes,1);
+});
