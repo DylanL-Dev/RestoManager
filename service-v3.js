@@ -955,7 +955,7 @@ function refreshAvailability(){
  if(!dateValue||!time||!Number.isInteger(guests)||guests<1){applyState('invalid','Renseignez la date, l’heure et le nombre de couverts.');return;}
  // Explain a closed booking slot instead of pretending that every table is occupied.
  const bookingMinutes=value=>Number(String(value).slice(0,2))*60+Number(String(value).slice(3,5));
- const allowedShifts=Object.values(ReservationEngine.getShifts()).filter(shift=>shift.enabled);
+ const allowedShifts=Object.values(ReservationEngine.getShiftsForDate(dateValue)).filter(shift=>shift.enabled&&ReservationEngine.isServiceOpen(dateValue,shift.start));
  const inBookingHours=ReservationEngine.isServiceOpen(dateValue,time);
  if(!inBookingHours){
   if(insight)insight.append(node('p','availabilityWarning','L’heure d’arrivée choisie ('+time+') n’est pas réservable : '+(ReservationEngine.closedWeekendLunch(dateValue,time)?'restaurant fermé le samedi et dimanche midi. ':'aucun service ouvert à cet horaire. ')+'Choisissez un horaire parmi les services réellement ouverts : '+(allowedShifts.map(shift=>shift.start+'–'+shift.end).join(' et ')||'aucun service configuré')+'. Modifiez l’heure ou les horaires dans Gestion.'));
@@ -1117,7 +1117,7 @@ $('bookingForm').addEventListener('submit',async event=>{
   feedback.textContent='Nouvel horaire sélectionné : '+newTime+'. Vérifiez la table proposée, puis confirmez la réservation.';
   return;
  }
- if(!ok){feedback.textContent='Réservation non enregistrée. Choisissez un autre horaire ou revenez au formulaire.';return}
+ if(!ok){feedback.textContent=loadState.reason==='shared_limit_pending'?'Réservation non enregistrée : le seuil conseillé des arrivées est en cours de synchronisation. Réessayez dans un instant.':loadState.reason==='capacity_pending'?'Réservation non enregistrée : capacité ouverte en cours de vérification. Réessayez dans un instant.':'Réservation non enregistrée. Choisissez un autre horaire ou revenez au formulaire.';return}
  const fresh=readReservations();if((!window.RestoReception&&!ReservationEngine.validate(candidate,fresh).valid)||window.RestoRush.evaluate(candidate,fresh).current!==loadState.current){feedback.textContent='Situation modifiée : réessayez.';return}candidate.rushOverride={confirmedAt:new Date().toISOString(),range:loadState.range}}
  if(window.RestoSharedReservations){
   if(typeof window.RestoCreateSharedBooking!=='function')throw (window.RestoErrors?.business||Error)('Connexion en cours. Réessayez dans un instant.');
