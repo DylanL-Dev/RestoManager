@@ -1,0 +1,97 @@
+# LF366 diagnostic lecture Auth uniquement, décision Dylan 27/12. Aucun armement SQL.
+name: LF366 - diagnostic Auth DEV sans laboratoire
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/lf366-auth-diagnostic.yml]
+permissions:
+  contents: read
+concurrency:
+  group: rm-release-04-hosted-dev
+  cancel-in-progress: false
+jobs:
+  auth-diagnostic:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): LF366 diagnostic Auth exact')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 08fa235f827d6c3410167334f0ef90b0cd2c90e8
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Deux sessions Auth fictives, observations bornees puis logout
+        timeout-minutes: 5
+        env:
+          LF366_AUTH_DIAGNOSTIC: '1'
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export LF366_EXACT_CANDIDATE="$GITHUB_WORKSPACE/candidate"
+          cat > "$RUNNER_TEMP/lf366-auth-probe.cjs" <<'PROBE'
+          'use strict';
+          // Proposed diagnostic only. No DB/Edge mutation, no secrets or IDs in output.
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const assert=require('node:assert/strict');
+          const BACKEND='https://lykoybacslvmhtzftqsf.supabase.co';
+          const TENANT='6a750000-0000-4000-8000-000000000001';
+          const ACCOUNT='qa.restaurant.a@example.com';
+          const MANAGER_IDS=new Set(['63b177a9-ce44-4492-b8e7-036186c85960','eb3a4ea3-6a13-4398-98b9-21c8caad3743']);
+          const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+          const routes=new Set(['/auth/v1/token?grant_type=password','/auth/v1/user','/auth/v1/logout?scope=local']);
+          function claims(token,actor){
+            if(typeof token!=='string'||!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(token))return false;
+            try{const p=token.slice(7).split('.')[1];if(p.length>8192)return false;const raw=atob(p.replace(/-/g,'+').replace(/_/g,'/'));const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));return d?.sub===actor&&typeof d.session_id==='string'&&UUID.test(d.session_id);}catch{return false;}
+          }
+          function staffPath(actor){assert.ok(MANAGER_IDS.has(actor));return `/rest/v1/staff_profiles?select=user_id,restaurant_id,role,active&user_id=eq.${actor}&restaurant_id=eq.${TENANT}`;}
+          function createRequest(apikey,fetcher=fetch){return async (endpoint,{method='POST',authorization,body}={})=>{
+            assert.ok(routes.has(endpoint)||[...MANAGER_IDS].some(a=>endpoint===staffPath(a)));
+            assert.ok(endpoint.startsWith('/auth/')||method==='GET');
+            const r=await fetcher(BACKEND+endpoint,{method,headers:{apikey,...(authorization?{Authorization:authorization}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',signal:AbortSignal.timeout(6000)});
+            return {status:r.status,payload:await r.json().catch(()=>null)};
+          };}
+          function allowed(payload,actor){return Array.isArray(payload)&&payload.length===1&&payload[0]?.user_id===actor&&payload[0]?.restaurant_id===TENANT&&payload[0]?.role==='fb_admin'&&payload[0]?.active===true;}
+          const say=(label,verdict)=>console.log(`LF366-AUTH ${label} ${verdict} ${new Date().toISOString()}`);
+          async function probe({request,password,hold=ms=>new Promise(r=>setTimeout(r,ms)),log=say}){
+           const actors=[];let failure=false;
+           async function login(label){
+            const r=await request('/auth/v1/token?grant_type=password',{body:{email:ACCOUNT,password}});assert.equal(r.status,200,'Auth token refused');
+            const token=r.payload?.access_token,actor=r.payload?.user?.id;assert.equal(typeof token,'string');const authorization=`Bearer ${token}`;actors.push(authorization);
+            assert.ok(MANAGER_IDS.has(actor),'Synthetic manager required');assert.ok(claims(authorization,actor),'Session claim refused');
+            const p=await request(staffPath(actor),{method:'GET',authorization});assert.equal(p.status,200);assert.ok(allowed(p.payload,actor),'Synthetic tenant/role required');
+            const u=await request('/auth/v1/user',{method:'GET',authorization});assert.equal(u.status,200);assert.equal(u.payload?.id,actor);assert.notEqual(u.payload?.is_anonymous,true);
+            log(label,'AUTH_OK');return {actor,authorization};
+           }
+           try{
+            const a=await login('first');log('observe-first','WAIT');await hold(90000);
+            const b=await login('second');assert.equal(a.actor,b.actor,'Same QA manager required');assert.notEqual(a.authorization,b.authorization,'Separate tokens required');
+            const u=await request('/auth/v1/user',{method:'GET',authorization:a.authorization});log('first-after-second',u.status===200&&u.payload?.id===a.actor?'AUTH_OK':'AUTH_DENIED');
+            log('observe-both','WAIT');await hold(90000);
+           }catch{failure=true;log('probe','FAIL_CLOSED');}
+           finally{for(const t of actors){try{const r=await request('/auth/v1/logout?scope=local',{authorization:t});log('logout',r.status===204?'OK':'UNCONFIRMED');if(r.status!==204)failure=true;}catch{failure=true;log('logout','UNCONFIRMED');}}}
+           return !failure;
+          }
+          module.exports={claims,allowed,probe,createRequest};
+          if(require.main===module){(async()=>{
+           try{
+            assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.GITHUB_REPOSITORY,'DylanL-Dev/RestoManager');assert.equal(process.env.GITHUB_REF,'refs/heads/alfred/rm-release-04-hosted-dev');assert.equal(process.env.LF366_AUTH_DIAGNOSTIC,'1');
+            const cwd=process.env.LF366_EXACT_CANDIDATE;assert.ok(cwd);const c=require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{cwd}).toString().trim();assert.equal(c,'08fa235f827d6c3410167334f0ef90b0cd2c90e8');
+            const api=fs.readFileSync(path.join(cwd,'restomanager-env.js'),'utf8').match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);assert.equal(api?.[1],BACKEND);assert.ok(api?.[2].length>20);
+            const password=process.env.RM_QA_RESTAURANT_PASSWORD;assert.ok(typeof password==='string'&&password.length>0);
+            if(!await probe({request:createRequest(api[2]),password}))process.exitCode=1;
+           }catch{say('preflight','FAIL_CLOSED');process.exitCode=1;}
+          })();}
+          PROBE
+          node --check "$RUNNER_TEMP/lf366-auth-probe.cjs"
+          node "$RUNNER_TEMP/lf366-auth-probe.cjs"
+          rm -f "$RUNNER_TEMP/lf366-auth-probe.cjs"
