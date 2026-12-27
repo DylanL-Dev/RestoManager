@@ -129,6 +129,7 @@ export function mountTablesView(root, { read, actions = null, tick = 15000 }) {
       paint(R('body'), {
         denied: message('Écran réservé au Restaurant', 'Votre compte ne donne pas accès aux tables.'),
         'no-scope': message('Votre périmètre de service reste à définir', 'Vous êtes bien connecté. Le responsable définit votre rang ou vos accès dans Gestion, Équipe et accès.'),
+        waiting: message('Synchronisation en attente', 'Les clients et les tables reviennent dès que la connexion est vérifiée.'),
         error: message('Le service n’a pas pu être chargé', 'Les réservations ne sont pas perdues. Vérifiez la connexion, puis réessayez.', { tone: ' rmtv-alert--bad', retry: true }),
         loading: '<p class="rmtv-sr" role="status">Chargement du service</p><div class="rmtv-sk" style="height:150px"></div><div class="rmtv-grid">' + '<div class="rmtv-sk" style="height:150px"></div>'.repeat(8) + '</div>',
       }[view.status]);
@@ -149,7 +150,7 @@ export function mountTablesView(root, { read, actions = null, tick = 15000 }) {
     let allowed = false; try { allowed = actions.allowed(id, ref) === true; } catch { /* refus */ }
     if (!allowed) { draw(); return; }
     running = true; draw();
-    try { await actions.run(id, ref); } catch { R('live').textContent = 'Action non confirmée. Vérifiez l’état de la table.'; } finally { running = false; draw(); }
+    try { await actions.run(id, ref); } catch { if (!destroyed) R('live').textContent = 'Action non confirmée. Vérifiez l’état de la table.'; } finally { running = false; draw(); }
   }
   const isFull = () => doc.fullscreenElement === root || root.classList.contains('rmtv-full');
   function syncFull() {

@@ -149,7 +149,7 @@ test('RM-TABLES-V2: ranks ON gives the projected rank, ranks OFF needs an explic
   const off = await employee(payload({ ...RIGHTS, rank: null, scopes: ['all'], defaultScope: 'all' }));
   assert.deepEqual([off.access.scope, off.access.rank, off.v.status], ['all', null, 'ready']);
   // Identité connue, aucun périmètre : connecté, sans table ni refus de connexion.
-  for (const rights of [{ ...RIGHTS, rank: null, scopes: [], defaultScope: null }, { ...RIGHTS, rank: null }, { ...RIGHTS, scopes: ['all'], defaultScope: 'all' }, { ...RIGHTS, scopes: ['mine'], defaultScope: 'all', rank: null }, { ...RIGHTS, workPolicy: 2 }]) {
+  for (const rights of [{ ...RIGHTS, rank: null, scopes: [], defaultScope: null }, { ...RIGHTS, rank: null }, { ...RIGHTS, scopes: ['all'], defaultScope: 'all' }, { ...RIGHTS, scopes: ['mine'], defaultScope: 'all', rank: null }, { ...RIGHTS, workPolicy: 2 }, { ...RIGHTS, workPolicy: undefined }]) {
     const none = await employee(payload(rights));
     assert.deepEqual([none.access.kind, none.access.name, none.access.scope, none.v.status, none.access.allergies, none.access.can.install], ['employee', 'Noé', null, 'no-scope', false, false]);
   }
@@ -159,8 +159,7 @@ test('RM-TABLES-V2: ranks ON gives the projected rank, ranks OFF needs an explic
 test('RM-TABLES-V2: a forbidden allergy never reaches the view', async () => {
   const yes = await employee(payload());
   assert.equal(card(yes.v, 5).guest.badges[0].detail, 'Noix');
-  const legacy = { ...RIGHTS, can: { accompany: true, install: true } }; delete legacy.workPolicy;
-  for (const rights of [{ ...RIGHTS, can: { ...RIGHTS.can, allergies: false } }, { ...RIGHTS, can: {} }, legacy]) {
+  for (const rights of [{ ...RIGHTS, can: { ...RIGHTS.can, allergies: false } }, { ...RIGHTS, can: {} }]) {
     const no = await employee(payload(rights));
     assert.equal(no.v.status, 'ready');
     assert.equal(no.v.allergiesHidden, true);
@@ -177,8 +176,9 @@ test('RM-TABLES-V2: employee claims, first name only when attested and allowed',
   assert.equal((await claimed({ claimed: true }, { firstNameOf: () => 'Sam' })).guest.claim.label, 'Sam accompagne');
   assert.equal((await claimed({ claimed: undefined })).guest.claim.state, 'unknown');
   assert.equal((await claimed({ own_claim: true })).guest.claim.state, 'unknown', 'réponse contradictoire');
-  const old = await claimed({}, { fresh: false });
-  assert.deepEqual([old.guest.claim.state, old.action], ['unknown', null], 'preuve expirée')
+  // Fraîcheur perdue : plus aucun dossier, pas seulement plus d'action.
+  const old = (await employee(payload(), { fresh: false })).v;
+  assert.deepEqual({ ...old }, { status: 'waiting' })
   const p = payload(RIGHTS, { escort_hold: 2 });
   assert.equal(card((await employee(p)).v, 5).guest.claim.state, 'unknown');
   assert.equal((await employee(payload(RIGHTS, { tables: null }))).v.status, 'error');
@@ -191,5 +191,7 @@ test('RM-TABLES-V2: flag off by default and the Reception is never mounted', asy
   assert.equal(m.mountManagerTables(manager(), { container: {}, plan: () => PLAN }), null);
   assert.equal(m.mountManagerTables(manager([], { RestoReception: true }), { enabled: true, container: {}, plan: () => PLAN }), null);
   assert.equal(m.mountEmployeeTables({ RestoReception: true }, { enabled: true, container: {}, decodeDetails() {}, session: () => ({ payload: payload() }) }), null);
-  assert.equal(m.mountEmployeeTables({}, { enabled: true, container: {}, decodeDetails() {}, session: () => null }), null);
+  for (const rights of [null, { ...RIGHTS, workPolicy: undefined }, { ...RIGHTS, rank: null, scopes: [], defaultScope: null }]) {
+    assert.equal(m.mountEmployeeTables({}, { enabled: true, container: {}, decodeDetails() {}, session: () => rights && { fresh: true, payload: payload(rights) } }), null, 'l’interface actuelle reste en place');
+  }
 });

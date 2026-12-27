@@ -141,6 +141,7 @@ export function buildTablesView(snapshot, access, { roomId = null, filter = 'all
   if (access.kind === 'none') return Object.freeze({ status: 'denied' });
   if (access.scope === null) return Object.freeze({ status: 'no-scope' });
   if (!snapshot) return Object.freeze({ status: 'loading' });
+  if (snapshot.waiting) return Object.freeze({ status: 'waiting' });
   if (snapshot.error) return Object.freeze({ status: 'error' });
   const fresh = snapshot.fresh === true;
   const claimOf = row => (fresh ? snapshot.claimOf(row) : { state: snapshot.claimsActive ? 'unknown' : 'off' });

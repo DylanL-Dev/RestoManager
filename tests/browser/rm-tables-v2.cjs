@@ -192,14 +192,34 @@ async function roles(browser, base) {
   assert.match(await text(), /allergies ne s’affichent pas/);
   await use({ ...rights, rank: null, scopes: ['all'], defaultScope: 'all' });
   assert.match(await text(), /Tout le service/);
-  // Sans rang ni autorisation : connecté, identité visible, aucune table.
+  // Perte de fraîcheur sans aucun événement : les données quittent la page, fiche comprise.
+  const html = () => page.locator('[data-tables-v2]').innerHTML(), push = fn => page.evaluate(`(${fn})(window.session); window.dispatchEvent(new Event('test:session'))`);
+  await page.locator('[data-key="open-t7"]').click();
+  assert.match(await html(), /Leroy/);
+  await page.evaluate(() => { window.session = { ...window.session, fresh: false }; });
+  await page.clock.runFor(1100);
+  assert.doesNotMatch(await html(), /Leroy|Moreau|Sésame/);
+  assert.match(await text(), /Synchronisation en attente/);
+  assert.equal(await page.locator('.rmtv-sheet[open]').count(), 0);
+  await page.evaluate(() => { window.session = { ...window.session, fresh: true }; });
+  await page.clock.runFor(1100);
+  assert.match(await html(), /Leroy/);
+  // Rang changé avec une fiche ouverte : elle se ferme, l'ancien périmètre disparaît.
+  await use(rights);
+  await page.locator('[data-key="open-t7"]').click();
+  await push(s => { s.payload = { ...s.payload, rights: { ...s.payload.rights, rank: { id: 'c', name: 'Rang C' } }, tables: s.payload.tables.filter(t => t.id === 't8'), reservations: [] }; });
+  assert.equal(await page.locator('.rmtv-sheet[open]').count(), 0);
+  assert.doesNotMatch(await html(), /Leroy|Moreau|Sésame/);
+  assert.match(await text(), /Rang C/);
+  // Autre employé, périmètre retiré, verrouillage : écran détruit, interface actuelle rendue.
+  for (const change of ["s => { s.payload = { ...s.payload, rights: { ...s.payload.rights, employeeId: 'e2', displayName: 'Autre' } }; }", "s => { s.payload = { ...s.payload, rights: { ...s.payload.rights, rank: null, scopes: [], defaultScope: null } }; }", '() => { window.session = null; }']) {
+    await use(rights); await page.locator('[data-key="open-t7"]').click();
+    await push(change);
+    assert.deepEqual([await page.locator('[data-tables-v2]').count(), await page.locator('#ancien').isVisible()], [0, true], change);
+  }
+  // Sans rang ni autorisation : jamais monté.
   await use({ ...rights, rank: null, scopes: [], defaultScope: null });
-  assert.match(await text(), /Noé[\s\S]*Périmètre à définir[\s\S]*Vous êtes bien connecté/);
-  assert.equal(await page.locator('.rmtv-tb').count(), 0);
-  await shot(page, 'employe-sans-perimetre');
-  // Verrouillage du poste.
-  await page.evaluate(() => { window.session = null; window.dispatchEvent(new Event('test:session')); });
-  assert.equal(await page.locator('[data-tables-v2]').count(), 0);
+  assert.equal(await page.evaluate(() => window.screen2), null);
   // Réception : jamais montée.
   assert.equal(await page.evaluate(() => { window.RestoReception = true; return t.manager(); }), null);
   await done();

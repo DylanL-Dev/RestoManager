@@ -15,12 +15,14 @@ export function tablesV2Enabled(source, { approved = false } = {}) {
   return true;
 }
 
-function mount(source, { container, legacy = [], events, read, stillAllowed, actions, onFallback }) {
+function mount(source, { container, legacy = [], events, read, stillAllowed, actions, onFallback, tick }) {
   const doc = source.document, hidden = [], host = doc.createElement('div');
   let view = null, stopped = false;
-  const update = () => { if (!stillAllowed()) { restore(); onFallback('session'); } else view?.refresh(); };
+  let timer = null;
+  const update = () => { if (stopped) return; if (!stillAllowed()) { restore(); onFallback('session'); } else view?.refresh(); };
   function restore() {
     if (stopped) return; stopped = true;
+    if (timer !== null) source.clearInterval(timer);
     for (const name of events) source.removeEventListener(name, update);
     try { view?.destroy(); } finally {
       host.remove();
@@ -34,6 +36,7 @@ function mount(source, { container, legacy = [], events, read, stillAllowed, act
     // L'ancien écran n'est masqué qu'une fois le nouveau rendu.
     for (const node of legacy) { hidden.push([node, node.style.getPropertyValue('display'), node.style.getPropertyPriority('display')]); node.style.setProperty('display', 'none', 'important'); }
     for (const name of events) source.addEventListener(name, update);
+    if (tick) timer = source.setInterval(update, tick);
   } catch (error) {
     source.RestoErrors?.diagnostic('tables-v2-mount', error);
     restore(); onFallback('mount');
@@ -62,14 +65,20 @@ export function mountManagerTables(source, { enabled = false, container, legacy 
 /**
  * Poste employé (PIN). `session()` → { payload, fresh, updatedAt } : réponse serveur courante et preuve
  * de fraîcheur du poste, ou null après verrouillage. `decodeDetails` : decodeBookingDetails() de
- * reservation-details.js. `events` : événements de l'hôte qui la changent.
+ * reservation-details.js.
+ * Monté seulement avec la politique 1 (#412) et un périmètre attesté ; sinon null, et l'interface
+ * actuelle du poste reste en place, y compris pour un employé sans rang. Autre employé, périmètre
+ * retiré ou verrouillage : l'écran est détruit (fiche, écouteurs et minuterie compris). Dès que la
+ * fraîcheur n'est plus prouvée, les données client quittent la page. L'hôte doit appeler destroy()
+ * AVANT de remplacer la racine qui contient `container`. `events` : événements de l'hôte qui la changent.
  */
 export function mountEmployeeTables(source, { enabled = false, container, legacy = [], session, decodeDetails, events = [], firstNameOf, actions = null, onFallback = () => {} } = {}) {
   if (enabled !== true || !container || typeof session !== 'function' || typeof decodeDetails !== 'function' || source.RestoReception) return null;
-  const identity = () => employeeAccess(session()?.payload?.rights);
-  if (identity().kind === 'none') return null;
+  const identity = () => employeeAccess(session()?.payload?.rights), owner = identity();
+  if (owner.scope === undefined || owner.scope === null) return null;
   return mount(source, {
-    container, legacy, actions, onFallback, events: [...events, 'online', 'offline'], stillAllowed: () => session() !== null && identity().kind === 'employee',
+    container, legacy, actions, onFallback, events: [...events, 'online', 'offline'], tick: 1000,
+    stillAllowed: () => { const now = identity(); return now.employeeId === owner.employeeId && now.scope !== null; },
     read: () => { const s = session(), access = employeeAccess(s?.payload?.rights); return { access, snapshot: employeeSnapshot(s?.payload, access, { decodeDetails, fresh: s?.fresh === true && source.navigator?.onLine !== false, updatedAt: s?.updatedAt, ...(firstNameOf ? { firstNameOf } : {}) }) }; },
   });
 }

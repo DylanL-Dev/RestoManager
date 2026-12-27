@@ -37,8 +37,10 @@ Les deux dernières ne s'affichent que si le total ouvert du moteur est celui du
 |---|---|
 | Rangs désactivés (`all`, `rank: null`) | Tout le service, seulement si le serveur l'autorise |
 | Rangs activés (`mine`) | Rang projeté, qui est le rang de renfort pendant un renfort |
-| PIN valide, aucun périmètre | Connecté, prénom visible, aucune table, message clair |
-| Contrat inconnu ou contradictoire | Aucun périmètre |
+| PIN valide, aucun périmètre | Écran non monté : l'interface actuelle du poste reste en place |
+| Politique 1 absente, contrat inconnu ou contradictoire | Écran non monté |
+| Fraîcheur perdue (poste employé) | Les données client quittent la page en 1 s au plus, fiche comprise |
+| Autre employé, périmètre retiré, verrouillage | Écran détruit, interface actuelle rendue |
 | Réception | Jamais montée |
 
 - **Allergies** : exigent `can.allergies === true`. Sinon la note n'est pas décodée et n'atteint pas le DOM. L'employé est averti que les allergies ne s'affichent pas.
@@ -58,8 +60,8 @@ const screen = m.mountManagerTables(window, {
 1. Charger `ui/tokens.css`, puis `ui/tables-v2/tables-v2.css`. Ajouter les fichiers au cache de `sw.js` et le script navigateur à `package.json`.
 2. Pour avoir les tables dès le premier écran, passer aussi les blocs placés au-dessus (indicateurs, occupation) dans `legacy`. Dans cet exemple, ils restent au-dessus.
 3. Poste employé : `mountEmployeeTables(window, { enabled, container, legacy, session, decodeDetails: decodeBookingDetails, events })`. À monter **après #412** : sur `dbda9a8`, `employeeRoomPlacement` exige un rang, donc les salles sont « à vérifier » avec les rangs désactivés. Vérifié : corrigé par #412.
-4. Contrat antérieur à #412 : il n'a pas de droit `allergies`, donc elles ne s'affichent pas dans cet écran.
-5. Actions : brancher les gestes existants par `actions` après les recettes #405 et #412.
+4. Poste employé : appeler `destroy()` avant tout remplacement de la racine (`paint()` de #412). Garder ce branchement OFF jusqu'à la recette authentifiée de #412.
+5. Actions : brancher les gestes existants par `actions` après les recettes #405 et #412. L'hôte relit le serveur et la permission du rang ou du renfort au moment du clic.
 
 **Repli** : `?tables=historique`, `screen.fallback()`, échec du montage ou changement de compte.
 
@@ -78,6 +80,7 @@ const screen = m.mountManagerTables(window, {
 
 ## 5. Risques et limites
 
+- Compte Responsable hors ligne : les données restent consultables avec un avertissement, comme dans l'écran actuel. Seul le poste employé les efface.
 - Jamais essayé avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
 - Places libres et réservables : prouvées en test unitaire, pas dans la vraie page, où elles affichent « À vérifier » faute de projection des salles.
 - « Suivi des arrivées », statistiques et sélecteur Tables / Live Floor / Coup de feu de la maquette ne sont pas repris : ils appartiennent à la page partagée.

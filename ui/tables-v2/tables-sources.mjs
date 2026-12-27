@@ -70,6 +70,8 @@ export function employeeSnapshot(payload, access, { decodeDetails, fresh = false
   // Une allergie autorisée mais illisible serait un silence dangereux : on refuse d'afficher.
   if (access.allergies && typeof decodeDetails !== 'function') throw new TypeError('decodeDetails is required');
   if (payload.ok !== true || !Array.isArray(payload.tables) || !Array.isArray(payload.reservations) || !Number.isFinite(Date.parse(payload.at))) return { error: true };
+  // Poste partagé : une donnée qui n'est plus prouvée fraîche n'est pas consultable, même sans action.
+  if (fresh !== true) return { waiting: true };
   const used = new Set();
   const tables = payload.tables.map((t, i) => {
     let number = Number(String(t.label).match(/\d+$/)?.[0]) || i + 1;
@@ -98,6 +100,6 @@ export function employeeSnapshot(payload, access, { decodeDetails, fresh = false
   const from = Date.parse(payload.service?.from), to = Date.parse(payload.service?.to);
   return {
     now: parisTime(new Date(payload.at)), rooms: [...new Map(payload.tables.map(t => [t.room_id, { id: t.room_id, name: t.room_name }])).values()], tables, reservations,
-    employeeScope: { start: from, end: to }, fresh: fresh === true, updatedAt, claimsActive, claimOf, roomPlacement: employeeRoomPlacement(payload, tables), capacity: null,
+    employeeScope: { start: from, end: to }, fresh: true, updatedAt, claimsActive, claimOf, roomPlacement: employeeRoomPlacement(payload, tables), capacity: null,
   };
 }
