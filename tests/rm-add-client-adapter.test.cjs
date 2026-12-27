@@ -195,7 +195,7 @@ test('RM-ADD-CLIENT adapter: a table is held only on proof; mentions never prete
 });
 
 test('RM-ADD-CLIENT mount: flag off by default, mounts nothing, legacy escape wins', async () => {
-  const { addClientEnabled, mountAddClientScreen, restaurantAccess, RM_ADD_CLIENT_DEFAULT } = await load('ui/add-client/add-client-mount.mjs');
+  const { addClientEnabled, mountAddClientScreen, promiseInactive, restaurantAccess, RM_ADD_CLIENT_DEFAULT } = await load('ui/add-client/add-client-mount.mjs');
   const at = href => ({ location: { href } });
   assert.equal(RM_ADD_CLIENT_DEFAULT, false);
   assert.equal(addClientEnabled(at('https://x.test/')), false);
@@ -205,6 +205,13 @@ test('RM-ADD-CLIENT mount: flag off by default, mounts nothing, legacy escape wi
   assert.equal(mountAddClientScreen({}, { body: {} }), null);
   const source = { navigator: { onLine: true }, RestoNotificationContext: { role: 'fb_admin', restaurantId: 'r', userId: 'u' }, RestoSharedDataLoaded: true, RestoSupabaseReady: true, RestoSyncState: 'ok', RestoLiveFloorSnapshotScope: '["r","u"]', RestoSharedReservations: [] };
   assert.equal(restaurantAccess(source), 'ready');
+  // « Promettre les tables » : seul un « inactif » attesté autorise le nouvel écran.
+  const caps = { booking_recovery: 1 };
+  assert.equal(promiseInactive({ ...source, RestoServiceCapabilities: caps }), true);
+  for (const [name, over] of Object.entries({ active: { RestoServiceCapabilities: { ...caps, rm_release05_first_install: 1 } }, malformed: { RestoServiceCapabilities: { ...caps, rm_release05_first_install: null } }, absent: {}, empty: { RestoServiceCapabilities: {} }, notLoaded: { RestoServiceCapabilities: caps, RestoSharedDataLoaded: false } })) {
+    assert.equal(promiseInactive({ ...source, ...over }), false, name);
+    assert.equal(mountAddClientScreen({ ...source, ...over }, { enabled: true, body: {} }), null, name);
+  }
   assert.equal(restaurantAccess({ ...source, RestoSyncState: 'readonly' }), 'NOT_SYNCED');
   assert.equal(restaurantAccess({ ...source, RestoLiveFloorSnapshotScope: '["autre","u"]' }), 'NOT_SYNCED');
   assert.equal(restaurantAccess({ ...source, RestoReception: true }), 'FORBIDDEN');

@@ -57,7 +57,7 @@ async function open(browser, origin, { viewport, theme = 'light', touch = false 
   const context = await browser.newContext({ viewport, hasTouch: touch, serviceWorkers: 'block', timezoneId: 'Europe/Paris', reducedMotion: 'reduce', colorScheme: theme });
   await context.route('**/*', route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   const page = await context.newPage(); page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(e.message));
-  await page.exposeFunction('__snapshot', () => ops05.connectedSnapshot(b.state, tenant, ++b.seq));
+  await page.exposeFunction('__snapshot', () => ({ ...ops05.connectedSnapshot(b.state, tenant, ++b.seq), ...(b.promise ? { capacityFirstInstall: true } : {}) }));
   await page.exposeFunction('__rpc', b.rpc);
   await page.addInitScript(t => { try { localStorage.setItem('restomanager-theme', t); } catch { /* stockage refusé */ } }, theme);
   await page.clock.install({ time: new Date(ops05.clock) });
@@ -177,6 +177,22 @@ async function session(browser, origin) {
   assert.deepEqual(errors, []);
   await context.close();
 }
+/** « Promettre les tables » : jamais monté si actif, et retour à l'ancien formulaire s'il s'active. */
+async function promise(browser, origin) {
+  const { b, context, page, errors } = await open(browser, origin, { viewport: { width: 1180, height: 820 } });
+  await mount(page); await ready(page);
+  await page.locator('.rmac input[name="room"]').fill('301'); await page.locator('.rmac textarea[name="allergies"]').fill('Noix');
+  b.promise = true; b.state.revision++;
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture:push')));
+  await page.waitForFunction(() => window.fell === 'promise');
+  assert.equal(await page.locator('[data-add-client]').count(), 0);
+  assert.equal(await page.locator('#bookingForm').isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => ['bookingHotelRoom', 'bookingAllergies'].map(id => document.getElementById(id).value)), ['301', 'Noix']);
+  assert.equal(await mount(page), false, 'capacité active : pas de nouvel écran');
+  assert.equal(b.of('confirm').length, 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+}
 async function layout(browser, origin, [name, viewport, theme]) {
   const { context, page, errors } = await open(browser, origin, { viewport, theme, touch: true });
   await mount(page); await ready(page);
@@ -199,7 +215,7 @@ async function layout(browser, origin, [name, viewport, theme]) {
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     const origin = 'http://127.0.0.1:' + server.address().port;
     browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
-    const jobs = [['parcours complet', () => journey(browser, origin)], ['connexion et session', () => session(browser, origin)],
+    const jobs = [['parcours complet', () => journey(browser, origin)], ['connexion et session', () => session(browser, origin)], ['promesse de tables', () => promise(browser, origin)],
       ...[['telephone-clair', { width: 390, height: 844 }, 'light'], ['tablette-sombre', { width: 820, height: 1180 }, 'dark'], ['pc-clair', { width: 1440, height: 1000 }, 'light']].map(v => ['page réelle ' + v[0], () => layout(browser, origin, v)])];
     const results = await Promise.allSettled(jobs.map(([, run]) => run()));
     results.forEach((r, i) => { if (r.status === 'fulfilled') console.log('PASS ' + jobs[i][0]); else { process.exitCode = 1; console.error('FAIL ' + jobs[i][0], r.reason); } });

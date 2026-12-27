@@ -1,6 +1,6 @@
 # RM-UI-PILOT-PARALLELE — « Ajouter un client », prêt à raccorder (26/12/2026)
 
-Base DEV `dbda9a8`. Reprend le module #399 (`deb5b9f`) et les maquettes #398. **Non raccordé, drapeau OFF.** Aucun fichier partagé n'est modifié, aucune RPC ni migration n'est ajoutée.
+Base DEV `dbda9a8`, mise à jour avec `8af26aa` (#400). Reprend le module #399 (`deb5b9f`) et les maquettes #398. **Non raccordé, drapeau OFF.** Aucun fichier partagé n'est modifié, aucune RPC ni migration n'est ajoutée.
 
 ## 1. Fichiers
 
@@ -60,9 +60,9 @@ const screen = m.mountAddClientScreen(window, {
 
 ## 5. Tests
 
-- `npm test` : 869 tests, 867 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 469 fichiers, 0 erreur.
+- `npm test` : 876 tests, 874 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 469 fichiers, 0 erreur.
 - Composant : 12 vues sur 12 (téléphone, tablette et PC, portrait et paysage, 1920 × 1080, clair et sombre, avec et sans mouvements réduits), plus les réponses tardives et le double envoi.
-- Vraie page `v3-connected.html`, vrais moteurs, serveur fictif en mémoire : 5 parcours sur 5. Maintien, libération, expiration, une seule création, conflit de chambre, salle en réserve ou inconnue, réponse perdue, coupure, déconnexion, repli.
+- Vraie page `v3-connected.html`, vrais moteurs, serveur fictif en mémoire : 6 parcours sur 6. Maintien, libération, expiration, une seule création, conflit de chambre, salle en réserve ou inconnue, réponse perdue, coupure, déconnexion, repli.
 - Même parcours réussi après fusion locale jetable avec #412 (`08fa235`), puis avec #400 (`03bfb3d`).
 
 Défauts trouvés et corrigés : un double clic envoyait deux fois si la réponse était immédiate ; les styles `.bookingTools` et du thème sombre cassaient l'écran dans la vraie page.
@@ -79,6 +79,6 @@ Corrigé après la relecture du 27/12 : une confirmation d'affluence pouvait cr�
 
 - Jamais essayé avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
 - Un changement de compte **pendant** la RPC de maintien ou de confirmation relève de `booking-draft.js`, réservé : à vérifier lors du raccord, avec le verdict du serveur.
-- La case « Promettre les tables » (`rm_release05_first_install`) n'est pas reprise. Si cette capacité est active, garder l'ancien formulaire ou ajouter la case avant l'activation.
-- Avec cette même capacité, la table est toujours dite « proposée ».
+- La case « Promettre les tables » (`rm_release05_first_install`) n'est pas reprise. Le module refuse donc de se monter si cette capacité est active ou non attestée, et rend l'ancien formulaire avec la saisie si elle s'active en cours de session.
+- À couvrir en recette de raccord : changement de compte pendant un maintien, une libération ou une confirmation, avec deux établissements fictifs et une réponse tardive.
 - `docs/RELEASE_TRACKER.md` est réservé par la mission : son entrée reste à ajouter.

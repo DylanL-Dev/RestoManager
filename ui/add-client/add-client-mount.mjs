@@ -39,6 +39,15 @@ export function restaurantAccess(source) {
   return loaded ? 'ready' : 'NOT_SYNCED';
 }
 
+/**
+ * « Promettre les tables maintenues au client » n'existe que dans l'ancien formulaire. Le nouvel écran
+ * n'est permis que si le serveur atteste que cette capacité est inactive ; active ou inconnue : non.
+ */
+export function promiseInactive(source) {
+  const c = source.RestoServiceCapabilities;
+  return source.RestoSharedDataLoaded === true && c !== null && typeof c === 'object' && c.booking_recovery === 1 && c.rm_release05_first_install === undefined;
+}
+
 /** Salles ouvertes du jour et du service demandés, par la projection #384 existante. */
 export function createRoomScopeReader(source, { rpc, plan, enabled = RM384_ROOM_STATE_RACCORD }) {
   let wanted = null;
@@ -70,7 +79,7 @@ const REFRESH = ['restomanager:supabase-snapshot', 'restomanager:arrival-basis',
  * @returns {null | { view, fallback(), destroy() }}
  */
 export function mountAddClientScreen(source, { enabled = false, body, plan, rpc, mentions = null, roomsEnabled, onSaved = () => {}, onBack = null, onFallback = () => {} } = {}) {
-  if (enabled !== true || !body || scopeOf(source) === null) return null;
+  if (enabled !== true || !body || scopeOf(source) === null || !promiseInactive(source)) return null;
   const doc = source.document, hidden = [];
   const owner = scopeOf(source);
   let host = null, view = null, rooms = null, bridge = null, stopped = false;
@@ -89,7 +98,7 @@ export function mountAddClientScreen(source, { enabled = false, body, plan, rpc,
     rooms = createRoomScopeReader(source, { rpc, plan, ...(roomsEnabled === undefined ? {} : { enabled: roomsEnabled }) });
     const adapter = createRestaurantAdapter({
       engine: source.ReservationEngine, availability: source.RestoAvailability, rush: source.RestoRush, slotCapacity: source.RestoSlotCapacity,
-      owner: () => scopeOf(source), access: () => restaurantAccess(source), revision: () => JSON.stringify([scopeOf(source), String(source.RestoServiceRevision ?? '')]),
+      owner: () => scopeOf(source), access: () => (promiseInactive(source) ? restaurantAccess(source) : 'NOT_SYNCED'), revision: () => JSON.stringify([scopeOf(source), String(source.RestoServiceRevision ?? '')]),
       tables: () => plan().tables, reservations: () => source.ReservationEngine.normalizeReservations(source.RestoSharedReservations),
       fusionGroups: () => source.RestoFusion?.pairs() ?? [], paris: () => parisNow(), rooms: rooms.read, bridge, mentions,
       refresh: () => source.RestoRefreshSharedService?.(), diagnostic: (context, error) => source.RestoErrors?.diagnostic(context, error),
@@ -116,7 +125,12 @@ export function mountAddClientScreen(source, { enabled = false, body, plan, rpc,
     };
     start();
     // Déconnexion, autre compte ou autre rôle : l'écran se retire aussitôt.
-    const whenOwned = act => () => { if (scopeOf(source) === owner) act?.(); else { restore(); bridge.forget(); onFallback('session'); } };
+    const whenOwned = act => () => {
+      if (scopeOf(source) !== owner) { restore(); bridge.forget(); onFallback('session'); }
+      // Même compte, capacité activée ou plus attestée : l'ancien formulaire reprend, avec la saisie.
+      else if (!promiseInactive(source)) { restore(); onFallback('promise'); }
+      else act?.();
+    };
     listen('restomanager:notification-context', whenOwned());
     for (const name of REFRESH) listen(name, whenOwned(() => view.refresh()));
     listen('restomanager:room-state-changed', whenOwned(() => { rooms.invalidate(); view.refresh(); }));
