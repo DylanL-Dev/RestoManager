@@ -100,10 +100,31 @@ async function reject(db, query, expected, label) {
   assert.ok(result.code !== 0 && expected.test(result.stderr), label + ' ' + result.stderr.split('\n')[0]);
 }
 
+// A 3-minute live claim must have enough runway before the PIN service closes.
+// Wait only in the short boundary band; PostgreSQL's actual clock keeps running.
+// Other times, including 00:00–04:50, run immediately.
+async function waitForStablePinFrame(db) {
+  const remaining = () => db.ok(`with sample as materialized (
+    select clock_timestamp() as stamp
+  ), local_frame as (
+    select stamp,stamp at time zone 'Europe/Paris' as civil from sample
+  )
+  select extract(epoch from (case when civil::time <time '05:00'
+    then civil::date+time '05:00' when civil::time <time '17:00'
+    then civil::date+time '17:00' else civil::date+1+time '05:00' end
+    at time zone 'Europe/Paris')-stamp)::text from local_frame`).then(Number);
+  const minimum = 360;
+  const seconds = await remaining();
+  assert.ok(Number.isFinite(seconds) && seconds>0,'cadre PIN de la fixture indisponible');
+  if (seconds < minimum+2) {
+    await new Promise(resolve => setTimeout(resolve,Math.ceil(seconds*1000)+1100));
+  }
+  assert.ok(await remaining() >= minimum,'fenêtre réelle insuffisante pour la course de trois minutes');
+}
+
 async function seed(db) {
-  // Match the PIN frame (dinner 17:00–05:00) with a genuine overnight
-  // arrival window. Starting a new dinner at civil midnight invalidates the
-  // previous service in the legacy capacity guard, even for an eligible PIN.
+  // The PIN frame extends to 05:00; the validated weekly arrival calendar
+  // cannot cross midnight. Overnight bookings belong to the previous day.
   await db.ok(`
     delete from public.reservations where restaurant_id = ${lit(venue)};
     insert into auth.users(id) values (${lit(otherManager)});
@@ -112,10 +133,10 @@ async function seed(db) {
     insert into auth.sessions(id,user_id) values (${lit(sessionA)},${lit(manager)}),
       (${lit(sessionB)},${lit(manager)}),(${lit(sessionReception)},${lit(receiver)}),(${lit(sessionOther)},${lit(otherManager)});
     insert into private.rm_release05_qa_control(restaurant_id,enabled) values (${lit(venue)},true);
-    update public.restaurant_hours set lunch_start='05:00',lunch_end='16:59',dinner_start='18:00',dinner_end='23:59',
+    update public.restaurant_hours set lunch_start='05:00',lunch_end='16:59',dinner_start='18:00',dinner_end='23:59',duration=90,
       weekly_schedule=(select jsonb_object_agg(d,jsonb_build_object(
         'lunch',jsonb_build_object('enabled',true,'start','05:00','end','16:59'),
-        'dinner',jsonb_build_object('enabled',true,'start','17:00','end','04:59')))
+        'dinner',jsonb_build_object('enabled',true,'start','17:00','end','23:59')))
         from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d)
       where restaurant_id in (${lit(venue)},${lit(otherVenue)});
     update employee_isolation_private.employee_module set enabled=true,autonomous_enroll_per_hour=10
@@ -130,12 +151,21 @@ async function seed(db) {
       select ${lit(otherVenue)},service_day,service_key,1,jsonb_build_array(
         jsonb_build_object('id','rang-a','name','Rang A','color','#112233','tables',jsonb_build_array(${lit(table(26))},${lit(table(27))})))
       from employee_isolation_private.service_at(${lit(otherVenue)},clock_timestamp());
-    update public.live_floor_service_ranks
-      set sections=jsonb_set(sections,'{0,tables}',(sections#>'{0,tables}')||jsonb_build_array(${lit(table(24))}::text,${lit(table(25))}::text))
-      where restaurant_id=${lit(venue)};
+    update public.live_floor_service_ranks r
+      set service_day=s.service_day,service_key=s.service_key,
+          sections=jsonb_set(r.sections,'{0,tables}',(r.sections#>'{0,tables}')||jsonb_build_array(${lit(table(24))}::text,${lit(table(25))}::text))
+      from employee_isolation_private.service_at(${lit(venue)},clock_timestamp()) s
+      where r.restaurant_id=${lit(venue)};
     create or replace function private.rm012_now() returns timestamptz language sql volatile
       security invoker set search_path='' as $$select clock_timestamp()$$;
   `);
+  assert.equal(await db.ok(`select count(*) from public.live_floor_service_ranks
+    where restaurant_id=${lit(venue)}`),'1','un seul jeu de rangs de fixture');
+  assert.equal(await db.ok(`select count(*) from public.live_floor_service_ranks r
+    join employee_isolation_private.service_at(${lit(venue)},clock_timestamp()) f
+    on r.service_day=f.service_day and r.service_key=f.service_key
+    where r.restaurant_id=${lit(venue)} and r.sections@>'[{"id":"rang-a"},{"id":"rang-b"}]'::jsonb`),'1',
+    'les deux rangs appartiennent au cadre PIN après réglage des horaires');
 }
 
 // Fixture only: the employee service is attributed to the previous day until 05:00.
@@ -372,6 +402,8 @@ async function scenarios(db, before) {
   assert.deepEqual(await reassignment(off,27,offTarget),ok);
   const offAssigned = await row(offTarget);
   const offExpiry = await expiry(offTarget);
+  assert.equal(await db.ok(`select abs(extract(epoch from (${lit(offAssigned.starts_at)}::timestamptz-clock_timestamp())))<=21600`),'t',
+    'fixture OFF éligible à la route placement historique, même pendant le service de la veille');
   await call(`public.${legacy('placement-v3',offAssigned,await revision(otherVenue),27)}`,other);
   assert.equal((await row(offTarget)).status,'seated');
   assert.equal(await expiry(offTarget),offExpiry,'aucun nettoyage automatique côté OFF');
@@ -385,8 +417,10 @@ async function scenarios(db, before) {
     ${bookingFixtureWindow(venue, `${lit(value)}::timestamptz`)}`;
   assert.equal(await db.ok(midnight('2032-05-07 23:58 Europe/Paris')),'2032-05-07 23:48:00');
   assert.equal(await db.ok(midnight('2032-05-08 00:04 Europe/Paris')),'2032-05-07 23:54:00');
-  assert.equal(await db.ok(midnight('2032-05-08 04:50 Europe/Paris')),'2032-05-08 04:40:00');
-  // Both independent server guards must agree, not only the PIN claim.
+  assert.equal(await db.ok(midnight('2032-05-08 04:50 Europe/Paris')),'2032-05-07 23:59:00');
+  // The independent gates agree during the meal, but the PIN frame remains
+  // open after capacity's latest possible meal end. Never assert a fictional
+  // midnight arrival window merely to force a positive capacity result.
   const eligible = value => {
     const at = `${lit(value)}::timestamptz`;
     return `select jsonb_build_array(
@@ -394,17 +428,24 @@ async function scenarios(db, before) {
       private.rm_release05_same_service_v1(${lit(venue)},stamp,stamp+interval '90 minutes',${at}))
       ${bookingFixtureWindow(venue, at)}`;
   };
-  for (const at of ['2032-05-07 23:58 Europe/Paris','2032-05-08 00:04 Europe/Paris','2032-05-08 04:50 Europe/Paris']) {
+  for (const at of ['2032-05-07 23:58 Europe/Paris','2032-05-08 00:04 Europe/Paris']) {
     assert.deepEqual(await db.json(eligible(at)),[true,true],at);
   }
-  // Also keep the tighter calendar regression: when arrivals stop at 23:59,
-  // the fixture selects that last arrival, not a reservation on the next day.
+  assert.deepEqual(await db.json(eligible('2032-05-08 04:50 Europe/Paris')),[true,false],
+    'PIN de la veille encore ouvert, capacité réellement hors service');
   const closed = await db.json(`begin;
-    update public.restaurant_hours set weekly_schedule=jsonb_set(weekly_schedule,'{friday,dinner,end}','"23:59"') where restaurant_id=${lit(venue)};
+    update public.restaurant_hours set weekly_schedule=jsonb_set(weekly_schedule,'{friday,dinner,end}','"22:35"') where restaurant_id=${lit(venue)};
     select to_jsonb((stamp at time zone 'Europe/Paris')::text)
       ${bookingFixtureWindow(venue, "'2032-05-08 04:50 Europe/Paris'::timestamptz")};rollback;`);
-  assert.equal(closed,'2032-05-07 23:59:00');
-  pass('fixture #405 et garde capacité concordent pendant le service de la veille, dernière arrivée respectée');
+  assert.equal(closed,'2032-05-07 22:35:00');
+  // Exercise the fixed service boundaries without shortening any real claim.
+  const frame = value => db.json(`select jsonb_build_array(s.service_day,s.service_key)
+    from ${pinSchema}.service_at(${lit(venue)},${lit(value)}::timestamptz) s`);
+  assert.deepEqual(await frame('2032-05-08 04:59 Europe/Paris'),['2032-05-07','dinner']);
+  assert.deepEqual(await frame('2032-05-08 05:00 Europe/Paris'),['2032-05-08','lunch']);
+  assert.deepEqual(await frame('2032-05-08 16:59 Europe/Paris'),['2032-05-08','lunch']);
+  assert.deepEqual(await frame('2032-05-08 17:00 Europe/Paris'),['2032-05-08','dinner']);
+  pass('fixture #405 : calendrier et capacité bornés, cadre PIN 05h/17h, dernière arrivée respectée');
 
   // Real contention on the 3-minute claim. Wait for its actual DB deadline at the end.
   await addBooking(db,timeoutTarget,venue,25);
@@ -463,29 +504,96 @@ async function scenarios(db, before) {
   assertCode(await act(b,'install'),'conflict','installation croisée');
   assertCode(await reassignment(ranked,24),'denied','RM364 sur prise d’un autre');
   const guardedRevision = await revision();
-  for (const route of ['placement-v3','capacity','seat-v2','seat-v1']) {
-    await reject(db,staff(`select public.${legacy(route,waiting,guardedRevision,21)}`),guard,route);
+  // Placement-v3 only limits the start distance to six hours. Both daytime
+  // and overnight fixtures must reach the unchanged claim guard.
+  await reject(db,staff(`select public.${legacy('placement-v3',waiting,guardedRevision,21)}`),guard,'placement-v3');
+  // The existing disposable rm012 helper controls only the capacity clock.
+  // Independently exercise its real SQL with a valid booking instant and a
+  // deterministic outside-service instant. PIN claims/expiry use the real
+  // clock throughout; restore rm012_now before any other scenario.
+  const capQuery = staff(`select public.${legacy('capacity',waiting,guardedRevision,21)}`);
+  const fixtureClock = value => new Date(value).toISOString().replace(/\.\d{3}Z$/,'Z');
+  try {
+    await db.clock(fixtureClock(waiting.starts_at));
+    await reject(db,capQuery,guard,'capacity : calendrier éligible, garde exclusive');
+    await db.clock(fixtureClock(new Date(Date.parse(waiting.starts_at)+24*60*60*1000)));
+    await reject(db,capQuery,/22023[\s\S]*DETAIL:\s+OUTSIDE_SERVICE/,'capacity : hors service réel de la fixture');
+  } finally {
+    await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
   }
+  assert.equal(await db.ok("select abs(extract(epoch from (private.rm012_now()-clock_timestamp())))<1"),'t',
+    'horloge réelle restaurée avant les autres routes');
+  // The historical seat-v1/v2 routes reject a previous civil date even when
+  // PIN's dinner frame is still open. Capacity has its own live time gate.
+  // Assert precisely the observed gate, not a generic alternative error.
+  async function expectLiveDenial(route,query,allows) {
+    const beforeClock = await allows();
+    const result = await db.sql(query);
+    const afterClock = await allows();
+    const outsideService = /22023[\s\S]*DETAIL:\s+OUTSIDE_SERVICE/;
+    const claimDenied = /23514[\s\S]*DETAIL:\s+CLAIMED_ELSEWHERE/;
+    assert.notEqual(result.code,0,route+' ne doit jamais installer un dossier pris en charge');
+    // Only if a real calendar transition was observed during the call may
+    // either exact denial apply. The actual mutation guard is always tested.
+    if (beforeClock===afterClock) {
+      assert.match(result.stderr,beforeClock?claimDenied:outsideService,route);
+    } else {
+      assert.ok(claimDenied.test(result.stderr)||outsideService.test(result.stderr),route+' transition horaire '+result.stderr);
+    }
+    pass(route+' : '+(claimDenied.test(result.stderr)?'garde exclusive':'précondition calendrier'));
+  }
+  await expectLiveDenial('capacity, horloge réelle',capQuery,() => db.ok(`
+    select private.rm_release05_same_service_v1(${lit(venue)},${lit(waiting.starts_at)},${lit(waiting.ends_at)},clock_timestamp())
+  `).then(value=>value==='t'));
+  const calendarAllows = route => db.ok(`with sampled as materialized (select clock_timestamp() as stamp)
+    select (((${lit(waiting.starts_at)}::timestamptz at time zone 'Europe/Paris')::date =
+      (stamp at time zone 'Europe/Paris')::date)
+      and (${route==='seat-v1'?'true':`abs(extract(epoch from (${lit(waiting.starts_at)}::timestamptz-stamp)))<=21600`}))
+    from sampled`).then(value=>value==='t');
+  for (const route of ['seat-v2','seat-v1']) {
+    await expectLiveDenial(route,staff(`select public.${legacy(route,waiting,guardedRevision,21)}`),()=>calendarAllows(route));
+  }
+  await reject(db,`update public.reservations set status='seated',seated_at=clock_timestamp() where id=${lit(target)}`,
+    guard,'garde réelle de mutation même hors fenêtre des routes historiques');
   await reject(db,staff(`select public.${legacy('first-seat',waiting,guardedRevision,21)}`),/STALE_VERSION/,
     'first-seat n’accepte que les dossiers sans affectation, incompatibles avec une claim PIN');
   assert.deepEqual(await row(),waiting);
   assert.equal(await revision(),guardedRevision);
-  await db.ok("alter table public.placement_events add constraint lf405_event_test check (action <> 'seat') not valid");
-  await db.ok(`alter table ${pinSchema}.employee_actions add constraint lf405_action_test check (action <> 'install') not valid`);
-  assertCode(await act(a,'install'),'conflict','échec aval atomique');
-  assert.deepEqual(await row(),waiting);
-  assert.equal(await revision(),guardedRevision);
-  assert.equal((await observed(a)).own_claim,true);
-  assert.equal(await db.ok(`select count(*) from ${pinSchema}.lf405_context`),'0');
-  await db.ok(`alter table ${pinSchema}.employee_actions drop constraint lf405_action_test;
-    alter table public.placement_events drop constraint lf405_event_test`);
-  assert.deepEqual(await act(a,'install'),ok);
-  assert.equal((await row()).status,'seated');
-  assert.equal((await row()).arrived_at,null);
-  assert.deepEqual(await act(a,'release'),ok);
-  assert.equal((await row()).status,'released');
-  assert.equal(await expiry(target),'');
-  pass('rang et tenant, quatre routes historiques et précondition de first-seat, installation PIN atomique et libération');
+  // The promise trigger also checks the capacity calendar on PIN installation.
+  // After the last possible meal, prove its refusal before the positive path.
+  // Only for the positive capacity fixture, reuse rm012_now's existing local
+  // test clock; the claim, PIN session, and three-minute expiry remain real.
+  const positiveCapacityEligible = await db.ok(`select private.rm_release05_same_service_v1(
+    ${lit(venue)},${lit(waiting.starts_at)},${lit(waiting.ends_at)},clock_timestamp())`) === 't';
+  if (!positiveCapacityEligible) {
+    assertCode(await act(a,'install'),'conflict','installation hors service capacité refusée');
+    assert.deepEqual(await row(),waiting);
+    assert.equal(await revision(),guardedRevision);
+    assert.equal((await observed(a)).own_claim,true);
+  }
+  try {
+    if (!positiveCapacityEligible) await db.clock(fixtureClock(waiting.starts_at));
+    await db.ok("alter table public.placement_events add constraint lf405_event_test check (action <> 'seat') not valid");
+    await db.ok(`alter table ${pinSchema}.employee_actions add constraint lf405_action_test check (action <> 'install') not valid`);
+    assertCode(await act(a,'install'),'conflict','échec aval atomique');
+    assert.deepEqual(await row(),waiting);
+    assert.equal(await revision(),guardedRevision);
+    assert.equal((await observed(a)).own_claim,true);
+    assert.equal(await db.ok(`select count(*) from ${pinSchema}.lf405_context`),'0');
+    await db.ok(`alter table ${pinSchema}.employee_actions drop constraint lf405_action_test;
+      alter table public.placement_events drop constraint lf405_event_test`);
+    assert.deepEqual(await act(a,'install'),ok);
+    assert.equal((await row()).status,'seated');
+    assert.equal((await row()).arrived_at,null);
+    assert.deepEqual(await act(a,'release'),ok);
+    assert.equal((await row()).status,'released');
+    assert.equal(await expiry(target),'');
+  } finally {
+    if (!positiveCapacityEligible) await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
+  }
+  assert.equal(await db.ok("select abs(extract(epoch from (private.rm012_now()-clock_timestamp())))<1"),'t',
+    'horloge réelle restaurée avant les autres opérations PIN');
+  pass('rang et tenant, quatre routes historiques refusées précisément, garde réelle et first-seat, installation PIN atomique et libération');
 
   await prepare(db,{destination:null});
   assertCode(await act(a,'accompany'),'denied','PIN sans table');
@@ -573,6 +681,7 @@ async function main() {
   const db = await employeeDatabase();
   try {
     await installBaseline(db);
+    await waitForStablePinFrame(db);
     await seed(db);
     assert.match(await db.ok('show server_version'),/^17\./);
     await scenarios(db,await catalogue(db));
