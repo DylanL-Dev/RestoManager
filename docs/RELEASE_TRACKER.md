@@ -1,5 +1,11 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-ADD-CLIENT-UX-LOT0 — « Charge des arrivées » sans `undefined` dans « Ajouter un client » — CANDIDAT DEV (23/12/2026)
+
+- Lot 0 seul de RM-ADD-CLIENT-UX, base DEV `5df2f3a`. `service-v3.js` : charge invalide (`RestoRush.evaluate` → `invalid:true`) expliquée au lieu de « undefined / undefined », plus de faux « seuil dépassé » quand le seuil partagé n’est pas synchronisé, message hors service listant les services du jour réel. Moteur et règles inchangés, formulaire actuel conservé. Tests : ciblé 5/5 (5/5 en échec avant), `npm test` 650/652 (2 échecs RM015 identiques sur DEV), Chromium 12/12. Entrées #398/#399 à conserver à l’intégration. [Rapport](audits/RM-ADD-CLIENT-UX-LOT0_20261223.md).
+
+- Raccord du 26/12 sur DEV exact `dbda9a8` : conserver la garde capacité/seuil déjà intégrée par #395/#406, deux lignes d’affichage résiduelles corrigées, 38/38 tests ciblés locaux incluant cache et garde anti-repli ; CI et navigateur à confirmer. PR #400 brouillon, aucun déploiement, priorité #412 préservée. [Rapport actualisé](audits/RM-ADD-CLIENT-UX-LOT0_RACCORD_20261226.md).
+
 ### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
 
 - PR #405 reprise sur DEV exact `c9a5dbb` après #406, #407, #408, sans reprendre les anciens contrats v1 non activables. Codex `58300bf` : proposition v2 inactive et rollback conservés octet pour octet ; 9 groupes isolés PostgreSQL rapportés réussis. Alfred : reprise session personnelle du même poste sans renouvellement, état inconnu/prise étrangère bloque les choix, lecture manager liée à la révision, garde de la cible et de toute permutation secondaire, aucune permission accordée côté UI. L’accompagnement se fait sur poste personnel appairé, pas depuis un compte partagé. Le marqueur de synchronisation ON est préparé hors migrations et ne change pas le contrat OFF.

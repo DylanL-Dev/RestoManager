@@ -1,13 +1,25 @@
 {
   "schema": 1,
   "channel": "dev",
-  "currentVersion": "2026.12.26-lf405-accompagnement-dev",
+  "currentVersion": "2026.12.26-rm-add-client-lot0-dev",
   "candidate": {
     "version": "2026.12.26-lf366-rangs-facultatifs-dev",
     "status": "validation-required",
     "activation": "inactive-by-default"
   },
   "releases": [
+    {
+      "version": "2026.12.26-rm-add-client-lot0-dev",
+      "date": "2026-12-26",
+      "title": "Indications du formulaire Ajouter un client",
+      "changes": [
+        "Indiquer seulement les services réellement ouverts le jour choisi.",
+        "Inviter à réessayer si le seuil conseillé des arrivées est encore en cours de synchronisation.",
+        "Indiquer quand la capacité ouverte est en cours de vérification, sans inventer de disponibilité."
+      ],
+      "impact": "DEV uniquement ; aucun changement du moteur de réservation ni des règles de placement.",
+      "requiresReload": true
+    },
     {
       "version": "2026.12.26-lf405-accompagnement-dev",
       "date": "2026-12-26",
