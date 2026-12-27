@@ -320,4 +320,9 @@ async function optionalScenarios(db){
  console.log('PASS precise rollback catalogue after synthetic settings removed; refuses live settings');
 }
 async function main(){const db=await employeeDatabase();try{await installBaseline(db);await seed(db);await optionalScenarios(db);}finally{await db.stop();}}
-main().catch(e=>{console.error(e.message.split('\n')[0]);process.exitCode=1;});
+main().catch(e=>{
+  console.error(e.message.split('\n')[0]);
+  // Print only this disposable test's stack locations, never its data or credentials.
+  for(const frame of String(e.stack||'').split('\n').filter(line=>/^\s+at /.test(line)&&line.includes('lf366-optional-ranks.cjs'))) console.error(frame.trim());
+  process.exitCode=1;
+});
