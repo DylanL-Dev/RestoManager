@@ -72,7 +72,8 @@ const REFRESH = ['restomanager:supabase-snapshot', 'restomanager:arrival-basis',
 export function mountAddClientScreen(source, { enabled = false, body, plan, rpc, mentions = null, roomsEnabled, onSaved = () => {}, onBack = null, onFallback = () => {} } = {}) {
   if (enabled !== true || !body || scopeOf(source) === null) return null;
   const doc = source.document, hidden = [];
-  let host = null, view = null, rooms = null, stopped = false;
+  const owner = scopeOf(source);
+  let host = null, view = null, rooms = null, bridge = null, stopped = false;
   const listeners = [];
   const listen = (name, fn) => { source.addEventListener(name, fn); listeners.push([name, fn]); };
   const restore = () => {
@@ -84,11 +85,11 @@ export function mountAddClientScreen(source, { enabled = false, body, plan, rpc,
     }
   };
   try {
-    const bridge = createBookingFormBridge(source);
+    bridge = createBookingFormBridge(source);
     rooms = createRoomScopeReader(source, { rpc, plan, ...(roomsEnabled === undefined ? {} : { enabled: roomsEnabled }) });
     const adapter = createRestaurantAdapter({
       engine: source.ReservationEngine, availability: source.RestoAvailability, rush: source.RestoRush, slotCapacity: source.RestoSlotCapacity,
-      access: () => restaurantAccess(source), revision: () => JSON.stringify([scopeOf(source), String(source.RestoServiceRevision ?? '')]),
+      owner: () => scopeOf(source), access: () => restaurantAccess(source), revision: () => JSON.stringify([scopeOf(source), String(source.RestoServiceRevision ?? '')]),
       tables: () => plan().tables, reservations: () => source.ReservationEngine.normalizeReservations(source.RestoSharedReservations),
       fusionGroups: () => source.RestoFusion?.pairs() ?? [], paris: () => parisNow(), rooms: rooms.read, bridge, mentions,
       refresh: () => source.RestoRefreshSharedService?.(), diagnostic: (context, error) => source.RestoErrors?.diagnostic(context, error),
@@ -107,15 +108,18 @@ export function mountAddClientScreen(source, { enabled = false, body, plan, rpc,
       const root = host.appendChild(doc.createElement('div'));
       view = mountAddClient(root, {
         adapter, today, initial: bridge.readDraft(), onStateChange: bridge.mirror, onBack,
-        onDone: result => { view.destroy(); bridge.reset(); start(); onSaved(result.booking, result); },
+        onDone: result => {
+          if (stopped || scopeOf(source) !== owner) return;
+          view.destroy(); bridge.reset(); start(); onSaved(result.booking, result);
+        },
       });
     };
     start();
-    for (const name of REFRESH) listen(name, () => view.refresh());
-    listen('restomanager:room-state-changed', () => { rooms.invalidate(); view.refresh(); });
     // Déconnexion, autre compte ou autre rôle : l'écran se retire aussitôt.
-    const owner = scopeOf(source);
-    listen('restomanager:notification-context', () => { if (scopeOf(source) !== owner) { restore(); onFallback('session'); } });
+    const whenOwned = act => () => { if (scopeOf(source) === owner) act?.(); else { restore(); bridge.forget(); onFallback('session'); } };
+    listen('restomanager:notification-context', whenOwned());
+    for (const name of REFRESH) listen(name, whenOwned(() => view.refresh()));
+    listen('restomanager:room-state-changed', whenOwned(() => { rooms.invalidate(); view.refresh(); }));
   } catch (error) {
     source.RestoErrors?.diagnostic('add-client-mount', error);
     restore(); onFallback('mount');

@@ -82,6 +82,8 @@ export function createBookingFormBridge(source, { wait = ms => new Promise(r => 
     },
     /** Formulaire vierge pour la saisie suivante (fonction existante). */
     reset: () => source.RestoPrepareNewReservation?.(),
+    /** Compte changé : les textes du client précédent quittent la page. Une confirmation encore à vérifier garde sa saisie. */
+    forget() { if (!draft().recoveryState()) mirror({}); },
     /** Saisie déjà présente dans l'ancien formulaire (brouillon ou retour d'écran). */
     readDraft() {
       const guests = Number(field.guests.value);

@@ -19,6 +19,7 @@ export const MENTIONS_REASON = 'VIP, habitué et occasion ne peuvent pas être e
 /**
  * @param {object} ports
  *  engine, availability, rush, slotCapacity : moteurs existants, inchangés ;
+ *  owner()    → identité (établissement + utilisateur) ; figée à la création de l'adaptateur ;
  *  access()   → 'ready' | 'OFFLINE' | 'NOT_SYNCED' | 'FORBIDDEN' ;
  *  revision() → identité de l'instantané lu (portée + révision) ;
  *  tables(), reservations(), fusionGroups(), paris() → { date, time } ;
@@ -28,10 +29,14 @@ export const MENTIONS_REASON = 'VIP, habitué et occasion ne peuvent pas être e
  *  refresh?(), diagnostic?(contexte, erreur), message?(erreur).
  */
 export function createRestaurantAdapter(ports) {
-  const { engine, availability, rush, slotCapacity, access, revision, tables, reservations, fusionGroups = () => [], paris, rooms, bridge, mentions = null } = ports;
-  for (const [name, fn] of Object.entries({ 'engine.validate': engine?.validate, 'availability.evaluate': availability?.evaluate, 'rush.evaluate': rush?.evaluate, access, revision, tables, reservations, paris, rooms, 'bridge.create': bridge?.create })) {
+  const { engine, availability, rush, slotCapacity, revision, tables, reservations, fusionGroups = () => [], paris, rooms, bridge, mentions = null } = ports;
+  for (const [name, fn] of Object.entries({ 'engine.validate': engine?.validate, 'availability.evaluate': availability?.evaluate, 'rush.evaluate': rush?.evaluate, owner: ports.owner, access: ports.access, revision, tables, reservations, paris, rooms, 'bridge.create': bridge?.create })) {
     if (typeof fn !== 'function') throw new TypeError(name + ' is required');
   }
+  // L'écran appartient au compte qui l'a ouvert. Un autre compte, même prêt, n'hérite de rien :
+  // ni envoi en attente, ni maintien, ni actualisation.
+  const opener = ports.owner(), owned = () => ports.owner() === opener;
+  const access = () => (owned() ? ports.access() : 'FORBIDDEN');
   const duration = () => engine.getDefaultDuration();
   const assertReady = () => { const state = access(); if (state !== 'ready') throw fail(state); };
   const past = (date, time) => { const now = paris(); return date < now.date || (date === now.date && time < now.time); };
@@ -124,8 +129,10 @@ export function createRestaurantAdapter(ports) {
       client: request.name || (request.kind === 'hotel' ? 'Chambre ' + request.room : ''),
       notes: request.notes, allergies: request.allergies ?? '', ...(override ? { rushOverride: override } : {}),
     };
+    assertReady();
     const created = await bridge.create(booking);
     const result = { ok: true, booking };
+    if (!owned()) return result;
     if (request.mentions) {
       // Les mentions n'accompagnent jamais la création : sans identifiant attesté, on le dit.
       try {
@@ -157,7 +164,7 @@ export function createRestaurantAdapter(ports) {
     async holdTable(q, { signal } = {}) { assertReady(); return proposal(await bridge.hold(q, { signal })); },
     // Capacité révisable (RM-RELEASE-05) : la table n'est qu'indicative, on ne la dit pas maintenue.
     isHeld: q => access() === 'ready' && bridge.provisional?.() !== true && Boolean(bridge.held(q)),
-    releaseTable: () => bridge.release(),
+    releaseTable: () => (owned() ? bridge.release() : Promise.resolve()),
     ...(bridge.choose ? { async chooseTable({ signal } = {}) { assertReady(); return proposal(await bridge.choose({ signal })); } } : {}),
     blocked: blockedReason,
     get mentions() { return mentions?.available === true ? { available: true, reason: '' } : { available: false, reason: mentions?.reason || MENTIONS_REASON }; },

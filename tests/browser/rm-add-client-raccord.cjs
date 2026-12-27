@@ -163,10 +163,17 @@ async function session(browser, origin) {
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture:push'))); await ready(page);
   await page.waitForFunction(() => !document.querySelector('.rmac-submit').disabled);
+  await page.locator('.rmac input[name="name"]').fill('Client Fictif'); await page.locator('.rmac textarea[name="allergies"]').fill('Noix');
+  assert.equal(await page.locator('#bookingAllergies').inputValue(), 'Noix');
+  await page.locator('.rmac-slot:not(:disabled)').first().click(); await heldText(page);
+  const releases = b.of('release').length;
   await page.evaluate(() => { window.RestoNotificationContext = null; window.dispatchEvent(new Event('restomanager:notification-context')); });
   assert.equal(await page.locator('[data-add-client]').count(), 0);
   assert.equal(await page.evaluate(() => window.fell), 'session');
   assert.equal(b.of('confirm').length, 0);
+  // Rien du client précédent ne reste dans l'ancien formulaire, et son maintien n'est pas touché.
+  assert.deepEqual(await page.evaluate(() => ['bookingClient', 'bookingHotelRoom', 'bookingAllergies', 'bookingNotes'].map(id => document.getElementById(id).value)), ['', '', '', '']);
+  await page.waitForTimeout(300); assert.equal(b.of('release').length, releases);
   assert.deepEqual(errors, []);
   await context.close();
 }

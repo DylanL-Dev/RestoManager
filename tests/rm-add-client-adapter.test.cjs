@@ -19,14 +19,14 @@ const request = (over = {}) => ({ kind: 'hotel', room: '225', name: '', date: DA
 async function setup(over = {}) {
   const { createRestaurantAdapter } = await load('ui/add-client/add-client-adapter.mjs');
   const { createRoomPlacementScope } = await load('service-rooms/placement-scope.mjs');
-  const s = { reservations: [], access: 'ready', revision: 1, recovery: null, creates: [], states: { r1: 'open', r2: 'open' }, held: [], load: { blocked: false, current: 0, limit: 20 }, confirm: true, ...over };
+  const s = { owner: 'compte-1', releases: 0, refreshes: 0, reservations: [], access: 'ready', revision: 1, recovery: null, creates: [], states: { r1: 'open', r2: 'open' }, held: [], load: { blocked: false, current: 0, limit: 20 }, confirm: true, ...over };
   // ReservationEngine lit le plan partagé par ces globales, comme dans la page.
   globalThis.TableStore = { get: () => ({ tables: TABLES }) };
   globalThis.RestoSharedReservations = s.reservations;
   const ports = {
     engine, availability, slotCapacity,
     rush: { evaluate: () => s.load, confirm: async () => (typeof s.confirm === 'function' ? s.confirm() : s.confirm) },
-    access: () => s.access, revision: () => s.revision, tables: () => TABLES, reservations: () => engine.normalizeReservations(s.reservations),
+    owner: () => s.owner, access: () => s.access, revision: () => s.revision, tables: () => TABLES, reservations: () => engine.normalizeReservations(s.reservations),
     paris: () => ({ date: '2030-01-08', time: '19:10' }),
     rooms: s.rooms ?? (async ({ date, service }) => {
       const context = { scope: 's', revision: '1', day: date, key: service, fresh: true };
@@ -35,9 +35,10 @@ async function setup(over = {}) {
     bridge: {
       interval: (d, t, m) => { const at = engine.parisInstant(d, t); return [at, at + m * 60000]; },
       occupied: numbers => s.held.filter(n => numbers.includes(n)).map(number => ({ number })),
-      recoveryState: () => s.recovery, selected: () => s.selected ?? null, held: () => s.pinned ?? null, release: async () => {},
+      recoveryState: () => s.recovery, selected: () => s.selected ?? null, held: () => s.pinned ?? null, release: async () => { s.releases++; },
       hold: async () => s.pinned ?? [1], create: async booking => { s.creates.push(booking); return s.create?.(booking); },
     },
+    refresh: async () => { s.refreshes++; },
     ...(s.mentions ? { mentions: s.mentions } : {}),
   };
   return { s, adapter: createRestaurantAdapter(ports) };
@@ -134,6 +135,32 @@ test('RM-ADD-CLIENT adapter: heavy arrivals need the existing confirmation', asy
   const changed = await setup({ load, confirm: () => { changed.s.load = { ...load, current: 25 }; return true; } });
   assert.match((await changed.adapter.submit(request())).message, /situation a changé/);
   assert.equal(changed.s.creates.length, 0);
+});
+
+test('RM-ADD-CLIENT adapter: a booking never resumes under another account', async () => {
+  const load = { blocked: true, current: 19, limit: 20, range: '20:00 – 21:00' };
+  // Compte changé pendant la confirmation d'affluence, nouvel instantané prêt, compteurs identiques.
+  const swap = await setup({ load, confirm: () => { swap.s.owner = 'compte-2'; swap.s.revision++; return true; } });
+  assert.equal((await swap.adapter.submit(request())).ok, false);
+  assert.equal(swap.s.creates.length, 0);
+  // Même compte, révision actualisée : autorisé.
+  const same = await setup({ load, confirm: () => { same.s.revision++; return true; } });
+  assert.equal((await same.adapter.submit(request())).ok, true);
+  // Changé pendant la lecture des salles.
+  let moved; moved = await setup({ rooms: async () => { moved.s.owner = 'compte-2'; return { ready: true, enabled: false, permitsNew: () => true }; } });
+  assert.equal((await moved.adapter.submit(request())).ok, false);
+  assert.equal(moved.s.creates.length, 0);
+  // Changé pendant la création : ni actualisation ni mentions sous l'autre compte.
+  const writes = [], mentions = { available: true, write: async id => writes.push(id) };
+  const late = await setup({ mentions, create: () => { late.s.owner = 'compte-2'; return { id: 'x' }; } });
+  await late.adapter.submit(request({ mentions: { vip: true } }));
+  assert.deepEqual([late.s.refreshes, writes.length], [0, 0]);
+  // Le maintien de l'ancien compte n'est ni montré ni libéré par le nouveau : il expire côté serveur.
+  late.s.pinned = [1];
+  assert.equal(late.adapter.isHeld(query()), false);
+  await late.adapter.releaseTable();
+  assert.equal(late.s.releases, 0);
+  assert.notEqual(late.adapter.blocked(), '');
 });
 
 test('RM-ADD-CLIENT adapter: an unresolved confirmation blocks a new one', async () => {
