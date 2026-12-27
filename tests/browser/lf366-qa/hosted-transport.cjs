@@ -26,7 +26,11 @@ function candidate(root,input) {
     git('merge-base',input.productSha,'99a195273938c55ad8d7f51d6fc76768577cea05')==='99a195273938c55ad8d7f51d6fc76768577cea05', 'checkout produit exact');
   const delta=git('diff','--name-only',G.CANDIDATE,input.productSha).split('\n').filter(Boolean);
   check(delta.every(file=>file==='app-release.json' || file==='v3-connected.html' ||
-    file.startsWith('tests/browser/lf366-qa/') || /^docs\/audits\/LF366_/.test(file)), 'périmètre du checkout produit');
+    file==='supabase/functions/rm-employee/index.ts' || file.startsWith('tests/browser/lf366-qa/') || /^docs\/audits\/LF366_/.test(file)), 'périmètre du checkout produit');
+  const edgeIndex='supabase/functions/rm-employee/index.ts';
+  const originalEdge=execFileSync('git',['show',`${G.CANDIDATE}:${edgeIndex}`],{cwd}).toString();
+  const oldJson='${JSON.stringify(settings)}::jsonb', exactJson='${JSON.stringify(settings)}::text::jsonb';
+  check(originalEdge.split(oldJson).length===2 && readFileSync(path.join(cwd,edgeIndex),'utf8')===originalEdge.replace(oldJson,exactJson),'correctif transport JSONB exact');
   const baseline=execFileSync('git',['show',`${G.CANDIDATE}:v3-connected.html`],{cwd}).toString();
   const meta=/<meta name="restomanager-version" content="[^"]+">/g;
   const file=rel=>readFileSync(path.join(cwd,rel));

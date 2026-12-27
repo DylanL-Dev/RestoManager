@@ -68,7 +68,7 @@ Deno.serve(employeeHandler({
     },
     workPolicy(actor:string,authSession:string,action:string,id:string|null,settings:Record<string,unknown>) {
       return query(tx=>tx`select employee_isolation_private.lf366_manage_work_v1(
-        ${actor}::uuid,${authSession}::uuid,${action},${id}::uuid,${JSON.stringify(settings)}::jsonb) as result`);
+        ${actor}::uuid,${authSession}::uuid,${action},${id}::uuid,${JSON.stringify(settings)}::text::jsonb) as result`);
     },
     manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null,
       role:string|null) {

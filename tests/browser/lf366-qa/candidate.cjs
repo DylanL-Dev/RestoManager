@@ -58,11 +58,16 @@ const productDiff = list('diff', '--name-only', INTEGRATION, released, '--', ...
 assert.ok(productDiff.every(file => file === 'app-release.json'));
 const inventory = [...productPaths.map(file => ({path: `/${file}`, sha256: digest(blob(released, file))})), ...versionedAssets];
 const edge = ['supabase/functions/rm-employee/index.ts', 'supabase/functions/_shared/rm-employee-gateway.mjs'];
+const oldJson='${JSON.stringify(settings)}::jsonb', exactJson='${JSON.stringify(settings)}::text::jsonb';
+const originalEdge=source(INTEGRATION,edge[0]);
+assert.equal(originalEdge.split(oldJson).length,2);
+assert.equal(source(released,edge[0]),originalEdge.replace(oldJson,exactJson));
+assert.deepEqual(blob(released,edge[1]),blob(INTEGRATION,edge[1]));
 const sql = ['PROPOSAL', 'ROLLBACK'].map(kind => `supabase/proposals/rm-release-05-employee-isolation/employee-optional-ranks-v1.${kind}.sql`);
 const releases = JSON.parse(source(released, 'app-release.json'));
 const manifest = {dev: DEV, candidate: CANDIDATE, integration: INTEGRATION, productTree: PRODUCT_TREE, productSha: released,
   releaseLabel: releases.currentVersion, candidateRelease: releases.candidate ?? null,
   managerOrigins: [...MANAGERS], stationOrigin: STATION, assets: inventory,
-  files: [...edge, ...sql].map(file => ({file, sha256: digest(blob(INTEGRATION, file))}))};
+  files: [...edge, ...sql].map(file => ({file, sha256: digest(blob(file===edge[0]?released:INTEGRATION, file))}))};
 if (process.argv.includes('--manifest')) console.log(JSON.stringify(manifest, null, 2));
 else console.log('PASS Git : 49 blobs #405, 36 fichiers #366, zéro différence candidat/raccord et 17 URLs PWA exactes');

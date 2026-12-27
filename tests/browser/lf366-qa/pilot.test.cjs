@@ -92,3 +92,18 @@ test('manifeste #366 inactif et identité de publication PWA concordante', () =>
   assert.equal(release.currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
   assert(release.releases[0].changes.some(change=>change.includes(release.candidate.version)));
 });
+
+// Regression at the real postgres.js 3.4.7 binding site: the server infers
+// jsonb for a direct ::jsonb cast, whose driver serializer JSON.stringifies.
+// Force the already-serialized string to text first, then parse exactly once.
+test('Edge work-policy JSONB uses a single serialization and exact text cast', () => {
+  const index=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../../supabase/functions/rm-employee/index.ts'),'utf8');
+  const unsafe='\${JSON.stringify(settings)}::jsonb', exact='\${JSON.stringify(settings)}::text::jsonb';
+  assert.equal(index.split(exact).length,2);
+  assert.equal(index.includes(unsafe),false);
+  for(const settings of [{},{ranksEnabled:false},{workWithoutRank:true,allergiesAllowed:false},{rankId:'rang-a',service:'2026-12-27:dinner',minutes:15}]){
+    const text=JSON.stringify(settings);
+    assert.equal(typeof JSON.parse(JSON.stringify(text)),'string','old jsonb serializer re-encodes text');
+    assert.deepEqual(JSON.parse(text),settings,'explicit text parameter parses once');
+  }
+});
