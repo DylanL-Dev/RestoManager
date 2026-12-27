@@ -1864,7 +1864,7 @@ function layoutUI() {
   fullExit.hidden = !planFull;
   const badge = $('#fullContext');
   badge.hidden = !cinema || REAL && bridge.restaurant();
-  const label = !REAL ? 'Simulation' : bridge.employee ? 'Service · Mon rang' : 'Consultation · Réception';
+  const label = !REAL ? 'Simulation' : bridge.employee ? 'Service · '+(bridge.serviceScopeLabel?.()??'Mon rang') : 'Consultation · Réception';
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
