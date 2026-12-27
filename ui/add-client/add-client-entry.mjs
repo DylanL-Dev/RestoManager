@@ -20,7 +20,7 @@ export const PENDING_KEY = 'restomanager_pending_booking_v1'; // entrée de book
 const ORPHAN_KEY = PENDING_KEY + ':sans-compte', SEEN_KEY = ORPHAN_KEY + ':vu:', TRACE_KEY = PENDING_KEY + ':trace:';
 export const ORPHAN_NOTICE = 'Une confirmation précédente n’a pas pu être vérifiée. Contrôlez la liste des réservations avant d’en ajouter une.';
 export const LOST_NOTICE = 'Une confirmation était en cours dans un onglet fermé ou effacé. Son résultat n’est pas connu ici. Contrôlez la liste des réservations avant de réessayer.';
-export const UNPROTECTED_NOTICE = 'La réservation n’a pas été envoyée : ce navigateur ne peut pas sécuriser sa confirmation. Contrôlez la liste des réservations, puis réessayez dans un nouvel onglet.';
+export const UNPROTECTED_NOTICE = 'La réservation n’a pas été envoyée : ce navigateur ne peut pas sécuriser sa confirmation. Contrôlez la liste des réservations, vérifiez que le stockage de ce site est autorisé, puis réessayez.';
 
 export const accountScope = source => {
   const c = source.RestoNotificationContext;
@@ -67,7 +67,8 @@ export function quarantine(source) {
 export const traces = source => {
   const store = storage(source, 'localStorage');
   return Object.freeze({
-    add(scope, key) { try { store?.setItem(TRACE_KEY + scope + ':' + key, '1'); } catch { /* le reçu de l'onglet reste la preuve exigée */ } },
+    /** true seulement si la trace a été relue : sans elle, un onglet fermé ne laisserait rien à contrôler. */
+    add(scope, key) { try { const name = TRACE_KEY + scope + ':' + key; store.setItem(name, '1'); return store.getItem(name) === '1'; } catch { return false; } },
     drop(scope, key) { try { store?.removeItem(TRACE_KEY + scope + ':' + key); } catch { /* contrôle demandé une fois de trop */ } },
     list: scope => { const prefix = TRACE_KEY + scope + ':'; return keysOf(store).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length)); },
   });
@@ -108,7 +109,14 @@ function start(source) {
     .catch(error => { // l'ancien formulaire n'a pas été touché
       source.RestoErrors?.diagnostic('add-client-entry', error);
       if (source.RestoAddClientGuarded) return; // la garde est posée : elle suffit
-      refusal = () => ((orphan.aside(), orphan.inPlace) || !storageHolds(source) ? UNPROTECTED_NOTICE : '');
+      // Sans la garde, la clé n'est pas connue avant l'envoi : une trace anonyme la remplace jusqu'à la fin de l'enregistrement.
+      const trace = traces(source); let count = 0;
+      refusal = () => {
+        const owner = accountScope(source), id = 'sans-garde-' + Date.now() + '-' + ++count;
+        if ((orphan.aside(), orphan.inPlace) || !storageHolds(source) || (owner && !trace.add(owner, id))) return UNPROTECTED_NOTICE;
+        if (owner) { const wait = source.setInterval(() => { if (source.RestoBookingDraft?.checking?.() === false) { source.clearInterval(wait); trace.drop(owner, id); } }, 500); }
+        return '';
+      };
       const scope = accountScope(source);
       if (orphan.pending(scope) || (scope && (ownReceipts(source, scope) || traces(source).list(scope).length))) void warn(ORPHAN_NOTICE);
     });

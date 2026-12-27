@@ -281,11 +281,11 @@ async function orphan(browser, origin) {
   assert.equal(b.calls.some(c => c.key === 'k9'), false); assert.ok((await stored(page)).includes(PENDING + ':sans-compte'));
   await done();
 }
-/** Panne de stockage pilotée par le test : 'quota' lève, 'silence' n'écrit rien ; '-recu' ne touche que les clés du lot. */
+/** Panne de stockage pilotée par le test : 'quota' lève, 'silence' n'écrit rien ; '-recu' ne touche que les clés du lot, '-trace' que le stockage durable. */
 const failing = p => p.addInitScript(k => {
   const write = Storage.prototype.setItem;
   Storage.prototype.setItem = function (key, value) {
-    const mode = this === sessionStorage ? localStorage.getItem('panne') ?? '' : '';
+    const all = localStorage.getItem('panne') ?? '', mode = (this === localStorage) === all.endsWith('-trace') ? all : '';
     if (mode && String(key).startsWith(k) && (!mode.endsWith('-recu') || key !== k)) { if (mode.startsWith('quota')) throw new DOMException('plein', 'QuotaExceededError'); return; }
     return write.call(this, key, value);
   };
@@ -369,8 +369,10 @@ async function vanished(browser, origin) {
 async function unguarded(browser, origin) {
   const { b, page, done } = await open(browser, origin, { prepare: async p => { await failing(p); await p.route('**/ui/add-client/booking-account-guard.mjs*', r => r.fulfill({ status: 404 })); } });
   await show(page); await legacy(page); await fault(page, 'silence'); await classic(page, '225'); await page.getByText(/ne peut pas sécuriser/).waitFor(); await page.keyboard.press('Enter');
+  await fault(page, 'quota-trace'); await page.locator('.bookingSubmitPrimary').click(); await page.getByText(/ne peut pas sécuriser/).waitFor(); await page.keyboard.press('Enter');
   assert.equal(creates(b), 0);
   await fault(page, ''); await page.locator('.bookingSubmitPrimary').click(); await page.locator('#bookingSuccessDialog').waitFor(); assert.equal(creates(b), 1);
+  await page.waitForFunction(() => !Object.keys(localStorage).some(k => k.includes(':trace:'))); // trace levée après la réponse
   await done();
 }
 async function promise(browser, origin) {
@@ -424,7 +426,7 @@ async function layout(browser, origin, [name, width, height], theme) {
     const jobs = [['drapeau OFF', () => off(browser, origin)], ['parcours complet', () => journey(browser, origin)],
       ...['hold', 'release', 'confirm'].map(a => ['changement de compte pendant ' + a, () => switching(browser, origin, a)]),
       ['rechargement avant événement', () => abrupt(browser, origin)], ['autre établissement, même utilisateur', () => venue(browser, origin)], ['réponse perdue et rechargement', () => lost(browser, origin)], ['entrée sans compte', () => orphan(browser, origin)], ['reçus multiples', () => receipts(browser, origin)],
-      ...['quota', 'quota-recu', 'silence', 'silence-recu'].map(m => ['reçu refusé ' + m, () => unsaved(browser, origin, m)]), ...['quota', 'silence-recu'].map(m => ['reçu refusé, ancien écran ' + m, () => unsaved(browser, origin, m, '?ajout=historique')]),
+      ...['quota', 'quota-recu', 'silence', 'silence-recu', 'quota-trace', 'silence-trace'].map(m => ['reçu refusé ' + m, () => unsaved(browser, origin, m)]), ...['quota', 'silence-recu', 'silence-trace'].map(m => ['reçu refusé, ancien écran ' + m, () => unsaved(browser, origin, m, '?ajout=historique')]),
       ...['quota', 'silence'].flatMap(m => [['clé bloquée ' + m, () => stuck(browser, origin, m)], ['clé bloquée, ancien écran ' + m, () => stuck(browser, origin, m, '?ajout=historique')]]),
       ['retour à l’ancien parcours', () => backwards(browser, origin)], ['onglet perdu', () => vanished(browser, origin)], ['garde illisible', () => unguarded(browser, origin)], ['promettre les tables', () => promise(browser, origin)], ['saisie déjà commencée', () => started(browser, origin)],
       ...['add-client-connect.mjs', 'add-client-view.mjs'].map(f => ['fichier illisible ' + f, () => broken(browser, origin, f)]),

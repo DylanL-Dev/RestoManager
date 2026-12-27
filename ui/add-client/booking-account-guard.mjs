@@ -11,7 +11,7 @@
 // démarrage par le compte présent. Drapeau ON, cette entrée est aussitôt déplacée vers un reçu
 // « établissement + utilisateur + clé » : un reçu n'en écrase jamais un autre, n'est supprimé qu'une fois
 // son résultat connu, et seul son compte peut le lire ou l'envoyer. Aucune donnée client n'y figure.
-// Une confirmation ne part que si son reçu a été relu dans le stockage. Sinon elle est refusée avant tout envoi.
+// Une confirmation ne part que si son reçu et sa trace durable ont été relus. Sinon elle est refusée avant tout envoi.
 import { accountScope, PENDING_KEY, traces, UNPROTECTED_NOTICE } from './add-client-entry.mjs?v=rmac3';
 
 export const GUARDED = Object.freeze(['booking_draft_v3', 'booking_draft_status_v1']);
@@ -98,8 +98,8 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
       if (orphan && !orphan.aside()) return business(UNPROTECTED_NOTICE, 'RECEIPT_UNSAVED');
     }
     if (confirming) {
-      if (!receipts.has(key)) return business(UNPROTECTED_NOTICE, 'RECEIPT_UNSAVED');
-      trace.add(scope, key);
+      // Deux preuves relues : le reçu de l'onglet, puis la trace qui survit à sa fermeture.
+      if (!receipts.has(key) || !trace.add(scope, key)) return business(UNPROTECTED_NOTICE, 'RECEIPT_UNSAVED');
     }
     const response = await transmit(name, args, options);
     source.setTimeout(sweep, 0); // après la suite immédiate de booking-draft.js

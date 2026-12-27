@@ -39,9 +39,10 @@ test('RM-ADD-CLIENT raccord: the guard wraps the very client used by booking-dra
 
 async function guarded(over = {}) {
   const { installBookingAccountGuard, PENDING_KEY } = await load('ui/add-client/booking-account-guard.mjs');
-  const store = new Map(), listeners = {}, sent = [], state = { user: 'u', reply: () => ({ data: 'ok', error: null }) };
+  const store = new Map(), local = new Map(), listeners = {}, sent = [], state = { user: 'u', reply: () => ({ data: 'ok', error: null }) };
   const source = { RestoNotificationContext: { role: 'fb_admin', restaurantId: 'r', userId: 'u' }, RestoExpressSnapshotRestaurantId: 'r', addEventListener: (n, f) => { listeners[n] = f; },
     sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size; } },
+    localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v), removeItem: k => local.delete(k), key: i => [...local.keys()][i] ?? null, get length() { return local.size; } },
     setTimeout: f => setImmediate(f), setInterval: () => 0, RestoBookingDraft: { recoveryState: () => state.recovery ?? null }, ...over };
   const client = { auth: { getSession: async () => ({ data: { session: state.user && { user: { id: state.user } } } }) }, rpc: async (name, args) => { sent.push([name, args?.p_action, args?.p_key]); return state.reply(); } };
   return { source, client, state, sent, store, listeners, PENDING_KEY, guard: installBookingAccountGuard(source, client) };
@@ -150,6 +151,17 @@ test('RM-ADD-CLIENT receipts: no proof of the receipt, no confirmation', async (
   }
   // Aucune entrée écrite du tout : même refus.
   const none = await guarded(); assert.equal((await none.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'k' })).error.code, 'RECEIPT_UNSAVED'); assert.equal(none.sent.length, 0);
+});
+
+test('RM-ADD-CLIENT receipts: no durable trace, no confirmation', async () => {
+  for (const mode of ['quota', 'silence', 'absent']) {
+    const local = new Map(), f = faulty(local, mode), over = mode === 'absent' ? { localStorage: undefined } : { localStorage: f.sessionStorage }, g = await guarded(over); g.state.recovery = 'confirming';
+    g.store.set(g.PENDING_KEY, entry('k1'));
+    const refused = await g.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'k1' });
+    assert.deepEqual([refused.error?.code, g.sent.length, local.size], ['RECEIPT_UNSAVED', 0, 0], mode); assert.match([...g.store.values()].join(), /k1/, 'reçu gardé pour la reprise');
+    if (mode === 'absent') continue;
+    f.broken.on = false; await g.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'k1' }); assert.deepEqual([g.sent.length, local.size], [1, 1]);
+  }
 });
 
 test('RM-ADD-CLIENT receipts: an unmovable orphan stays intact, unreadable and never sent', async () => {
