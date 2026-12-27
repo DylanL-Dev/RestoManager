@@ -1,0 +1,113 @@
+# QA isolée, local runner. Aucun accès Supabase, aucun secret.
+name: LF366 - plafond 4 PostgreSQL et admission bornée
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/lf366-pool-driver.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf366-pool-driver-isolated
+  cancel-in-progress: false
+jobs:
+  driver:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): LF366 preuve driver plafond 4')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture_only_lf366
+          POSTGRES_DB: lf366_fixture
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lf366_fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Tester sur le vrai driver et un plafond local de 4
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/lf366-pool"
+          cd "$RUNNER_TEMP/lf366-pool"
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund postgres@3.4.7
+          cat > index.after.ts <<'SOURCE'
+          // BEGIN LF366 bounded admission
+          // 53300 is a connection-admission refusal. Never retry after entering the
+          // transaction callback, where the outcome of an operation may be uncertain.
+          async function withAdmission<T,U>(begin:(body:(tx:T)=>Promise<U>)=>PromiseLike<U>,
+              body:(tx:T)=>Promise<U>, pause:(ms:number)=>PromiseLike<unknown>=ms=>new Promise(resolve=>setTimeout(resolve,ms))):Promise<U> {
+            const waits=[250,650,1100];
+            for(let attempt=0;;attempt++) {
+              let entered=false;
+              try {
+                return await begin(async tx=>{entered=true;return await body(tx);});
+              } catch (error) {
+                if(entered || attempt>=waits.length || !error || typeof error!=='object' ||
+                    !('code' in error) || error.code!=='53300') throw error;
+                await pause(waits[attempt]+Math.floor(Math.random()*100));
+              }
+            }
+          }
+          // END LF366 bounded admission
+          SOURCE
+          echo "3a00b40e7af903187a585749255dd8cac7ec55215ab404fb16352d5728bf8467  index.after.ts" | sha256sum -c -
+          cat > real-driver.cjs <<'DRIVER'
+          'use strict';
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const postgres=require('postgres');
+          const {stripTypeScriptTypes}=require('node:module');
+          const source=fs.readFileSync(process.env.LF366_EDGE_SOURCE??`${__dirname}/index.after.ts`,'utf8');
+          const helper=source.match(/\/\/ BEGIN LF366 bounded admission\n([\s\S]*?)\n\/\/ END LF366 bounded admission/)[1];
+          const withAdmission=Function(`${stripTypeScriptTypes(helper)}; return withAdmission;`)();
+          const common={host:'127.0.0.1',port:5432,database:'lf366_fixture',ssl:false,prepare:false,connect_timeout:5,debug:false};
+          const admin=postgres({...common,username:'postgres',password:'fixture_only_lf366',max:1});
+          const clients=[];
+          const make=(old=false)=>{const c=postgres({...common,username:'lf366_fixture_gateway',password:'fixture_gateway_local_only',max:old?2:1,idle_timeout:old?15:1});clients.push(c);return c;};
+          const delay=ms=>new Promise(r=>setTimeout(r,ms));
+          const openCount=async()=>Number((await admin`select count(*) n from pg_stat_activity where usename='lf366_fixture_gateway'`)[0].n);
+          (async()=>{
+           try{
+            assert.equal(Number((await admin`select current_setting('server_version_num')::int/10000 major`)[0].major),17);
+            assert.equal(JSON.parse(fs.readFileSync('node_modules/postgres/package.json','utf8')).version,'3.4.7');
+            await admin`create role lf366_fixture_gateway login password 'fixture_gateway_local_only' connection limit 4`;
+            await admin`create table public.admission_probe(id int primary key)`;
+            await admin`grant insert,select on public.admission_probe to lf366_fixture_gateway`;
+            const old=Array.from({length:4},()=>make(true));
+            for(const c of old) await c`select 1`;
+            assert.equal(await openCount(),4);
+            const refused=make(true);let entered=false;
+            await assert.rejects(refused.begin(async tx=>{entered=true;return tx`select 1`}),e=>e.code==='53300');
+            assert.equal(entered,false);console.log('PASS reproduction exacte startup 53300; callback non entré');
+            for(const c of [...old,refused])await c.end({timeout:5});
+            const start=Date.now();while(await openCount()!==0&&Date.now()-start<5000)await delay(100);assert.equal(await openCount(),0);
+            const current=Array.from({length:6},()=>make());let executed=0;let peak=0;let samples=true;
+            const sampler=(async()=>{while(samples){peak=Math.max(peak,await openCount());await delay(50);}})();
+            try{
+             const first=current.slice(0,4);for(const c of first)await c`select 1`;
+             assert.equal(await openCount(),4);peak=Math.max(peak,4);
+             // Two new cold isolates hit occupied slots concurrently, wait for the real driver to close idle sessions.
+             const jobs=current.slice(4).map((c,i)=>withAdmission(body=>c.begin(body),async tx=>{executed++;await tx`insert into public.admission_probe(id) values (${i+1})`;return i+1;}));
+             assert.deepEqual((await Promise.all(jobs)).sort(),[1,2]);assert.equal(executed,2);
+             // 2 stations and manager perform independent mutations; exact one transaction each.
+             await Promise.all(current.slice(0,3).map((c,i)=>withAdmission(body=>c.begin(body),async tx=>{executed++;await tx`insert into public.admission_probe(id) values (${i+3})`;return i+3;})));
+             assert.equal(executed,5);assert.equal(Number((await admin`select count(*) n from public.admission_probe`)[0].n),5);
+             let once=0; await assert.rejects(withAdmission(body=>current[0].begin(body),async tx=>{once++;await tx`insert into public.admission_probe(id) values (99)`;throw Object.assign(Error('unknown transaction outcome fixture'),{code:'53300'});}),e=>e.code==='53300');
+             assert.equal(once,1);assert.equal(Number((await admin`select count(*) n from public.admission_probe where id=99`)[0].n),0);
+            }finally{samples=false;await sampler;}
+            assert.ok(peak<=4);const t=Date.now();while(await openCount()!==0&&Date.now()-t<5000)await delay(100);assert.equal(await openCount(),0);
+            console.log('PASS saturation réelle + admission bornée + cinq mutations uniques + aucune répétition après callback + drainage, plafond 4 intact');
+           }finally{for(const c of clients)await c.end({timeout:5}).catch(()=>{});await admin.end({timeout:5});}
+          })().catch(err=>{console.error('FAIL preuve PostgreSQL isolée:',typeof err?.code==='string'?err.code:'assertion');process.exitCode=1;});
+          DRIVER
+          node real-driver.cjs
