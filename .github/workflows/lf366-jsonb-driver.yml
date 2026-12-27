@@ -1,0 +1,65 @@
+# QA isolée : PostgreSQL local au runner, jamais Supabase ni secret.
+name: LF366 - preuve transport JSONB postgres.js 3.4.7
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/lf366-jsonb-driver.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf366-jsonb-driver-isolated
+  cancel-in-progress: false
+jobs:
+  driver:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'test(qa): LF366 preuve driver JSONB exacte')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture_only_lf366
+          POSTGRES_DB: lf366_fixture
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lf366_fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Reproduire le bind avant et apres sur PostgreSQL 17 isolé
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/lf366-driver"
+          cd "$RUNNER_TEMP/lf366-driver"
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund postgres@3.4.7
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const postgres=require('postgres');
+          assert.equal(JSON.parse(fs.readFileSync('node_modules/postgres/package.json','utf8')).version,'3.4.7');
+          const sql=postgres({host:'127.0.0.1',port:5432,database:'lf366_fixture',username:'postgres',password:'fixture_only_lf366',ssl:false,max:1,prepare:false,fetch_types:false,connect_timeout:5,debug:false});
+          (async()=>{
+            try {
+              const [{server_major}]=await sql`select current_setting('server_version_num')::int/10000 as server_major`;
+              assert.equal(Number(server_major),17);
+              for(const settings of [{},{ranksEnabled:false},{workWithoutRank:true,allergiesAllowed:false},{rankId:'rang-a',service:'2026-12-27:dinner',minutes:15}]){
+                await sql.begin(async tx=>{
+                  const [old]=await tx`select jsonb_typeof(${JSON.stringify(settings)}::jsonb) as kind`;
+                  const [fixed]=await tx`select jsonb_typeof(${JSON.stringify(settings)}::text::jsonb) as kind, ${JSON.stringify(settings)}::text::jsonb as actual`;
+                  assert.equal(old.kind,'string','ancienne liaison doublement encodée');
+                  assert.equal(fixed.kind,'object','nouvelle liaison est un objet');
+                  assert.deepEqual(fixed.actual,settings,'valeurs et types exacts');
+                });
+              }
+              console.log('PASS 4/4 PostgreSQL 17 + postgres.js 3.4.7: old string / new object');
+            } finally { await sql.end({timeout:5}); }
+          })().catch(()=>{console.error('FAIL preuve transport');process.exitCode=1;});
+          NODE
