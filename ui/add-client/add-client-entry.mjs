@@ -15,10 +15,36 @@ export function addClientEnabled(source, { approved = false } = {}) {
 const meta = (doc, name) => doc?.querySelector?.(`meta[name="${name}"]`)?.content;
 export const approvedByPage = doc => meta(doc, 'restomanager-channel') === 'dev' && meta(doc, 'restomanager-add-client') === 'on';
 
+/**
+ * Évalué avant v3-supabase-booking.js : une confirmation laissée sans propriétaire (écrite avant ce lot ou
+ * sans la garde) ne doit pas être vérifiée par le compte qui arrive. Elle est mise de côté, jamais envoyée ni
+ * effacée ; la personne est invitée à contrôler la liste.
+ */
+const PENDING_KEY = 'restomanager_pending_booking_v1', ORPHAN_KEY = PENDING_KEY + ':sans-compte';
+export function setOrphanAside(source) {
+  try {
+    const store = source.sessionStorage, raw = store.getItem(PENDING_KEY);
+    if (raw) {
+      const kept = [store.getItem(ORPHAN_KEY), raw].filter(Boolean).join('\n'); // jamais d'écrasement
+      store.setItem(ORPHAN_KEY, kept);
+      if (store.getItem(ORPHAN_KEY) === kept) store.removeItem(PENDING_KEY);
+    }
+    return store.getItem(ORPHAN_KEY) !== null;
+  } catch { return false; }
+}
+export const clearOrphan = source => { try { source.sessionStorage.removeItem(ORPHAN_KEY); } catch { /* revu à la prochaine ouverture */ } };
+export const ORPHAN_NOTICE = 'Une confirmation précédente n’a pas pu être vérifiée. Contrôlez la liste des réservations avant d’en ajouter une.';
+
 if (typeof window === 'object' && addClientEnabled(window, { approved: approvedByPage(document) })) {
+  const orphan = setOrphanAside(window);
   import('./add-client-connect.mjs?v=rmac3')
     // TableStore est une constante lexicale de la page, absente de window.
-    .then(m => m.connectAddClient(window, { plan: () => TableStore.get() }))
+    .then(m => m.connectAddClient(window, { plan: () => TableStore.get(), orphan }))
     .then(controller => { window.RestoAddClient = controller; })
-    .catch(error => window.RestoErrors?.diagnostic('add-client-entry', error)); // l'ancien formulaire n'a pas été touché
+    .catch(error => { // l'ancien formulaire n'a pas été touché
+      window.RestoErrors?.diagnostic('add-client-entry', error);
+      let left = orphan; // ou un reçu que la garde n'a pas pu relire
+      try { left ||= Object.keys(window.sessionStorage).some(key => key.startsWith(PENDING_KEY + ':')); } catch { /* stockage refusé */ }
+      if (left) void window.RestoDialog?.alert(ORPHAN_NOTICE, { title: 'Réservation à vérifier' });
+    });
 }

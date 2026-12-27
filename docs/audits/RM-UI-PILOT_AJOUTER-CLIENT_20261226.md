@@ -41,8 +41,10 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 - **Textes** : nom 100, chambre `225` ou `225A`, allergies 500, notes 1000, couverts 1 à 50. Au-delà, refus avec le nombre de caractères. Rien n'est coupé.
 - **Envoi unique** : double clic, puis verrou après succès. Résultat inconnu : tout nouvel envoi est bloqué jusqu'à la vérification existante.
 - **Compte et établissement** : une page appartient au compte qui l'a ouverte. La garde vérifie le compte, l'établissement et le jeton avant chaque `booking_draft_v3` ou `booking_draft_status_v1`, puis à la réponse. Après un changement : aucun envoi, réponse tardive ignorée même si c'est un succès, champs vidés, page révoquée jusqu'au rechargement. Le maintien de l'ancien compte expire côté serveur.
-- **Confirmation incertaine** : si le compte change, sa clé est mise de côté pour lui dans l'onglet. Le compte suivant ne la lit ni ne la vérifie. Au retour du premier compte, la page se recharge une fois et la reprise existante conclut.
-- **Résultat inconnu sans changement de compte** : l'ancien formulaire revient avec la saisie et ses boutons de reprise.
+- **Confirmation incertaine** : avant l'envoi, la clé est rattachée à un reçu « établissement + utilisateur + clé » dans l'onglet, sans donnée client. L'entrée d'origine n'est retirée qu'après relecture du reçu, et un reçu n'en écrase jamais un autre. Un autre compte ne le lit pas et n'envoie rien, même après un rechargement brutal.
+- **Retour du bon compte** : l'écran vérifie le reçu avant toute nouvelle saisie. Enregistrée : message et bouton « Commencer ». Rien de créé : message, saisie à refaire. Inconnue : nouvelle réservation bloquée jusqu'à la réponse.
+- **Entrée sans propriétaire** (écrite sans la garde) : mise de côté avant le démarrage de `booking-draft.js`, jamais envoyée. Un message demande de contrôler la liste.
+- **Limites des reçus** : ils vivent dans l'onglet ; onglet fermé, reçu perdu, comme aujourd'hui. Si le stockage refuse le reçu, l'entrée d'origine reste, puis devient « sans propriétaire » au rechargement. Après un passage de ON à OFF, les reçus ne sont plus lus : contrôler la liste des réservations.
 - **Mentions** (#393) : désactivées, avec le motif. Voir le point 3 ci-dessous.
 
 ## 4. Raccord, activation et retour arrière
@@ -62,14 +64,15 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 
 ## 5. Tests
 
-- `npm test` : 889 tests, 887 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
-- **Vrai point d'entrée : 19 sur 19.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
+- `npm test` : 892 tests, 890 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
+- **Vrai point d'entrée : 22 sur 22.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
   - OFF : un seul petit fichier lu, client Supabase intact, ancien formulaire inchangé.
   - Changement de compte pendant maintien, libération et confirmation, avec jeton changé avant l'événement et réponse tardive. Puis arrivée de l'autre établissement et retour du premier.
+  - Rechargement brutal sous un autre compte avant tout événement ou réponse : aucun appel avec la clé du premier compte, qui retrouve ensuite sa confirmation, sans doublon. Reçus multiples et entrée sans propriétaire.
   - Même utilisateur dans un autre établissement, réponse perdue et rechargement, double envoi, changement manuel de table, « Promettre les tables », guide, fichier illisible.
   - Téléphone portrait et paysage, tablette, PC, clair et sombre.
 - Composant : 12 vues sur 12. Montage direct : 6 parcours sur 6.
-- Sans la garde de compte, les tests de maintien et de libération échouent : ils la vérifient bien.
+- Sans la garde de compte, les tests de maintien et de libération échouent : ils la vérifient bien. Sans rattachement avant l'envoi, trois tests unitaires des reçus échouent ; sans mise à l'écart, le test de l'entrée sans propriétaire échoue.
 
 | Téléphone | Tablette sombre |
 |---|---|

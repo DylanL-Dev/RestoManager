@@ -2,8 +2,8 @@
 
 ### LF-UI-PILOT — « Ajouter un client » : nouvel écran raccordé, drapeau OFF — CANDIDAT DEV (27/12/2026)
 
-- PR #413 (brouillon) sur DEV exact `1535b1d`, suite de #398/#399. Écran relié à `RestoBookingDraft` et à la création existante. Livré OFF par la balise `restomanager-add-client` : l'ancien formulaire est inchangé. Garde de compte et d'établissement sur les RPC de maintien, sans modifier le moteur, `booking-draft.js`, SQL, Edge ni permissions. Repli si « Promettre les tables » est actif ou inconnu ; mentions désactivées faute d'identifiant transmis.
-- Tests locaux, données fictives : `npm test` 887/889 (2 ignorés), vrai point d'entrée 19/19, montage 6/6, composant 12/12. Aucune recette hébergée, aucun essai sur appareil, aucune activation, fusion ni publication. Retour arrière : balise à `off`, ou annulation de la fusion vers `1535b1d`. [Rapport](audits/RM-UI-PILOT_AJOUTER-CLIENT_20261226.md).
+- PR #413 (brouillon) sur DEV exact `1535b1d`, suite de #398/#399. Écran relié à `RestoBookingDraft` et à la création existante. Livré OFF par la balise `restomanager-add-client` : l'ancien formulaire est inchangé. Garde de compte et d'établissement sur les RPC de maintien, reçu de confirmation par compte, sans modifier le moteur, `booking-draft.js`, SQL, Edge ni permissions. Repli si « Promettre les tables » est actif ou inconnu ; mentions désactivées faute d'identifiant transmis.
+- Tests locaux, données fictives : `npm test` 890/892 (2 ignorés), vrai point d'entrée 22/22, montage 6/6, composant 12/12. Aucune recette hébergée, aucun essai sur appareil, aucune activation, fusion ni publication. Retour arrière : balise à `off`, ou annulation de la fusion vers `1535b1d`. [Rapport](audits/RM-UI-PILOT_AJOUTER-CLIENT_20261226.md).
 
 ### RM-ADD-CLIENT-UX-LOT0 — « Charge des arrivées » sans `undefined` dans « Ajouter un client » — CANDIDAT DEV (23/12/2026)
 
