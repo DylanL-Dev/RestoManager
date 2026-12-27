@@ -18,12 +18,31 @@ function connection(value:string|undefined) {
 
 const connectionUrl = connection(dsn);
 const sql = config && connectionUrl && authKey
-  ? postgres(connectionUrl,{ssl:'verify-full',max:2,prepare:false,connect_timeout:5,idle_timeout:15,debug:false,onnotice:()=>{}})
+  ? postgres(connectionUrl,{ssl:'verify-full',max:1,prepare:false,connect_timeout:5,idle_timeout:1,debug:false,onnotice:()=>{}})
   : null;
+
+// BEGIN LF366 bounded admission
+// 53300 is a connection-admission refusal. Never retry after entering the
+// transaction callback, where the outcome of an operation may be uncertain.
+async function withAdmission<T,U>(begin:(body:(tx:T)=>Promise<U>)=>PromiseLike<U>,
+    body:(tx:T)=>Promise<U>, pause:(ms:number)=>PromiseLike<unknown>=ms=>new Promise(resolve=>setTimeout(resolve,ms))):Promise<U> {
+  const waits=[250,650,1100];
+  for(let attempt=0;;attempt++) {
+    let entered=false;
+    try {
+      return await begin(async tx=>{entered=true;return await body(tx);});
+    } catch (error) {
+      if(entered || attempt>=waits.length || !error || typeof error!=='object' ||
+          !('code' in error) || error.code!=='53300') throw error;
+      await pause(waits[attempt]+Math.floor(Math.random()*100));
+    }
+  }
+}
+// END LF366 bounded admission
 
 const query = async (call: (tx:postgres.TransactionSql) => PromiseLike<postgres.RowList<postgres.Row[]>>) => {
   if (!sql) throw Error('Disabled');
-  return await sql.begin(async tx => {
+  return await withAdmission<postgres.TransactionSql,unknown>(body=>sql.begin(body),async tx => {
     await tx`set local role rm_employee_isolation_service`;
     await tx`set local statement_timeout = '4s'`;
     const [row] = await call(tx);
@@ -65,6 +84,10 @@ Deno.serve(employeeHandler({
     reassignment(post:string,token:string,id:string,version:string,destination:string|null) {
       return query(tx=>tx`select employee_isolation_private.reassignment(
         decode(${post},'hex'),decode(${token},'hex'),${id}::uuid,${version}::uuid,${destination}::uuid) as result`);
+    },
+    workPolicy(actor:string,authSession:string,action:string,id:string|null,settings:Record<string,unknown>) {
+      return query(tx=>tx`select employee_isolation_private.lf366_manage_work_v1(
+        ${actor}::uuid,${authSession}::uuid,${action},${id}::uuid,${JSON.stringify(settings)}::text::jsonb) as result`);
     },
     manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null,
       role:string|null) {

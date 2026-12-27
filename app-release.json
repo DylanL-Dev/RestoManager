@@ -2,6 +2,11 @@
   "schema": 1,
   "channel": "dev",
   "currentVersion": "2026.12.26-rm-add-client-lot0-dev",
+  "candidate": {
+    "version": "2026.12.26-lf366-rangs-facultatifs-dev",
+    "status": "validation-required",
+    "activation": "inactive-by-default"
+  },
   "releases": [
     {
       "version": "2026.12.26-rm-add-client-lot0-dev",
@@ -22,7 +27,8 @@
       "changes": [
         "Reprendre la prise en charge du même poste personnel sans la prolonger.",
         "Identifier une prise en charge par un autre poste et suspendre les actions si son état est inconnu.",
-        "Préserver les contrôles du service partagé et des permissions personnelles."
+        "Préserver les contrôles du service partagé et des permissions personnelles.",
+        "Candidat DEV 2026.12.26-lf366-rangs-facultatifs-dev : rangs facultatifs, renfort temporaire et accès personnels par PIN. Le nouveau contrat reste inactif par défaut. Validation protégée requise avant activation."
       ],
       "impact": "DEV exclusivement ; contrat désactivé par défaut, activation et recette du laboratoire à valider avant disponibilité. Aucun changement de production.",
       "requiresReload": true
