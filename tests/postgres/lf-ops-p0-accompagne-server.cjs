@@ -101,6 +101,9 @@ async function reject(db, query, expected, label) {
 }
 
 async function seed(db) {
+  // Match the PIN frame (dinner 17:00–05:00) with a genuine overnight
+  // arrival window. Starting a new dinner at civil midnight invalidates the
+  // previous service in the legacy capacity guard, even for an eligible PIN.
   await db.ok(`
     delete from public.reservations where restaurant_id = ${lit(venue)};
     insert into auth.users(id) values (${lit(otherManager)});
@@ -111,10 +114,9 @@ async function seed(db) {
     insert into private.rm_release05_qa_control(restaurant_id,enabled) values (${lit(venue)},true);
     update public.restaurant_hours set lunch_start='05:00',lunch_end='16:59',dinner_start='18:00',dinner_end='23:59',
       weekly_schedule=(select jsonb_object_agg(d,jsonb_build_object(
-        'lunch',jsonb_build_object('enabled',not overnight,'start','05:00','end','16:59'),
-        'dinner',jsonb_build_object('enabled',true,'start',case when overnight then '00:00' else '17:00' end,'end','23:59')))
-        from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d
-        cross join (select (clock_timestamp() at time zone 'Europe/Paris')::time < time '05:00' overnight) clock)
+        'lunch',jsonb_build_object('enabled',true,'start','05:00','end','16:59'),
+        'dinner',jsonb_build_object('enabled',true,'start','17:00','end','04:59')))
+        from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d)
       where restaurant_id in (${lit(venue)},${lit(otherVenue)});
     update employee_isolation_private.employee_module set enabled=true,autonomous_enroll_per_hour=10
       where restaurant_id in (${lit(venue)},${lit(otherVenue)});
@@ -383,8 +385,26 @@ async function scenarios(db, before) {
     ${bookingFixtureWindow(venue, `${lit(value)}::timestamptz`)}`;
   assert.equal(await db.ok(midnight('2032-05-07 23:58 Europe/Paris')),'2032-05-07 23:48:00');
   assert.equal(await db.ok(midnight('2032-05-08 00:04 Europe/Paris')),'2032-05-07 23:54:00');
-  assert.equal(await db.ok(midnight('2032-05-08 04:50 Europe/Paris')),'2032-05-07 23:59:00');
-  pass('fixture #405 sélectionne une réservation du service de la veille après minuit');
+  assert.equal(await db.ok(midnight('2032-05-08 04:50 Europe/Paris')),'2032-05-08 04:40:00');
+  // Both independent server guards must agree, not only the PIN claim.
+  const eligible = value => {
+    const at = `${lit(value)}::timestamptz`;
+    return `select jsonb_build_array(
+      ${pinSchema}.lf405_booking_in_service(${lit(venue)},s.service_day,s.service_key,stamp),
+      private.rm_release05_same_service_v1(${lit(venue)},stamp,stamp+interval '90 minutes',${at}))
+      ${bookingFixtureWindow(venue, at)}`;
+  };
+  for (const at of ['2032-05-07 23:58 Europe/Paris','2032-05-08 00:04 Europe/Paris','2032-05-08 04:50 Europe/Paris']) {
+    assert.deepEqual(await db.json(eligible(at)),[true,true],at);
+  }
+  // Also keep the tighter calendar regression: when arrivals stop at 23:59,
+  // the fixture selects that last arrival, not a reservation on the next day.
+  const closed = await db.json(`begin;
+    update public.restaurant_hours set weekly_schedule=jsonb_set(weekly_schedule,'{friday,dinner,end}','"23:59"') where restaurant_id=${lit(venue)};
+    select to_jsonb((stamp at time zone 'Europe/Paris')::text)
+      ${bookingFixtureWindow(venue, "'2032-05-08 04:50 Europe/Paris'::timestamptz")};rollback;`);
+  assert.equal(closed,'2032-05-07 23:59:00');
+  pass('fixture #405 et garde capacité concordent pendant le service de la veille, dernière arrivée respectée');
 
   // Real contention on the 3-minute claim. Wait for its actual DB deadline at the end.
   await addBooking(db,timeoutTarget,venue,25);
