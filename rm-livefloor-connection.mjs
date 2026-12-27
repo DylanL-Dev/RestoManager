@@ -2,7 +2,7 @@ import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel,RM393_MENTIONS_RACCOR
 import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2-lf405-claim1';
 import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r2-lf405-claim1';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1-lf366-policy1';
 
 import {privateMentionsWriteArgs} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 

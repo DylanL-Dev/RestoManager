@@ -1,19 +1,23 @@
+import {employeeWorkScopeKey} from '../../service-rooms/employee-placement-projection.mjs?v=rm384-placement2-lf366-policy1';
+import {readServerRights} from './rm-employee-ui.mjs?v=sess2-rm364-lf405-claim1-lf366-policy1';
 import {roomStateLabel} from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
-import {mountLiveFloor} from '../../rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-lf405-claim1';
+import {mountLiveFloor} from '../../rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-lf405-claim1-lf366-policy1';
 import {floorReservations,MINUTE,PRESENCE_MINUTES} from '../../rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r2-lf405-claim1';
 import {parisTime} from '../../service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 
 export function createEmployeeFloor({read,exit,openReservation}) {
   const name = key=>key === 'dinner' ? 'Dîner' : 'Déjeuner';
+  const scope=snapshot=>snapshot?.rights?.workPolicy===undefined?snapshot?.rights?.employeeId??null:employeeWorkScopeKey(snapshot);
   return mountLiveFloor({
     employee:true,roomStateLabel,
-    scope:()=>read()?.rights.employeeId ?? null,
+    scope:()=>scope(read()),
+    serviceScopeLabel:()=>read()?.rights?.defaultScope==='all'?'Tout le service':'Mon rang',
     restaurant:()=>false,
-    serviceActions:()=>Boolean(read()?.rights?.can?.accompany),
+    serviceActions:()=>{const r=readServerRights(read()?.rights);return r.canAccompany||(r.workPolicy!==undefined&&r.canRelease);},
     service:record=>Boolean(record.reservationId && openReservation(record.reservationId)),
     read:()=>{
       const snapshot = read();
-      return snapshot ? {...snapshot,fresh:snapshot.fresh !== false,scope:snapshot.rights.employeeId,revision:JSON.stringify(snapshot.reservations.map(row=>[row.id,row.version,row.claimed,row.own_claim]))} : null;
+      return snapshot ? {...snapshot,fresh:snapshot.fresh !== false,scope:scope(snapshot),revision:JSON.stringify(snapshot.reservations.map(row=>[row.id,row.version,row.claimed,row.own_claim]))} : null;
     },
     published:()=>read()?.plan,
     reservations:(snapshot,frame)=>snapshot ? floorReservations(snapshot.reservations,frame,{

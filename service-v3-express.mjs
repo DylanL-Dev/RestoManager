@@ -326,7 +326,7 @@ export function mountExpress(main,readPlan,{employee}={}){
   root.toggleAttribute('data-rm-live',!demo);
   $('[data-access]').textContent=demo?'Simulation · données fictives':
    writesAvailable('seat')||window.RestoQuickRelease?.supportsUndo()?'Service partagé':'Service partagé · consultation Express';
-  if(employee)$('[data-access]').textContent='Mon rang';
+  if(employee)$('[data-access]').textContent=employee.read().scopeLabel??'Espace personnel';
   $('[data-action=close]').textContent=employee?'Retour au poste':floorSession?'Retour au plan':'Mode complet';
   $('[data-action=close]').disabled=Boolean(floorSession&&busy);
   if(simulationToggle){
@@ -569,7 +569,7 @@ export function mountExpress(main,readPlan,{employee}={}){
     booking.append(element('p','Un autre poste accompagne ce dossier.','rmExpressMuted'));
    }else if(row.status==='seated'){
     const control=button('Libérer la table','employee-record',row.id);
-    control.disabled=!snapshot.fresh;booking.append(control);
+    control.disabled=!snapshot.fresh||(snapshot.employeeRights?.workPolicy!==undefined&&snapshot.employeeRights.canRelease!==true);booking.append(control);
    }else if(escort==='other'){
     booking.append(element('p','Un autre poste accompagne ce dossier.','rmExpressClaimOther'));
    }else if(escort==='unknown'){
@@ -578,7 +578,7 @@ export function mountExpress(main,readPlan,{employee}={}){
     booking.append(element('p','Accompagnement indisponible pour ce poste.','rmExpressMuted'));
    }else if(['legacy','resume','acquire'].includes(escort)){
     const control=button(escort==='resume'?'Reprendre l’accompagnement':'Je l’accompagne','employee-record',row.id);
-    control.disabled=!snapshot.fresh;booking.append(control);
+    control.disabled=!snapshot.fresh||(snapshot.employeeRights?.workPolicy!==undefined&&snapshot.employeeRights.canAccompany!==true);booking.append(control);
    }
    return;
   }
@@ -1086,7 +1086,7 @@ export function mountExpress(main,readPlan,{employee}={}){
   if(employee&&action==='employee-record'){
    const state=snapshot();const row=state.reservations.find(item=>item.id===value);
    const escort=state.escortHold===undefined?'legacy':employee.escortDecision?.(row)??'unknown';
-   if(row&&state.fresh&&(row.status==='seated'||['legacy','resume','acquire'].includes(escort))){setOpen(false);employee.openReservation(row.id);}
+   if(row&&state.fresh&&(state.employeeRights?.workPolicy===undefined||(row.status==='seated'?state.employeeRights.canRelease===true:state.employeeRights.canAccompany===true))&&(row.status==='seated'||['legacy','resume','acquire'].includes(escort))){setOpen(false);employee.openReservation(row.id);}
    return;
   }
   if(action==='simulation'){void switchSource();return;}
