@@ -252,7 +252,24 @@ s = R(s, "hoverId === it.id ? 'hover' : '',", "hoverId === it.id ? 'hover' : '',
 s = R(s, "glissez sur le plan ou touchez", "${REAL ? 'touchez pour consulter' : 'glissez sur le plan ou touchez'}")
 s = R(s, "Math.round(pk[1] / cap * 100)", "(cap ? Math.round(pk[1] / cap * 100) : 0)")
 s = R(s, "Math.min(1, covers(t) / cap)", "cap ? Math.min(1, covers(t) / cap) : 0")
-s = R(s, "data-id=\"${it.id}\" transform=\"translate", "data-id=\"${esc(it.id)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(it.name)} · ${it.seats} places · ${({free:'Libre',booked:'Prévue',late:'Présence à vérifier',seated:'Installée',over:'Départ à vérifier'})[st.k] || 'Plan'}\" transform=\"translate")
+s = R(s, "data-id=\"${it.id}\" transform=\"translate", "data-id=\"${esc(it.id)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(it.name)} · ${it.seats} places · ${st.roomLabel || ({free:REAL&&bridge.employee?'Sans client déclaré':'Libre',booked:'Prévue',late:'Présence à vérifier',seated:'Installée',over:'Départ à vérifier'})[st.k] || 'Plan'}\" transform=\"translate")
+s = R(s, "  return {k:'free', next};", """  if (REAL && bridge.employee) {
+    const room = snapshot?.roomPlacement?.tableState(tb.num);
+    if (room !== 'open') return {k:'unavailable', roomLabel:({reserve:'En réserve',closed:'Fermée'})[room] || 'À vérifier'};
+  }
+  return {k:'free', next};""")
+s = R(s, "    const ri = recIdx.get(it.id)", "    if (st.roomLabel) sub = st.roomLabel;\n    if (REAL && bridge.employee && st.k === 'free') sub = 'Sans client';\n    const ri = recIdx.get(it.id)")
+s = R(s, "const c = {free:0, booked:0, seated:0, over:0}", "const c = {free:0, booked:0, seated:0, over:0, unavailable:0}")
+s = R(s, "[['free', 'Libre'], ['booked'", "[['free', REAL&&bridge.employee?'Sans client déclaré':'Libre'], ['booked'")
+s = R(s, "['over', 'À vérifier']].map", "['over', 'À vérifier'], ...(c.unavailable ? [['unavailable', 'Disponibilité de salle bloquée']] : [])].map")
+s = R(s, "  const P = {free:['var(--free)', 'Libre']", "  const P = {unavailable:['var(--unavailable)', st.roomLabel], free:REAL&&bridge.employee?['var(--unavailable)', 'Sans client déclaré']:['var(--free)', 'Libre']")
+s = R(s, "  } else {\n    const fu = freeUntil(tb, T0);", """  } else if (st.roomLabel) {
+    b = '<div class="g">Aucune nouvelle installation</div>';
+  } else if (REAL && bridge.employee) {
+    b = '<p class="note">La disponibilité est vérifiée au moment de l’installation.</p>';
+  } else {
+    const fu = freeUntil(tb, T0);""")
+s = R(s, "const lbl = {free:'Libre'", "const lbl = {unavailable:s.roomLabel,free:REAL&&bridge.employee?'Sans client déclaré':'Libre'")
 s = R(s, "document.addEventListener('keydown', e => {\n  if (host.hidden) return;", "root.addEventListener('keydown', e => {\n  if (host.hidden || host.inert || !bridge.scope() || $('#fullPublish').open) return;\n  const table = e.target.closest('.tb[data-id]');\n  if (table && mode === 'serve' && ['Enter',' '].includes(e.key)) { e.preventDefault(); tapTable(TABLES(S).find(t => t.id === table.dataset.id)); $('#pop button')?.focus(); return; }")
 s = R(s, "function remote() {\n  if (REAL || host.hidden || !live() || mode !== 'serve' || act || gd) return;", "function remote() {\n  if (!demoT || REAL || host.hidden || !bridge.scope() || !live() || mode !== 'serve' || act || gd) return;")
 a = s.index("const busy = "); b = s.index("function wload", a)
