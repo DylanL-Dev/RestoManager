@@ -20,6 +20,12 @@ test('la consultation OFF ne lance aucun appel et le doute ON est bloquant',asyn
  const {readEscortClaimsProjection}=await source;
  assert.equal(await readEscortClaimsProjection({rpc:()=>assert.fail('OFF must not call')},{revision:'9',capabilities:{}},reservations,()=>1000),null);
  assert.equal(await readEscortClaimsProjection({rpc:async()=>({data:null,error:{code:'42501'}})},before,reservations,()=>1000),null);
+ for(const code of ['40001','PT409']) {
+  let calls=0;
+  const projection=await readEscortClaimsProjection({rpc:async()=>{calls++;return {data:raw,error:{code,details:'NOT_SYNCED'}};}},before,reservations,()=>1000);
+  assert.equal(projection,null);
+  assert.equal(calls,1);
+ }
  assert.equal(escortClaimsVerdict({revision:'9'},[a],1000),null);
  assert.equal(escortClaimsVerdict({revision:'9',escortHold:1,escortClaims:null},[a],1000),'NOT_SYNCED');
  assert.equal(escortClaimsVerdict({scope:'A',revision:'9',escortHold:1,escortClaims:{scope:'A',revision:'8',ids:[],expiresAt:6000}},[a],1000),'NOT_SYNCED');

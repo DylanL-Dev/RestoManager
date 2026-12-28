@@ -164,7 +164,7 @@ async function saveGuestMentions(button) {
     toast('Informations client enregistrées.');
   } catch (error) {
     if (mentionEdit !== edit) return;
-    serviceDialog.querySelector('[data-lfx-feedback]').textContent = ['40001','RM001'].includes(error?.code)
+    serviceDialog.querySelector('[data-lfx-feedback]').textContent = ['40001','PT409','RM001'].includes(error?.code)
       ? 'La fiche a changé. Fermez-la puis rouvrez-la avant de réessayer.'
       : 'Enregistrement non confirmé. Vérifiez la connexion et les droits.';
   } finally { edit.busy = false; if (button.isConnected) button.disabled = false; }

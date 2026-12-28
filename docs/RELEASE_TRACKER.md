@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
+
+- Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)
+
 ### RM-ADD-CLIENT-UX-LOT0 — « Charge des arrivées » sans `undefined` dans « Ajouter un client » — CANDIDAT DEV (23/12/2026)
 
 - Lot 0 seul de RM-ADD-CLIENT-UX, base DEV `5df2f3a`. `service-v3.js` : charge invalide (`RestoRush.evaluate` → `invalid:true`) expliquée au lieu de « undefined / undefined », plus de faux « seuil dépassé » quand le seuil partagé n’est pas synchronisé, message hors service listant les services du jour réel. Moteur et règles inchangés, formulaire actuel conservé. Tests : ciblé 5/5 (5/5 en échec avant), `npm test` 650/652 (2 échecs RM015 identiques sur DEV), Chromium 12/12. Entrées #398/#399 à conserver à l’intégration. [Rapport](audits/RM-ADD-CLIENT-UX-LOT0_20261223.md).

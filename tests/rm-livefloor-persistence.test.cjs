@@ -45,6 +45,19 @@ test('Une écriture sans accusé est conservée au rechargement et provoque un c
     assert.equal(await b.publish(),false);
   } finally {b.close();}
 });
+test('Un conflit de brouillon PT409 conserve la saisie et bloque la publication',async()=>{
+  const {f}=await fixture(),s=f.open();
+  try {
+    f.api.save=async()=>{throw {code:'PT409'};};
+    await s.refresh();
+    s.edit(doc(600));
+    assert.equal(await s.save(),false);
+    assert.equal(s.state.conflict,true);
+    assert.equal(s.state.dirty,true);
+    assert.deepEqual(s.state.draft,doc(600));
+    assert.equal(await s.publish(),false);
+  } finally {s.close();}
+});
 test('La reprise hors ligne isole utilisateur, établissement et réponse de lecture tardive',async()=>{
   const {f}=await fixture();
   const a=f.open();await a.refresh();f.online=false;a.edit(doc(700));a.close();

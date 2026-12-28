@@ -24,7 +24,7 @@ const statusFor = error => {
  if(code==='42501'||code==='401'||code==='403')return ['forbidden','Accès réservé au responsable Restaurant.'];
  if(code==='22023'&&detail==='OUTSIDE_SERVICE')return ['closed','Ce service est fermé ou non configuré.'];
  if(code==='23P01'&&detail==='ROOM_COMMITMENTS')return ['conflict','Des engagements protègent cette salle. Aucun changement appliqué.'];
- if(code==='40001'||code==='RM001')return ['stale','Le service a changé. Vérifiez les informations actualisées avant de choisir à nouveau.'];
+ if(code==='40001'||code==='PT409'||code==='RM001')return ['stale','Le service a changé. Vérifiez les informations actualisées avant de choisir à nouveau.'];
  return ['error','Le serveur n’a pas confirmé le résultat. Vérifiez la connexion et actualisez.'];
 };
 export function createRoomManager({rpc,authorized,online=()=>true,onChange=()=>{}}){

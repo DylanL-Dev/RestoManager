@@ -132,7 +132,7 @@ export function floorDraftSession({scope, currentScope, api, storage, online, ch
       timer=setTimeout(() => void save(),delay);
   }
   function failure(error) {
-    if (error?.code === '40001') {
+    if (['40001','PT409'].includes(error?.code)) {
       s.conflict=true;
       signal('Conflit · votre copie est conservée. Exportez-la ou rechargez le serveur.');
     } else {
@@ -2126,7 +2126,7 @@ rankDialog.addEventListener('click', async event => {
       }
     } catch (error) {
       if (!rankEditorCurrent(state)) return;
-      state.note=error?.code==='40001' ? 'Rangs modifiés sur un autre appareil. Fermez et rouvrez pour les relire.' :
+      state.note=['40001','PT409'].includes(error?.code) ? 'Rangs modifiés sur un autre appareil. Fermez et rouvrez pour les relire.' :
         error?.code==='23505' ? 'Ce nom de modèle est déjà utilisé.' : 'Enregistrement non confirmé. Vérifiez la connexion puis rouvrez pour contrôler.';
     } finally { state.saving=state.busy=false; }
   } else return;
@@ -2299,7 +2299,7 @@ async function saveGuestMentions(button) {
     toast('Informations client enregistrées.');
   } catch (error) {
     if (mentionEdit !== edit) return;
-    serviceDialog.querySelector('[data-lfx-feedback]').textContent = ['40001','RM001'].includes(error?.code)
+    serviceDialog.querySelector('[data-lfx-feedback]').textContent = ['40001','PT409','RM001'].includes(error?.code)
       ? 'La fiche a changé. Fermez-la puis rouvrez-la avant de réessayer.'
       : 'Enregistrement non confirmé. Vérifiez la connexion et les droits.';
   } finally { edit.busy = false; if (button.isConnected) button.disabled = false; }
