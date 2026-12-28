@@ -13,7 +13,7 @@ Base DEV `dbda9a8`, mise à jour avec `1535b1d` (#400 et #412). Reprend les maqu
 | `ui/tables-v2/tables-mount.mjs` | Drapeau, montage, session, repli |
 | `ui/tables-v2/tables-entry.mjs`, `tables-connect.mjs` | Drapeau et raccord à `v3-connected.html` |
 | `ui/tables-v2/tables-station.mjs` | Raccord au poste employé |
-| `tests/rm-tables-v2.test.cjs` | 15 tests, inclus dans `npm test` |
+| `tests/rm-tables-v2.test.cjs` | 17 tests, inclus dans `npm test` |
 | `tests/browser/rm-tables-v2.cjs`, `-connect.cjs`, `-station.cjs` | Composant, vraie page Responsable, vrai poste employé |
 
 Fichiers partagés modifiés : `v3-connected.html` (balise et script), `sw.js` (versions exactes), `package.json` (tests), `employee-station.html` (balise, version), `ui/employee/rm-employee-station.mjs` (ouverture, fermeture, gestes), `scripts/build-rm366-station.cjs` et son test (12 fichiers de plus dans le paquet du poste). `app-release.json` est inchangé : rien n'est publié.
@@ -21,10 +21,18 @@ Fichiers partagés modifiés : `v3-connected.html` (balise et script), `sw.js` (
 ## 2. Règles
 
 - **États** : `tableStatus()` et `serviceIndicators()` du Coup de feu. Une réservation à plus de 15 min laisse la table « Libre jusqu'à », comme dans Live Floor. Une table dépassée reste occupée.
-- **Filtres** : chaque carte est dans un seul filtre. Toutes = Libres + Attendus + Présents + À vérifier + salles non ouvertes. Une fusion compte une fois.
+- **Filtres** : chaque carte est dans un seul filtre. Toutes = Libres + Attendus + Présents + À vérifier + salles en réserve ou fermées. Une fusion compte une fois.
 - **Tri** : numéro (1, 2, 10), à traiter d'abord, nombre de places.
 - **Recherche** : `findServiceRecords()`, dans toutes les salles.
 - **Actions** : aucune côté Responsable, voir le lot 3. Ni « Arrivé », ni libération, ni déplacement, ni « 15 min de plus ».
+
+### État des salles : échec fermé
+La projection des salles (#384) doit être activée, complète et du même instantané. Absente, désactivée, en retard ou périmée :
+- aucune table n'est annoncée « Libre » : « État à vérifier », avec un avertissement en haut ;
+- les clients installés, attendus et en retard restent visibles, comme « Vérifier le départ » ;
+- ni passage, ni « Je l'accompagne », ni « Installer ». Le poste employé relit cet état au clic. L'interface actuelle garde ses gestes.
+
+Projection attestée : ouverte, en réserve et fermée restent distinctes. Une table promise plus tard dans une salle en réserve ou fermée n'est plus annoncée « Libre ». Un client déjà promis dans une telle salle peut toujours être accompagné, comme le permet le contrat existant.
 
 ### Capacités
 
@@ -76,7 +84,7 @@ Les deux dernières ne s'affichent que si le total ouvert du moteur est celui du
 Aucune libération automatique. Le serveur n'envoie pas de prénom : on lit « Un autre poste accompagne ».
 
 ### Rapprochement avec #413
-Essai de fusion jetable avec `16f995c` : un seul conflit, la ligne `CACHE` de `sw.js`. `npm test` et les deux vraies pages passent une fois la ligne résolue. Les deux drapeaux activés ensemble n'ont pas été essayés.
+Essai de fusion jetable avec `16f995c` : un seul conflit, la ligne `CACHE` de `sw.js`. `npm test` et les deux vraies pages passent une fois la ligne résolue. Refait avec `2bdbcb2` : même conflit unique. Les deux drapeaux activés ensemble : « Ajouter un client » 38 sur 38, Tables 19 sur 19.
 
 1. Fusionner #413 d'abord, puis mettre #414 à jour avec DEV.
 2. `sw.js` : garder les deux marqueurs, dans l'ordre `-rmsec0304b-rmac3-rmtv1-`, et les deux listes de fichiers.
@@ -89,10 +97,11 @@ Remettre la balise à `off` : aucune donnée à défaire. Lot complet : annuler 
 
 ## 4. Tests, données fictives
 
-- `npm test` : 880 tests, 878 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
-- **Vraie page Responsable : 18 sur 18.** OFF, mêmes chiffres que l'ancien écran, salles et capacités, retour aux actions, deux établissements, compte retiré, réseau perdu, guide, fichiers illisibles, quatre formats en clair et sombre, plein écran, avec et sans mouvements réduits.
-- **Vrai poste employé : 16 sur 16.** Deux employés, même personne reconnectée, réponse tardive, rang, renfort, rangs OFF, allergies, salle en réserve, réseau perdu ou lent, double appui, client pris ailleurs, droit retiré au clic.
+- `npm test` : 882 tests, 880 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
+- **Vraie page Responsable : 19 sur 19.** OFF, projection en retard, en erreur puis rétablie, mêmes chiffres que l'ancien écran, salles et capacités, retour aux actions, deux établissements, compte retiré, réseau perdu, guide, fichiers illisibles, quatre formats en clair et sombre, plein écran, avec et sans mouvements réduits.
+- **Vrai poste employé : 18 sur 18.** Adresse actuelle du poste, projection absente, périmée, perdue au clic puis rétablie, trois états de salle. Deux employés, même personne reconnectée, réponse tardive, rang, renfort, rangs OFF, allergies, salle en réserve, réseau perdu ou lent, double appui, client pris ailleurs, droit retiré au clic.
 - Composant : 17 sur 17. Reprise #405 et Live Floor : réussis, sans changement.
+- Avec l'ancien modèle, les cinq nouveaux tests d'état des salles échouent.
 - Sans la fermeture, sans la limite de 5 s ou sans la relecture au clic, le test correspondant échoue.
 - Le navigateur de test ne peut joindre aucun serveur distant.
 
@@ -103,6 +112,8 @@ Remettre la balise à `off` : aucune donnée à défaire. Lot complet : annuler 
 ## 5. Limites
 
 - Aucun essai avec Supabase, sur un appareil réel, dans Safari ou Firefox, ni avec un lecteur d'écran.
-- **Salles sur le poste natif** : `livefloor-employee-dev.onrender.com` ne figure pas dans les adresses qui activent la projection des salles (`placement-scope.mjs`). Une salle en réserve n'y est donc pas signalée, comme dans l'interface actuelle. À décider avant d'activer le poste.
+- **Salles sur le poste natif** : `livefloor-employee-dev.onrender.com` ne figure pas dans les adresses qui activent la projection des salles (`placement-scope.mjs`). **Bloquant :** le nouvel écran y affiche donc « État à vérifier » pour toutes les salles. Montrer les trois états demande une autorisation distincte de cette adresse et une recette du contrat #384. La liste n'est pas modifiée ici ; le drapeau du poste reste OFF. L'interface actuelle ne signale toujours pas l'état des salles sur cette adresse.
 - Responsable hors ligne : les données restent consultables avec un avertissement, comme aujourd'hui. Le poste employé les efface.
 - « Suivi des arrivées » reste sous le nouvel écran, inchangé.
+
+![Salles non attestées, téléphone](RM-UI-PILOT_TABLES-V2_assets/poste-salles-a-verifier.jpg)

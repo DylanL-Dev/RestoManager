@@ -62,7 +62,7 @@ export function mountTablesView(root, { read, actions = null, tick = 15000 }) {
   }
   function tablesHTML() {
     const roomsHTML = view.rooms.length > 1 && !view.query ? `<div class="rmtv-seg" role="group" aria-label="Salle">${view.rooms.map(r => `<button type="button" data-act="room" data-v="${esc(r.id)}" data-key="room-${esc(r.id)}" aria-pressed="${r.id === view.roomId}">${esc(r.name)}${ROOM_STATE[r.state] ? ` <small>${ROOM_STATE[r.state]}</small>` : ''}</button>`).join('')}<button type="button" data-act="room" data-v="all" data-key="room-all" aria-pressed="${view.roomId === 'all'}">Toutes</button></div>`
-      : `<h2>${view.query ? 'Résultats' : esc(view.rooms[0]?.name ?? 'Tables')}</h2>`;
+      : `<h2>${view.query ? 'Résultats' : esc(view.rooms[0]?.name ?? 'Tables') + (ROOM_STATE[view.rooms[0]?.state] ? ` <small>${ROOM_STATE[view.rooms[0].state]}</small>` : '')}</h2>`;
     const filters = `<div class="rmtv-seg rmtv-seg--f" role="group" aria-label="Filtrer les tables" data-guide="filtres">${view.filters.map(f => `<button type="button" data-act="filter" data-v="${f.key}" data-key="f-${f.key}" aria-pressed="${f.key === view.filter}">${f.label} <b>${f.count}</b></button>`).join('')}</div>`;
     const sort = `<label class="rmtv-sort"><span>Trier</span><select name="sort" data-key="sort">${SORTS.map(s => `<option value="${s.key}"${s.key === view.sort ? ' selected' : ''}>${s.label}</option>`).join('')}</select></label>`;
     const none = view.query ? 'Aucun client ni aucune table trouvés' : view.allCards.length ? 'Aucune table dans ce filtre' : 'Aucune table dans votre périmètre';
@@ -137,6 +137,7 @@ export function mountTablesView(root, { read, actions = null, tick = 15000 }) {
     }
     const notices = [];
     if (!view.fresh) notices.push(`<div class="rmtv-alert" role="status">${icon('wifi-off')}<div><b>Données à vérifier, consultation seule</b>${view.updatedAt ? 'Dernière mise à jour à ' + esc(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(view.updatedAt)) + '. ' : ''}Les actions reviennent avec la connexion.</div></div>`);
+    if (view.fresh && view.roomsUnverified) notices.push(`<div class="rmtv-alert" role="status" data-rooms-unverified>${icon('triangle-alert')}<div><b>État des salles à vérifier</b>Aucune table n’est annoncée libre tant que le service ne confirme pas les salles ouvertes. ${access.kind === 'employee' ? 'Pour accompagner ou installer un client, revenez au service.' : ''}</div></div>`);
     if (view.allergiesHidden) notices.push('<p class="rmtv-note rmtv-allergy-note">Les allergies ne s’affichent pas avec vos accès. Demandez au responsable avant le service.</p>');
     paint(R('notice'), notices.join(''));
     paint(R('body'), arrivalsHTML() + `<div class="rmtv-work">${tablesHTML()}<div class="rmtv-cols">${sideHTML()}</div></div>`);

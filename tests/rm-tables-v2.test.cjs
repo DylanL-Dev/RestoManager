@@ -24,7 +24,16 @@ function manager(reservations = [], over = {}) {
   globalThis.RestoSharedHours = hours;
   return { RestoNotificationContext: { role: 'fb_admin', restaurantId: 'r', userId: 'u' }, RestoExpressSnapshotRestaurantId: 'r', RestoLiveFloorSnapshotScope: '["r","u"]', RestoSharedDataLoaded: true, RestoSyncState: 'ok', navigator: { onLine: true }, RestoSharedReservations: reservations, RestoSharedHours: hours, ReservationEngine: engine, RestoServiceRevision: '7', RestoServiceCapabilities: {}, RestoPlacementGateway: gateway, RestoSmartPlacement: placement, RestoFusionLinks: [[21, 22]], RestoDraftHolds: [], ...over };
 }
-const view = async (source, options, time = '20:12') => { const m = await all(); return m.buildTablesView(m.managerSnapshot(source, () => PLAN, { stamp: at(time), monotonic: () => 100 }), m.managerAccess(source), { roomId: 'all', ...options }); };
+/** Projection #384 attestée pour cet instantané ; `states` : état par salle, 'open' par défaut. */
+const attest = (m, tables, states = {}) => {
+  const context = { scope: 's', revision: '7', day: DAY, key: 'dinner', fresh: true };
+  return m.createRoomPlacementScope({ enabled: true, tables, context, projection: { ...context, rooms: [...new Set(tables.map(t => t.roomId))].map(id => ({ room_id: id, state: states[id] ?? 'open', active: true })) } });
+};
+const view = async (source, { rooms, placement, ...options } = {}, time = '20:12') => {
+  const m = await all(), snapshot = m.managerSnapshot(source, () => PLAN, { stamp: at(time), monotonic: () => 100 });
+  if (snapshot?.tables && snapshot.fresh) snapshot.roomPlacement = placement === undefined ? attest(m, PLAN.tables, rooms) : placement;
+  return m.buildTablesView(snapshot, m.managerAccess(source), { roomId: 'all', ...options });
+};
 const card = (v, n) => v.allCards.find(c => c.numbers.includes(n));
 test.after(() => { delete globalThis.RestoSharedHours; });
 
@@ -139,7 +148,11 @@ const payload = (rights = RIGHTS, over = {}) => ({
   tables: [{ id: 'x5', label: 'Table 5', room_id: 'main', room_name: 'Grande salle', seats: 4 }, { id: 'x6', label: 'Table 6', room_id: 'main', room_name: 'Grande salle', seats: 2 }],
   reservations: [{ id: 'a', status: 'confirmed', guest_name: 'Client a', party_size: 2, hotel_room: null, starts_at: iso('20:15'), ends_at: iso('21:45'), table_ids: ['x5'], service_notes: 'Fenêtre\nALLERGIES À VÉRIFIER : Noix', claimed: false, own_claim: false }], ...over,
 });
-const employee = async (p, options = {}) => { const m = await all(), access = m.employeeAccess(p?.rights); return { access, v: m.buildTablesView(m.employeeSnapshot(p, access, { decodeDetails: (await details).decodeBookingDetails, fresh: true, ...options }), access, { roomId: 'all' }) }; };
+const employee = async (p, { placement, rooms, ...options } = {}) => {
+  const m = await all(), access = m.employeeAccess(p?.rights), snapshot = m.employeeSnapshot(p, access, { decodeDetails: (await details).decodeBookingDetails, fresh: true, ...options });
+  if (snapshot?.tables) snapshot.roomPlacement = placement === undefined ? attest(m, snapshot.tables, rooms) : placement;
+  return { access, v: m.buildTablesView(snapshot, access, { roomId: 'all' }) };
+};
 
 test('RM-TABLES-V2: ranks ON gives the projected rank, ranks OFF needs an explicit whole-service scope', async () => {
   const on = await employee(payload());
@@ -195,6 +208,38 @@ test('RM-TABLES-V2: employee claims, first name only when attested and allowed',
   const p = payload(RIGHTS, { escort_hold: 2 });
   assert.equal(card((await employee(p)).v, 5).guest.claim.state, 'unknown');
   assert.equal((await employee(payload(RIGHTS, { tables: null }))).v.status, 'error');
+});
+
+test('RM-TABLES-V2: without an attested room projection no table is free and nothing can be placed', async () => {
+  const m = await all(), context = { scope: 's', revision: '7', day: DAY, key: 'dinner', fresh: true }, open = [{ room_id: 'main', state: 'open', active: true }, { room_id: 'v', state: 'open', active: true }];
+  const scope = (over, projection) => m.createRoomPlacementScope({ enabled: true, tables: PLAN.tables, context, projection: projection === null ? null : { ...context, rooms: open, ...projection }, ...over });
+  const rows = [seated('a', '19:30', [1]), seated('b', '18:30', [2]), row('c', '20:20', [3]), row('d', '19:45', [10]), row('e', '21:15', [12])];
+  const claims = { RestoServiceCapabilities: { escort_hold: 1 }, RestoEscortClaims: { revision: '7', scope: '["r","u"]', ids: [], expiresAt: 5000 } };
+  const cases = { absente: null, 'désactivée (origine non autorisée)': scope({ enabled: false }), 'pas encore reçue': scope({}, null), 'révision périmée': scope({}, { revision: '6' }), 'autre service': scope({}, { key: 'lunch' }), 'autre portée': scope({}, { scope: 'x' }), 'salle manquante': scope({}, { rooms: open.slice(0, 1) }), 'état inconnu': scope({}, { rooms: [{ ...open[0], state: 'ouverte' }, open[1]] }) };
+  for (const [name, placement] of Object.entries(cases)) {
+    const v = await view(manager(rows, claims), { placement });
+    assert.deepEqual([1, 2, 3, 10, 12, 21].map(n => card(v, n).state), ['seated', 'over', 'soon', 'late', 'unknown', 'unknown'], name);
+    assert.deepEqual([card(v, 21).status, card(v, 21).title, card(v, 12).detail], ['État à vérifier', 'Non confirmée', 'Attendus à 21:15 : Client e, 2 pers.'], name);
+    assert.deepEqual([v.filters.find(f => f.key === 'free').count, v.roomsUnverified, v.rooms.map(r => r.state).join()], [0, true, 'unknown,unknown'], name);
+    // Occupation toujours visible et vérifiable ; ni passage, ni accompagnement, ni installation.
+    assert.deepEqual([...new Set([...v.allCards, ...v.arrivals.items, ...v.arrivals.later].map(c => c.action?.id).filter(Boolean))], ['check-departure'], name);
+    assert.doesNotMatch(JSON.stringify(v.allCards), /"Libre"|"Disponible"/, name);
+  }
+  const ok = await view(manager(rows, claims)); assert.deepEqual([card(ok, 21).state, card(ok, 12).state, card(ok, 3).action.id, ok.roomsUnverified], ['free', 'later', 'accompany', false]);
+  for (const placement of [null, scope({ enabled: false })]) { const { v } = await employee(payload(), { placement }); assert.deepEqual([card(v, 5).state, card(v, 5).action, card(v, 6).state], ['soon', null, 'unknown']); }
+});
+
+test('RM-TABLES-V2: open, reserve and closed stay distinct, promises remain visible in rooms that are not open', async () => {
+  const rows = [seated('a', '19:30', [21]), row('e', '21:15', [22])];
+  for (const [state, label, title] of [['reserve', 'En réserve', 'Salle en réserve'], ['closed', 'Fermée', 'Salle fermée']]) {
+    const v = await view(manager(rows), { rooms: { v: state } });
+    assert.deepEqual([card(v, 21).state, card(v, 22).status, card(v, 22).title, card(v, 22).detail, card(v, 1).state], ['seated', label, title, 'Attendus à 21:15 : Client e, 2 pers.', 'free']);
+    assert.equal(v.filters.find(f => f.key === 'free').count, 5, 'une table promise plus tard dans une salle non ouverte n’est pas libre');
+  }
+  // Client déjà promis dans une salle en réserve attestée : le geste existant reste possible.
+  const { v } = await employee(payload(), { rooms: { main: 'reserve' } }); assert.deepEqual([card(v, 5).action.id, card(v, 6).state], ['accompany', 'reserve']);
+  // Fusion sur deux salles : l'état le moins favorable l'emporte.
+  assert.equal(card(await view(manager([row('f', '21:15', [12, 21])]), { rooms: { v: 'closed' } }), 12).state, 'closed');
 });
 
 test('RM-TABLES-V2: flag off by default and the Reception is never mounted', async () => {

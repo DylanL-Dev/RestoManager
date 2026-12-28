@@ -28,7 +28,7 @@ function gateway() {
     return { ok: true, at, escort_hold: 1, service: { day: iso(base).slice(0, 10), key: G.service, from: iso(base - 180 * MIN), to: iso(base + 180 * MIN) },
       rights: { workPolicy: 1, employeeId: who, displayName: PEOPLE[who].displayName, role: 'server', roleLabel: 'Serveur', rank: all ? null : a.rank ?? null, scopes: scoped ? [all ? 'all' : 'mine'] : [], defaultScope: scoped ? (all ? 'all' : 'mine') : null, can: a.can },
       tables: scoped ? tables.map(([id, label, room, seats]) => ({ id, label, room_id: room, room_name: room === 'main' ? 'Grande salle' : 'Véranda', seats })) : [],
-      room_states: { day: iso(base).slice(0, 10), key: G.service, observedAt: at, rooms: [...new Set(tables.map(t => t[2]))].map(id => ({ room_id: id, state: id === 'main' ? G.state : 'open', active: true })) },
+      room_states: G.rooms === 'absent' ? undefined : { day: iso(base).slice(0, 10), key: G.service, observedAt: G.rooms === 'périmé' ? iso(Date.now() - 60000) : at, rooms: [...new Set(tables.map(t => t[2]))].map(id => ({ room_id: id, state: id === 'main' ? G.state : 'open', active: true })) },
       reservations: scoped ? G.rows.filter(r => ids.has(r.table)).map(r => ({ id: r.id, guest_name: r.name, hotel_room: null, party_size: 2, starts_at: iso(r.start), ends_at: iso(r.start + 90 * MIN), seated_at: r.status === 'seated' ? iso(r.start) : null, status: r.status, version: r.version, table_ids: [r.table], walkin_type: null,
         service_notes: a.can.allergies && r.allergy ? 'ALLERGIES À VÉRIFIER : ' + r.allergy : '', claimed: r.claim !== null, own_claim: r.claim === token })) : [],
       plan: null, links: [], counts: { waiting: 1, seated: 1 }, notifications: [] };
@@ -54,7 +54,7 @@ function gateway() {
   return G;
 }
 // Adresse exacte du poste DEV, exigée par la projection des salles #384. Tout est intercepté et le navigateur ne résout aucun nom : rien ne sort.
-const ORIGIN = 'https://restomanager-employee-qa-dev.onrender.com', API = 'https://lykoybacslvmhtzftqsf.supabase.co'; let local = '';
+const ORIGIN = 'https://restomanager-employee-qa-dev.onrender.com', NATIVE = 'https://livefloor-employee-dev.onrender.com', API = 'https://lykoybacslvmhtzftqsf.supabase.co'; let local = '';
 const server = http.createServer((req, res) => {
   const file = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1);
   if (req.method !== 'GET' || !allow.has(file)) return res.writeHead(404).end(); // rien hors du paquet du poste
@@ -79,7 +79,7 @@ async function open(browser, origin, { width = 820, height = 1180, theme = 'ligh
   });
   await context.addInitScript(([post, theme]) => { localStorage.setItem('restomanager.employee.post', post); localStorage.setItem('restomanager.employee.theme', theme); }, [POST, theme]);
   await page.goto(origin + '/employee-station.html');
-  return { G, page, files, context, done: async () => { assert.deepEqual(errors, []); await context.close(); } };
+  return { G, page, files, context, done: async () => { assert.deepEqual(errors, []); await context.unrouteAll({ behavior: 'ignoreErrors' }); await context.close(); } };
 }
 async function login(page, name) {
   await page.getByRole('button', { name: new RegExp(name) }).click();
@@ -143,6 +143,33 @@ const scenarios = {
     await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'restomanager.employee.switch' }))); await gone(page); assert.doesNotMatch(await html(page), /Client Beta/);
     // Rechargement : jamais rouvert tout seul.
     await login(page, 'Beta'); await enter(page); await page.reload(); await page.getByRole('button', { name: 'Ouvrir les tables' }).waitFor(); assert.equal(await page.locator('.rmtv-station').count(), 0);
+    await done();
+  },
+  // Adresse actuelle du poste : elle n'est pas dans la liste qui active #384. Le nouvel écran échoue fermé.
+  async 'adresse actuelle du poste'(b) { for (const view of [{ width: 390, height: 844, theme: 'dark' }, { width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900, theme: 'dark' }]) {
+    const { G, page, done } = await open(b, NATIVE, view); G.tables.push(['t4', 'Table 4', 'main', 2, 'rang-a']); G.state = 'reserve';
+    await login(page, 'Alpha'); await enter(page); await page.locator('[data-rooms-unverified]').waitFor();
+    const t = await text(page); assert.match(t, /État à vérifier[\s\S]*Non confirmée/); assert.doesNotMatch(t, /\bLibre\b|Disponible|Salle ouverte/); assert.match(t, /Client Assis/);
+    assert.equal(await page.locator('.rmtv-station [data-id="accompany"], .rmtv-station [data-id="install"], .rmtv-station [data-id="walk-in"]').count(), 0); assert.equal(await page.locator('.rmtv-tb [data-id="check-departure"]').count(), 1);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.rmtv-tb .rmtv-st, .rmtv-tb h3, .rmtv-tb[data-state=unknown] .rmtv-open')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)]), [0], 'libellés entiers');
+    if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, `station-non-attestee-${view.width}-${view.theme ?? 'light'}.png`) }); }
+    // L'ancienne interface garde ses gestes.
+    await page.getByRole('button', { name: 'Retour au service' }).click(); await gone(page); await page.getByRole('button', { name: 'Je l’accompagne', exact: true }).click(); await page.getByRole('button', { name: 'Installer à Table 1', exact: true }).waitFor();
+    await done();
+  } },
+  async 'projection absente, périmée, rétablie'(b, o) {
+    const { G, page, done } = await open(b, o); G.tables.push(['t4', 'Table 4', 'main', 2, 'rang-a']); const act = id => page.locator(`.rmtv-tb [data-id="${id}"]`), S = page.locator('.rmtv-station'), writes = () => G.calls.filter(c => c[0] === 'action').length;
+    await login(page, 'Alpha'); await enter(page); await S.getByText('Disponible').first().waitFor(); await act('accompany').first().waitFor();
+    for (const mode of ['absent', 'périmé']) {
+      G.rooms = mode; await S.locator('[data-rooms-unverified]').waitFor(); assert.equal(await S.getByText('Disponible', { exact: true }).count(), 0, mode); assert.equal(await act('accompany').count(), 0, mode);
+      G.rooms = null; await S.getByText('Disponible').first().waitFor(); await act('accompany').first().waitFor();
+    }
+    // Projection perdue entre l'affichage et l'appui : la relecture arrête le geste.
+    G.rooms = 'absent'; await act('accompany').first().click(); await S.locator('[data-rooms-unverified]').waitFor(); await page.waitForTimeout(300); assert.equal(writes(), 0); assert.equal(await S.count(), 1);
+    // Trois états distincts, client promis visible.
+    G.rooms = null; for (const [state, label] of [['reserve', 'En réserve'], ['closed', 'Fermée'], ['open', 'Libre']]) { G.state = state; await S.locator('.rmtv-st').getByText(label, { exact: true }).first().waitFor(); assert.match(await text(page), /Client Alpha/); }
+    // Autre compte pendant une projection absente : rien d'Alpha, toujours fermé.
+    G.rooms = 'absent'; await page.keyboard.press('Alt+KeyV'); await gone(page); await page.getByRole('button', { name: /Changer/ }).first().click(); await login(page, 'Beta'); await enter(page); await S.locator('[data-rooms-unverified]').waitFor(); assert.doesNotMatch(await html(page), /Client Alpha|Noix/);
     await done();
   },
   async 'réseau perdu'(b, o) {

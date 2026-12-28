@@ -8,8 +8,8 @@
 
 ### LF-TABLES-UX — Tables V2 raccordé, drapeaux OFF — CANDIDAT DEV (27/12/2026)
 
-- PR #414 (brouillon) sur DEV exact `1535b1d`, maquettes #410. Écran Tables du Responsable en lecture seule et vue personnelle du poste employé, chacun derrière sa balise livrée `off`. Gestes employés existants (#405) repris avec relecture au clic ; actions Responsable neutralisées. Aucun changement de moteur, SQL, Edge ni permission.
-- Tests locaux, données fictives : `npm test` 878/880 (2 ignorés), page Responsable 18/18, poste employé 16/16, composant 17/17. Aucune recette hébergée, activation, fusion ni publication. À fusionner après #413. [Rapport](audits/RM-UI-PILOT_TABLES-V2_20261226.md).
+- PR #414 (brouillon) sur DEV exact `1535b1d`, maquettes #410. Écran Tables du Responsable en lecture seule et vue personnelle du poste employé, chacun derrière sa balise livrée `off`. Gestes employés existants (#405) repris avec relecture au clic ; actions Responsable neutralisées. État des salles non attesté : « État à vérifier », jamais « Libre » ; c'est le cas sur l'adresse actuelle du poste, tant qu'elle n'est pas autorisée pour #384. Aucun changement de moteur, SQL, Edge ni permission.
+- Tests locaux, données fictives : `npm test` 880/882 (2 ignorés), page Responsable 19/19, poste employé 18/18, composant 17/17. Aucune recette hébergée, activation, fusion ni publication. À fusionner après #413. [Rapport](audits/RM-UI-PILOT_TABLES-V2_20261226.md).
 
 ### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
 

@@ -30,13 +30,16 @@ Object.assign(window, {
   RestoServiceCapabilities: { escort_hold: 1 }, RestoEscortClaims: { revision: '7', scope: '["r","u"]', ids: ['f'], expiresAt: Infinity }, RestoFusionLinks: [[21, 22]], RestoDraftHolds: [], RestoArrivalBasis: { request: () => ({ status: 'ready', openSeats: 56, physicalSeats: 68 }) },
 });
 window.RestoEscortClaims.expiresAt = 1e12;
+window.RestoLiveFloorSnapshotScope = '["r","u"]';
+window.RestoSharedRoomIds = new Map([['main', 'main'], ['v', 'v']]);
+window.RestoRoomPlacementProjection = () => ({ scope: '["r","u"]', revision: '7', day: '${DAY}', key: 'dinner', fresh: true, rooms: ['main', 'v'].map(id => ({ room_id: id, state: 'open', active: true })) });
 const plan = { rooms: [{ id: 'main', name: 'Grande salle' }, { id: 'v', name: 'Véranda' }], tables };
 const container = document.getElementById('host'), legacy = [document.getElementById('ancien')];
 window.fell = null; window.ran = [];
 window.t = { mount, plan, container, legacy, rows, iso,
   manager: (extra = {}) => mount.mountManagerTables(window, { enabled: true, container, legacy, plan: () => plan, onFallback: why => { window.fell = why; }, ...extra }),
   employee(rights, extra = {}) {
-    window.session = { fresh: true, payload: { ok: true, at: iso('20:12'), escort_hold: 1, service: { day: '${DAY}', key: 'dinner', from: iso('18:30'), to: iso('23:00') }, rights,
+    window.session = { fresh: true, payload: { ok: true, at: iso('20:12'), escort_hold: 1, service: { day: '${DAY}', key: 'dinner', from: iso('18:30'), to: iso('23:00') }, rights, room_states: { day: '${DAY}', key: 'dinner', observedAt: iso('20:12'), rooms: [{ room_id: 'main', state: 'open', active: true }] },
       tables: [5, 6, 7, 8].map(n => ({ id: 't' + n, label: 'Table ' + n, room_id: 'main', room_name: 'Grande salle', seats: seats[n] })),
       reservations: rows.filter(r => ['d', 'e', 'f'].includes(r.id)).map(r => ({ id: r.id, status: r.status, guest_name: r.client, party_size: r.guests, hotel_room: r.hotelRoom || null, starts_at: r.startsAt, ends_at: new Date(Date.parse(r.startsAt) + 5400000).toISOString(), seated_at: r.seatedAt, table_ids: r.tableIds, service_notes: 'ALLERGIES À VÉRIFIER : Sésame', claimed: r.id === 'f', own_claim: r.id === 'f' })) } };
     return mount.mountEmployeeTables(window, { enabled: true, container, legacy, decodeDetails: decodeBookingDetails, events: ['test:session'], session: () => window.session, onFallback: why => { window.fell = why; }, ...extra });
@@ -52,6 +55,8 @@ export async function subscribeSharedService(onSnapshot,onError,onConnection){co
 function query(){const q={then:(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no)};for(const name of ['select','eq','order','limit','range','in','is','single','maybeSingle','gte','lte'])q[name]=()=>q;return q}
 export const supabase={from:query,rpc:async(name)=>{(window.__writes??=[]).push(name);return {data:null,error:{code:'PGRST202'}}},auth:{getUser:async()=>({data:{user:{id:'fixture-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+// Adresse DEV exacte, exigée par la projection des salles #384. Tout est intercepté et le navigateur ne résout aucun nom.
+const ORIGIN = 'https://dev.livefloor.fr'; let local = '';
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x'), file = decodeURIComponent(url.pathname).slice(1);
   if (file === 'host.html') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(HOST.replace('__THEME__', url.searchParams.get('theme') === 'dark' ? 'dark' : 'light'));
@@ -63,11 +68,11 @@ const VIEWS = [['telephone', 390, 844], ['telephone-paysage', 844, 390], ['table
 
 async function open(browser, base, { width, height, theme = 'light', reducedMotion = 'reduce', time = `${DAY}T20:12:00+01:00` }) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion, hasTouch: width < 1300, serviceWorkers: 'block', timezoneId: 'Europe/Paris' });
-  await context.route('**/*', route => (route.request().url().startsWith(base) ? route.continue() : route.abort()));
+  await context.route('**/*', async route => { const url = new URL(route.request().url()); return url.origin === base ? route.fulfill({ response: await route.fetch({ url: local + url.pathname + url.search }) }) : route.abort(); });
   const page = await context.newPage(), errors = []; page.setDefaultTimeout(9000);
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.clock.install({ time: new Date(time) });
-  return { context, page, errors, done: async () => { assert.deepEqual(errors, []); await context.close(); } };
+  return { context, page, errors, done: async () => { assert.deepEqual(errors, []); await context.unrouteAll({ behavior: 'ignoreErrors' }); await context.close(); } };
 }
 const shot = async (page, name, full = true) => { if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, `rmtv-${name}.png`), fullPage: full }); } };
 /** Débordements, cibles tactiles, textes coupés et contrastes calculés sur le rendu. */
@@ -276,8 +281,8 @@ async function connected(browser, base, [name, width, height, theme]) {
   let browser;
   try {
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    const base = 'http://127.0.0.1:' + server.address().port;
-    browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+    const base = ORIGIN; local = 'http://127.0.0.1:' + server.address().port;
+    browser = await chromium.launch({ headless: true, args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
     const jobs = [['comportements', () => behaviour(browser, base)], ['rôles et droits', () => roles(browser, base)],
       ...[['telephone', 390, 844, 'light'], ['tablette-sombre', 820, 1180, 'dark'], ['pc', 1440, 900, 'light']].map(v => ['vraie page ' + v[0], () => connected(browser, base, v)]),
       ...VIEWS.flatMap(v => ['light', 'dark'].map(theme => [`format ${v[0]} ${theme}`, () => formats(browser, base, v, theme)]))];

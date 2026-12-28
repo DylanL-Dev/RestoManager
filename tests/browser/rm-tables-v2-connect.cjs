@@ -40,8 +40,8 @@ async function open(browser, base, { width = 1440, height = 900, theme = 'light'
   await page.clock.install({ time: new Date(ops05.clock) });
   await page.exposeFunction('__snapshot', () => ops05.connectedSnapshot(state, b.tenant, ++seq));
   // Salles réelles du contrat #384 : mêmes places et mêmes états que l'instantané.
-  await page.exposeFunction('__rpc', (name, args) => {
-    calls.push(name);
+  await page.exposeFunction('__rpc', async (name, args) => {
+    calls.push(name); if (b.roomsDown && name === 'rm384_room_states_v1') return { data: null, error: { code: 'XX000' } }; if (b.roomsGate && name === 'rm384_room_states_v1') await b.roomsGate;
     if (name !== 'rm384_room_states_v1') return { data: null, error: { code: 'PGRST202' } };
     const rooms = ops05.connectedSnapshot(state, b.tenant, 0).rooms.map((r, i) => ({ room_id: r.id, active: r.active, state: r.active ? b.states[state.rooms[i].id] ?? 'open' : 'closed' })), seats = keep => state.tables.filter(t => t.active !== false && keep(rooms[state.rooms.findIndex(r => r.id === t.roomId)])).reduce((n, t) => n + t.capacity, 0);
     return { data: { revision: String(state.revision), capacity: { physical_seats: seats(r => r.active), open_seats: seats(r => r.state === 'open') }, rooms }, error: null };
@@ -50,7 +50,7 @@ async function open(browser, base, { width = 1440, height = 900, theme = 'light'
   await page.goto(base + '/v3-connected.html' + query);
   await page.waitForFunction(() => window.RestoSharedDataLoaded === true && window.RestoSyncState === 'ok');
   await page.locator('#restoTourWelcome .restoTourLater').click({ timeout: 1500 }).catch(() => {});
-  return { page, files, calls, state, b, push: () => page.evaluate(() => window.dispatchEvent(new Event('fixture:push'))), done: async () => { assert.deepEqual(errors, []); await context.close(); } };
+  return { page, files, calls, state, b, push: () => page.evaluate(() => window.dispatchEvent(new Event('fixture:push'))), done: async () => { assert.deepEqual(errors, []); await context.unrouteAll({ behavior: 'ignoreErrors' }); await context.close(); } };
 }
 const ready = page => page.locator('.rmtv-slot .rmtv-tb').first().waitFor();
 const legacy = async page => { await page.locator('#tableGrid').waitFor({ state: 'visible' }); assert.deepEqual([await page.locator('.rmtv-slot').count(), await page.locator('#kpis').isVisible(), await page.locator('#upcoming').isVisible()], [0, true, true]); };
@@ -84,6 +84,17 @@ const scenarios = {
     // Places libres : le moteur existant ou « À vérifier », jamais un nombre déduit ici.
     const free = got.freeSeats; assert.ok(free === null || (Number.isSafeInteger(free) && free <= got.openSeats)); console.log('  capacité affichée', JSON.stringify(got));
     if (free === null) assert.match(await page.locator('.rmtv-two').innerText(), /À vérifier/);
+    await done();
+  },
+  async 'salles non attestées'(b, o) {
+    // Vraie page, hors des adresses autorisées ou projection en erreur ou en retard : jamais « Libre ».
+    const { page, state, b: s, push, done } = await open(b, o); await ready(page); await page.waitForFunction(() => RestoTablesV2.view.roomsUnverified === false);
+    const states = () => page.evaluate(() => ({ free: RestoTablesV2.view.filters.find(f => f.key === 'free').count, states: [...new Set(RestoTablesV2.view.allCards.map(c => c.state))], seated: RestoTablesV2.view.totals.seated, html: document.querySelector('.rmtv-tables').innerText }));
+    const before = await states(); assert.ok(before.free > 0);
+    let free; s.roomsGate = new Promise(r => { free = r; }); state.revision++; await push(); await page.locator('[data-rooms-unverified]').waitFor();
+    const late = await states(); assert.equal(late.free, 0); assert.ok(!late.states.includes('free') && !late.states.includes('later')); assert.equal(late.seated, before.seated); assert.match(late.html, /État à vérifier/); assert.doesNotMatch(late.html, /\bLibre\b/);
+    s.roomsGate = null; free(); await page.waitForFunction(() => RestoTablesV2.view.roomsUnverified === false); assert.equal((await states()).free, before.free, 'retour dès que la projection est attestée');
+    s.roomsDown = true; state.revision++; await push(); await page.locator('[data-rooms-unverified]').waitFor(); await page.getByRole('button', { name: 'Agir sur une table' }).click(); await legacy(page);
     await done();
   },
   async 'agir puis revenir'(b, o) {

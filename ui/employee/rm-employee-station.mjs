@@ -469,6 +469,9 @@ function tablesAllowed(id,ref) {
   const rights = readServerRights(snapshot?.rights);
   if (!row || !operations || pending || !tablesFresh() || rights.workPolicy !== 1 || !operations.every(key=>employeeOperationAllowed(rights,key))) return false;
   if (id === 'check-departure') return row.status === 'seated';
+  // Accompagner ou installer : l'état de la salle doit être attesté dans cette même réponse.
+  const current = model(snapshot), placement = current.roomPlacement, numbers = current.reservations.find(item=>item.id === row.id).tables;
+  if (placement.enabled !== true || placement.ready !== true || !numbers.length || !placement.permitsExisting(numbers,{...row,tables:numbers})) return false;
   return row.status !== 'seated' && (id === 'install' ? row.own_claim === true : row.claimed === false) && escortAllows(id,row);
 }
 async function runTablesAction(id,ref) {
