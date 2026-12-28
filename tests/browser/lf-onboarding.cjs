@@ -33,7 +33,7 @@ async function demo(browser, origin, width, theme) {
   // 360 px : texte élargi, comme avec une police de secours. Le pied grandit sans cacher le geste suivant.
   if (width === 360) await page.addStyleTag({ content: '#rmLearningCenter .rmDemoHost *, #rmLearningCenter .rmDemoFoot * { letter-spacing: 1.6px !important }' });
   const keyboardOnly = width === 1440 && theme === 'dark';
-  await by(page, 'Lancer la démonstration').click(); let steps = 0, chapters = new Set();
+  await by(page, 'Commencer la visite').click(); let steps = 0, chapters = new Set();
   while (await page.locator('.rmDemoCount').textContent() !== 'Fin') {
     assert.ok(++steps < 60, 'La démonstration se termine'); chapters.add(await page.locator('.rmDemoSay h2').textContent());
     assert.match(await page.locator('.rmLearnHeader .rmLearnEyebrow').textContent(), /FICTIVES/, 'Mention fictive toujours visible'); assert.equal(await page.locator('.rmStage button').count(), 0, 'Scène montrée, pas manipulable');
@@ -47,7 +47,7 @@ async function demo(browser, origin, width, theme) {
   assert.equal(chapters.size, 6); assert.equal(await page.locator('.rmDemoEnd [data-state=soon]').count(), 3); assert.match(await page.locator('.rmDemoEnd').innerText(), /Client de passage sur poste employé\s+En préparation/);
   await fits(page, 'fin ' + id); await contrast(page, 'fin ' + id); await shot(page, `demo-fin-${width}-${theme}`); await page.keyboard.press('ArrowLeft'); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 6/);
   await page.getByRole('button', { name: /^Chapitre 3/ }).click(); await page.keyboard.press('Escape'); assert.equal(await page.locator(center).isVisible(), false); await help(page); await by(page, 'Reprendre au chapitre 3').click(); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 3, étape 1/);
-  done('démonstration ' + id); assert.deepEqual(v.errors, []); await v.context.close(); pass(`Démonstration directeur complète, ${steps} étapes, clavier et reprise, ${id}`);
+  done('démonstration ' + id); assert.deepEqual(v.errors, []); await v.context.close(); pass(`Visite guidée complète, ${steps} étapes, clavier et reprise, ${id}`);
 }
 
 async function path_(browser, origin, reduced) {

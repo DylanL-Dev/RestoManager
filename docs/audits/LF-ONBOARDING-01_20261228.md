@@ -1,4 +1,4 @@
-# LF-ONBOARDING-01 (#411) : didacticiel, démonstration, astuces et célébrations
+# LF-ONBOARDING-01 (#411) : didacticiel, visite guidée, astuces et célébrations
 
 Base DEV exacte : `9d0be99a9c3e97340750344b3cf251db7a1a2c88`. Branche `claude/lf-onboarding-01`, PR brouillon. Le SHA candidat figure dans la PR et dans #411.
 
@@ -8,8 +8,8 @@ Tout s'ouvre depuis le bouton Aide existant (RM-016).
 
 | Élément | Contenu |
 | --- | --- |
-| Démonstration directeur | Six chapitres rejoués avec des données fictives : équipe, salles, Réception, accueil et service, Coup de feu, coupure réseau. Avance au clavier (flèches, Page suivante) ou au bouton, reprise au chapitre quitté. |
-| Parcours par métier | Responsable, Accueil, Serveur, Réception. Prise en main de 3 à 4 leçons, exercices, approfondissement, liste de progression. Un compte Réception ne voit que le sien, sans démonstration. |
+| Visite guidée de LiveFloor | Six chapitres rejoués avec des données fictives : équipe, salles, Réception, accueil et service, Coup de feu, coupure réseau. Avance au clavier (flèches, Page suivante) ou au bouton, reprise au chapitre quitté. |
+| Parcours par métier | Responsable, Accueil, Serveur, Réception. Prise en main de 3 à 4 leçons, exercices, approfondissement, liste de progression. Un compte Réception ne voit que le sien, sans visite guidée. |
 | Exercices | Prise en charge exclusive, T1 → T3 → T6, reprise après rechargement, installation, départ confirmé ; créneaux ; équipe avec rangs activés ou non ; salles et capacité ouverte ; hors ligne ; deux propositions en Coup de feu. |
 | Astuces | Une lampe au plus par visite, espacée d'au moins 4 heures. Jamais pendant une saisie, un formulaire, une fenêtre, un guide, Live Floor, Coup de feu ou hors ligne. Ignorer, désactiver et revoir sont possibles. |
 | Célébrations | Quatre jalons d'apprentissage, une fois chacun, 10 minutes d'écart minimum. Message seul si l'animation est refusée ou si l'appareil réduit les mouvements. |
@@ -30,7 +30,7 @@ Amélioration proposée, hors périmètre : `celebrate({ quiet: true, host })` d
 ## Vérifications
 
 - `tests/lf-onboarding.test.cjs` : isolement, métiers, rangs facultatifs, allergies, progression, astuces, célébrations, guides Réception.
-- `tests/browser/lf-onboarding.cjs`, lancé à la fin de `npm run test:learning:browser` : démonstration entière à 360, 390, 834, 1024 et 1440 px, clair et sombre, contraste 4,5:1, cibles de 44 px, aucune requête pendant la démonstration et les parcours, mouvement réduit, changement d'identité, fichiers absents.
+- `tests/browser/lf-onboarding.cjs`, lancé à la fin de `npm run test:learning:browser` : visite entière à 360, 390, 834, 1024 et 1440 px, clair et sombre, contraste 4,5:1, cibles de 44 px, aucune requête pendant la visite et les parcours, mouvement réduit, changement d'identité, fichiers absents.
 - Suites RM-016 existantes conservées sans assouplissement.
 
 ## Limites

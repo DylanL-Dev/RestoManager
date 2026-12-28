@@ -1,4 +1,4 @@
-// LF-ONBOARDING-01 — parcours par métier, exercices et démonstration directeur, dans la fenêtre d'aide existante (RM-016).
+// LF-ONBOARDING-01 — parcours par métier, exercices et visite guidée, dans la fenêtre d'aide existante (RM-016).
 // Affichage seul : aucune requête, aucun accès au service. La mémoire passe par les préférences RM-016 déjà cloisonnées.
 import { DEMO, SCENARIOS, createPractice, demoFrame } from './practice-engine.mjs?v=20261228-lf411';
 import { JOBS, LESSONS, STATUS_LABEL, canPresentDemo, checklist, jobsFor, lessonStatus, readPlus } from './learning-content.mjs?v=20261228-lf411';
@@ -57,8 +57,8 @@ export function createLearningHub(ctx) {
     const h = heading(role === 'reception' ? 'Votre parcours' : 'Apprendre par métier'); h.id = 'rmHubHeading'; section.append(h);
     if (canPresentDemo(role)) {
       const box = el('div', 'rmHubDemo'), words = el('div'), chapter = Math.min(plus.demo, DEMO.length - 1);
-      words.append(el('h3', '', 'Démonstration directeur'), el('p', '', `Un service complet en ${DEMO.length} chapitres, environ 8 minutes. Clients et tables fictifs.`));
-      const actions = el('div', 'rmHubActions'); actions.append(button(chapter ? `Reprendre au chapitre ${chapter + 1}` : 'Lancer la démonstration', () => openDemo(chapter), 'rmLearnPrimary', 'presentation'));
+      words.append(el('h3', '', 'Visite guidée de LiveFloor'), el('p', '', `Un service complet en ${DEMO.length} chapitres, environ 8 minutes. Clients et tables fictifs.`));
+      const actions = el('div', 'rmHubActions'); actions.append(button(chapter ? `Reprendre au chapitre ${chapter + 1}` : 'Commencer la visite', () => openDemo(chapter), 'rmLearnPrimary', 'presentation'));
       if (chapter) actions.append(button('Depuis le début', () => openDemo(0), 'rmLearnSecondary'));
       box.append(words, actions); section.append(box);
     }
@@ -177,10 +177,10 @@ export function createLearningHub(ctx) {
     paint(); goal.focus({ preventScroll: true }); return true;
   }
 
-  // ——— Démonstration directeur ———
+  // ——— Visite guidée ———
   function openDemo(chapter = 0, index = 0) {
     if (!valid() || !canPresentDemo(role)) return false;
-    enter('demo', 'Démonstration directeur', toHome).append(el('span', 'rmHubFake', 'Démonstration : données fictives'));
+    enter('demo', 'Visite guidée de LiveFloor', toHome).append(el('span', 'rmHubFake', 'Exemple : données fictives'));
     const tabs = el('ol', 'rmDemoChapters'), host = el('div', 'rmDemoHost'), foot = el('div', 'rmDemoFoot');
     tabs.setAttribute('aria-label', 'Chapitres'); content.append(tabs, host, foot);
     let at = Math.max(0, Math.min(DEMO.length, chapter)), step = index;
@@ -220,7 +220,7 @@ export function createLearningHub(ctx) {
     function ending() {
       const box = el('div', 'rmDemoEnd'), h = heading('Ce que l’équipe y gagne', true), list = el('ul', 'rmHubPoints');
       for (const x of ['Chaque client a un seul interlocuteur, et chaque action un auteur.', 'La Réception et la salle voient la même information.', 'La capacité affichée correspond aux salles ouvertes.', 'Aucune table n’est libérée sans confirmation.']) list.append(el('li', '', x));
-      box.append(h, list, el('h3', '', 'État sur ce compte'));
+      box.append(h, list, el('h3', '', 'Sur votre compte'));
       const states = el('ul', 'rmHubSoon'); for (const id of ['team', 'rooms', 'escort', 'plan', 'rush', 'stationPassage', 'stationRooms', 'newScreens']) { const li = el('li'), d = el('div'); d.append(el('strong', '', LESSONS[id].title), badge(status_(id))); li.append(d); states.append(li); }
       box.append(states); return box;
     }

@@ -23,7 +23,7 @@ export const LESSONS = Object.freeze({
   follow: lesson('Suivre l’arrivée du client', 'clipboard-list', 'Confirmée ne veut pas dire arrivée. Le suivi indique quand le client est installé.', ['Les allergies et consignes sont transmises au restaurant.', 'La Réception ne choisit, n’installe et ne libère aucune table.'], { practice: 'reception', guide: 'reception-status' }),
   stationPassage: lesson('Client de passage sur poste employé', 'user-plus', 'Accueillir un client sans réservation depuis l’espace personnel. En cours de validation.', [], { soon: true }),
   stationRooms: lesson('État des salles sur poste employé', 'layout-grid', 'Voir les salles ouvertes, en réserve ou fermées depuis l’espace personnel. En cours de validation.', [], { soon: true }),
-  newScreens: lesson('Nouveaux écrans Tables et Ajouter un client', 'sparkles', 'Ces écrans sont prêts à être testés. Ils ne sont pas encore activés.', [], { soon: true }),
+  newScreens: lesson('Nouveaux écrans Tables et Ajouter un client', 'sparkles', 'Une présentation plus claire pour trouver une table et accueillir un client. En préparation.', [], { soon: true }),
 });
 
 /** `quick` : prise en main. `deep` : suite du parcours. `soon` : ce qui arrive, jamais compté dans la progression. */

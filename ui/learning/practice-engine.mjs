@@ -2,7 +2,7 @@
 //
 // Moteur pur : un état local, des gestes, une vue décrite en données. Aucun accès à la page, au réseau, au
 // stockage ni au vrai service : ce fichier ne connaît que ses propres exemples (vérifié par
-// tests/lf-onboarding.test.cjs). La démonstration directeur rejoue les mêmes gestes, dans l'ordre de `script`.
+// tests/lf-onboarding.test.cjs). La visite guidée rejoue les mêmes gestes, dans l'ordre de `script`.
 //
 //   const p = createPractice('service', { allergies: true }); p.act('accompany'); p.view(); p.done
 const act = (id, label, extra = {}) => ({ id, label, ...extra });
@@ -246,7 +246,7 @@ export function createPractice(id, options = {}) {
   });
 }
 
-/** Démonstration directeur : chapitres rejoués avec le même moteur. */
+/** Visite guidée : chapitres rejoués avec le même moteur. */
 export const DEMO = Object.freeze([
   { id: 'setup', job: 'Responsable', title: 'Une équipe prête en quelques minutes', intro: 'Avant le service, le responsable donne à chacun un espace personnel et des droits précis.' },
   { id: 'rooms', job: 'Responsable', title: 'La capacité suit les salles ouvertes', intro: 'On ne vend que les places réellement ouvertes pour ce service.' },
