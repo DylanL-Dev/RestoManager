@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
+
+- Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.
+- Local : `npm test` 869/871 (2 ignorés, 0 échec), ciblé 5/5, Chromium 240 contrôles sur quatre formats. Appareil réel, Safari et raccord non vérifiés. [Rapport](audits/LF-ONBOARDING-01_DIDACTICIEL_20261228.md).
+
 ### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
 
 - Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)
