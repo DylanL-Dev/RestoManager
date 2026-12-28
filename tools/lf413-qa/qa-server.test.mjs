@@ -57,3 +57,24 @@ test('protected QA serves exact OFF, only meta ON for authorised query, repli an
   try{assert.equal((await fetch('http://127.0.0.1:'+invalid.address().port+'/v3-connected.html',{headers})).status,503)}finally{await new Promise(r=>invalid.close(r))}
  }finally{await new Promise(r=>app.close(r))}
 }));
+test('secondary private QA digest is additive, expires precisely, missing primary still fails closed',async()=>fixture(async dir=>{
+ const assets=await prepareAssets(dir,manifest),primary='fixture:original',secondary='lfqa:fixture-temporary';
+ let clock=Date.parse('2026-12-28T20:52:59Z');
+ const app=createQaServer(assets,hash(primary),candidate,hash(secondary),()=>clock);
+ await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+app.address().port;
+ const get=(credential,path='/v3-connected.html')=>fetch(origin+path,{headers:{Authorization:'Basic '+Buffer.from(credential).toString('base64')}});
+ try{
+  assert.equal((await get(primary)).status,200);
+  assert.equal((await get(secondary)).status,200);
+  assert.equal((await get('lfqa:bad')).status,401);
+  assert.equal((await get(secondary,'/creator.html')).status,404);
+  assert.equal((await get(secondary,'/sw.js')).status,404);
+  clock=Date.parse('2026-12-28T20:53:00Z');
+  assert.equal((await get(secondary)).status,401);
+  assert.equal((await get(primary)).status,200);
+  const invalid=createQaServer(assets,'bad',candidate,hash(secondary),()=>0);
+  await new Promise(resolve=>invalid.listen(0,'127.0.0.1',resolve));
+  try{assert.equal((await fetch('http://127.0.0.1:'+invalid.address().port+'/v3-connected.html',{headers:{Authorization:'Basic '+Buffer.from(secondary).toString('base64')}})).status,503)}finally{await new Promise(r=>invalid.close(r))}
+ }finally{await new Promise(r=>app.close(r))}
+}));

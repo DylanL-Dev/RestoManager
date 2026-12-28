@@ -35,9 +35,11 @@ export async function prepareAssets(source,manifest){
  if(!html||html.split(OFF).length!==2||html.includes(ON)||!html.includes(CHANNEL)||!assets.has('login.html'))throw Error('Invalid OFF candidate');
  return assets;
 }
-export function createQaServer(assets,hex,candidate){
+const TEMP_ACCESS_EXPIRES=Date.parse('2026-12-28T20:53:00Z');
+export function createQaServer(assets,hex,candidate,temporaryHex,now=Date.now){
  if(candidate!==EXPECTED_CANDIDATE)throw Error('Wrong candidate');
  const expected=/^[0-9a-f]{64}$/.test(hex??'')?Buffer.from(hex,'hex'):null;
+ const secondary=/^[0-9a-f]{64}$/.test(temporaryHex??'')?Buffer.from(temporaryHex,'hex'):null;
  const headers={
   'Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors 'none'",
   'X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff',
@@ -57,7 +59,10 @@ export function createQaServer(assets,hex,candidate){
   if(!assets.has(name))return end(404);
   if(!expected)return end(503);
   const token=/^Basic ([A-Za-z0-9+/]{1,512}={0,2})$/i.exec(req.headers.authorization??'')?.[1];
-  if(!token||!timingSafeEqual(expected,createHash('sha256').update(Buffer.from(token,'base64')).digest()))return end(401,'',{'WWW-Authenticate':'Basic realm="LiveFloor DEV QA", charset="UTF-8"'});
+  const supplied=token&&createHash('sha256').update(Buffer.from(token,'base64')).digest();
+  const primaryMatch=supplied&&timingSafeEqual(expected,supplied);
+  const secondaryMatch=supplied&&secondary&&now()<TEMP_ACCESS_EXPIRES&&timingSafeEqual(secondary,supplied);
+  if(!primaryMatch&&!secondaryMatch)return end(401,'',{'WWW-Authenticate':'Basic realm="LiveFloor DEV QA", charset="UTF-8"'});
   const data=assets.get(name);
   const common={'Content-Type':TYPES[extname(name)],'X-LiveFloor-QA-Candidate':candidate};
   if(name!=='v3-connected.html')return end(200,data,common);
@@ -73,5 +78,5 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
  const manifest=JSON.parse(manifestBytes);
  const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
  const assets=await prepareAssets(root,manifest);
- createQaServer(assets,process.env.RM_QA_BASIC_SHA256,manifest.candidate).listen(Number(process.env.PORT||10000),'0.0.0.0');
+ createQaServer(assets,process.env.RM_QA_BASIC_SHA256,manifest.candidate,process.env.RM_QA_TEMP_BASIC_SHA256).listen(Number(process.env.PORT||10000),'0.0.0.0');
 }
