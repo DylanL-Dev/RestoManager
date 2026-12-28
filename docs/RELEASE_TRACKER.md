@@ -2,7 +2,7 @@
 
 ### LF-ONBOARDING-01 — Didacticiel par métier, visite guidée, astuces et célébrations — CANDIDAT DEV (28/12/2026)
 
-- #411, base DEV exacte `9d0be99a`. Complète RM-016 dans la même fenêtre d'aide : parcours Responsable, Accueil, Serveur et Réception, six exercices fictifs sans réseau, visite guidée en six chapitres, astuces discrètes, confettis existants réutilisés à rythme limité.
+- #411, base DEV exacte `9d0be99a`. Complète RM-016 dans la même fenêtre d'aide : parcours Responsable, Accueil, Serveur et Réception, six exercices fictifs sans réseau, visite guidée en six chapitres, astuces discrètes, confettis existants réutilisés à chaque première réussite.
 - Guides propres à l'espace Réception raccordé, dont les anciens guides visaient des écrans retirés. Passage salarié, salles sur poste employé et écrans #413/#414 sont annoncés « En préparation ».
 - `v3-connected.html`, `sw.js`, `package.json`, espace employé, moteur, droits et SQL inchangés. Raccords restants, versions de cache et liste de production dans le [rapport](audits/LF-ONBOARDING-01_20261228.md). Aucun déploiement ; appareil physique et essai par de vrais employés non réalisés.
 

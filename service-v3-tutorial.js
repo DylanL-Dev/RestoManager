@@ -116,7 +116,7 @@ export function installTutorial({user, profile, management}) {
   }
   window.addEventListener('message', event => {
     if (!validIdentity() || !trainingFrame || event.source !== trainingFrame.contentWindow || event.data?.type !== 'rm016:practice-complete' || event.data.token !== trainingToken || !['welcome', 'booking', 'notifications'].includes(event.data.scenario)) return;
-    settings.practice[event.data.scenario] = true; save(); status('Exercice réussi. Rien n’a été modifié dans le service réel. Vous pouvez recommencer.');
+    settings.practice[event.data.scenario] = true; save(); status('Exercice réussi. Rien n’a été modifié dans le service réel. Vous pouvez recommencer.'); hub?.celebrate([['practice', event.data.scenario]]);
   });
 
   function visible(n) { return !!n?.isConnected && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden' && !n.closest('[hidden]'); }
@@ -247,7 +247,7 @@ export function installTutorial({user, profile, management}) {
     if (!session || changing) return;
     if (!session.ready) { coach._refs.extra.hidden = false; await present(session.index); return; }
     if (delta > 0 && session.index === session.steps.length - 1) {
-      record(true); const name = session.course.title; closeGuide({restore: false}); openCenter(); status('Parcours « ' + name + ' » terminé. Vous pouvez le revoir ou passer à un exercice.'); return;
+      record(true); const name = session.course.title, courseId = session.course.id; closeGuide({restore: false}); openCenter(); status('Parcours « ' + name + ' » terminé. Vous pouvez le revoir ou passer à un exercice.'); hub?.celebrate([['guide', courseId]], name); return;
     }
     await present(Math.max(0, Math.min(session.steps.length - 1, session.index + delta)));
   }

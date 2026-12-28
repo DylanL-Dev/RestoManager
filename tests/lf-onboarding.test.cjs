@@ -103,12 +103,16 @@ test('#411 astuces : jamais pendant un travail, une par visite, espacées, désa
   assert.equal(nextTip({ ...ctx, role: 'reception' }, plus).id, 'no-table'); assert.ok(TIPS.every(t => !t.roles.includes('reception') || !/Coup de feu|Live Floor/.test(t.text)));
 });
 
-test('#411 célébrations : une fois, espacées, sans animation si refusée ou réduite', async () => {
+test('#411 célébrations : chaque réussite, sans superposition, sans animation si refusée ou réduite', async () => {
   const { cheerFor, playConfetti, CHEER_INTERVAL } = await load('milestones.mjs'), { readPlus } = await load('learning-content.mjs');
   const plus = readPlus(), now = 1e12;
-  assert.equal(cheerFor('practice', plus, { now }), 'party'); assert.equal(cheerFor('practice', { ...plus, cheers: { practice: true } }, { now }), null); assert.equal(cheerFor('client-installe', plus, { now }), null);
-  assert.equal(cheerFor('setup', { ...plus, cheerAt: now - 1000 }, { now }), 'message'); assert.equal(cheerFor('setup', { ...plus, cheerAt: now - CHEER_INTERVAL }, { now }), 'party');
-  assert.equal(cheerFor('setup', { ...plus, cheersOff: true }, { now }), 'message'); assert.equal(cheerFor('setup', plus, { now, reducedMotion: true }), 'message');
+  const at = (kind, id, p = plus, o = {}) => cheerFor(kind, id, p, { now, ...o });
+  for (const kind of ['practice', 'guide', 'discovery', 'mastered', 'visit']) assert.equal(at(kind, 'x'), 'party', kind);
+  assert.equal(at('chapter', 'setup'), 'message'); assert.equal(at('client-installe', 'x'), null); assert.equal(at('constructor', 'x'), null);
+  const seen = { ...plus, cheers: { 'practice-service': true, 'visit-livefloor': true } };
+  assert.equal(at('practice', 'service', seen), 'message', 'Refaire : message sans confettis'); assert.equal(at('practice', 'rooms', seen), 'party', 'Chaque nouvel exercice est fêté'); assert.equal(at('visit', 'livefloor', seen), 'party', 'La visite se présente plusieurs fois');
+  assert.equal(at('guide', 'x', { ...plus, cheerAt: now - 1000 }), 'message'); assert.equal(at('guide', 'x', { ...plus, cheerAt: now - CHEER_INTERVAL }), 'party');
+  assert.equal(at('visit', 'x', { ...plus, cheersOff: true }), 'message'); assert.equal(at('visit', 'x', plus, { reducedMotion: true }), 'message');
   let called = 0; const win = { RestoUX: { celebrate: () => called++ }, matchMedia: () => ({ matches: true }) };
   assert.equal(playConfetti({}, { win, doc: {} }), false); assert.equal(called, 0); assert.equal(playConfetti({}, { win: { matchMedia: win.matchMedia }, doc: {} }), false, 'Poste sans pack : aucun effet, aucune erreur');
   assert.match(read('rm-ux-pack.js'), /celebrate: \(\) => \{ confetti\(\)/, 'La fonction existante reste la source'); assert.doesNotMatch(read('ui/learning/milestones.mjs'), /getContext/);

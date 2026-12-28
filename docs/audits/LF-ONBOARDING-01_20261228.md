@@ -12,7 +12,7 @@ Tout s'ouvre depuis le bouton Aide existant (RM-016).
 | Parcours par métier | Responsable, Accueil, Serveur, Réception. Prise en main de 3 à 4 leçons, exercices, approfondissement, liste de progression. Un compte Réception ne voit que le sien, sans visite guidée. |
 | Exercices | Prise en charge exclusive, T1 → T3 → T6, reprise après rechargement, installation, départ confirmé ; créneaux ; équipe avec rangs activés ou non ; salles et capacité ouverte ; hors ligne ; deux propositions en Coup de feu. |
 | Astuces | Une lampe au plus par visite, espacée d'au moins 4 heures. Jamais pendant une saisie, un formulaire, une fenêtre, un guide, Live Floor, Coup de feu ou hors ligne. Ignorer, désactiver et revoir sont possibles. |
-| Célébrations | Quatre jalons d'apprentissage, une fois chacun, 10 minutes d'écart minimum. Message seul si l'animation est refusée ou si l'appareil réduit les mouvements. |
+| Célébrations | Fin de visite, exercice, guide, prise en main et parcours maîtrisé : bandeau « bravo » et confettis. Chapitre terminé : bandeau seul. Refaire une étape déjà réussie : bandeau sans confettis, sauf la visite, fêtée à chaque présentation. Au moins 12 secondes entre deux animations. Animations désactivables, absentes si l'appareil réduit les mouvements. |
 | Espace Réception | Quatre guides propres. Les anciens visaient des écrans que cet espace refuse d'ouvrir, ce qui affichait à tort « Votre saisie est conservée ». |
 
 La mémoire reste celle de RM-016 : même clé par compte, établissement et rôle, champ `plus` ajouté. Elle contient des identifiants de leçons et des dates, aucune donnée client. Rien n'est envoyé.

@@ -64,6 +64,13 @@
 .rmDemoFoot button,.rmStageAction>span{overflow-wrap:normal;word-break:normal}.rmDemoFoot button{white-space:nowrap;flex:none}
 .rmDemoFoot button:disabled{opacity:.5;cursor:default}
 
+.rmCheer{position:fixed;z-index:9500;top:max(20px,env(safe-area-inset-top));left:50%;display:flex;align-items:center;gap:14px;width:max-content;max-width:min(460px,calc(100vw - 32px));padding:14px 22px 14px 16px;border-radius:16px;background:#123f33;color:#fff;box-shadow:0 16px 44px #0a2a2059;transform:translateX(-50%);pointer-events:none;animation:rmCheerIn .5s cubic-bezier(.2,.8,.3,1) both}
+.rmCheer>svg{width:30px;height:30px;flex:none;color:#ffd166;animation:rmCheerIcon .7s .12s ease-out both}.rmCheer strong,.rmCheer span{display:block;line-height:1.35}.rmCheer strong{font-size:17px}.rmCheer span{font-size:14px;color:#d3e8dd}
+.rmCheer[data-still],.rmCheer[data-still]>svg{animation:none}
+@keyframes rmCheerIn{from{opacity:0;transform:translate(-50%,-24px) scale(.94)}}
+@keyframes rmCheerIcon{0%{transform:scale(.3) rotate(-25deg)}60%{transform:scale(1.25) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.rmCheer,.rmCheer>svg{animation:none}}
+
 .rmTipLamp,.rmTipCard{--learn-ink:#173e33;--learn-muted:#526c61;--learn-border:#c9ded3;--learn-bg:#fff;--learn-soft:#f0f7f3;--learn-green:#176d57;position:fixed;right:20px;bottom:24px;z-index:9000;box-sizing:border-box}
 .rmTipLamp{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #d9b765;border-radius:50%;background:#fff6df;color:#6b4c00;box-shadow:0 4px 14px #123e3126;cursor:pointer}.rmTipLamp[hidden]{display:none}.rmTipLamp svg{width:22px;height:22px}
 .rmTipCard{width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto;padding:14px 16px;border:1px solid var(--learn-border);border-radius:16px;background:var(--learn-bg);color:var(--learn-ink);box-shadow:0 14px 44px #123e3129;font:15px/1.5 system-ui,sans-serif}

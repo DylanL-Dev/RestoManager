@@ -40,15 +40,24 @@ export function createLearningHub(ctx) {
   const toHome = { label: 'Retour à l’aide', go: () => home() };
   const toJob = id => ({ label: `Parcours ${JOBS[id].title}`, go: () => openJob(id) });
 
-  function cheer(ids) {
-    const plus = getPlus(), fresh = ids.filter(id => MILESTONES[id] && plus.cheers[id] !== true);
-    if (!fresh.length) return '';
-    const mode = cheerFor(fresh[0], plus, { now: Date.now(), reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
-    for (const id of fresh) plus.cheers[id] = true;
+  /**
+   * Salue la première réussite de la liste ([type, identifiant], la plus importante d'abord) et retient les autres.
+   * Le bandeau est décoratif : le texte est aussi annoncé et reste lisible dans la page. Il ne capte ni clic ni focus.
+   */
+  function celebrate(list, detail = '') {
+    const plus = getPlus(), fresh = list.filter(([kind, id]) => plus.cheers[kind + '-' + id] !== true), [kind, id] = fresh[0] ?? list[0] ?? [];
+    const mode = valid() && center.open && cheerFor(kind, id, plus, { now: Date.now(), reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    if (!mode) return '';
+    for (const [k, i] of fresh) if (MILESTONES[k].party) plus.cheers[k + '-' + i] = true;
     if (mode === 'party' && playConfetti(center)) plus.cheerAt = Date.now();
-    save(); return MILESTONES[fresh[0]];
+    save(); clearTimeout(cheerTimer); center.querySelector('.rmCheer')?.remove();
+    const title = MILESTONES[kind].title, box = el('div', 'rmCheer'), words = el('div'); box.setAttribute('aria-hidden', 'true'); if (plus.cheersOff) box.dataset.still = 'true';
+    words.append(el('strong', '', title)); if (detail) words.append(el('span', '', detail)); box.append(icon(kind === 'chapter' ? 'check-circle-2' : 'sparkles'), words); center.append(box); ui.icons();
+    cheerTimer = setTimeout(() => box.remove(), kind === 'chapter' ? 1800 : 3600);
+    return title;
   }
-  const milestonesOf = jobId => { const c = jobId && checklist(jobId, getPlus()); return !c ? [] : [...(c.complete ? ['mastered'] : []), ...(c.quickDone ? ['discovery'] : [])]; };
+  let cheerTimer = 0;
+  const milestonesOf = jobId => { const c = jobId && checklist(jobId, getPlus()), plus = getPlus(); return !c ? [] : [...(c.complete ? [['mastered', jobId]] : []), ...(c.quickDone ? [['discovery', jobId]] : [])].filter(([k, i]) => plus.cheers[k + '-' + i] !== true); };
 
   // ——— Accueil de l'aide ———
   function homeSection() {
@@ -73,7 +82,7 @@ export function createLearningHub(ctx) {
   function preferences() {
     const plus = getPlus(), box = el('details', 'rmLearnAll rmHubPrefs'); box.append(el('summary', '', 'Astuces et animations'));
     const toggle = (label, hint, key) => { const l = el('label', 'rmHubSwitch'), i = el('input'), w = el('span'); i.type = 'checkbox'; i.checked = !plus[key]; i.addEventListener('change', () => { getPlus()[key] = !i.checked; save(); if (key === 'tipsOff' && !i.checked) tips.remove(); }); w.append(el('strong', '', label), el('small', '', hint)); l.append(i, w); return l; };
-    box.append(toggle('Proposer des astuces', 'Une lampe discrète, au plus une par visite, jamais pendant une saisie.', 'tipsOff'), toggle('Animer les réussites', 'Quelques confettis aux étapes importantes. Jamais si votre appareil réduit les animations.', 'cheersOff'));
+    box.append(toggle('Proposer des astuces', 'Une lampe discrète, au plus une par visite, jamais pendant une saisie.', 'tipsOff'), toggle('Animer les réussites', 'Des confettis quand vous réussissez une étape. Jamais si votre appareil réduit les animations.', 'cheersOff'));
     const list = el('ul', 'rmHubTips'); for (const t of tipsFor(role, caps())) { const li = el('li'); li.append(el('strong', '', t.title), el('p', '', t.text)); list.append(li); }
     const again = button('Revoir les astuces pendant le service', () => { const p = getPlus(); p.tips = {}; p.tipAt = 0; p.tipsOff = false; save(); box.querySelector('input').checked = true; status('Les astuces seront proposées de nouveau, une à la fois.'); }, 'rmLearnSecondary');
     box.append(el('h3', '', 'Toutes les astuces'), list, again); return box;
@@ -120,7 +129,7 @@ export function createLearningHub(ctx) {
     actions.append(button('J’ai compris', () => {
       getPlus().seen[id] = true; save();
       if (!jobId) return home();
-      const message = cheer(milestonesOf(jobId)), next = checklist(jobId, getPlus()).next;
+      const message = celebrate(milestonesOf(jobId), JOBS[jobId].title), next = checklist(jobId, getPlus()).next;
       if (message || !next) openJob(jobId, message); else openItem(jobId, next);
     }, 'rmLearnPrimary'));
     if (l.practice && practiceAllowed(l.practice)) actions.append(button('Essayer le geste', () => openPractice(l.practice, jobId), 'rmLearnSecondary'));
@@ -164,12 +173,12 @@ export function createLearningHub(ctx) {
       const v = practice.view(); steps.replaceChildren(...v.steps.map(([label, done]) => { const li = el('li'); li.dataset.done = String(done); li.append(icon(done ? 'check-circle-2' : 'chevron-right'), el('span', '', label)); if (done) li.append(el('span', 'rmLearnSr', ' : fait')); return li; }));
       live.textContent = v.say; host.replaceChildren(stage(v, { onAct: a => { if (valid() && practice.act(a)) paint(a); } })); end.replaceChildren();
       if (v.done) {
-        const first = getPlus().done[id] !== true; getPlus().done[id] = true; save();
-        const message = !finished && first ? cheer([...milestonesOf(jobId), id === 'setup' ? 'setup' : 'practice']) : ''; finished = true;
+        getPlus().done[id] = true; save();
+        const message = finished ? '' : celebrate([...milestonesOf(jobId), ['practice', id]], practice.title); finished = true;
         end.append(el('h3', '', message || 'Exercice réussi'), el('p', '', 'Rien n’a été modifié dans le service réel.'));
         const actions = el('div', 'rmHubActions'), next = jobId && checklist(jobId, getPlus()).next;
         if (next) actions.append(button('Étape suivante', () => openItem(jobId, next), 'rmLearnPrimary', 'arrow-up-right'));
-        actions.append(button('Refaire l’exercice', () => { practice.restart(); finished = true; paint(); goal.focus({ preventScroll: true }); center.scrollTop = 0; }, 'rmLearnSecondary', 'refresh-cw')); end.append(actions);
+        actions.append(button('Refaire l’exercice', () => { practice.restart(); finished = false; paint(); goal.focus({ preventScroll: true }); center.scrollTop = 0; }, 'rmLearnSecondary', 'refresh-cw')); end.append(actions);
       }
       ui.icons();
       if (focusId) { const same = [...host.querySelectorAll('button')].find(b => b.dataset.act === focusId && !b.disabled); (same ?? host.querySelector('h3')).focus({ preventScroll: true }); if (v.done) end.scrollIntoView({ block: 'nearest' }); }
@@ -191,7 +200,7 @@ export function createLearningHub(ctx) {
       if (!valid()) return;
       if (at === DEMO.length) { if (delta > 0) return home(); at = DEMO.length - 1; step = SCENARIOS[DEMO[at].id].script.length; return paint(); }
       const total = SCENARIOS[DEMO[at].id].script.length;
-      if (delta > 0) { if (step < total) step++; else { at++; step = 0; } } else if (step > 0) step--; else if (at > 0) { at--; step = SCENARIOS[DEMO[at].id].script.length; }
+      if (delta > 0) { if (step < total) step++; else { const c = DEMO[at]; at++; step = 0; paint(); return void (at === DEMO.length ? celebrate([['visit', 'livefloor']], 'Vous connaissez l’essentiel de LiveFloor.') : celebrate([['chapter', c.id]], c.title)); } } else if (step > 0) step--; else if (at > 0) { at--; step = SCENARIOS[DEMO[at].id].script.length; }
       paint();
     }
     function paint(focus) {
@@ -238,6 +247,6 @@ export function createLearningHub(ctx) {
     if (!ctx.open()) return;
     if (t.practice) openPractice(t.practice); else if (t.lesson) openLesson(t.lesson, null); else if (t.guide && hasGuide(t.guide)) startGuide(t.guide);
   } });
-  return Object.freeze({ homeSection, openJob, openPractice, openDemo, tips, reset() { view = 'home'; demo = null; center.classList.remove('rmLearningWide'); }, stop() { tips.stop(); document.removeEventListener('keydown', presenter); } });
+  return Object.freeze({ celebrate, homeSection, openJob, openPractice, openDemo, tips, reset() { view = 'home'; demo = null; center.classList.remove('rmLearningWide'); }, stop() { tips.stop(); document.removeEventListener('keydown', presenter); } });
 }
 export { readPlus };

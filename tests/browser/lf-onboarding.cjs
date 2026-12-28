@@ -44,6 +44,7 @@ async function demo(browser, origin, width, theme) {
     await page.waitForFunction(t => document.querySelector('.rmDemoCount').textContent !== t, before);
     assert.ok(await page.evaluate(sel => document.querySelector(sel).contains(document.activeElement), center), 'Le focus reste dans la fenêtre');
   }
+  assert.match(await page.locator('.rmCheer').innerText(), /Visite terminée/); assert.equal(await page.locator(center + ' .rm-confetti').count(), 1, 'Confettis à la fin de la visite'); await shot(page, `visite-bravo-${width}-${theme}`);
   assert.equal(chapters.size, 6); assert.equal(await page.locator('.rmDemoEnd [data-state=soon]').count(), 3); assert.match(await page.locator('.rmDemoEnd').innerText(), /Client de passage sur poste employé\s+En préparation/);
   await fits(page, 'fin ' + id); await contrast(page, 'fin ' + id); await shot(page, `demo-fin-${width}-${theme}`); await page.keyboard.press('ArrowLeft'); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 6/);
   await page.getByRole('button', { name: /^Chapitre 3/ }).click(); await page.keyboard.press('Escape'); assert.equal(await page.locator(center).isVisible(), false); await help(page); await by(page, 'Reprendre au chapitre 3').click(); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 3, étape 1/);
@@ -56,13 +57,20 @@ async function path_(browser, origin, reduced) {
   await page.evaluate(() => { window.__party = 0; const o = window.RestoUX.celebrate; window.RestoUX.celebrate = () => { window.__party++; o(); }; });
   await help(page); const done = quiet(page); await page.locator('[data-job=accueil]').click(); await fits(page, 'parcours'); await contrast(page, 'parcours'); await by(page, 'Commencer').click();
   for (const title of ['Ouvrir et verrouiller son espace', 'Prendre un client en charge', 'Installer, puis libérer']) { assert.equal(await page.locator('.rmHubTitle').textContent(), title); assert.equal(await page.evaluate(() => document.activeElement.textContent), title, 'Le focus suit la leçon'); await by(page, 'J’ai compris').click(); }
-  assert.match(await page.locator(center + '>.rmLearnStatus').textContent(), /Prise en main terminée/);
+  assert.match(await page.locator(center + '>.rmLearnStatus').textContent(), /Prise en main terminée/); assert.match(await page.locator('.rmCheer').innerText(), /Prise en main terminée[\s\S]*Accueil/);
   assert.equal(await page.evaluate(() => window.__party), reduced ? 0 : 1); assert.equal(await page.locator('.rm-toast').count(), 0, 'Pas de fausse bulle de record');
-  if (!reduced) { assert.equal(await page.locator(center + ' .rm-confetti').count(), 1, 'Confettis devant la fenêtre d’aide'); await page.clock.runFor(2500); assert.equal(await page.locator('.rm-confetti').count(), 0, 'Animation courte'); }
+  if (!reduced) { assert.equal(await page.locator(center + ' .rm-confetti').count(), 1, 'Confettis devant la fenêtre d’aide'); await page.clock.runFor(2500); assert.equal(await page.locator('.rm-confetti').count(), 0, 'Animation courte'); await page.clock.runFor(12000); assert.equal(await page.locator('.rmCheer').count(), 0, 'Le bandeau disparaît seul'); }
   await by(page, 'Continuer').click(); const doAct = id => page.locator(`.rmStage button[data-act="${id}"]`).click();
   for (const a of ['accompany', 'change', 'table-3', 'change', 'table-6', 'install', 'release', 'left']) { await doAct(a); assert.ok(await page.evaluate(() => document.activeElement.closest('.rmStage')), 'Le focus reste dans l’exercice'); }
-  assert.match(await page.locator('.rmHubEnd').innerText(), /Premier exercice réussi/); assert.equal(await page.evaluate(() => window.__party), reduced ? 0 : 1, 'Pas de confettis répétés'); await contrast(page, 'exercice'); await fits(page, 'exercice');
-  done('parcours'); const [[key, saved]] = await plus(page); assert.deepEqual(Object.keys(saved.seen).sort(), ['escort', 'pin', 'seat']); assert.ok(!/Martin|204/.test(JSON.stringify(saved)));
+  assert.match(await page.locator('.rmHubEnd').innerText(), /Exercice réussi/); assert.equal(await page.locator('.rmCheer').count(), 1); assert.equal(await page.evaluate(() => window.__party), reduced ? 0 : 2, 'Exercice fêté');
+  await shot(page, reduced ? 'bravo-390-sans-animation' : 'bravo-1440'); await page.clock.runFor(20000); await by(page, 'Refaire l’exercice').click(); for (const a of ['accompany', 'install', 'release', 'left']) await doAct(a);
+  assert.equal(await page.locator('.rmCheer').count(), 1); assert.equal(await page.evaluate(() => window.__party), reduced ? 0 : 2, 'Refaire : pas de confettis répétés');
+  done('parcours');
+  // Guide sur l'écran réel, puis exercice RM-016 : eux aussi sont fêtés.
+  await page.clock.runFor(20000); await page.evaluate(() => window.RestoTutorial.startCourse('home', { restart: true })); while (await page.locator('#rmLearningCoach').isVisible()) { const t = await page.locator('#rmGuideCount').textContent(); await page.locator('#rmGuideNext').click(); await page.waitForFunction(x => document.getElementById('rmGuideCount')?.textContent !== x, t); }
+  assert.match(await page.locator('.rmCheer').innerText(), /Guide terminé/); assert.equal(await page.evaluate(() => window.__party), reduced ? 0 : 3); await page.clock.runFor(20000);
+  await page.evaluate(() => window.RestoTutorial.open()); await page.locator('[data-job=accueil]').click(); await page.locator('[data-item=service]').click(); await contrast(page, 'exercice'); await fits(page, 'exercice');
+  const [[key, saved]] = await plus(page); assert.deepEqual(Object.keys(saved.seen).sort(), ['escort', 'pin', 'seat']); assert.ok(!/Martin|204/.test(JSON.stringify(saved)));
   await page.reload(); await page.waitForFunction(() => window.RestoSupabaseReady === true); await help(page); assert.match(await page.locator('[data-job=accueil]').innerText(), /4 sur 10/);
   await page.getByText('Astuces et animations', { exact: true }).click(); await page.getByLabel('Animer les réussites').uncheck(); assert.equal((await plus(page)).find(x => x[0] === key)[1].cheersOff, true);
   // Changement d'identité pendant une vue : tout se ferme, rien ne passe à la personne suivante.

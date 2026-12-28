@@ -1,16 +1,22 @@
-// LF-ONBOARDING-01 — célébrations : uniquement des jalons d'apprentissage, une fois chacun, à rythme limité.
+// LF-ONBOARDING-01 — célébrations : chaque réussite d'apprentissage est saluée, jamais une action du vrai service.
+/** `party` : confettis la première fois ; `always` : à chaque fois ; sans l'un ni l'autre : message animé seul. */
 export const MILESTONES = Object.freeze({
-  discovery: 'Prise en main terminée. Vous connaissez l’essentiel.',
-  practice: 'Premier exercice réussi. Le geste est acquis.',
-  setup: 'Configuration fictive terminée. Vous savez préparer une équipe.',
-  mastered: 'Parcours maîtrisé. Vous pouvez accompagner un collègue.',
+  visit: { title: 'Visite terminée, bravo !', always: true },
+  mastered: { title: 'Parcours maîtrisé, bravo !', party: true },
+  discovery: { title: 'Prise en main terminée !', party: true },
+  practice: { title: 'Exercice réussi, bravo !', party: true },
+  guide: { title: 'Guide terminé, bravo !', party: true },
+  chapter: { title: 'Chapitre terminé' },
 });
-export const CHEER_INTERVAL = 10 * 60_000;
+/** Écart minimum entre deux animations de confettis : elles ne se superposent jamais. */
+export const CHEER_INTERVAL = 12_000;
 
-/** 'party' : message et animation. 'message' : message seul. null : jalon inconnu ou déjà fêté. */
-export function cheerFor(id, plus, { now, reducedMotion = false, blocked = false } = {}) {
-  if (!Object.hasOwn(MILESTONES, id) || plus.cheers[id] === true) return null;
-  return plus.cheersOff || reducedMotion || blocked || (plus.cheerAt && Math.abs(now - plus.cheerAt) < CHEER_INTERVAL) ? 'message' : 'party';
+/** 'party' : message et confettis. 'message' : message seul. null : ce n'est pas une réussite d'apprentissage. */
+export function cheerFor(kind, id, plus, { now, reducedMotion = false } = {}) {
+  const m = Object.hasOwn(MILESTONES, kind) ? MILESTONES[kind] : null;
+  if (!m) return null;
+  const due = m.always || (m.party && plus.cheers[kind + '-' + id] !== true);
+  return due && !plus.cheersOff && !reducedMotion && !(plus.cheerAt && Math.abs(now - plus.cheerAt) < CHEER_INTERVAL) ? 'party' : 'message';
 }
 
 /**
@@ -24,6 +30,6 @@ export function playConfetti(host, { win = window, doc = document } = {}) {
   for (const node of doc.querySelectorAll('.rm-toast')) if (!before.has(node)) node.remove();
   const canvas = [...doc.querySelectorAll('.rm-confetti')].find(node => !before.has(node));
   if (!canvas) return false;
-  canvas.setAttribute('aria-hidden', 'true'); host.append(canvas);
+  canvas.setAttribute('aria-hidden', 'true'); canvas.style.width = '100%'; canvas.style.height = '100%'; host.append(canvas);
   return true;
 }
