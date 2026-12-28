@@ -2,9 +2,9 @@
 const fs=require('node:fs');const path=require('node:path');const http=require('node:http');
 const assert=require('node:assert/strict');const {chromium}=require('playwright');
 
-module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=false,webSync,publicHandler,clock}){
+module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=false,webSync,publicHandler,clock,day,devSnapshot=false}){
  assert.equal(new URL(url).hostname,'127.0.0.1');
- const results=[];const contexts=[];let browser;let appUrl;let publicApi;const publicRequests=new Set();
+ const results=[];const contexts=[];let browser;let appUrl;let publicApi;let addClientQA=false;const publicRequests=new Set();
  // 2.119 uses dist/index.cjs; 2.57 used dist/main/index.js. Resolve the
  // same-version browser bundle from the package root, never inject Node CJS.
  const sdkRoot=path.dirname(require.resolve('@supabase/supabase-js/package.json'));
@@ -41,6 +41,11 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
     const text=data.toString().replaceAll('https://lykoybacslvmhtzftqsf.supabase.co',url).replaceAll('wss://lykoybacslvmhtzftqsf.supabase.co',url.replace(/^http/,'ws'));
     assert.match(text,/http-equiv="Content-Security-Policy"/);assert.doesNotMatch(text,/lykoybacslvmhtzftqsf|tnsrkargogckgtsxipwd/);
     data=Buffer.from(text);
+   }
+   if(addClientQA&&pathname==='/v3-connected.html'){
+    const flag='<meta name="restomanager-add-client" content="off">',text=data.toString();
+    assert.equal(text.split(flag).length,2,'Exact inactive flag must exist once');
+    data=Buffer.from(text.replace(flag,flag.replace('"off"','"on"')));
    }
    if(['supabase-service-bridge.js','supabase-login.js'].includes(path.basename(file))){
     data=Buffer.from(data.toString().replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^']+/,appUrl+'/__sdk.mjs').replaceAll('https://tnsrkargogckgtsxipwd.supabase.co',url).replace(/sb_publishable_[A-Za-z0-9_-]+/g,anonKey));
@@ -147,6 +152,48 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
   passed('Independent second-restaurant browser receives only its authorized snapshot');
   for(const instance of [a,b,foreign])assert.deepEqual(instance.errors,[]);
   passed('Real browser contexts have no uncaught JavaScript errors');
+
+  // #413 real-browser QA: this is the existing disposable DEV replay stack,
+  // not the hosted DEV database nor the physical pilot lab. The only HTML
+  // difference served in this test context is the already designed ON switch.
+  if(devSnapshot && fs.existsSync(path.join(root,'ui/add-client/add-client-entry.mjs'))){
+   addClientQA=true;
+   const candidate=await open(accounts[0],true,1280);
+   const p=candidate.page,room='981';
+   const records=async account=>{
+    const result=await account.client.from('reservations').select('id,restaurant_id,hotel_room,party_size').eq('hotel_room',room);
+    assert.ifError(result.error);return result.data;
+   };
+   assert.equal((await records(accounts[0])).length,0);
+   await p.evaluate(()=>window.RestoScreens.show('reservationForm'));
+   await p.locator('.rmac-form').waitFor({state:'visible',timeout:15000});
+   assert.equal(await p.locator('#bookingForm').isVisible(),false);
+   await p.locator('.rmac input[name="room"]').fill(room);
+   const target=p.locator('.rmac [data-act="date"][data-value="'+day+'"]');
+   await target.click();
+   await p.locator('.rmac [data-act="service"][data-value="dinner"]:not(:disabled)').click();
+   await p.locator('.rmac-slot:not(:disabled)').first().waitFor({state:'visible',timeout:15000});
+   await p.locator('.rmac-slot:not(:disabled)').first().click();
+   await p.locator('.rmac-table').getByText('Table maintenue pour vous').waitFor({timeout:15000});
+   await p.locator('.rmac-submit').dblclick();
+   await p.locator('.rmac-alert').filter({hasText:'Réservation enregistrée'}).waitFor({timeout:15000});
+   const rows=await records(accounts[0]);assert.equal(rows.length,1);assert.equal(rows[0].restaurant_id,accounts[0].restaurantId);assert.equal(rows[0].party_size,2);
+   const assigned=await accounts[0].client.from('reservation_tables').select('table_id,restaurant_id').eq('reservation_id',rows[0].id);
+   assert.ifError(assigned.error);assert.ok(assigned.data.length>0&&assigned.data.every(t=>t.restaurant_id===accounts[0].restaurantId));
+   await b.page.waitForFunction(id=>window.RestoSharedReservations.some(r=>r.id===id),rows[0].id,{timeout:45000});
+   assert.equal((await records(accounts[5])).length,0);
+   passed('LF413 real Auth/REST: new form holds, confirms once, saves its real table, synchronizes Reception and isolates second restaurant');
+   await p.goto(appUrl+'/v3-connected.html?ajout=historique');
+   await p.waitForFunction(()=>window.RestoSupabaseReady===true,null,{timeout:45000});
+   await p.evaluate(()=>window.RestoScreens.show('reservationForm'));
+   await p.locator('#bookingForm').waitFor({state:'visible'});
+   assert.equal(await p.locator('.rmac-form').count(),0);
+   assert.equal((await records(accounts[0])).length,1);
+   assert.deepEqual(candidate.errors,[]);
+   passed('LF413 authenticated legacy fallback retains the single committed booking');
+   await candidate.context.close();
+   addClientQA=false;
+  }
   return {passed:results.length,failed:0,results,backend:'real Auth/REST/Realtime; application bridge unchanged except local URL/key and same-version SDK source'};
  }catch(error){
   results.push({name:'Remaining real browser flow',status:'failed',code:error.name||'ASSERTION'});persist();
