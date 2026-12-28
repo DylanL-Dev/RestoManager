@@ -157,6 +157,21 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
   // not the hosted DEV database nor the physical pilot lab. The only HTML
   // difference served in this test context is the already designed ON switch.
   if(devSnapshot && fs.existsSync(path.join(root,'ui/add-client/add-client-entry.mjs'))){
+   // Replay the existing arrival-threshold fixture used by rm015-bootstrap.cjs.
+   // The historical Mission3 fixture predates this column. Keep the product
+   // fail-closed guard: supply the real disposable DB setting, never mock it.
+   await sql('alter table public.restaurant_hours add column if not exists arrival_limit_percent integer not null default 85;');
+   await sql("notify pgrst,'reload schema';");
+   let threshold;
+   const deadline=Date.now()+15000;
+   do {
+    threshold=await accounts[0].client.from('restaurant_hours').select('arrival_limit_percent').eq('restaurant_id',accounts[0].restaurantId);
+    if(!threshold.error&&threshold.data?.length)break;
+    await new Promise(resolve=>setTimeout(resolve,200));
+   } while(Date.now()<deadline);
+   assert.ifError(threshold.error);
+   assert.ok(threshold.data?.length&&threshold.data.every(row=>row.arrival_limit_percent===85),'Real authenticated arrival threshold is 85 in the disposable fixture');
+   passed('LF413 real Auth/REST: historical fixture exposes configured arrival threshold');
    addClientQA=true;
    const candidate=await open(accounts[0],true,1280);
    const p=candidate.page,room='981';
