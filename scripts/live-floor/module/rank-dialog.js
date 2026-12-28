@@ -150,7 +150,7 @@ rankDialog.addEventListener('click', async event => {
       }
     } catch (error) {
       if (!rankEditorCurrent(state)) return;
-      state.note=error?.code==='40001' ? 'Rangs modifiés sur un autre appareil. Fermez et rouvrez pour les relire.' :
+      state.note=['40001','PT409'].includes(error?.code) ? 'Rangs modifiés sur un autre appareil. Fermez et rouvrez pour les relire.' :
         error?.code==='23505' ? 'Ce nom de modèle est déjà utilisé.' : 'Enregistrement non confirmé. Vérifiez la connexion puis rouvrez pour contrôler.';
     } finally { state.saving=state.busy=false; }
   } else return;

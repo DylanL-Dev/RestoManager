@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
+
+- Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)
+
 ### LF-UI-PILOT — « Ajouter un client » : nouvel écran raccordé, drapeau OFF — CANDIDAT DEV (27/12/2026)
 
 - PR #413 (brouillon) sur DEV exact `1535b1d`, suite de #398/#399. Écran relié à `RestoBookingDraft` et à la création existante. Livré OFF par la balise `restomanager-add-client` : l'ancien formulaire est inchangé. Garde de compte et d'établissement sur les RPC de maintien, reçu de confirmation par compte, exigé avant l'envoi, sans modifier le moteur, `booking-draft.js`, SQL, Edge ni permissions. Repli si « Promettre les tables » est actif ou inconnu ; mentions désactivées faute d'identifiant transmis.

@@ -44,7 +44,7 @@
   if(detail==='CLAIMED_ELSEWHERE')return 'CLAIMED_ELSEWHERE';
   if(detail==='FORBIDDEN'||code==='42501')return 'FORBIDDEN';
   if(code==='PGRST202'||code==='42883')return 'RPC_MISSING';
-  if(code==='40001'||code==='RM001'||detail==='STALE_VERSION')return 'STALE';
+  if(code==='40001'||code==='PT409'||code==='RM001'||detail==='STALE_VERSION')return 'STALE';
   if(detail==='ROOM_CONFLICT')return 'ROOM_CONFLICT';
   if(detail==='ROOM_LIMIT')return 'ROOM_LIMIT';
   if(code==='23P01'||detail==='TABLE_CONFLICT')return /maintenue/i.test(msg)?'TARGET_HELD':'CONFLICT';
