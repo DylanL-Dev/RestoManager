@@ -12,21 +12,23 @@ export function installTutorial({user, profile, management}) {
   const icons = () => window.lucide?.createIcons?.();
   const button = (label, fn, cls = 'rmLearnSecondary', glyph) => { const b = el('button', cls); b.type = 'button'; if (glyph) b.append(icon(glyph)); b.append(document.createTextNode(label)); b.addEventListener('click', () => void fn()); return b; };
   let settings = {level: 'beginner', progress: {}, practice: {}}, memoryOnly = false, detached = false;
-  try { const saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); if (saved && typeof saved === 'object' && !Array.isArray(saved)) settings = {level: saved.level === 'quick' ? 'quick' : 'beginner', progress: saved.progress && typeof saved.progress === 'object' && !Array.isArray(saved.progress) ? saved.progress : {}, practice: saved.practice && typeof saved.practice === 'object' ? saved.practice : {}}; } catch { memoryOnly = true; }
+  try { const saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); if (saved && typeof saved === 'object' && !Array.isArray(saved)) settings = {level: saved.level === 'quick' ? 'quick' : 'beginner', progress: saved.progress && typeof saved.progress === 'object' && !Array.isArray(saved.progress) ? saved.progress : {}, practice: saved.practice && typeof saved.practice === 'object' ? saved.practice : {}, ...(saved.plus && typeof saved.plus === 'object' && !Array.isArray(saved.plus) ? {plus: saved.plus} : {})}; } catch { memoryOnly = true; }
   const validIdentity = () => !detached && window.RestoNotificationContext?.userId === user.id && window.RestoNotificationContext?.restaurantId === profile.restaurant_id && window.RestoNotificationContext?.role === profile.role;
-  const features = () => ({closeout: window.RestoServiceCapabilities?.service_regularization === 1, 'online-booking': false});
+  const features = () => ({closeout: window.RestoServiceCapabilities?.service_regularization === 1, 'online-booking': false, 'reception-space': role === 'reception' && Boolean(window.RestoReceptionSpace)});
   const courses = () => model.available(role, features());
+  // Older links and answers keep working in the Reception space, whose screens have their own guides.
+  const courseFor = id => { const all = courses(); return all.find(c => c.id === id) || all.find(c => c.replaces?.includes(id)); };
   function save() { if (!validIdentity()) return; try { localStorage.setItem(storageKey, JSON.stringify(settings)); memoryOnly = false; } catch { memoryOnly = true; } }
   function progress(course) { return model.readProgress(settings.progress[model.progressKey(course, settings.level)], course, settings.level); }
   function record(complete = false) { if (!session?.ready || !validIdentity()) return; const key = model.progressKey(session.course, session.level); const old = settings.progress[key]; settings.progress[key] = {index: session.index, complete: complete || old?.complete === true}; save(); }
   const center = el('dialog', 'rmLearningCenter'); center.id = 'rmLearningCenter'; center.setAttribute('aria-labelledby', 'rmLearningTitle');
-  const head = el('header', 'rmLearnHeader'), heading = el('div'); heading.append(el('p', 'rmLearnEyebrow', 'À VOTRE RYTHME'));
+  const head = el('header', 'rmLearnHeader'), heading = el('div'), eyebrow = el('p', 'rmLearnEyebrow', 'À VOTRE RYTHME'); heading.append(eyebrow);
   const title = el('h1', '', 'Apprendre RestoManager'); title.id = 'rmLearningTitle'; title.tabIndex = -1; heading.append(title);
   const closeCenterButton = button('', () => closeCenter(), 'rmLearnIconButton', 'x'); closeCenterButton.setAttribute('aria-label', 'Fermer l’aide');
   head.append(heading, closeCenterButton);
   const content = el('div', 'rmLearnContent'), centerStatus = el('p', 'rmLearnStatus'); centerStatus.setAttribute('role', 'status'); centerStatus.setAttribute('aria-live', 'polite');
   center.append(head, centerStatus, content); document.body.append(center);
-  let returnFocus = null, previousOverflow = '', session = null, coach = null, target = null, operation = 0, changing = false, currentContext = null, trainingFrame = null, trainingToken = null;
+  let returnFocus = null, previousOverflow = '', session = null, coach = null, target = null, operation = 0, changing = false, openingPane = false, hub = null, currentContext = null, trainingFrame = null, trainingToken = null;
   const protectedForms = new Map();
   const helpButton = button('', () => openCenter(), 'rmLearningHelp', 'circle-help'); helpButton.id = 'rmLearningHelp'; helpButton.title = 'Aide et entraînement'; helpButton.setAttribute('aria-label', 'Aide et entraînement'); helpButton.setAttribute('aria-haspopup', 'dialog'); helpButton.append(el('span', '', 'Aide'));
   $('.headerQuickActions')?.prepend(helpButton);
@@ -42,6 +44,7 @@ export function installTutorial({user, profile, management}) {
   function closeCenter({restore = true} = {}) { releaseFrame(); if (center.open) center.close(); document.body.style.overflow = previousOverflow; helpButton.setAttribute('aria-expanded', 'false'); if (restore) (returnFocus?.isConnected && visible(returnFocus) ? returnFocus : helpButton).focus({preventScroll: true}); }
   function openCenter(options = {}) {
     if (!validIdentity()) return false;
+    hub?.tips.remove();
     const origin = session ? helpButton : document.activeElement;
     hideWelcome(); closeGuide({restore: false}); window.RestoNotifications?.close?.();
     currentContext = window.RestoScreens?.current?.() || 'tables';
@@ -59,18 +62,19 @@ export function installTutorial({user, profile, management}) {
     card.append(symbol, text, start); return card;
   }
   function renderCenter({topic} = {}) {
-    releaseFrame(); content.replaceChildren(); title.textContent = 'Apprendre RestoManager'; status();
+    releaseFrame(); content.replaceChildren(); title.textContent = 'Apprendre RestoManager'; eyebrow.textContent = 'À VOTRE RYTHME'; status();
     const welcome = el('p', 'rmLearnLead', 'Une chose à la fois. Vous pouvez arrêter, reprendre ou recommencer quand vous le souhaitez.');
     const levels = el('div', 'rmLearnLevels'); levels.setAttribute('role', 'group'); levels.setAttribute('aria-label', 'Votre accompagnement');
     for (const [id, label, hint, glyph] of [['beginner', 'Je découvre RestoManager', 'Des gestes simples, expliqués pas à pas.', 'user-round'], ['quick', 'Je connais déjà les bases', 'Les repères essentiels, plus rapidement.', 'zap']]) {
       const b = button('', () => { settings.level = id; save(); renderCenter(); content.querySelector('[aria-pressed="true"]')?.focus(); }, 'rmLearnLevel'); b.dataset.learningLevel = id; b.setAttribute('aria-pressed', String(settings.level === id));
       const words = el('span'); words.append(el('strong', '', label), el('small', '', hint)); b.append(icon(glyph), words); levels.append(b);
     }
-    content.append(welcome, levels);
-    if (topic && courses().some(c => c.id === topic)) {
-      const focused = el('section', 'rmLearnSuggested'); focused.append(sectionTitle('L’explication qui vous intéresse'), courseCard(courses().find(c => c.id === topic))); content.append(focused);
+    const jobs = el('div'); jobs.id = 'rmLearningJobs'; if (hub) jobs.append(hub.homeSection());
+    content.append(welcome, jobs, sectionTitle('Se repérer dans l’application'), levels);
+    if (topic && courseFor(topic)) {
+      const focused = el('section', 'rmLearnSuggested'); focused.append(sectionTitle('L’explication qui vous intéresse'), courseCard(courseFor(topic))); content.append(focused);
     }
-    const intro = courses().find(c => c.id === 'first-steps');
+    const intro = courseFor('first-steps');
     const discovering = settings.level === 'beginner' && !progress(intro).complete;
     const contextSection = el('section', 'rmLearnSuggested'); contextSection.append(sectionTitle(discovering ? 'Pour commencer' : 'Pour cet écran'));
     const relevant = courses().filter(c => c.screens.includes(currentContext) && c.id !== intro.id);
@@ -88,7 +92,7 @@ export function installTutorial({user, profile, management}) {
       for (const answer of matches) {
         const box = el('details', 'rmLearnAnswer'), s = el('summary', '', answer.title); box.append(s, el('p', '', answer.text));
         const id = answer.guide === 'support' ? role === 'restaurant' ? 'management' : 'reception-help' : answer.guide;
-        if (courses().some(c => c.id === id)) box.append(button('Me montrer', () => startCourse(id), 'rmLearnTextButton'));
+        if (courseFor(id)) box.append(button('Me montrer', () => startCourse(id), 'rmLearnTextButton'));
         answers.append(box);
       }
       const live = el('p', 'rmLearnSr', matches.length + ' explication(s) trouvée(s)'); live.setAttribute('role', 'status'); answers.append(live);
@@ -103,7 +107,7 @@ export function installTutorial({user, profile, management}) {
   }
   function showPractice(scenario) {
     if (!validIdentity() || !window.RestoLearningTraining) return;
-    releaseFrame(); content.replaceChildren(); title.textContent = 'S’entraîner sans risque'; status('Aucune action dans cet exercice ne modifie le service réel.');
+    hub?.reset(); releaseFrame(); content.replaceChildren(); title.textContent = 'S’entraîner sans risque'; eyebrow.textContent = 'DONNÉES FICTIVES'; status('Aucune action dans cet exercice ne modifie le service réel.');
     const back = button('Retour à l’aide', () => { renderCenter(); title.focus({preventScroll: true}); }, 'rmLearnSecondary', 'arrow-left');
     const frame = el('iframe', 'rmLearnTraining'); frame.id = 'rmLearningTraining'; frame.title = 'Entraînement fictif ' + (role === 'restaurant' ? 'Restaurant' : 'Réception'); frame.setAttribute('sandbox', 'allow-scripts'); frame.setAttribute('referrerpolicy', 'no-referrer');
     trainingToken = crypto.randomUUID(); trainingFrame = frame;
@@ -198,6 +202,8 @@ export function installTutorial({user, profile, management}) {
       } else {
         document.body.append(coach); window.RestoNotifications?.close?.();
       }
+      // Reading tabs of the Reception space. Its Notifications tab marks items as read: guides never open it.
+      if (['follow', 'book', 'availability'].includes(step.pane)) { openingPane = true; try { document.querySelector('#rmConnectedReception button[data-pane="' + step.pane + '"]')?.click(); } finally { openingPane = false; } }
       if (step.category) window.RestoManagementCategories?.open(step.category);
       if (step.screen === 'reservationForm') { const section = $('#reservationForm'); if (section?.tagName === 'DETAILS') section.open = true; }
       if (step.screen === 'passages' && role === 'restaurant') { const section = $('#passages'); if (section?.tagName === 'DETAILS') section.open = true; }
@@ -228,9 +234,9 @@ export function installTutorial({user, profile, management}) {
   }
   async function startCourse(id, {restart = false} = {}) {
     if (!validIdentity()) return false;
-    const course = courses().find(c => c.id === id); if (!course) return false;
+    const course = courseFor(id); if (!course) return false;
     if (window.RestoBookingDraft?.checking?.() || window.RestoEditNavigation?.isBusy?.() || window.RestoCloseout?.isBusy?.()) { openCenter(); status('Un enregistrement est en cours. Attendez sa confirmation avant de commencer un guide.'); return false; }
-    hideWelcome(); const source = center.open ? helpButton : document.activeElement; closeCenter({restore: false}); closeGuide({restore: false});
+    hub?.tips.remove(); hideWelcome(); const source = center.open ? helpButton : document.activeElement; closeCenter({restore: false}); closeGuide({restore: false});
     const steps = model.stepsFor(course, settings.level), state = progress(course);
     if (restart || state.complete) { settings.progress[model.progressKey(course, settings.level)] = {index: 0, complete: false}; save(); }
     for (const form of document.querySelectorAll('form')) { protectedForms.set(form, form.inert); form.inert = true; }
@@ -248,7 +254,7 @@ export function installTutorial({user, profile, management}) {
   // Guided reading must never submit forms or operate real business controls.
   // Navigation uses the existing draft guard; practice is strictly in the iframe.
   function protect(event) {
-    if (!session || !validIdentity() || event.target.closest?.('#rmLearningCoach, #rmLearningCenter, #restoTourWelcome')) return;
+    if (openingPane || !session || !validIdentity() || event.target.closest?.('#rmLearningCoach, #rmLearningCenter, #restoTourWelcome')) return;
     if (event.target.closest?.('#rmLearningHelp')) return;
     // The existing unsaved-input confirmation must remain operable while navigation waits.
     if (changing && event.target.closest?.('.rmNoticeOverlay [role="alertdialog"]')) return;
@@ -275,14 +281,14 @@ export function installTutorial({user, profile, management}) {
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && session) { event.preventDefault(); closeGuide(); } });
   center.addEventListener('cancel', event => { event.preventDefault(); closeCenter(); });
   center.addEventListener('close', () => { if (!center.open) { releaseFrame(); document.body.style.overflow = previousOverflow; } });
-  center.addEventListener('keydown', event => { if (event.key !== 'Tab') return; const nodes = [...center.querySelectorAll('button, input, summary, iframe, [href]')].filter(visible); const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement === title)) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } });
+  center.addEventListener('keydown', event => { if (event.key !== 'Tab') return; const nodes = [...center.querySelectorAll('button, input, summary, iframe, [href]')].filter(n => !n.disabled && visible(n)); const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement === title)) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } });
   window.addEventListener('resize', refreshHighlight, {passive: true});
   window.addEventListener('scroll', positionCoach, {passive: true});
   window.addEventListener('restomanager:supabase-snapshot', () => requestAnimationFrame(refreshHighlight));
   window.visualViewport?.addEventListener('resize', positionCoach);
   window.addEventListener('restomanager:screen', () => { if (session && !changing && session.ready) { const step = session.steps[session.index]; if (step.screen && step.screen !== window.RestoScreens?.current?.()) closeGuide({restore: false}); } });
-  window.addEventListener('restomanager:notification-context', () => { if (!validIdentity()) { closeGuide({restore: false}); closeCenter({restore: false}); detached = true; helpButton.remove(); help.remove(); } });
-  window.addEventListener('storage', event => { if (event.key !== storageKey || session || center.open) return; try { const value = JSON.parse(event.newValue || 'null'); if (value?.progress && typeof value.progress === 'object') settings.progress = value.progress; } catch {} });
+  window.addEventListener('restomanager:notification-context', () => { if (!validIdentity()) { closeGuide({restore: false}); closeCenter({restore: false}); detached = true; hub?.stop(); hub = null; helpButton.remove(); help.remove(); } });
+  window.addEventListener('storage', event => { if (event.key !== storageKey || session || center.open) return; try { const value = JSON.parse(event.newValue || 'null'); if (value?.progress && typeof value.progress === 'object') settings.progress = value.progress; if (hub && value?.plus) settings.plus = readPlus(value.plus); } catch {} });
   const inviteKey = storageKey + ':invitation';
   function hideWelcome() { $('#restoTourWelcome')?.remove(); try { localStorage.setItem(inviteKey, '1'); } catch {} }
   function welcome() {
@@ -302,4 +308,25 @@ export function installTutorial({user, profile, management}) {
     checkTargets: () => courses().flatMap(c => c.steps.map(s => ({guide: c.id, step: s.id, screen: s.screen, target: s.target, exists: s.target.some(selector => document.querySelector(selector)), dynamic: !!s.fallback || !!s.category || s.target.some(t => t.startsWith('.rmNc'))})))
   };
   welcome();
+  // LF-ONBOARDING-01: job paths, demonstration and tips. Optional: without these files, the help above is unchanged.
+  let readPlus = value => value;
+  async function loadHub() {
+    const sheet = el('link'); sheet.rel = 'stylesheet'; sheet.href = new URL('./ui/learning/learning.css?v=20261228-lf411', import.meta.url).href;
+    const styled = new Promise((resolve, reject) => { sheet.addEventListener('load', resolve, {once: true}); sheet.addEventListener('error', reject, {once: true}); });
+    document.head.append(sheet);
+    try {
+      const [module] = await Promise.all([import('./ui/learning/learning-hub.mjs?v=20261228-lf411'), styled]);
+      if (!validIdentity()) return;
+      readPlus = module.readPlus; settings.plus = readPlus(settings.plus);
+      hub = module.createLearningHub({
+        role, center, content, status, save, valid: validIdentity, home: () => { renderCenter(); title.focus({preventScroll: true}); }, setTitle: (text, kicker = 'À VOTRE RYTHME') => { releaseFrame(); title.textContent = text; eyebrow.textContent = kicker; }, getPlus: () => settings.plus,
+        caps: () => ({employees: Boolean($('#manageEmployees')), rooms: Boolean(window.RestoRoomsBoardHost), escort: window.RestoServiceCapabilities?.escort_hold === 1, liveFloor: window.RestoLiveFloor?.access?.() === true, express: Boolean($('.rmExpressLaunch:not([hidden])'))}),
+        hasGuide: id => Boolean(courseFor(id)), startGuide: id => startCourse(id), open: () => openCenter(), screen: () => window.RestoScreens?.current?.(),
+        busy: () => Boolean(session || center.open || $('#restoTourWelcome') || document.documentElement.classList.contains('rmExpressActive') || ['live-floor', 'reservationForm'].includes(window.RestoScreens?.current?.()) || window.RestoScreens?.hasUnsavedChanges?.() || window.RestoBookingDraft?.checking?.() || window.RestoEditNavigation?.isBusy?.() || window.RestoCloseout?.isBusy?.()),
+        ui: {el, button, icon, icons}
+      });
+      const slot = $('#rmLearningJobs'); if (slot && !slot.childElementCount) { slot.append(hub.homeSection()); icons(); }
+    } catch { sheet.remove(); hub = null; }
+  }
+  void loadHub();
 }

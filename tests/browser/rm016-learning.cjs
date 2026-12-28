@@ -168,4 +168,6 @@ async function extraExercises(page,role,width){
  assert.deepEqual(v.errors,[]);await v.context.close();
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:results.length,failed:0,widths,roles:['Restaurant','Réception'],data:'Fictional memory fixture; real frontend and auth; external HTTP/WS blocked; sandboxed opaque practice',humanEmployeeTrials:false,results},null,2));
  }finally{await browser?.close();fixture.server.closeAllConnections();await new Promise(resolve=>fixture.server.close(resolve))}
+ // LF-ONBOARDING-01 (#411) : parcours par métier, démonstration et astuces, dans la même commande que RM-016.
+ if(!process.exitCode)require('node:child_process').execFileSync(process.execPath,[...process.execArgv,path.join(__dirname,'lf-onboarding.cjs')],{stdio:'inherit',cwd:root});
 })().catch(error=>{console.error(error);process.exitCode=1});

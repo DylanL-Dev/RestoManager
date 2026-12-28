@@ -1,5 +1,11 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-ONBOARDING-01 — Didacticiel par métier, démonstration directeur, astuces et célébrations — CANDIDAT DEV (28/12/2026)
+
+- #411, base DEV exacte `9d0be99a`. Complète RM-016 dans la même fenêtre d'aide : parcours Responsable, Accueil, Serveur et Réception, six exercices fictifs sans réseau, démonstration directeur en six chapitres, astuces discrètes, confettis existants réutilisés à rythme limité.
+- Guides propres à l'espace Réception raccordé, dont les anciens guides visaient des écrans retirés. Passage salarié, salles sur poste employé et écrans #413/#414 sont annoncés « En préparation ».
+- `v3-connected.html`, `sw.js`, `package.json`, espace employé, moteur, droits et SQL inchangés. Raccords restants, versions de cache et liste de production dans le [rapport](audits/LF-ONBOARDING-01_20261228.md). Aucun déploiement ; appareil physique et essai par de vrais employés non réalisés.
+
 ### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
 
 - Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)

@@ -76,7 +76,24 @@
     guide('reception-help', 'Horaires et Assistance', 'Lire les horaires partagés et demander de l’aide.', 'circle-help', ['administration'], [
       step('hours', 'administration', '#manageReadonlyHoursToggle', 'Consulter les horaires', 'La Réception consulte le planning partagé en lecture seule. Demandez au Restaurant de modifier ses horaires.', 'Les jours fermés sont indiqués dans le planning.', {category: 'manageReadonlyHours', essential: true}),
       step('support', 'administration', '#manageFeedbackToggle', 'Contacter l’Assistance', 'Décrivez votre question ou le problème rencontré. Ne transmettez pas de mot de passe ni de données personnelles de clients.', 'Attendez le message confirmant l’envoi.', {category: 'manageFeedback', basics: 'error', essential: true})
-    ], {roles: ['reception']}),
+    ], {roles: ['reception'], anywhere: true}),
+    guide('space-first-steps', 'Mes premiers pas à la Réception', 'Se repérer dans Suivi, Réservation et Disponibilités.', 'user-round', ['tables'], [
+      step('tabs', 'tables', '#rmConnectedReception nav', 'Vos rubriques', 'Suivi, Nouvelle réservation, Disponibilités et Notifications restent accessibles ici.', 'Vous passez de l’une à l’autre sans perdre votre saisie.', {pane: 'follow', essential: true}),
+      step('follow', 'tables', '#rmConnectedReception [data-pane="follow"] h2', 'Suivre les clients', 'Le suivi montre les réservations de l’hôtel et leur état. Confirmée ne veut pas dire arrivée.', 'Vous savez quels clients sont encore attendus.', {pane: 'follow', essential: true}),
+      step('help', null, '#rmLearningHelp', 'Revenir à l’aide', 'Ce bouton reste disponible pour revoir un geste ou vous entraîner.', 'Vous pouvez reprendre quand vous voulez.')
+    ], {roles: ['reception'], feature: 'reception-space', replaces: ['first-steps', 'home', 'find-booking', 'reception-status']}),
+    guide('space-booking', 'Réserver pour un client de l’hôtel', 'Chambre, couverts et créneau. Le restaurant choisit la table.', 'calendar-plus', ['tables'], [
+      step('client', 'tables', '#rmConnectedReception section[data-pane="book"] .rmReceptionCols', 'Qui vient dîner ?', 'Indiquez la chambre, le nom et le nombre de couverts.', 'Exemple fictif : chambre 204, deux couverts.', {pane: 'book', basics: 'field', essential: true}),
+      step('slot', 'tables', '#rmConnectedReception section[data-pane="book"] .rmReceptionLegend', 'Choisir un créneau', 'Disponible peut être confirmé. Complet ou chambre occupée demande un autre horaire. À revérifier ne doit pas être promis au client.', 'Vous proposez seulement un horaire possible.', {pane: 'book', essential: true}),
+      step('confirm', 'tables', '#rmConnectedReception section[data-pane="book"] .rmReceptionAction--primary', 'Confirmer', 'Dans le service réel, « Confirmer la réservation » vérifie une dernière fois le créneau. Attendez le message de réussite.', 'Le restaurant reçoit la réservation et attribue la table.', {pane: 'book', basics: 'save', essential: true})
+    ], {roles: ['reception'], feature: 'reception-space', replaces: ['new-booking']}),
+    guide('space-availability', 'Lire les disponibilités', 'Voir l’état des services avant de répondre au client.', 'calendar-clock', ['tables'], [
+      step('day', 'tables', '#rmConnectedReception section[data-pane="availability"] .rmReceptionTools', 'Choisir le jour', 'Choisissez le jour et, si vous le connaissez, le nombre de couverts.', 'Un grand groupe a moins de possibilités.', {pane: 'availability', basics: 'date', essential: true}),
+      step('state', 'tables', '#rmConnectedReception section[data-pane="availability"] .rmReceptionHint', 'Un état à l’instant indiqué', 'Les places peuvent changer pendant votre conversation. La confirmation revérifie toujours le créneau.', 'Vous n’annoncez rien avant la confirmation.', {pane: 'availability', essential: true})
+    ], {roles: ['reception'], feature: 'reception-space', replaces: ['availability']}),
+    guide('space-notifications', 'Suivre les nouvelles du restaurant', 'Savoir quand un client est arrivé.', 'bell', ['tables'], [
+      step('tab', 'tables', '#rmConnectedReception nav button[data-pane="notifications"]', 'Les notifications de la Réception', 'Le nombre indique les nouvelles non lues, par exemple l’arrivée d’un client. Ouvrir cette rubrique les marque comme lues.', 'Lire une nouvelle ne modifie pas la réservation.', {pane: 'follow', essential: true})
+    ], {roles: ['reception'], feature: 'reception-space', replaces: ['notifications']}),
     guide('notifications', 'Comprendre les notifications', 'Lire une alerte, la traiter et retrouver les nouveautés.', 'bell', ['tables', 'reservations', 'administration'], [
       step('bell', null, '#serviceBell', 'Ouvrir les notifications', 'La cloche rassemble les informations utiles. Son nombre indique les éléments non lus.', 'Ouvrez la cloche mise en évidence.', {open: 'notifications', essential: true}),
       step('read', null, '.rmNcTitleRow', 'Lire, puis traiter', 'Une alerte explique ce qui demande votre attention. « Voir la réservation » ouvre l’élément concerné.', 'Lire une alerte ne règle pas le problème du service.', {view: 'notifications', essential: true}),
@@ -123,7 +140,11 @@
     ['Passage', 'Un client accueilli sans réservation pour être installé maintenant.'], ['Libéré', 'Le départ du client a été enregistré.'],
     ['Clôture', 'L’archivage du suivi d’une journée vérifiée.']
   ];
-  function available(role, features = {}) { return guides.filter(g => g.roles.includes(role) && g.released !== false && (!g.feature || features[g.feature] === true)); }
+  // The connected Reception space replaces the former Reception screens: only guides written for it apply there.
+  function available(role, features = {}) {
+    const space = role === 'reception' && features['reception-space'] === true;
+    return guides.filter(g => g.roles.includes(role) && g.released !== false && (!g.feature || features[g.feature] === true) && (!space || g.feature === 'reception-space' || g.anywhere === true));
+  }
   function stepsFor(course, level) { return level === 'quick' ? course.steps.filter(s => s.essential || s.navigate || s.open) : course.steps; }
   function scope({userId, restaurantId, role}) { return userId && restaurantId && roles.includes(role) ? 'restomanager:learning:v1:' + [userId, restaurantId, role].map(encodeURIComponent).join(':') : null; }
   function progressKey(course, level) { return course.id + '@' + course.version + ':' + (level === 'quick' ? 'quick' : 'beginner'); }
