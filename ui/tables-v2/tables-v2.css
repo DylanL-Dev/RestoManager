@@ -79,7 +79,8 @@
 .rmtv.rmtv.rmtv.rmtv .rmtv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb { position: relative; display: flex; flex-direction: column; gap: 3px; min-height: 136px; padding: 10px; border-radius: 16px; border: 1px solid var(--rmds-border-strong, #b8cfc2); background: var(--rmds-surface, #fff); transition: border-color 200ms var(--rmtv-ease), background 200ms var(--rmtv-ease), box-shadow 200ms var(--rmtv-ease); }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-merged] { grid-column: span 2; }
-.rmtv.rmtv.rmtv.rmtv .rmtv-r1 { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.rmtv.rmtv.rmtv.rmtv .rmtv-r1 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px; } /* police large ou libellé long : l'état passe dessous */
+.rmtv.rmtv.rmtv.rmtv .rmtv-r1 > * { flex: 0 0 auto; max-width: 100%; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb h3 { display: flex; align-items: center; font-size: 1.0625rem; font-weight: 800; white-space: nowrap; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-merged] h3 > span:not(.rmtv-sr) { padding: 1px 9px; border: 1.5px solid var(--rmds-border-strong, #b8cfc2); border-radius: 9px; font-size: 1rem; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb h3 .rmtv-i { width: 22px; height: 22px; margin: 0 -5px; padding: 3px; z-index: 1; border-radius: 50%; background: var(--rmds-action, #17634b); color: var(--rmds-on-action, #fff); }
@@ -102,10 +103,9 @@
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-state="over"] .rmtv-st { background: var(--rmtv-warn-solid); color: #241500; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-state="over"] .rmtv-sb { color: var(--rmds-warning-text, #70460c); font-weight: 700; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb:is([data-state="reserve"], [data-state="closed"], [data-state="unknown"]) { background: var(--rmds-surface-soft, #edf5ef); border-style: dashed; }
-/* Non attestée : ni le vert de « Libre », ni le gris d'une salle connue. Le libellé long passe à la ligne sur téléphone. */
+/* Non attestée : ni le vert de « Libre », ni le gris d'une salle connue. */
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-state="unknown"] { background: var(--rmds-surface, #fff); border-color: var(--rmds-warning-border, #e2c99c); }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-state="unknown"] .rmtv-st { background: var(--rmds-warning-bg, #fff4df); color: var(--rmds-warning-text, #70460c); }
-.rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-state="unknown"] .rmtv-r1 { flex-wrap: wrap; }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-mine] { box-shadow: 0 0 0 2px var(--rmds-green-500, #1d966b); }
 .rmtv.rmtv.rmtv.rmtv .rmtv-tb[data-just] { animation: rmtv-just 700ms var(--rmtv-ease); }
 .rmtv.rmtv.rmtv.rmtv .rmtv-gg { height: 7px; border-radius: 4px; background: var(--rmds-border, #dce9e1); overflow: hidden; }
