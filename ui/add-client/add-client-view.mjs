@@ -28,6 +28,9 @@ const ICONS = {
 const reduceMotion = win => win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 const pressed = on => ` aria-pressed="${on ? 'true' : 'false'}"`;
 
+/** Attente maximale d'un verdict après un clic. Au-delà, refus motivé : rien n'est envoyé. */
+const VERDICT_WAIT = 8000;
+
 export function mountAddClient(root, { adapter, today, initial = {}, onDone = () => {}, onCancel = null, onBack = null, onStateChange = () => {}, clock = () => Date.now(), roomDelay = 300, notice: firstNotice = '' } = {}) {
   if (!root) throw new TypeError('root is required');
   if (!adapter || typeof adapter.evaluateSlots !== 'function' || typeof adapter.submit !== 'function') throw new TypeError('adapter.evaluateSlots and adapter.submit are required');
@@ -36,6 +39,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   let state = { ...createState({ today, ...initial }), infoOpen: initial.infoOpen ?? win?.matchMedia?.('(min-width: 1024px)').matches === true };
   let slots = [], slotsStatus = 'idle', evaluation = null, table = null, held = false, busy = false, errors = {}, failure = '', notice = firstNotice;
   let request = null, tableRequest = null, roomTimer = null, destroyed = false;
+  let waiting = false, loose = []; // clic en attente d'un verdict ; lectures à signaler
   let saved = false; // une vue n'enregistre qu'une réservation ; la suivante part d'un nouvel écran
   const id = 'rmac' + Math.random().toString(36).slice(2, 8);
   const mentionsReady = () => adapter.mentions?.available === true;
@@ -185,9 +189,9 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
       : notice ? `<div class="rmac-alert" role="status">${lfxIcon(notice === firstNotice ? 'check' : 'clock')}<span>${esc(notice)}</span></div>`
       : alert ? `<div class="rmac-alert" role="status">${lfxIcon('triangle-alert')}<span>${esc(alert.text)}</span>${alert.alternative ? `<button type="button" data-act="time" data-value="${esc(alert.alternative)}">Proposer ${esc(alert.alternative)} au client</button>` : ''}</div>` : '';
     const submit = $('.rmac-submit');
-    submit.disabled = busy || saved || Boolean(blocked);
-    submit.setAttribute('aria-busy', String(busy));
-    submit.textContent = busy ? 'Enregistrement…' : saved ? 'Réservation enregistrée' : 'Ajouter la réservation';
+    submit.disabled = busy || waiting || saved || Boolean(blocked);
+    submit.setAttribute('aria-busy', String(busy || waiting));
+    submit.textContent = waiting ? 'Vérification…' : busy ? 'Enregistrement…' : saved ? 'Réservation enregistrée' : 'Ajouter la réservation';
     R('infosum').textContent = infoSummary(state);
     R('infolabel').textContent = state.infoOpen ? 'Masquer' : 'Ajouter';
     $('.rmac-info-toggle').setAttribute('aria-expanded', String(state.infoOpen));
@@ -239,7 +243,11 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
       slots = []; slotsStatus = 'error'; evaluation = null;
     }
     renderSlots(); renderTable(); renderRecap();
+    wake();
   }
+  const wake = () => { for (const next of loose.splice(0)) next(); };
+  /** Fin de la prochaine lecture, ou `ms` écoulées. */
+  const nextRead = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); loose.push(() => { clearTimeout(timer); resolve(); }); });
 
   async function loadTable(source = adapter.holdTable && (options => adapter.holdTable({ ...evaluationContext(state), time: state.time }, options))) {
     tableRequest?.abort();
@@ -287,32 +295,79 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     body.querySelector('textarea')?.focus({ preventScroll: true });
   }
 
+  /**
+   * Clic pendant une relecture (créneaux, salles ou seuil d'arrivées) : on attend un verdict au lieu de perdre
+   * le clic. Rien n'est envoyé ici. '' : le créneau choisi est réservable pour la même saisie ; sinon le motif.
+   */
+  async function awaitVerdict(until) {
+    const asked = state, wanted = state.time;
+    let pending = false; // dernier état lu : seuil d'arrivées pas encore reçu
+    for (;;) {
+      if (destroyed) return null;
+      if (state.time !== wanted) {
+        const slot = slots.find(s => s.time === wanted), why = slot ? slotView(slot).label : '';
+        notice = '';
+        return `Réservation non enregistrée : ${wanted} n’est plus disponible${why ? ' (' + why.toLowerCase() + ')' : ''}. Choisissez un autre créneau.`;
+      }
+      if (state !== asked) return 'Réservation non enregistrée : la saisie a changé pendant la vérification. Vérifiez-la, puis confirmez.';
+      const verdict = slotsStatus === 'loading' ? null : verdictFor(evaluation, state, clock()), blocked = adapter.blocked?.() || '';
+      if (evaluation?.slots) pending = evaluation.slots.find(s => s.time === wanted)?.state === 'stale';
+      if (verdict?.ok && !blocked) return '';
+      if (verdict?.reason === 'refused') return 'Réservation non enregistrée : ce créneau n’est plus réservable. Choisissez-en un autre.';
+      const left = until - performance.now();
+      if (left <= 0 || win?.navigator?.onLine === false) {
+        return blocked || (pending ? 'Réservation non enregistrée : le seuil conseillé des arrivées est en cours de synchronisation. Réessayez dans un instant.' : 'Réservation non enregistrée : la disponibilité n’a pas pu être vérifiée. Réessayez dans un instant.');
+      }
+      if (slotsStatus !== 'loading' && !blocked) { await nextRead(Math.min(left, 400)); if (!destroyed && slotsStatus !== 'loading' && state === asked && !verdictFor(evaluation, state, clock()).ok) loadSlots({ quiet: true }); }
+      else await nextRead(Math.min(left, 400));
+    }
+  }
+
   const FIELDS = { room: 'room', name: 'name', guests: 'exact', allergies: 'allergies', notes: 'notes' };
   async function submit() {
-    if (busy || saved || destroyed || adapter.blocked?.()) return;
+    if (busy || waiting || saved || destroyed || adapter.blocked?.()) return;
     failure = ''; notice = '';
-    const verdict = verdictFor(evaluation, state, clock());
-    const out = buildRequest(state, { verdict, mentionsEnabled: mentionsReady() });
+    let verdict = verdictFor(evaluation, state, clock());
+    let out = buildRequest(state, { verdict, mentionsEnabled: mentionsReady() });
     if (!out.ok) {
       errors = out.errors;
       const first = ['room', 'name', 'guests', 'time', 'allergies', 'notes'].find(k => errors[k]);
       if (['allergies', 'notes'].includes(first) && !state.infoOpen) openInfo();
-      // Verdict absent ou périmé : relecture réelle, puis nouvelle validation par la personne.
+      // Seul le verdict manque : le clic attend la fin de la vérification, puis part une fois.
       if (state.time && errors.time && verdict.reason !== 'refused') {
-        if (Object.keys(errors).length === 1) notice = 'Disponibilités relues. Vérifiez le créneau, puis confirmez.';
+        if (Object.keys(errors).length === 1) { errors = {}; await settle(); return; }
         if (slotsStatus !== 'loading') loadSlots({ quiet: true });
       }
       renderRecap();
       (first === 'time' ? R('slots').querySelector('[aria-pressed="true"], button:not(:disabled)') : form.elements[FIELDS[first]])?.focus();
       return;
     }
+    await send(out.request, performance.now() + VERDICT_WAIT);
+  }
+
+  async function settle(until = performance.now() + VERDICT_WAIT) {
+    waiting = true; form.inert = true; notice = 'Vérification des disponibilités avant l’enregistrement…'; renderRecap();
+    const refusal = await awaitVerdict(until);
+    waiting = false;
+    if (destroyed || refusal === null) return; // écran quitté ou compte changé : rien ne part
+    notice = ''; form.inert = false;
+    const out = refusal ? null : buildRequest(state, { verdict: verdictFor(evaluation, state, clock()), mentionsEnabled: mentionsReady() });
+    if (out?.ok) { await send(out.request, until); return; }
+    failure = refusal || 'Réservation non enregistrée : la disponibilité n’a pas pu être vérifiée. Réessayez dans un instant.';
+    renderSlots(); renderRecap();
+    (state.time ? $('.rmac-submit') : R('slots').querySelector('button:not(:disabled)'))?.focus();
+  }
+
+  async function send(payload, until) {
     busy = true; form.inert = true; renderRecap();
     let result = null;
-    try { result = await adapter.submit(out.request); }
+    try { result = await adapter.submit(payload); }
     catch (error) { result = { ok: false, message: error?.code === 'OFFLINE' ? 'Hors connexion : la réservation n’a pas été envoyée.' : 'Enregistrement non confirmé. Vérifiez la liste des réservations avant de réessayer.' }; }
     if (destroyed) return;
     busy = false; form.inert = false;
-    if (result?.ok === true) { saved = true; form.inert = true; table = null; held = false; renderRecap(); onDone(result, out.request); return; }
+    if (result?.ok === true) { saved = true; form.inert = true; table = null; held = false; renderRecap(); onDone(result, payload); return; }
+    // Seuil redevenu inconnu juste avant la création : rien n'a été envoyé, on reprend l'attente dans le même délai.
+    if (result?.pending === true && performance.now() < until) { loadSlots({ quiet: true }); await settle(until); return; }
     if (result?.suggestedTime) {
       set({ type: 'time', value: result.suggestedTime });
       notice = 'Nouvel horaire : ' + result.suggestedTime + '. Vérifiez la table, puis confirmez.';
@@ -324,6 +379,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   const onClick = event => {
     const t = event.target.closest('[data-act]');
     if (!t || !root.contains(t) || t.disabled) return;
+    if ((busy || waiting) && t.dataset.act !== 'back') return; // la saisie vérifiée est celle qui sera envoyée
     const v = t.dataset.value;
     switch (t.dataset.act) {
       case 'kind': set({ type: 'kind', value: v }); break;
@@ -379,7 +435,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     destroy() {
       if (destroyed) return;
       clearInterval(heldTimer); clearTimeout(roomTimer);
-      request?.abort(); if (!busy) dropTable(); destroyed = true; unbindMentions();
+      request?.abort(); if (!busy) dropTable(); destroyed = true; wake(); unbindMentions();
       root.removeEventListener('click', onClick); root.removeEventListener('click', onPicker); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange);
       form.removeEventListener('submit', onSubmit); media?.removeEventListener?.('change', onResize);
       root.innerHTML = ''; root.classList.remove('rmac', 'rmac-info-open');

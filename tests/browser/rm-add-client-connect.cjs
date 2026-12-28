@@ -375,6 +375,46 @@ async function unguarded(browser, origin) {
   await page.waitForFunction(() => !Object.keys(localStorage).some(k => k.includes(':trace:'))); // trace levée après la réponse
   await done();
 }
+/** Seuil d'arrivées relu après chaque mise à jour partagée, comme sur DEV : inconnu jusqu'à `basis(page, true)`. */
+const basis = (page, known, seats = 88) => page.evaluate(([k, n]) => { window.RestoArrivalBasis = { request: () => (k ? { status: 'ready', openSeats: n } : { status: 'pending' }) }; window.dispatchEvent(new Event('restomanager:arrival-basis')); }, [known, seats]);
+const checking = page => page.locator('.rmac-submit').getByText('Vérification…').waitFor();
+async function waitingFor(browser, origin) {
+  const o = await open(browser, origin); const { page } = o; await basis(page, true); await show(page); await fill(page, '225', '22:00'); await held(page);
+  await basis(page, false); await page.locator('.rmac-submit').dblclick(); await checking(page);
+  assert.equal(o.b.of('A', 'confirm').length, 0, 'rien ne part pendant la vérification');
+  return o;
+}
+/** Clic pendant la relecture : il attend, puis une seule confirmation, même avec d'autres appuis et des mises à jour. */
+async function patient(browser, origin) {
+  const { b, page, done } = await waitingFor(browser, origin);
+  await page.locator('.rmac-submit').click({ force: true }); await page.evaluate(() => { document.querySelector('.rmac-form').requestSubmit(); window.dispatchEvent(new Event('fixture:push')); }); await page.waitForTimeout(600);
+  assert.equal(b.of('A', 'confirm').length, 0); assert.equal(await page.locator('.rmac input[name="room"]').inputValue(), '225');
+  await basis(page, true); await page.locator('.rmac-alert').filter({ hasText: 'Réservation enregistrée : Chambre 225' }).waitFor(); await page.waitForTimeout(400);
+  assert.equal(b.of('A', 'confirm').length, 1); assert.equal(b.tenants.A.reservations.filter(r => r.hotelRoom === '225').length, 1); await done();
+}
+/** Créneau pris pendant l'attente : motif affiché, rien d'envoyé, saisie gardée. */
+async function taken(browser, origin) {
+  const { b, page, done } = await waitingFor(browser, origin); const s = b.tenants.A; let n = 0;
+  for (const t of s.tables) s.reservations.push({ id: uuid(8800 + n++), date: ops05.date, client: 'Autre poste', time: '22:00', tables: [t.number], guests: 2, status: 'reserved', seatedAt: null, hotelRoom: '', duration: 90 });
+  s.revision++; await page.evaluate(() => window.dispatchEvent(new Event('fixture:push'))); await page.waitForTimeout(200); await basis(page, true);
+  await page.getByText(/Réservation non enregistrée : 22:00 n’est plus disponible \(complet\)\. Choisissez un autre créneau/).waitFor();
+  assert.equal(b.of('A', 'confirm').length, 0); assert.equal(await page.locator('.rmac input[name="room"]').inputValue(), '225'); assert.equal(await page.locator('.rmac textarea[name="allergies"]').inputValue(), 'Noix de A'); await done();
+}
+/** Compte changé pendant l'attente, avec ou sans événement : rien ne part, ni sous A ni sous B. */
+async function swapped(browser, origin, told) {
+  const { b, page, done } = await waitingFor(browser, origin); const mark = b.calls.length;
+  await token(page, 'B'); if (told) await event(page, 'B'); await basis(page, true);
+  await page.waitForFunction(() => !document.querySelector('.rmac')); await page.waitForTimeout(700);
+  assert.deepEqual(b.calls.slice(mark).filter(c => c.name.startsWith('booking_draft')), []); assert.equal(b.calls.filter(c => c.action === 'confirm').length, 0);
+  assert.deepEqual(await traces(page, ['Noix de A', '225']), []); assert.equal(b.tenants.A.reservations.concat(b.tenants.B.reservations).filter(r => r.hotelRoom === '225').length, 0); await done();
+}
+/** Seuil jamais reçu : refus motivé après le délai, comme l'ancien formulaire ; puis un nouvel essai fonctionne. Écran quitté : rien ne part. */
+async function never(browser, origin) {
+  const { b, page, done } = await waitingFor(browser, origin); await page.clock.fastForward(8100); // délai maximal d'attente
+  await page.getByText(/Réservation non enregistrée : le seuil conseillé des arrivées est en cours de synchronisation/).waitFor(); assert.equal(b.of('A', 'confirm').length, 0);
+  await page.locator('.rmac-submit').click(); await checking(page); await show(page, 'tables'); await basis(page, true); await page.waitForTimeout(500); assert.equal(b.of('A', 'confirm').length, 0, 'écran quitté');
+  await show(page); await fill(page, '225', '22:00'); await held(page); await page.locator('.rmac-submit').click(); await page.locator('.rmac-alert').filter({ hasText: 'Chambre 225' }).waitFor(); assert.equal(b.of('A', 'confirm').length, 1); await done();
+}
 async function promise(browser, origin) {
   const { b, page, done } = await open(browser, origin);
   await show(page); await fill(page, '225', '22:00'); await held(page);
@@ -428,7 +468,8 @@ async function layout(browser, origin, [name, width, height], theme) {
       ['rechargement avant événement', () => abrupt(browser, origin)], ['autre établissement, même utilisateur', () => venue(browser, origin)], ['réponse perdue et rechargement', () => lost(browser, origin)], ['entrée sans compte', () => orphan(browser, origin)], ['reçus multiples', () => receipts(browser, origin)],
       ...['quota', 'quota-recu', 'silence', 'silence-recu', 'quota-trace', 'silence-trace'].map(m => ['reçu refusé ' + m, () => unsaved(browser, origin, m)]), ...['quota', 'silence-recu', 'silence-trace'].map(m => ['reçu refusé, ancien écran ' + m, () => unsaved(browser, origin, m, '?ajout=historique')]),
       ...['quota', 'silence'].flatMap(m => [['clé bloquée ' + m, () => stuck(browser, origin, m)], ['clé bloquée, ancien écran ' + m, () => stuck(browser, origin, m, '?ajout=historique')]]),
-      ['retour à l’ancien parcours', () => backwards(browser, origin)], ['onglet perdu', () => vanished(browser, origin)], ['garde illisible', () => unguarded(browser, origin)], ['promettre les tables', () => promise(browser, origin)], ['saisie déjà commencée', () => started(browser, origin)],
+      ['retour à l’ancien parcours', () => backwards(browser, origin)], ['clic pendant la vérification', () => patient(browser, origin)], ['créneau perdu pendant l’attente', () => taken(browser, origin)], ['compte changé pendant l’attente', () => swapped(browser, origin, true)], ['jeton changé pendant l’attente', () => swapped(browser, origin, false)], ['seuil jamais reçu', () => never(browser, origin)],
+      ['onglet perdu', () => vanished(browser, origin)], ['garde illisible', () => unguarded(browser, origin)], ['promettre les tables', () => promise(browser, origin)], ['saisie déjà commencée', () => started(browser, origin)],
       ...['add-client-connect.mjs', 'add-client-view.mjs'].map(f => ['fichier illisible ' + f, () => broken(browser, origin, f)]),
       ...[['telephone', 390, 844], ['telephone-paysage', 844, 390], ['tablette', 820, 1180], ['pc', 1440, 900]].flatMap(v => ['light', 'dark'].map(t => [`format ${v[0]} ${t}`, () => layout(browser, origin, v, t)]))]
       .filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));

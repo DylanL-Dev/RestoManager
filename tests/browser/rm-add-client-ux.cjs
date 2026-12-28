@@ -64,7 +64,8 @@ async function races(browser, base) {
       submit: q => { const g = gate(); log.submits.push({ q, ...g }); return g.promise; },
     };
     window.answer = (i, state = 'available') => log.slots.at(i).resolve(['20:00', '20:15'].map(time => ({ time, state })));
-    window.view = mountAddClient(document.getElementById('host'), { adapter, today: '2026-12-23', roomDelay: 0, initial: { room: '225' }, onDone: () => { window.done = (window.done ?? 0) + 1; } });
+    window.again = () => mountAddClient(document.getElementById('host'), { adapter, today: '2026-12-23', roomDelay: 0, initial: { room: '225' }, onDone: () => { window.done = (window.done ?? 0) + 1; } });
+    window.view = window.again();
   });
   const run = fn => page.evaluate(fn), tick = () => page.evaluate(() => new Promise(r => setTimeout(r, 30)));
   const slot = page.locator('.rmac-slot[data-value="20:00"]'), submit = page.locator('.rmac-submit');
@@ -87,16 +88,24 @@ async function races(browser, base) {
   await run(() => { log.tables[0].resolve({ label: 'Table 1' }); }); await tick();
   assert.match(await page.locator('.rmac-table').innerText(), /Table 9/);
   assert.match(await page.locator('.rmac-table').innerText(), /proposée/i, 'pas de maintien annoncé sans preuve');
-  // Chambre modifiée, réponse en attente : aucun envoi, puis une validation explicite.
+  // Chambre modifiée, réponse en attente : le clic attend le verdict de CETTE saisie. Refusé : motif, rien d'envoyé.
+  const triple = () => run(() => { const b = document.querySelector('.rmac-submit'); b.click(); b.click(); document.querySelector('.rmac-form').requestSubmit?.(); });
   await page.locator('input[name="room"]').fill('226'); await tick();
-  await submit.click(); assert.equal(await run(() => log.submits.length), 0);
-  await run(() => answer(-1)); await tick();
-  assert.equal(await run(() => log.submits.length), 0, 'aucun envoi automatique après la relecture');
-  // « À revérifier » : relecture, jamais d'envoi direct.
-  await run(() => view.refresh()); await run(() => answer(-1, 'stale')); await tick();
-  const reads = await run(() => log.slots.length);
-  await submit.click(); assert.deepEqual(await run(() => [log.submits.length, log.slots.length]), [0, reads + 1]);
-  await run(() => answer(-1)); await tick();
+  await triple(); assert.deepEqual([await run(() => log.submits.length), await submit.innerText(), await submit.isDisabled()], [0, 'Vérification…', true]);
+  await run(() => answer(-1, 'room_conflict')); await tick();
+  assert.equal(await run(() => log.submits.length), 0); assert.match(await page.locator('.rmac-alert').innerText(), /Réservation non enregistrée : 20:15 n’est plus disponible \(.+\)\. Choisissez un autre créneau/);
+  assert.equal(await page.locator('input[name="room"]').inputValue(), '226');
+  await run(() => view.refresh()); await run(() => answer(-1)); await tick(); await page.locator('.rmac-slot[data-value="20:15"]').click(); await run(() => log.tables.at(-1).resolve({ label: 'Table 9' })); await tick();
+  // Lecture en erreur puis « à revérifier » : l'attente continue ; la mise à jour favorable suffit, sans second clic, et le refus du serveur reste visible.
+  await run(() => view.refresh()); await triple(); await run(() => log.slots.at(-1).reject(new Error('x'))); await tick(); assert.equal(await submit.innerText(), 'Vérification…');
+  await run(() => view.refresh()); await run(() => answer(-1, 'stale')); await tick(); assert.equal(await run(() => log.submits.length), 0);
+  await run(() => view.refresh()); await run(() => answer(-1)); await tick();
+  assert.deepEqual(await run(() => [log.submits.length, log.submits[0].q.room, log.submits[0].q.time]), [1, '226', '20:15'], 'un seul envoi, pour la saisie vérifiée');
+  // Seuil redevenu inconnu juste avant la création : rien n'est parti, l'attente reprend, puis un refus ordinaire s'arrête là.
+  await run(() => log.submits[0].resolve({ ok: false, pending: true, message: 'Seuil' })); await tick(); assert.equal(await submit.innerText(), 'Vérification…');
+  await run(() => answer(-1)); await tick(); assert.equal(await run(() => log.submits.length), 2);
+  await run(() => log.submits[1].resolve({ ok: false, message: 'Refus fictif' })); await tick(); assert.match(await page.locator('.rmac-alert').innerText(), /Refus fictif/);
+  await run(() => answer(-1)); await tick(); assert.equal(await run(() => log.submits.splice(0).length), 2, 'aucune relance après un vrai refus');
   // Allergie trop longue : refus visible, texte intact.
   await page.locator('textarea[name="allergies"]').fill('x'.repeat(501)); await submit.click();
   assert.equal(await run(() => log.submits.length), 0);
@@ -114,6 +123,9 @@ async function races(browser, base) {
   assert.equal(await run(() => window.done), 1);
   await run(() => { view.destroy(); view.destroy(); });
   assert.equal(await page.locator('#host > *').count(), 0);
+  // Écran fermé pendant l'attente (compte changé, départ) : la réponse favorable tardive n'envoie rien.
+  await run(() => { log.submits.splice(0); window.view = again(); }); await run(() => answer(-1)); await tick(); await slot.click(); await run(() => view.refresh()); await submit.click();
+  await run(() => view.destroy()); await run(() => answer(-1)); await page.waitForTimeout(500); assert.equal(await run(() => log.submits.length), 0);
   assert.deepEqual(errors, []);
   await context.close();
 }

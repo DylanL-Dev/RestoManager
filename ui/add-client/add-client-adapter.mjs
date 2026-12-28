@@ -109,7 +109,7 @@ export function createRestaurantAdapter(ports) {
     if (bridge.recoveryState()) return refused(blockedReason());
     const check = () => withScope(request, null, scope => assess({ ...request }, request.time, scope));
     let verdict = await check();
-    if (verdict.pending) return refused('Seuil d’arrivées en cours de vérification. Aucune réservation n’est enregistrée : réessayez dans un instant.');
+    if (verdict.pending) return refused('Seuil d’arrivées en cours de vérification. Aucune réservation n’est enregistrée : réessayez dans un instant.', { pending: true }); // avant toute création
     if (verdict.state !== 'available') return refused(availabilityMessage(verdict.state));
     let override = null;
     if (verdict.rush) {

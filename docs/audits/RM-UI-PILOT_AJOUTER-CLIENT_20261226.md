@@ -34,7 +34,9 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 
 ## 3. Garanties
 
-- **Verdict** absent, en erreur, malformé, d'une autre saisie ou de plus de 60 s : aucun envoi. L'écran relit les créneaux et demande une nouvelle validation.
+- **Verdict** absent, en erreur, malformé, d'une autre saisie ou de plus de 60 s : aucun envoi sur ce verdict. Le clic attend une relecture, 8 s au plus, pendant laquelle la saisie est verrouillée. Créneau toujours disponible : un seul envoi. Sinon : motif du refus, rien d'envoyé.
+  - Motifs : créneau devenu indisponible (complet, chambre déjà réservée…), seuil d'arrivées pas encore reçu, vérification impossible.
+  - Écran quitté ou compte changé pendant l'attente : rien ne part.
 - L'adaptateur revérifie tout juste avant la création. Salle ou seuil inconnu : refus.
 - **Changement de chambre ou de type** : l'heure reste affichée, mais son verdict ne vaut plus. Le commentaire du 24/12 proposait d'effacer l'heure. Je l'ai gardée, car une erreur de chambre après le choix du créneau obligerait à tout refaire.
 - **Table** : « maintenue pour vous » seulement si `RestoBookingDraft.pinned()` le prouve, relu chaque seconde. Sinon « proposée ».
@@ -74,11 +76,12 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 ## 5. Tests
 
 - `npm test` : 896 tests, 894 réussis, 0 échec, 2 ignorés (déjà ignorés sans ce lot). Syntaxe : 493 fichiers, 0 erreur.
-- **Vrai point d'entrée : 38 sur 38.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
+- **Vrai point d'entrée : 43 sur 43.** Page livrée, seule la balise du drapeau est servie à `on`. Serveur fictif en mémoire, qui lie chaque maintien à l'utilisateur et à l'établissement.
   - OFF : un seul petit fichier lu, client Supabase intact, ancien formulaire inchangé.
   - Changement de compte pendant maintien, libération et confirmation, avec jeton changé avant l'événement et réponse tardive. Puis arrivée de l'autre établissement et retour du premier.
   - Rechargement brutal sous un autre compte avant tout événement ou réponse : aucun appel avec la clé du premier compte, qui retrouve ensuite sa confirmation, sans doublon. Reçus multiples et entrée sans propriétaire.
   - Quota plein et écriture sans effet, sur tout le stockage, sur le seul reçu ou sur la seule trace durable ; clé impossible à déplacer sous un autre compte ; `?ajout=historique` ; retour à OFF ; onglet perdu ; garde illisible.
+  - Clic pendant la vérification : double clic et mise à jour partagée, créneau pris par un autre poste, compte ou jeton changé, seuil jamais reçu, écran quitté.
   - Même utilisateur dans un autre établissement, réponse perdue et rechargement, double envoi, changement manuel de table, « Promettre les tables », guide, fichier illisible.
   - Téléphone portrait et paysage, tablette, PC, clair et sombre.
 - Composant : 12 vues sur 12. Montage direct : 6 parcours sur 6.
@@ -99,3 +102,5 @@ L'ancien formulaire reste dans la page, masqué. Le nouvel écran y reporte la s
 - Le guide « Ajouter une réservation » utilise toujours l'ancien formulaire.
 - Le panneau garde son résumé « Nouvelle réservation » au-dessus du nouvel écran.
 - Sur la version précédente (`16f995c`), 12 des 13 nouveaux scénarios échouent ; le dernier était déjà arrêté par `booking-draft.js`. Sans la preuve du reçu ou sans la mise à l'écart, les scénarios correspondants échouent aussi. Sur `7c9d2cb`, les quatre scénarios de trace durable échouent.
+- Les scénarios de clic pendant la vérification échouent sur `c6025ab`.
+- **Recette authentifiée (Alfred), rejouée localement** avec PostgreSQL, Auth et PostgREST réels ; seul le canal temps réel était simulé. Sa base n'a pas la colonne `arrival_limit_percent` : le seuil d'arrivées reste inconnu et l'écran refuse, comme l'ancien formulaire. Avec cette colonne ajoutée à la base jetable, la recette passe entièrement. La recette n'est pas modifiée ici.

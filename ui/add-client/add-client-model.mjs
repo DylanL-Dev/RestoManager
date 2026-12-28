@@ -56,7 +56,7 @@ export const normalizeRoom = value => String(value ?? '').trim().toUpperCase();
 /**
  * Verdict de l'heure choisie. `ok` seulement si une réponse complète existe pour exactement cette
  * saisie, assez récente, et que son état est réservable. Absent, périmé, en erreur ou malformé :
- * `ok: false` avec la raison ; l'appelant relit les créneaux, il n'enregistre jamais dans la foulée.
+ * `ok: false` avec la raison ; l'appelant attend un verdict neuf et favorable, sinon il n'enregistre pas.
  */
 export function verdictFor(evaluation, state, now) {
   if (!TIME.test(state.time ?? '')) return { ok: false, reason: 'time' };
