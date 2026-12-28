@@ -94,7 +94,7 @@ test('réseau coupé et rien écrit : RESULT_UNKNOWN, pas de nouvel essai', asyn
 
 test('traduction des erreurs serveur', async()=>{
  for(const [err,code] of [[{code:'42501',details:'FORBIDDEN'},'FORBIDDEN'],[{code:'PGRST202'},'RPC_MISSING'],[{code:'23P01',message:'Conflit de table détecté.'},'CONFLICT'],
-  [{code:'23P01',message:'Une table est maintenue pendant une réservation en cours.'},'TARGET_HELD'],[{code:'22023',details:'INVALID_INPUT'},'INVALID_INPUT'],[{code:'40001'},'STALE']]){
+  [{code:'23P01',message:'Une table est maintenue pendant une réservation en cours.'},'TARGET_HELD'],[{code:'22023',details:'INVALID_INPUT'},'INVALID_INPUT'],[{code:'40001'},'STALE'],[{code:'PT409'},'STALE'],[{code:'PT409',details:'CAPACITY_STALE'},'STALE']]){
   const s=setup({rpcImpl:()=>{throw err}});
   await assert.rejects(s.gw.seat(s.gw.preview('214',[4])),e=>e.code===code,JSON.stringify(err));
  }
