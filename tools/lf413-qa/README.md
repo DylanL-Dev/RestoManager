@@ -1,0 +1,21 @@
+# LF413 – recette manager protégée (préparation uniquement)
+
+Candidat source: b6ab3861eaf9ede0e6ac830f1e95852beb489347. Branche QA isolée; ne jamais fusionner avec DEV.
+Le serveur existant Basic de la station ne sert pas l'application manager. Cet outil hors produit prépare une utilisation temporaire du même service QA protégé, sans changement de son secret ni création de service. Toute utilisation Render est soumise à un accord distinct sur la branche et les commandes; aucune configuration n'a été appliquée.
+
+- Liste de 169 fichiers client exacts, SHA Git de chaque fichier, dérivée des références du login, de l'application et du shell existant; contrôle de parité au démarrage; aucune lecture arbitraire du disque.
+- Seuls index/login/v3-connected sont des pages HTML servies, les routes administration créateur, inscription, portail, docs, SQL, secrets, SW et fichiers non listés sont refusées. Aucune API proxy, aucun POST. Tous les actifs exigent Basic, hormis healthz et robots. Conservation du hash existant RM_QA_BASIC_SHA256 sans lire sa valeur. En-têtes no-store/noindex/no-referrer/deny/nosniff.
+- OFF = fichier exact du candidat. ON = variante protégée en mémoire sur la même URL, uniquement avec paramètre QA explicite; seule la valeur meta du drapeau devient on. Le code de production ne gagne aucun paramètre d'activation. Aucun stockage du variant. ?qa-add-client=on&ajout=historique#reservationForm teste le repli avec garde.
+- Candidat original inchangé. Le SW n'est pas servi intentionnellement sur cette route de recette, donc aucun verdict de PWA/cache de production ne découle de cet essai. Valider le cache au déploiement DEV autorisé. L'authentification applicative/rôles/RLS Supabase DEV restent obligatoires. L'origine QA est déjà reconnue par restomanager-env et placement-scope; le menu de gestion employés n'est pas ouvert sur cette origine et ne fait pas partie de cette recette.
+- Aucun vrai client. L'accord initial de Dylan excluait le laboratoire d'essai terrain: une ouverture de ce dernier ou une nouvelle fixture exige une décision distincte. Ne pas modifier le terrain de façon implicite. Ne pas lire ou publier des mots de passe, PIN, secrets.
+
+## Tests locaux non hébergés
+- node --test tools/lf413-qa/qa-server.test.mjs (fixture fictive; refus Basic, route sensible, POST, hash incorrect, symlink, OFF/ON, repli).
+- node tools/lf413-qa/verify-candidate.mjs (checkout exact, 169 actifs et variante HTML; localhost, sans appel Supabase).
+Les deux tests unitaires locaux sont réussis. L'entrée réelle candidate a été récupérée via GitHub, hash Git 4552efd859e1cf6085cad9fd8b4b919baa3305b8, OFF SHA256 3f5c936dd5d8c162595e82298a1dd9675b9554578cded7a7f9edf52f2d644703, ON SHA256 dc2da10e7633028f578feec7ad9f94363a25b066144bfd71c0cd364c8670f720. Seule la meta change (1 octet de longueur). Les 169 fichiers ont été récupérés via GitHub, vérifiés SHA Git exact et servis en HTTP local sous Basic: 169/169 octets conformes au candidat, avec les deux variantes et le refus des routes non autorisées. Le test verify-candidate.mjs réussit sur ce snapshot de tous les actifs. Aucun test Auth/Supabase hébergé n'a encore été fait sur ce serveur.
+
+## Séquence proposée, non autorisée à ce stade
+1. Examiner et exécuter la vérification locale sur checkout exact. Une fois la branche QA créée, relever son SHA.
+2. Sur le service QA web restomanager-employee-qa-dev seulement, conserver Basic, autoDeploy no et plan free; temporairement changer branche et commande build, démarrage du serveur dédié. Vérifier le commit exact, 401 sans auth, 404 exclusions, parité OFF et ON et authentification applicative. Aucun changement de manager DEV/station/production.
+3. Recette authentifiée fictive bornée : 2 comptes, Responsable + Réception; OFF et ON, vrais créneaux, maintien/confirmation unique, synchronisation, repli historique, PC/tablette/mobile. Les pannes et isolation multi-tenant restent couvertes par les tests réels isolés; ne pas prétendre avoir testé rupture réseau en hébergé sans preuve. Ne pas utiliser de données réelles.
+4. Retour exact au service QA web station historique: branche alfred/rm-employee-qa-render, build node --check tools/employee-qa-render.mjs, start node tools/employee-qa-render.mjs, autoDeploy no. Vérifier déploiement précédent, Basic et actifs. Fermer le laboratoire temporaire selon décision.
