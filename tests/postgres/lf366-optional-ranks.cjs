@@ -72,6 +72,10 @@ async function installBaseline(db) {
     create function auth.jwt() returns jsonb language sql stable set search_path='' as
       $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
   `);
+  const reception = read(proposals+'rm-reception-370/reception-gateway-v1.PROPOSAL.sql');
+  const mapper = reception.slice(reception.indexOf('create function private.rm_reception_state_v1('),reception.indexOf('-- Consignes :'));
+  assert.match(mapper,/grant execute on function private\.rm_reception_state_v1/);
+  await db.ok(mapper);
 }
 
 const sessionA = uid(71);
@@ -264,6 +268,9 @@ async function optionalScenarios(db){
    assert.deepEqual(await catalogue(db),originalConflictCatalog,'le prévol en dérive ne laisse aucune modification');
    await db.ok('drop function private.lfops_unreviewed_fixture();');
    await db.apply(conflictMigration);
+   assert.deepEqual(await db.json(`select jsonb_build_array(
+     private.rm_reception_state_v1('40001','',''),private.rm_reception_state_v1('PT409','',''),
+     private.rm_reception_state_v1('42501','',''))`),['fully_booked','fully_booked','forbidden']);
    pass(`catalogue migré sur ${await db.ok('select count(*) from private.lfops_conflict_backup_v1')} définitions de la fixture`);
  }
  assert.deepEqual(await readFixed(po),offSnapshot,'no new mode without explicit activation');
@@ -373,6 +380,14 @@ async function optionalScenarios(db){
     assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'seated');
     assert.deepEqual(await act(pa,target,'release'),ok);
     assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'released');
+    const version = await db.ok(`select edit_version from public.reservations where id=${lit(target)}`);
+    await db.ok(`insert into private.quick_release_receipts
+      (reservation_id,restaurant_id,actor_id,release_version,table_context,expires_at)
+      values (${lit(target)},${lit(venue)},${lit(manager)},${lit(version)},'{}',clock_timestamp()-interval '1 second');`);
+    await reject(db,staff(`select public.quick_release_v1(${lit(target)},${lit(version)},${seats()},true)`),
+      /PT409:.*Annulation impossible : cette libération a expiré/,'reçu de libération expiré');
+    assert.equal(await db.ok(`select edit_version from public.reservations where id=${lit(target)}`),version);
+    await db.ok(`delete from private.quick_release_receipts where reservation_id=${lit(target)};`);
   } finally {
     if (!eligibleNow) await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
   }
