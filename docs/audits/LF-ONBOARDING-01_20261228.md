@@ -62,6 +62,10 @@ Amélioration proposée, hors périmètre : `celebrate({ quiet: true, host })` d
 - Vérifier les repères des guides `new-booking`, `availability` et `home` : `#bookingForm`, `#bookingTime`, `#bookingGuests`, `#kpis`, `#currentOccupancy`. `RestoTutorial.checkTargets()` liste ceux qui manquent.
 - Retirer `newScreens` de la rubrique « Bientôt » et écrire la leçon correspondante sur les écrans réels.
 
+### 4. Marque LiveFloor dans le reste de l'application
+
+Toute l'aide affiche LiveFloor (demande de Dylan, 28/12). L'ancien nom reste visible hors de ce périmètre : `v3-connected.html` (en-tête interne, info-bulle), `v3-connected-auth.js` (déconnexion), `login.html`, `inscription.html`, `manifest.webmanifest`, rapports PDF, réglages (thème, fusions, charge des arrivées, réservations en ligne), nouveautés et poste employé (`rm-employee-session.mjs`). Dans le manifeste, seuls `name` et `short_name` peuvent changer : modifier `id`, `scope` ou `start_url` casserait les applications déjà installées. Les clés de stockage gardent leur nom.
+
 ## Retour arrière
 
 Annuler le commit suffit. Le champ `plus` est ignoré par la version précédente, qui le retire à son prochain enregistrement ; la progression RM-016 est conservée.

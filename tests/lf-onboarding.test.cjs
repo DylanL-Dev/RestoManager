@@ -125,3 +125,7 @@ test('#411 raccord facultatif : l’aide RM-016 reste entière si les nouveaux f
   const s = read('service-v3-tutorial.js');
   assert.match(s, /import\('\.\/ui\/learning\/learning-hub\.mjs/); assert.doesNotMatch(s, /^import /m); assert.match(s, /catch \{ sheet\.remove\(\); hub = null; \}/);
 });
+
+test('#411 la marque affichée dans l’aide est LiveFloor', () => {
+  for (const f of ['service-v3-tutorial.js', 'service-v3-tutorial-model.js', 'service-v3-tutorial-training.js', ...fs.readdirSync(dir).map(x => 'ui/learning/' + x)]) assert.doesNotMatch(read(f), /RestoManager/, f);
+});

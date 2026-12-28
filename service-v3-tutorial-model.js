@@ -117,7 +117,7 @@
     scroll: 'Sur téléphone ou tablette, faites glisser un doigt vers le haut pour voir la suite. Sur ordinateur, utilisez la molette ou la barre sur le côté.',
     save: 'Enregistrer transmet une modification. Attendez le message de réussite. Ne recommencez pas plusieurs fois si le résultat reste incertain.',
     error: 'Lisez le message : rien n’est confirmé s’il indique une erreur. Conservez votre saisie, vérifiez la connexion et demandez de l’aide si le doute reste.',
-    refresh: 'Terminez votre saisie avant d’actualiser ou de mettre à jour. RestoManager vous prévient si des changements ne sont pas enregistrés.'
+    refresh: 'Terminez votre saisie avant d’actualiser ou de mettre à jour. LiveFloor vous prévient si des changements ne sont pas enregistrés.'
   };
   const faq = [
     {id: 'button', roles, title: 'À quoi sert ce bouton ?', text: 'Dans « Pour cet écran », choisissez le petit parcours qui correspond à votre tâche. Le guide montre le bouton dans votre écran et explique son résultat. Les vrais formulaires restent en lecture pendant la visite.', guide: 'first-steps'},

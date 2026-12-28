@@ -23,7 +23,7 @@ export function installTutorial({user, profile, management}) {
   function record(complete = false) { if (!session?.ready || !validIdentity()) return; const key = model.progressKey(session.course, session.level); const old = settings.progress[key]; settings.progress[key] = {index: session.index, complete: complete || old?.complete === true}; save(); }
   const center = el('dialog', 'rmLearningCenter'); center.id = 'rmLearningCenter'; center.setAttribute('aria-labelledby', 'rmLearningTitle');
   const head = el('header', 'rmLearnHeader'), heading = el('div'), eyebrow = el('p', 'rmLearnEyebrow', 'À VOTRE RYTHME'); heading.append(eyebrow);
-  const title = el('h1', '', 'Apprendre RestoManager'); title.id = 'rmLearningTitle'; title.tabIndex = -1; heading.append(title);
+  const title = el('h1', '', 'Apprendre LiveFloor'); title.id = 'rmLearningTitle'; title.tabIndex = -1; heading.append(title);
   const closeCenterButton = button('', () => closeCenter(), 'rmLearnIconButton', 'x'); closeCenterButton.setAttribute('aria-label', 'Fermer l’aide');
   head.append(heading, closeCenterButton);
   const content = el('div', 'rmLearnContent'), centerStatus = el('p', 'rmLearnStatus'); centerStatus.setAttribute('role', 'status'); centerStatus.setAttribute('aria-live', 'polite');
@@ -62,10 +62,10 @@ export function installTutorial({user, profile, management}) {
     card.append(symbol, text, start); return card;
   }
   function renderCenter({topic} = {}) {
-    releaseFrame(); content.replaceChildren(); title.textContent = 'Apprendre RestoManager'; eyebrow.textContent = 'À VOTRE RYTHME'; status();
+    releaseFrame(); content.replaceChildren(); title.textContent = 'Apprendre LiveFloor'; eyebrow.textContent = 'À VOTRE RYTHME'; status();
     const welcome = el('p', 'rmLearnLead', 'Une chose à la fois. Vous pouvez arrêter, reprendre ou recommencer quand vous le souhaitez.');
     const levels = el('div', 'rmLearnLevels'); levels.setAttribute('role', 'group'); levels.setAttribute('aria-label', 'Votre accompagnement');
-    for (const [id, label, hint, glyph] of [['beginner', 'Je découvre RestoManager', 'Des gestes simples, expliqués pas à pas.', 'user-round'], ['quick', 'Je connais déjà les bases', 'Les repères essentiels, plus rapidement.', 'zap']]) {
+    for (const [id, label, hint, glyph] of [['beginner', 'Je découvre LiveFloor', 'Des gestes simples, expliqués pas à pas.', 'user-round'], ['quick', 'Je connais déjà les bases', 'Les repères essentiels, plus rapidement.', 'zap']]) {
       const b = button('', () => { settings.level = id; save(); renderCenter(); content.querySelector('[aria-pressed="true"]')?.focus(); }, 'rmLearnLevel'); b.dataset.learningLevel = id; b.setAttribute('aria-pressed', String(settings.level === id));
       const words = el('span'); words.append(el('strong', '', label), el('small', '', hint)); b.append(icon(glyph), words); levels.append(b);
     }
@@ -103,7 +103,7 @@ export function installTutorial({user, profile, management}) {
     const morePractice = el('details', 'rmLearnAll'); morePractice.append(el('summary', '', 'Autres exercices sans risque'), button('Créer une réservation fictive', () => showPractice('booking'), 'rmLearnSecondary'), button('Comprendre une notification fictive', () => showPractice('notifications'), 'rmLearnSecondary')); content.append(morePractice);
     const lexicon = el('details', 'rmLearnAll'), definitions = el('dl', 'rmLearnLexicon'); lexicon.append(el('summary', '', 'Les mots du restaurant'));
     for (const [word, meaning] of model.lexicon) definitions.append(el('dt', '', word), el('dd', '', meaning)); lexicon.append(definitions); content.append(lexicon);
-    const news = button('Quoi de neuf dans RestoManager ?', () => { closeCenter({restore: false}); window.RestoNotifications?.showHistory?.(); }, 'rmLearnTextButton', 'sparkles'); content.append(news); center.scrollTop = 0; icons();
+    const news = button('Quoi de neuf dans LiveFloor ?', () => { closeCenter({restore: false}); window.RestoNotifications?.showHistory?.(); }, 'rmLearnTextButton', 'sparkles'); content.append(news); center.scrollTop = 0; icons();
   }
   function showPractice(scenario) {
     if (!validIdentity() || !window.RestoLearningTraining) return;
@@ -294,7 +294,7 @@ export function installTutorial({user, profile, management}) {
   function welcome() {
     let seen = false; try { seen = localStorage.getItem(inviteKey) === '1' || localStorage.getItem('restomanager_tutorial_seen_v1_' + user.id) === '1'; } catch {}
     if (seen) return;
-    const prompt = el('aside', 'restoTourWelcome'); prompt.id = 'restoTourWelcome'; prompt.setAttribute('aria-label', 'Découvrir RestoManager');
+    const prompt = el('aside', 'restoTourWelcome'); prompt.id = 'restoTourWelcome'; prompt.setAttribute('aria-label', 'Découvrir LiveFloor');
     const x = button('', hideWelcome, 'restoTourWelcomeClose rmLearnIconButton', 'x'); x.setAttribute('aria-label', 'Fermer cette suggestion');
     const row = el('div', 'rmLearnCoachTop'); row.append(el('strong', '', 'Un coup de main pour commencer ?'), x);
     const actions = el('div', 'rmLearnCoachFooter'); actions.append(button('Plus tard', hideWelcome, 'restoTourLater rmLearnSecondary'), button('Découvrir l’aide', () => openCenter(), 'rmLearnPrimary'));
