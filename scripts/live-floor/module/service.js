@@ -19,9 +19,16 @@ function serviceTableActions(table, status) {
   }
   const booking = status.r && status.r.inService
     ? '<button class="btn main" type="button" data-service="record">Placer la réservation</button>' : '';
-  const passage = !bridge.employee && ['free','booked','late'].includes(status.k) && SV.key && NOW >= SV.s && NOW <= SV.e
-    ? '<button class="btn" type="button" data-service="passage">Passage</button>' : '';
+  const passage = bridge.employee
+    ? employeeWalkinAvailable(table,status) ? '<button class="btn" type="button" data-service="employee-walkin">Passage sans réservation</button>' : ''
+    : ['free','booked','late'].includes(status.k) && SV.key && NOW >= SV.s && NOW <= SV.e
+      ? '<button class="btn" type="button" data-service="passage">Passage</button>' : '';
   return booking || passage ? `<div class="acts">${booking}${passage}</div>` : '';
+}
+
+function employeeWalkinAvailable(table,status) {
+  return !status.r && status.k==='free' && snapshot?.rights?.can?.walkinExterior===true &&
+    snapshot.roomPlacement?.permitsNew([table.num])===true && bridge.employeeWalkin;
 }
 
 $('#pop').addEventListener('click', e => {
@@ -30,7 +37,9 @@ $('#pop').addEventListener('click', e => {
   e.stopImmediatePropagation();
   const table = TABLES(S).find(t => t.id === sel);
   if (!table) return;
-  if (action.dataset.service === 'passage') openService(null, [table]);
+  if (action.dataset.service === 'employee-walkin') {
+    if (employeeWalkinAvailable(table,state(table))) bridge.employeeWalkin(table.tableId);
+  } else if (action.dataset.service === 'passage') openService(null, [table]);
   else {
     const row = state(table).r;
     if (row) openService(row, row.status === 'seated' || row.table?.length > 1 ? [] : [table]);

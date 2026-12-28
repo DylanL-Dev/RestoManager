@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF366 — Salles et Passage au poste PIN — CANDIDAT DEV (28/12/2026)
+
+- Base DEV `9d0be99`. Le poste consomme l’état des salles déjà fourni par le serveur et conserve les dossiers visibles si la disponibilité est à vérifier. Le Passage extérieur sur une table utilise une autorisation privée par profil et service, inactive par défaut. [Rapport, recette et rollback](audits/LF366_POSTE_PASSAGE_SALLES_20261228.md)
+
 ### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
 
 - Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)

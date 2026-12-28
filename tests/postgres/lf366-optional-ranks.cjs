@@ -219,7 +219,7 @@ async function addBooking(db,id,tenant,destination) {
 }
 
 const optional='supabase/proposals/rm-release-05-employee-isolation/employee-optional-ranks-v1.';
-async function optionalScenarios(db){
+async function optionalScenarios(db,{stationWalkin=false}={}){
  const api=db.database;
  const manage=(a,op,f={})=>api.manage(a,op,f.id??null,f.name??null,f.rank??null,f.address??null,f.proof??null,f.role??null);
  const profile=async(actor,name,role,rank)=>{
@@ -233,7 +233,7 @@ async function optionalScenarios(db){
   const paired=await api.pair(nativeHash(e.pairCode));assert.equal(paired.ok,true);
   const credential=nativeHash(paired.credential);
   const opened=await api.open(credential,emp.id,emp.pin);assert.equal(opened.ok,true);
-  return {credential,token:nativeHash(opened.session.token),emp};
+  return {credential,token:nativeHash(opened.session.token),emp,rawPost:paired.credential,rawSession:opened.session.token};
  };
  // Existing support's Edge analogue expects hashes of the raw paired proofs.
  const snapshot=p=>api.snapshot(p.credential,p.token);
@@ -287,6 +287,13 @@ async function optionalScenarios(db){
  await db.ok(`update auth.sessions set not_after=null where id=${lit(sessionA)}`);
  let s=await snapshot(pa);assert.equal(s.rights.workPolicy,1);assert.deepEqual(s.rights.scopes,[]);assert.equal(s.rights.can.install,false);assert.equal(s.reservations.length,0);
  assert.deepEqual(await policy(manager,sessionA,'set-permissions',a.id,{workWithoutRank:true,allergiesAllowed:false}),ok);
+ if (stationWalkin) {
+  assert.deepEqual(await policy(manager,sessionA,'set-permissions',b.id,{workWithoutRank:true,allergiesAllowed:false}),ok);
+  await require('./lf366-station-walkin.cjs')(db,{pa,pb,ph,po,target,setRanks:async ranksEnabled=>{
+   assert.deepEqual(await policy(manager,sessionA,'set-ranks',null,{ranksEnabled}),ok);
+  }});
+  return;
+ }
  s=await snapshot(pa);assert.equal(s.rights.rank,null);assert.deepEqual(s.rights.scopes,['all']);assert.equal(s.rights.defaultScope,'all');
  assert.equal(s.rights.can.release,true);assert.equal(s.rights.can.reassign,true);assert.equal(s.rights.can.allergies,false);
  assert.ok(s.reservations.some(r=>r.id===target)&&s.reservations.some(r=>r.id===neighbour));
@@ -436,10 +443,19 @@ async function optionalScenarios(db){
  assert.equal(await db.ok("select md5(pg_get_functiondef('employee_isolation_private.snapshot_at(bytea,bytea,timestamptz)'::regprocedure))"),'cd671ec70f4ef47f47f0fcc13c979f72');
  console.log('PASS precise rollback catalogue after synthetic settings removed; refuses live settings');
 }
-async function main(){const db=await employeeDatabase();try{await installBaseline(db);await seed(db);await optionalScenarios(db);}finally{await db.stop();}}
+async function run(stationWalkin){
+ const db=await employeeDatabase();
+ try{await installBaseline(db);await seed(db);await optionalScenarios(db,{stationWalkin});}
+ finally{await db.stop();}
+}
+async function main(){
+ const stationOnly=process.argv.includes('--station-walkin');
+ await run(stationOnly);
+ if(!stationOnly&&!process.argv.includes('--postgrest')&&!process.argv.includes('--unpatched-conflicts'))await run(true);
+}
 main().catch(e=>{
   console.error(e.message.split('\n')[0]);
   // Print only this disposable test's stack locations, never its data or credentials.
-  for(const frame of String(e.stack||'').split('\n').filter(line=>/^\s+at /.test(line)&&line.includes('lf366-optional-ranks.cjs'))) console.error(frame.trim());
+  for(const frame of String(e.stack||'').split('\n').filter(line=>/^\s+at /.test(line)&&/lf366-(optional-ranks|station-walkin|station-auth-boundary)\.cjs/.test(line))) console.error(frame.trim());
   process.exitCode=1;
 });

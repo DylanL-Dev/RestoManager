@@ -14,6 +14,7 @@ const postKey = 'restomanager.employee.post';
 const tokenKey = 'restomanager.employee.session';
 const switchKey = 'restomanager.employee.switch';
 const themeKey = 'restomanager.employee.theme';
+const walkinKey = 'restomanager.employee.walkin';
 const links = managerLinks(managerOrigin(document,location));
 const modes = new Map([['floor','Live Floor'],['rush','Coup de feu'],['passage','Passage']]);
 const isHistoricOrigin = location.hostname.endsWith('.github.io') ||
@@ -24,11 +25,16 @@ let post, session, generation = 0, pending = false, refreshing = false, snapshot
 let mode = modes.has(location.hash.slice(1)) ? location.hash.slice(1) : 'floor';
 let selected = null, release = null, message = '', reassignment = null;
 let floor, rush;
+let walkinTable = '', walkinGuests = '2';
 let floorOpen = false;
 let snapshotRequestedAt = -Infinity;
+let roomExpiryTimer;
+const ROOM_PROJECTION_LIFETIME = 5000;
 // Measure freshness from request start, never from mutable wall-clock or stored claim data.
 const escortFresh = () => Boolean(snapshot && navigator.onLine !== false && document.visibilityState === 'visible' &&
   (snapshot.escort_hold === undefined || performance.now() - snapshotRequestedAt < 5000));
+const roomProjectionFresh = () => Boolean(snapshot && online() && document.visibilityState === 'visible' &&
+  performance.now() - snapshotRequestedAt < ROOM_PROJECTION_LIFETIME);
 const escortDecision = (row,rights = readServerRights(snapshot?.rights)) =>
   employeeEscortDecision(snapshot?.escort_hold,row,rights,escortFresh());
 const escortAllows = (operation,row) => employeeEscortActionAllowed(snapshot?.escort_hold,operation,row,readServerRights(snapshot?.rights),escortFresh());
@@ -77,6 +83,7 @@ function clearSnapshot() {
   hideFloor();
   snapshot = null;
   snapshotRequestedAt = -Infinity;
+  clearTimeout(roomExpiryTimer);
   rush?.close();
   selected = release = reassignment = null;
   lastMarkup = null;
@@ -87,6 +94,8 @@ function clearSession() {
   generation++;
   session = null;
   sessionStorage.removeItem(tokenKey);
+  sessionStorage.removeItem(walkinKey);
+  walkinTable = ''; walkinGuests = '2';
   pad?.destroy();
   pad = null;
   profiles = [];
@@ -226,7 +235,8 @@ function model(value) {
       seatedAt:row.seated_at,duration:(Date.parse(row.ends_at)-Date.parse(row.starts_at))/MINUTE,
       tables:row.table_ids.map(id=>byId.get(id)?.number).filter(Number.isInteger)};
   });
-  return {tables,byId,roomPlacement:employeeRoomPlacement(value,tables),rooms:[...roomMap.values()],reservations,links:(value.links ?? []).map(pair=>pair.map(id=>byId.get(id)?.number)).filter(pair=>pair.every(Number.isInteger)),now:parisTime(new Date(value.at))};
+  const roomPlacement = employeeRoomPlacement({...value,fresh:roomProjectionFresh()},tables);
+  return {tables,byId,roomPlacement,rooms:[...roomMap.values()],reservations,links:(value.links ?? []).map(pair=>pair.map(id=>byId.get(id)?.number)).filter(pair=>pair.every(Number.isInteger)),now:parisTime(new Date(value.at))};
 }
 
 function arrivalsFor(current,rights) {
@@ -239,6 +249,82 @@ function arrivalsFor(current,rights) {
     proposals:row.own_claim && ['legacy','resume'].includes(escortDecision(row,rights)) ? [{tableId:row.table_ids[0],label:row.table_ids.map(id=>current.byId.get(id)?.label).join(' + '),
       detail:'Affectation actuelle'}] : []
   }));
+}
+
+function walkinContext() {
+  return snapshot?.rights?.employeeId && `${snapshot.rights.employeeId}|${snapshot.service.day}:${snapshot.service.key}`;
+}
+
+function pendingWalkin() {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(walkinKey));
+    return value?.context === walkinContext() ? value.command : null;
+  } catch { return null; }
+}
+
+function walkinTables(current) {
+  return current.roomPlacement.newTables.filter(table=>!current.reservations.some(row=>
+    row.status==='seated' && row.tables.includes(table.number)));
+}
+
+function walkinForm(current) {
+  const saved = pendingWalkin();
+  if (saved) return `<section aria-label="Passage en attente"><p>Installation à vérifier · ${esc(saved.guests)} couverts</p>
+    <button class="rmemp-btn p" type="button" data-rmemp-action="retry-walkin" ${pending?'disabled':''}>Reprendre la demande</button></section>`;
+  if (snapshot.rights?.can?.walkinExterior!==true) return '';
+  const tables = walkinTables(current);
+  if (!tables.length) return '<p>Aucune table proposée pour un nouveau passage.</p>';
+  return `<form id="employeeWalkin">
+    <h2>Passage sans réservation</h2><p>Client extérieur · une seule table</p>
+    <label>Table <select name="table" required><option value="">Choisir une table</option>${tables.map(t=>
+      `<option value="${esc(t.id)}" ${t.id===walkinTable?'selected':''}>${esc(t.label)} · ${esc(t.roomName)} · ${esc(t.capacity)} places</option>`).join('')}</select></label>
+    <label>Couverts <input name="guests" type="number" inputmode="numeric" min="1" max="50" required value="${esc(walkinGuests)}"></label>
+    <button class="rmemp-btn p" type="submit" ${pending?'disabled':''}>Installer le passage</button>
+  </form>`;
+}
+
+function openWalkin(tableId) {
+  if (!roomProjectionFresh() || snapshot?.rights?.can?.walkinExterior!==true || !walkinTables(model(snapshot)).some(t=>t.id===tableId)) return;
+  hideFloor();
+  mode = 'passage'; walkinTable = tableId; message = '';
+  history.replaceState(null,'','#passage');
+  draw();
+  root.querySelector('#employeeWalkin [name="guests"], [data-rmemp-action="retry-walkin"]')?.focus();
+}
+
+async function submitWalkin(form) {
+  if (pending || !session || !snapshot || !online()) return;
+  const saved = pendingWalkin();
+  let command = saved;
+  if (!command) {
+    if (!form || !roomProjectionFresh() || snapshot.rights?.can?.walkinExterior!==true) return;
+    const table = walkinTables(model(snapshot)).find(t=>t.id===form.elements.table.value);
+    const guests = form.elements.guests.valueAsNumber;
+    if (!table || !Number.isInteger(guests) || guests<1 || guests>50 || guests>table.capacity) {
+      message = 'Choisissez une table et un nombre de couverts compatible.'; draw(); return;
+    }
+    command = {command:crypto.randomUUID(),table:table.id,guests,service:`${snapshot.service.day}:${snapshot.service.key}`};
+    try { sessionStorage.setItem(walkinKey,JSON.stringify({context:walkinContext(),command})); }
+    catch { message = 'Cette demande ne pourrait pas être reprise sur ce poste.'; draw(); return; }
+  }
+  const expected = ++generation;
+  pending = true;
+  message = '';
+  draw();
+  try {
+    const result = await request('walkin-exterior',{post,session,...command});
+    if (olderResponse(expected)) return;
+    if (result.ok || (result.code==='conflict' && !['STALE_SERVICE','COMMAND_CHANGED'].includes(result.detail)) || (!saved && result.code==='denied')) {
+      sessionStorage.removeItem(walkinKey);
+      walkinTable = '';
+      message = result.ok ? 'Passage installé.' : 'Installation refusée. Vérifiez le service et la table.';
+    } else {
+      message = 'Résultat à vérifier. Reprenez cette demande pour éviter une deuxième installation.';
+    }
+  } finally {
+    pending = false;
+    await refresh();
+  }
 }
 
 function draw() {
@@ -263,7 +349,7 @@ function draw() {
     extraAction: mode === 'floor' && employeeOperationAllowed(rights,'reassignment') && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
   const visiblePassages = current.reservations.filter(row=>row.walkIn && row.status === 'seated');
   const rooms = mode === 'passage'
-    ? `<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
+    ? `${walkinForm(current)}<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
         ${visiblePassages.length ? '' : '<p>Aucun passage installé dans ce service.</p>'}`
     : roomViews(current).map(room=>`<section><h3>${esc(room.name)}${room.serviceRoomState?` · ${esc(room.serviceRoomState)}`:''}</h3><ul class="employee-table-list">${room.tables.map(({table,state})=>{
         const occupied = current.reservations.find(row=>row.status === 'seated' && row.tables.includes(table.number));
@@ -287,6 +373,11 @@ function draw() {
   paint(renderServiceShell({layout,rights,scope,serviceLabel:modes.get(mode),
     serviceTime:snapshot.service.key === 'dinner' ? 'Dîner' : 'Déjeuner',panelHtml:arrivalHtml,planHtml:content,
     navigationHtml:menu+renderSessionTools({online:online(),theme}),allowExit:false}));
+}
+
+function repaintSnapshot() {
+  draw();
+  if (floorOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
 }
 
 async function refresh() {
@@ -315,6 +406,8 @@ async function refresh() {
     const before = employeeWorkScopeKey(snapshot);
     snapshot = value;
     snapshotRequestedAt = started;
+    clearTimeout(roomExpiryTimer);
+    roomExpiryTimer = setTimeout(repaintSnapshot, ROOM_PROJECTION_LIFETIME - (performance.now() - started) + 1);
     // A changed, revoked or expired claim cannot keep an open install panel.
     if (value.escort_hold !== undefined && selected !== null && escortDecision(value.reservations.find(row=>row.id === selected)) !== 'resume') {
       selected = reassignment = null;
@@ -330,8 +423,7 @@ async function refresh() {
       rush?.close();
       selected = release = reassignment = null;
     }
-    draw();
-    if (floorOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
+    repaintSnapshot();
   } finally {
     refreshing = false;
     if (olderResponse(expected) && session) void refresh();
@@ -447,7 +539,7 @@ async function openFloor() {
   floor ??= createEmployeeFloor({
     read:()=>snapshot ? {...snapshot, ...model(snapshot), fresh:escortFresh()} : null,
     exit:()=>{hideFloor();draw();},
-    openReservation
+    openReservation,openWalkin
   });
   floor.open();
   floorOpen = true;
@@ -531,12 +623,18 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
   else void chooseProfileList();
 
   root.addEventListener('submit',event=>{
+    if (event.target.id === 'employeeWalkin') {event.preventDefault(); void submitWalkin(event.target); return;}
     if (event.target.id !== 'employeePair') return;
     event.preventDefault();
     const field = event.target.elements.credential;
     const candidate = field.value.trim().toLowerCase();
     field.value = '';
     void redeem(candidate);
+  });
+  root.addEventListener('input',event=>{
+    if (event.target.form?.id !== 'employeeWalkin') return;
+    if (event.target.name==='table') walkinTable = event.target.value;
+    if (event.target.name==='guests') walkinGuests = event.target.value;
   });
   root.addEventListener('keydown',event=>{
     const current = event.target.closest('[role="tab"]');
@@ -600,6 +698,7 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
     'switch-user':()=>void switchUser(),
     'open-floor':()=>void openFloor().catch(()=>{message='Plan indisponible.';draw();}),
     'open-rush':()=>void openRush().catch(()=>{message='Coup de feu indisponible.';draw();}),
+    'retry-walkin':()=>void submitWalkin(),
     mode:el=>{
       const next = el.dataset.mode;
       if (!modes.has(next)) return;
