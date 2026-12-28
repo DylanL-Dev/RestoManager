@@ -53,6 +53,7 @@ const management = new Set(['list','enroll','rotate-post','revoke-post','create-
   'set-role','unlock-profile']);
 const actions = new Set(['accompany','install','release','cancel-claim']);
 const walkinFields = new Set(['operation','post','session','command','table','service','guests']);
+const walkinRecoveryFields = new Set(['operation','post','session','command']);
 const walkinConflicts = new Set(['STALE_SERVICE','COMMAND_CHANGED','OUTSIDE_SERVICE','ROOM_UNAVAILABLE',
   'HOLD_CONFLICT','TABLE_CONFLICT','INVALID_INPUT','CLAIMED_ELSEWHERE','CAPACITY_UNPLACED']);
 const requiresId = new Set(['rotate-post','revoke-post','rename-profile','reset-pin','revoke-profile','assign-rank','set-role','unlock-profile']);
@@ -225,13 +226,17 @@ export function employeeHandler({config, managerId, database}) {
         const value = await database.snapshot(post,token);
         return respond(value?.ok ? 200 : 403,value ?? denied);
       }
-      if (data.operation === 'walkin-exterior') {
-        if (Object.keys(data).some(key=>!walkinFields.has(key)) || !validServiceAddress(data.service) ||
-            typeof data.command !== 'string' || !uuidPattern.test(data.command) ||
-            typeof data.table !== 'string' || !uuidPattern.test(data.table) ||
-            !Number.isSafeInteger(data.guests) || data.guests < 1 || data.guests > 50) return respond(400,denied);
+      if (['walkin-prepare','walkin-exterior','walkin-reconcile','walkin-ack'].includes(data.operation)) {
+        const recovery = data.operation==='walkin-reconcile' || data.operation==='walkin-ack';
+        const reconcile = data.operation==='walkin-reconcile';
+        const fields = recovery ? walkinRecoveryFields : walkinFields;
+        if (Object.keys(data).some(key=>!fields.has(key)) ||
+            (reconcile ? Object.hasOwn(data,'command') : typeof data.command!=='string' || !uuidPattern.test(data.command)) ||
+            (!recovery && (!validServiceAddress(data.service) || typeof data.table!=='string' || !uuidPattern.test(data.table) ||
+            !Number.isSafeInteger(data.guests) || data.guests<1 || data.guests>50))) return respond(400,denied);
         try {
-          const result = await database.action(post,token,`walkin-exterior:${data.service}:${data.guests}`,data.table,data.command);
+          const action = recovery ? data.operation : `${data.operation}:${data.service}:${data.guests}`;
+          const result = await database.action(post,token,action,data.table??null,data.command??null);
           return respond(result?.ok ? 200 : 403,result?.ok ? result : denied);
         } catch (error) {
           if (error?.code === '42501') return respond(403,denied);

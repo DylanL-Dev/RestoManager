@@ -24,6 +24,10 @@ test('PIN Passage sends one exterior table on the authenticated private action p
  }
  assert.equal((await call(h,payload,native,true)).status,403);
  assert.equal((await call(h,payload,native+'.example.invalid',false)).status,404);
+ for(const invalid of [{operation:'walkin-reconcile',post,session,command:actor},
+  {operation:'walkin-ack',post,session}, {operation:'walkin-ack',post,session,command:actor,table:id}]){
+  assert.equal((await call(h,invalid,native,false)).status,400);
+ }
  assert.equal(calls.length,0);
  const success=await call(h,payload,native,false);
  assert.equal(success.status,200);
@@ -37,4 +41,11 @@ test('PIN Passage sends one exterior table on the authenticated private action p
  failure={code:'40001'};
  assert.equal((await call(h,payload,native,false)).status,503);
  assert.equal(calls.length,3,'serialization does not trigger a retry in the gateway');
+ failure=null;
+ assert.equal((await call(h,{...payload,operation:'walkin-prepare'},native,false)).status,200);
+ assert.deepEqual(calls[3].slice(2),[`walkin-prepare:${date}:3`,id,actor]);
+ assert.equal((await call(h,{operation:'walkin-reconcile',post,session},native,false)).status,200);
+ assert.deepEqual(calls[4].slice(2),['walkin-reconcile',null,null]);
+ assert.equal((await call(h,{operation:'walkin-ack',post,session,command:actor},native,false)).status,200);
+ assert.deepEqual(calls[5].slice(2),['walkin-ack',null,actor]);
 });

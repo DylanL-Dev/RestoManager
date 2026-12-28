@@ -8,13 +8,13 @@ const root=path.resolve(__dirname,'../..'),allow=new Set(ASSETS),endpoint='/func
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
 const postA='1'.repeat(64),postB='2'.repeat(64),tokenA='3'.repeat(64),tokenB='4'.repeat(64);
 const guest='00000000-0000-4000-8000-000000000001',table='00000000-0000-4000-8000-000000000021',room='00000000-0000-4000-8000-000000000031';
-const passageTable='00000000-0000-4000-8000-000000000023',prestige='00000000-0000-4000-8000-000000000033';
+const prestigeTable='00000000-0000-4000-8000-000000000023',prestige='00000000-0000-4000-8000-000000000033';
 const time=Date.now(),iso=t=>new Date(t).toISOString(),day=iso(time).slice(0,10);
 let holder=null,status='confirmed',actions=[],version='00000000-0000-4000-8000-0000000005aa';
-let prestigeState='reserve',attested=true,allowWalkin=false,walkinRequests=[],loseReply=false;
+let prestigeState='reserve',attested=true,snapshotPause=null;
 function view(session){const at=iso(Date.now());return {ok:true,at,escort_hold:1,service:{day,key:'dinner',from:iso(time-3600000),to:iso(time+7200000)},
- rights:{employeeId:'employee-fictif',displayName:'Agent fictif',role:'server',roleLabel:'Serveur',rank:{id:'rang-a',name:'Rang A',color:'#168060'},scopes:['mine'],defaultScope:'mine',can:{accompany:true,install:true,walkinExterior:allowWalkin}},
- tables:[{id:table,label:'Table 21',room_id:room,room_name:'Salle fictive',seats:2},{id:passageTable,label:'Table 23',room_id:prestige,room_name:'Prestige fictif',seats:4}],
+ rights:{employeeId:'employee-fictif',displayName:'Agent fictif',role:'server',roleLabel:'Serveur',rank:{id:'rang-a',name:'Rang A',color:'#168060'},scopes:['mine'],defaultScope:'mine',can:{accompany:true,install:true}},
+ tables:[{id:table,label:'Table 21',room_id:room,room_name:'Salle fictive',seats:2},{id:prestigeTable,label:'Table 23',room_id:prestige,room_name:'Prestige fictif',seats:4}],
  room_states:attested?{day,key:'dinner',observedAt:at,rooms:[{room_id:room,state:'open',active:true},{room_id:prestige,state:prestigeState,active:true}]}:null,
  reservations:[{id:guest,guest_name:'Client fictif LF405',hotel_room:null,party_size:2,starts_at:iso(time-60000),ends_at:iso(time+5400000),seated_at:status==='seated'?iso(time):null,status,version,table_ids:[table],walkin_type:null,service_notes:'',claimed:holder!==null,own_claim:holder===session}],
  plan:null,links:[],counts:{waiting:status==='seated'?0:1,seated:status==='seated'?1:0},notifications:[]}}
@@ -27,15 +27,7 @@ const server=http.createServer(async(req,res)=>{
    const session=b.post===postA&&b.session===tokenA?tokenA:b.post===postB&&b.session===tokenB?tokenB:null;
    if(!session){res.writeHead(403,{'Content-Type':'application/json'}).end('{"ok":false,"code":"denied"}');return;}
    let value={ok:false,code:'denied'};
-   if(b.operation==='snapshot')value=view(session);
-   else if(b.operation==='walkin-exterior'){
-    const cmd={command:b.command,table:b.table,guests:b.guests,service:b.service};
-    walkinRequests.push(cmd);
-    assert.equal(allowWalkin,true);assert.equal(prestigeState,'open');
-    assert.deepEqual(cmd,walkinRequests[0]);
-    if(loseReply){loseReply=false;res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;}
-    value={ok:true,reservationId:guest};
-   }
+   if(b.operation==='snapshot'){if(snapshotPause)await snapshotPause.promise;value=view(session);}
    else if(b.operation==='action'){
     assert.equal(b.reservation,guest);assert.equal(b.version,version);
     actions.push([session===tokenA?'A':'B',b.action]);
@@ -92,46 +84,33 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(status,'seated');assert.equal(holder,null);assert.equal(error,undefined);
   console.log('PASS LF405 actual station UI: same session reload, distinct second station, Live Floor, Coup de feu, no repeated claim; mock backend only');
 
-  async function inspectRoom(page,label){
-   await page.getByRole('button',{name:'Live Floor',exact:true}).click();
-   await page.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).click();
-   const plan=page.locator('#rmLiveFloor');
-   const item=plan.locator(`[data-id="t-${passageTable}"]`).first();
-   await item.waitFor();
-   assert.match(await item.getAttribute('aria-label'),new RegExp(label));
-   await item.click();
-   assert.ok(!/Libre|disponible/i.test(await plan.locator('#pop').innerText()));
-   assert.equal(await plan.getByRole('button',{name:'Passage sans réservation',exact:true}).count(),0);
-   return {plan,item};
-  }
-  await inspectRoom(b,'En réserve');
-  prestigeState='closed';
-  await b.reload();await inspectRoom(b,'Fermée');
-  const tablet=await open(postA,tokenA,820,1180,'dark');
-  attested=false;
-  await tablet.reload();
-  const {plan,item}=await inspectRoom(tablet,'À vérifier');
-  attested=true;prestigeState='open';allowWalkin=true;
-  await plan.getByRole('button',{name:/T23.*Sans client déclaré/}).first().waitFor();
+  await b.getByRole('button',{name:'Live Floor',exact:true}).click();
+  await b.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).click();
+  const plan=b.locator('#rmLiveFloor');
+  const item=plan.locator(`[data-id="t-${prestigeTable}"]`).first();
+  await plan.getByRole('button',{name:/T23.*En réserve/}).first().waitFor();
   await item.click();
-  await plan.getByRole('button',{name:'Passage sans réservation',exact:true}).click();
-  assert.equal(await tablet.locator('#employeeWalkin [name="table"]').inputValue(),passageTable);
-  await tablet.locator('#employeeWalkin [name="guests"]').fill('3');
-  loseReply=true;
-  await tablet.getByRole('button',{name:'Installer le passage',exact:true}).click();
-  await tablet.getByText(/Résultat à vérifier/).waitFor();
-  await tablet.reload();
-  await tablet.getByRole('button',{name:'Reprendre la demande',exact:true}).click();
-  await tablet.getByText('Passage installé.',{exact:true}).waitFor();
-  assert.equal(walkinRequests.length,2);
-  assert.deepEqual(walkinRequests[0],walkinRequests[1]);
-  assert.equal(walkinRequests[0].table,passageTable);
-  assert.equal(walkinRequests[0].guests,3);
-  await a.getByRole('button',{name:'Passage',exact:true}).click();
-  await a.getByRole('button',{name:'Installer le passage',exact:true}).waitFor();
-  assert.equal(await a.locator('html').getAttribute('data-theme'),'light');
-  assert.equal(await tablet.locator('html').getAttribute('data-theme'),'dark');
+  await plan.locator('#pop').getByText('Aucune nouvelle installation',{exact:true}).waitFor();
+  prestigeState='closed';
+  await plan.getByRole('button',{name:/T23.*Fermée/}).first().waitFor();
+  await plan.locator('#pop').getByText('Aucune nouvelle installation',{exact:true}).waitFor();
+  attested=false;
+  await plan.getByRole('button',{name:/T23.*À vérifier/}).first().waitFor();
+  assert.match(await plan.locator(`[data-id="t-${table}"]`).first().getAttribute('aria-label'),/Installée/);
+  attested=true;prestigeState='open';
+  await plan.getByRole('button',{name:/T23.*Sans client déclaré/}).first().waitFor();
+  await plan.locator('#pop').getByText('La disponibilité est vérifiée au moment de l’installation.',{exact:true}).waitFor();
+  snapshotPause=Promise.withResolvers();
+  try {
+   await plan.getByRole('button',{name:/T23.*À vérifier/}).first().waitFor();
+   await plan.locator('#pop').waitFor({state:'hidden'});
+   await item.click();
+   await plan.locator('#pop').getByText('Aucune nouvelle installation',{exact:true}).waitFor();
+  } finally {
+   snapshotPause.resolve(); snapshotPause=null;
+  }
+  await plan.getByRole('button',{name:/T23.*Sans client déclaré/}).first().waitFor();
   assert.equal(error,undefined);
-  console.log('PASS LF366 station browser: room states and exact command retry after reload; mock backend only');
+  console.log('PASS LF366 native station UI: live room transitions, absent and expired projection, retained installation; mock backend only');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(err=>{console.error(err.message);process.exitCode=1;});

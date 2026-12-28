@@ -1,8 +1,8 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
-### LF366 — Salles et Passage au poste PIN — CANDIDAT DEV (28/12/2026)
+### LF366 — Projection des salles sur le poste PIN — CANDIDAT DEV (28/12/2026)
 
-- Base DEV `9d0be99`. Le poste consomme l’état des salles déjà fourni par le serveur et conserve les dossiers visibles si la disponibilité est à vérifier. Le Passage extérieur sur une table utilise une autorisation privée par profil et service, inactive par défaut. [Rapport, recette et rollback](audits/LF366_POSTE_PASSAGE_SALLES_20261228.md)
+- Base DEV exacte `9d0be99`. Extraction de la projection déjà recettée sur le poste B avec #417. Les états de salle suivent le service et le profil PIN. Une projection absente ou périmée garde les dossiers et affiche « À vérifier ». [Rapport et preuve physique](audits/LF366_PROJECTION_SALLES_POSTE_20261228.md)
 
 ### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
 

@@ -77,7 +77,7 @@ Deno.serve(employeeHandler({
     snapshot(post:string,token:string) {
       return query(tx=>tx`select employee_isolation_private.snapshot(decode(${post},'hex'),decode(${token},'hex')) as result`);
     },
-    action(post:string,token:string,action:string,id:string,version:string) {
+    action(post:string,token:string,action:string,id:string|null,version:string|null) {
       return query(tx=>tx`select employee_isolation_private.act(
         decode(${post},'hex'),decode(${token},'hex'),${action},${id}::uuid,${version}::uuid) as result`);
     },

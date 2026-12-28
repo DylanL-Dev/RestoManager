@@ -14,7 +14,6 @@ const postKey = 'restomanager.employee.post';
 const tokenKey = 'restomanager.employee.session';
 const switchKey = 'restomanager.employee.switch';
 const themeKey = 'restomanager.employee.theme';
-const walkinKey = 'restomanager.employee.walkin';
 const links = managerLinks(managerOrigin(document,location));
 const modes = new Map([['floor','Live Floor'],['rush','Coup de feu'],['passage','Passage']]);
 const isHistoricOrigin = location.hostname.endsWith('.github.io') ||
@@ -25,7 +24,7 @@ let post, session, generation = 0, pending = false, refreshing = false, snapshot
 let mode = modes.has(location.hash.slice(1)) ? location.hash.slice(1) : 'floor';
 let selected = null, release = null, message = '', reassignment = null;
 let floor, rush;
-let walkinTable = '', walkinGuests = '2';
+let walkinTable = '', walkinGuests = '2', walkinResult = null;
 let floorOpen = false;
 let snapshotRequestedAt = -Infinity;
 let roomExpiryTimer;
@@ -87,6 +86,7 @@ function clearSnapshot() {
   rush?.close();
   selected = release = reassignment = null;
   lastMarkup = null;
+  walkinResult = null;
   root.replaceChildren();
 }
 
@@ -94,7 +94,6 @@ function clearSession() {
   generation++;
   session = null;
   sessionStorage.removeItem(tokenKey);
-  sessionStorage.removeItem(walkinKey);
   walkinTable = ''; walkinGuests = '2';
   pad?.destroy();
   pad = null;
@@ -251,26 +250,20 @@ function arrivalsFor(current,rights) {
   }));
 }
 
-function walkinContext() {
-  return snapshot?.rights?.employeeId && `${snapshot.rights.employeeId}|${snapshot.service.day}:${snapshot.service.key}`;
-}
-
-function pendingWalkin() {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(walkinKey));
-    return value?.context === walkinContext() ? value.command : null;
-  } catch { return null; }
-}
-
 function walkinTables(current) {
   return current.roomPlacement.newTables.filter(table=>!current.reservations.some(row=>
     row.status==='seated' && row.tables.includes(table.number)));
 }
 
 function walkinForm(current) {
-  const saved = pendingWalkin();
-  if (saved) return `<section aria-label="Passage en attente"><p>Installation à vérifier · ${esc(saved.guests)} couverts</p>
-    <button class="rmemp-btn p" type="button" data-rmemp-action="retry-walkin" ${pending?'disabled':''}>Reprendre la demande</button></section>`;
+  if (snapshot.rights?.can?.reconcileWalkin===true) {
+    const label = walkinResult?.outcome==='installed' ? 'Passage installé.' : 'Demande annulée avant installation.';
+    return walkinResult
+      ? `<section aria-label="Résultat du passage"><p>${label}</p>
+        <button class="rmemp-btn p" type="button" data-rmemp-action="ack-walkin" ${pending?'disabled':''}>Confirmer le résultat</button></section>`
+      : `<section aria-label="Passage en attente"><p>Installation à vérifier</p>
+        <button class="rmemp-btn p" type="button" data-rmemp-action="retry-walkin" ${pending?'disabled':''}>Vérifier la demande</button></section>`;
+  }
   if (snapshot.rights?.can?.walkinExterior!==true) return '';
   const tables = walkinTables(current);
   if (!tables.length) return '<p>Aucune table proposée pour un nouveau passage.</p>';
@@ -292,39 +285,72 @@ function openWalkin(tableId) {
   root.querySelector('#employeeWalkin [name="guests"], [data-rmemp-action="retry-walkin"]')?.focus();
 }
 
-async function submitWalkin(form) {
+// The server owns the unresolved attempt. Keep neither its input nor its
+// outcome in browser storage, and drop transient results on scope/session loss.
+async function runWalkin(perform) {
   if (pending || !session || !snapshot || !online()) return;
-  const saved = pendingWalkin();
-  let command = saved;
-  if (!command) {
-    if (!form || !roomProjectionFresh() || snapshot.rights?.can?.walkinExterior!==true) return;
-    const table = walkinTables(model(snapshot)).find(t=>t.id===form.elements.table.value);
-    const guests = form.elements.guests.valueAsNumber;
-    if (!table || !Number.isInteger(guests) || guests<1 || guests>50 || guests>table.capacity) {
-      message = 'Choisissez une table et un nombre de couverts compatible.'; draw(); return;
-    }
-    command = {command:crypto.randomUUID(),table:table.id,guests,service:`${snapshot.service.day}:${snapshot.service.key}`};
-    try { sessionStorage.setItem(walkinKey,JSON.stringify({context:walkinContext(),command})); }
-    catch { message = 'Cette demande ne pourrait pas être reprise sur ce poste.'; draw(); return; }
-  }
   const expected = ++generation;
+  const identity = {post,session};
+  const call = (operation, payload = {})=>request(operation,{...identity,...payload});
+  const current = ()=>!olderResponse(expected);
   pending = true;
   message = '';
   draw();
   try {
-    const result = await request('walkin-exterior',{post,session,...command});
-    if (olderResponse(expected)) return;
-    if (result.ok || (result.code==='conflict' && !['STALE_SERVICE','COMMAND_CHANGED'].includes(result.detail)) || (!saved && result.code==='denied')) {
-      sessionStorage.removeItem(walkinKey);
-      walkinTable = '';
-      message = result.ok ? 'Passage installé.' : 'Installation refusée. Vérifiez le service et la table.';
-    } else {
-      message = 'Résultat à vérifier. Reprenez cette demande pour éviter une deuxième installation.';
-    }
+    await perform(call,current);
   } finally {
     pending = false;
+    draw();
     await refresh();
   }
+}
+
+function submitWalkin(form) {
+  if (!roomProjectionFresh() || snapshot?.rights?.can?.walkinExterior!==true) return;
+  const table = walkinTables(model(snapshot)).find(t=>t.id===form.elements.table.value);
+  const guests = form.elements.guests.valueAsNumber;
+  if (!table || !Number.isInteger(guests) || guests<1 || guests>50 || guests>table.capacity) {
+    message = 'Choisissez une table et un nombre de couverts compatible.'; draw(); return;
+  }
+  const command = {command:crypto.randomUUID(),table:table.id,guests,service:`${snapshot.service.day}:${snapshot.service.key}`};
+  return runWalkin(async(call,current)=>{
+    const prepared = await call('walkin-prepare',command);
+    if (!current()) return;
+    if (!prepared.ok || prepared.outcome!=='prepared') {
+      message = prepared.code==='conflict' ? 'Installation refusée. Vérifiez le service et la table.' : 'Vérifiez la demande avant une nouvelle installation.';
+      return;
+    }
+    const installed = await call('walkin-exterior',command);
+    if (!current()) return;
+    if (installed.ok && installed.outcome==='installed') {
+      walkinResult = {command:command.command,outcome:'installed'};
+      walkinTable = '';
+    } else message = 'Résultat à vérifier avant une nouvelle installation.';
+  });
+}
+
+function reconcileWalkin() {
+  if (snapshot?.rights?.can?.reconcileWalkin!==true) return;
+  return runWalkin(async(call,current)=>{
+    const result = await call('walkin-reconcile');
+    if (!current()) return;
+    if (result.ok && ['installed','cancelled'].includes(result.outcome) && typeof result.command==='string') {
+      walkinResult = {command:result.command,outcome:result.outcome};
+    } else message = 'Résultat indisponible. Vérifiez avec le responsable.';
+  });
+}
+
+function acknowledgeWalkin() {
+  if (snapshot?.rights?.can?.reconcileWalkin!==true || !walkinResult) return;
+  const result = walkinResult;
+  return runWalkin(async(call,current)=>{
+    const answer = await call('walkin-ack',{command:result.command});
+    if (!current()) return;
+    if (answer.ok) {
+      walkinResult = null;
+      message = result.outcome==='installed' ? 'Passage installé.' : 'Demande annulée avant installation.';
+    } else message = 'Confirmation indisponible. Réessayez.';
+  });
 }
 
 function draw() {
@@ -422,6 +448,7 @@ async function refresh() {
       hideFloor();
       rush?.close();
       selected = release = reassignment = null;
+      walkinResult = null;
     }
     repaintSnapshot();
   } finally {
@@ -698,7 +725,8 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
     'switch-user':()=>void switchUser(),
     'open-floor':()=>void openFloor().catch(()=>{message='Plan indisponible.';draw();}),
     'open-rush':()=>void openRush().catch(()=>{message='Coup de feu indisponible.';draw();}),
-    'retry-walkin':()=>void submitWalkin(),
+    'retry-walkin':()=>void reconcileWalkin(),
+    'ack-walkin':()=>void acknowledgeWalkin(),
     mode:el=>{
       const next = el.dataset.mode;
       if (!modes.has(next)) return;

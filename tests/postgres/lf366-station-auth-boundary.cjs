@@ -83,7 +83,7 @@ module.exports = async function verifyAuthBoundary(db,expectedRevision) {
   const sync=await curl(restUrl+'/rpc/service_sync_state_v1',{token,body:{}});
   assert.equal(sync.status,200);
   assert.ok(BigInt(sync.body.revision)>=BigInt(expectedRevision));
-  for(const route of ['lf366_walkin_exterior','act']) {
+  for(const route of ['lf366_walkin_exterior','lf366_walkin_hint','lf366_walkin_manager_resolve','act']) {
    const unavailable=await curl(restUrl+'/rpc/'+route,{token,body:{}});
    assert.equal(unavailable.status,404);
    assert.equal(unavailable.body.code,'PGRST202');

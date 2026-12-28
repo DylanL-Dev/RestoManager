@@ -1,0 +1,142 @@
+'use strict';
+// Actual station UI on a fictional local PIN backend. The durable protocol is covered separately in PostgreSQL.
+const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const {ASSETS}=require('../../scripts/build-rm366-station.cjs');
+const root=path.resolve(__dirname,'../..'),allow=new Set(ASSETS),endpoint='/functions/v1/rm-employee';
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
+const postA='1'.repeat(64),postB='2'.repeat(64),tokenA='3'.repeat(64);
+const employeeA={id:'00000000-0000-4000-8000-000000000011',displayName:'Agent fictif A',role:'server'};
+const employeeB={id:'00000000-0000-4000-8000-000000000012',displayName:'Agent fictif B',role:'server'};
+const identities=new Map([[tokenA,{post:postA,employee:employeeA}]]);
+let tokenCounter=10;
+const passageTable='00000000-0000-4000-8000-000000000023',prestige='00000000-0000-4000-8000-000000000033';
+const time=Date.now(),iso=t=>new Date(t).toISOString(),day=iso(time).slice(0,10);
+let walkinRequests=[],loseReply=false,attempt=null;
+function view(session){
+ const {employee,post}=identities.get(session);
+ const waiting=attempt?.post===post&&!attempt.acknowledged;
+ const at=iso(Date.now());return {ok:true,at,escort_hold:1,service:{day,key:'dinner',from:iso(time-3600000),to:iso(time+7200000)},
+ rights:{employeeId:employee.id,displayName:employee.displayName,role:'server',roleLabel:'Serveur',rank:{id:'rang-a',name:'Rang A',color:'#168060'},scopes:['mine'],defaultScope:'mine',can:{accompany:true,install:true,walkinExterior:!waiting,reconcileWalkin:waiting&&attempt.employeeId===employee.id}},
+ tables:[{id:passageTable,label:'Table 23',room_id:prestige,room_name:'Prestige fictif',seats:4}],
+ room_states:{day,key:'dinner',observedAt:at,rooms:[{room_id:prestige,state:'open',active:true}]},
+ reservations:[],plan:null,links:[],counts:{waiting:0,seated:0},notifications:[]}}
+
+let error;
+const server=http.createServer(async(req,res)=>{
+ try{
+  const u=new URL(req.url,'http://127.0.0.1');
+  if(u.pathname===endpoint&&req.method==='POST'){
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);const b=JSON.parse(Buffer.concat(chunks).toString());
+   const reply=(status,value)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value));
+   if(b.operation==='profiles'&&[postA,postB].includes(b.post)){
+    reply(200,{ok:true,profiles:[employeeA,employeeB]});return;
+   }
+   if(b.operation==='open'&&b.pin==='1234'&&[postA,postB].includes(b.post)){
+    const employee=[employeeA,employeeB].find(profile=>profile.id===b.employee);
+    assert.ok(employee);
+    const token=(++tokenCounter).toString(16).padStart(64,'0');
+    identities.set(token,{post:b.post,employee});
+    reply(200,{ok:true,session:{token}});return;
+   }
+   const identity=identities.get(b.session);
+   const session=identity?.post===b.post?b.session:null;
+   if(!session){reply(403,{ok:false,code:'denied'});return;}
+   let value={ok:false,code:'denied'};
+   if(b.operation==='snapshot')value=view(session);
+   else if(b.operation==='close'){identities.delete(session);value={ok:true};}
+   else if(b.operation==='walkin-prepare'||b.operation==='walkin-exterior'){
+    const payload={command:b.command,table:b.table,guests:b.guests,service:b.service};
+    walkinRequests.push({operation:b.operation,...payload});
+    if(b.operation==='walkin-prepare'){
+     assert.equal(attempt,null);
+     attempt={post:b.post,employeeId:identity.employee.id,payload,phase:'prepared'};
+     value={ok:true,outcome:'prepared'};
+    }else{
+     assert.deepEqual(payload,attempt.payload);
+     assert.equal(attempt.phase,'prepared');
+     attempt.phase='installed';
+     if(loseReply){loseReply=false;res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;}
+     value={ok:true,outcome:'installed'};
+    }
+   }
+   else if(b.operation==='walkin-reconcile'&&attempt?.post===b.post&&attempt.employeeId===identity.employee.id){
+    assert.equal(attempt.phase,'installed');
+    value={ok:true,outcome:'installed',command:attempt.payload.command};
+   }
+   else if(b.operation==='walkin-ack'&&attempt?.post===b.post&&attempt.employeeId===identity.employee.id){
+    assert.equal(b.command,attempt.payload.command);
+    attempt.acknowledged=true;
+    value={ok:true};
+   }
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value));return;
+  }
+  const file=decodeURIComponent(u.pathname).slice(1);
+  if(req.method!=='GET'||!allow.has(file)){res.writeHead(404).end();return;}
+  res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'}).end(fs.readFileSync(path.join(root,file)));
+ }catch(e){error=e;res.writeHead(500).end();}
+});
+(async()=>{
+ let browser;
+ try{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+  browser=await chromium.launch({headless:true});
+  async function open(post,token,width,height,theme='light'){
+   const ctx=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:true,serviceWorkers:'block'});
+   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+   await ctx.addInitScript(({post,token,origin,theme})=>{if(location.origin===origin){localStorage.setItem('restomanager.employee.post',post);sessionStorage.setItem('restomanager.employee.session',token);localStorage.setItem('restomanager.employee.theme',theme);}},{post,token,origin,theme});
+   const page=await ctx.newPage();await page.goto(origin+'/employee-station.html');await page.getByRole('button',{name:'Live Floor',exact:true}).waitFor();return page;
+  }
+  const tablet=await open(postA,tokenA,820,1180,'dark');
+  await tablet.getByRole('button',{name:'Ouvrir le plan Live Floor',exact:true}).click();
+  const plan=tablet.locator('#rmLiveFloor');
+  await plan.locator(`[data-id="t-${passageTable}"]`).first().click();
+  await plan.getByRole('button',{name:'Passage sans réservation',exact:true}).click();
+  assert.equal(await tablet.locator('#employeeWalkin [name="table"]').inputValue(),passageTable);
+  await tablet.locator('#employeeWalkin [name="guests"]').fill('3');
+  // Deny any Passage-specific storage. PIN/session storage is the existing
+  // station contract and remains available in this fixture.
+  await tablet.evaluate(()=>{
+   const write=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(key,value){
+    if(key.includes('walkin'))throw Error('Test: Passage storage unavailable');
+    return write.call(this,key,value);
+   };
+  });
+  loseReply=true;
+  await tablet.getByRole('button',{name:'Installer le passage',exact:true}).click();
+  await tablet.getByRole('button',{name:'Vérifier la demande',exact:true}).waitFor();
+  assert.equal(walkinRequests.length,2);
+  assert.deepEqual(walkinRequests.map(r=>r.operation),['walkin-prepare','walkin-exterior']);
+  assert.equal(walkinRequests[0].command,walkinRequests[1].command);
+  assert.equal(walkinRequests[0].table,passageTable);
+  assert.equal(walkinRequests[0].guests,3);
+  assert.equal(await tablet.evaluate(()=>JSON.stringify([localStorage,sessionStorage]).includes('walkin')),false);
+  async function selectProfile(name){
+   await tablet.getByRole('button',{name:new RegExp(name)}).click();
+   await tablet.getByRole('heading',{name:'Code personnel'}).waitFor();
+   await tablet.keyboard.type('1234');
+   await tablet.getByRole('button',{name:'Passage',exact:true}).click();
+  }
+  await tablet.getByRole('button',{name:'Verrouiller',exact:true}).click();
+  await tablet.getByRole('heading',{name:'Code personnel'}).waitFor();
+  await tablet.getByRole('button',{name:'Annuler',exact:true}).click();
+  await selectProfile('Agent fictif B');
+  await tablet.getByRole('heading',{name:'Passages installés'}).waitFor();
+  assert.equal(await tablet.getByRole('button',{name:'Vérifier la demande'}).count(),0);
+  assert.equal(await tablet.getByRole('button',{name:'Installer le passage'}).count(),0);
+  await tablet.getByRole('button',{name:'Verrouiller',exact:true}).click();
+  await tablet.getByRole('heading',{name:'Code personnel'}).waitFor();
+  await tablet.getByRole('button',{name:'Changer d’utilisateur',exact:true}).click();
+  await selectProfile('Agent fictif A');
+  await tablet.getByRole('button',{name:'Vérifier la demande',exact:true}).click();
+  await tablet.getByText('Passage installé.',{exact:true}).waitFor();
+  assert.equal(await tablet.getByRole('button',{name:'Installer le passage'}).count(),0);
+  await tablet.getByRole('button',{name:'Confirmer le résultat',exact:true}).click();
+  await tablet.getByRole('button',{name:'Installer le passage',exact:true}).waitFor();
+  assert.equal(walkinRequests.length,2,'no second install across lock and switch');
+  assert.equal(await tablet.locator('html').getAttribute('data-theme'),'dark');
+  assert.equal(error,undefined);
+  console.log('PASS LF366 station browser: server reconciliation after lock, profile switch and lost response; mock backend only');
+ }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+})().catch(err=>{console.error(err.message);process.exitCode=1;});

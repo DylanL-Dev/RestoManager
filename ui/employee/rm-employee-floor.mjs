@@ -19,7 +19,7 @@ export function createEmployeeFloor({read,exit,openReservation,openWalkin}) {
     read:()=>{
       const snapshot = read();
       return snapshot ? {...snapshot,fresh:snapshot.fresh !== false,scope:scope(snapshot),
-        roomRevision:JSON.stringify([snapshot.rights?.can?.walkinExterior,snapshot.tables.map(table=>snapshot.roomPlacement?.tableState(table.number))]),
+        roomRevision:JSON.stringify(snapshot.tables.map(table=>snapshot.roomPlacement?.tableState(table.number))),
         revision:JSON.stringify(snapshot.reservations.map(row=>[row.id,row.version,row.claimed,row.own_claim]))} : null;
     },
     published:()=>read()?.plan,
