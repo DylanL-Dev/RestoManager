@@ -160,6 +160,16 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
    addClientQA=true;
    const candidate=await open(accounts[0],true,1280);
    const p=candidate.page,room='981';
+   // Record only operation names, HTTP status, and safe verdict codes from the isolated fixture.
+   const wire=[];const pending=[];
+   p.on('response',response=>{
+    const request=response.request();if(!new URL(response.url()).pathname.endsWith('/rpc/booking_draft_v3'))return;
+    const task=(async()=>{let action='unknown',code=null,state=null;
+      try{const x=request.postDataJSON();if(['hold','release','confirm','extend','confirm_promised'].includes(x?.p_action))action=x.p_action;}catch{}
+      try{const x=await response.json();if(typeof x?.code==='string'&&/^[A-Z0-9_]{2,30}$/.test(x.code))code=x.code;if(['pending','committed','released','expired','missing'].includes(x?.state))state=x.state;}catch{}
+      wire.push({action,status:response.status(),code,state});
+    })();pending.push(task);
+   });
    const records=async account=>{
     const result=await account.client.from('reservations').select('id,restaurant_id,hotel_room,party_size').eq('hotel_room',room);
     assert.ifError(result.error);return result.data;
@@ -176,7 +186,17 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
    await p.locator('.rmac-slot:not(:disabled)').first().click();
    await p.locator('.rmac-table').getByText('Table maintenue pour vous').waitFor({timeout:15000});
    await p.locator('.rmac-submit').dblclick();
-   await p.locator('.rmac-alert').filter({hasText:'Réservation enregistrée'}).waitFor({timeout:15000});
+   try{await p.locator('.rmac-alert').filter({hasText:'Réservation enregistrée'}).waitFor({timeout:15000});}
+   catch(error){
+    await Promise.allSettled(pending);
+    const count=(await records(accounts[0])).length;
+    const screen=await p.evaluate(()=>{
+     const labels=[...document.querySelectorAll('.rmac-alert,.rmac-hint,.rmac [role="alert"],.rmac [data-r="error"],#bookingFeedback,#draftMessage')].map(e=>e.textContent.trim()).filter(Boolean);
+     return {mounted:!!document.querySelector('.rmac-form'),reason:window.RestoAddClient?.reason??null,sync:window.RestoSyncState,ready:window.RestoSupabaseReady,recovery:window.RestoBookingDraft?.recoveryState?.()??null,labels:labels.map(x=>x.slice(0,200)).slice(0,10)};
+    });
+    console.log('LF413 DIAGNOSTIC '+JSON.stringify({wire,count,screen}));
+    throw error;
+   }
    const rows=await records(accounts[0]);assert.equal(rows.length,1);assert.equal(rows[0].restaurant_id,accounts[0].restaurantId);assert.equal(rows[0].party_size,2);
    const assigned=await accounts[0].client.from('reservation_tables').select('table_id,restaurant_id').eq('reservation_id',rows[0].id);
    assert.ifError(assigned.error);assert.ok(assigned.data.length>0&&assigned.data.every(t=>t.restaurant_id===accounts[0].restaurantId));
