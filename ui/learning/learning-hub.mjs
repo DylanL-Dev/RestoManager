@@ -195,6 +195,8 @@ export function createLearningHub(ctx) {
       paint();
     }
     function paint(focus) {
+      // Le titre quitté est remplacé : sans relais, le focus tomberait hors de la fenêtre et le clavier s'arrêterait.
+      focus ||= host.contains(document.activeElement);
       const plus = getPlus(), saved = at === DEMO.length ? 0 : at; if (plus.demo !== saved) { plus.demo = saved; save(); }
       [...tabs.querySelectorAll('button')].forEach((b, i) => { if (i === at) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.dataset.done = String(i < at); });
       host.replaceChildren(); prev.disabled = at === 0 && step === 0;
@@ -207,7 +209,13 @@ export function createLearningHub(ctx) {
         if (step === f.total) { const own = button('Essayer moi-même', () => openPractice(c.id), 'rmLearnTextButton'); host.append(own); }
       }
       ui.icons(); if (focus) host.querySelector('h2')?.focus({ preventScroll: true });
-      if (step === 0) center.scrollTop = 0; else host.querySelector('[data-next]')?.scrollIntoView({ block: 'nearest' });
+      if (step === 0) center.scrollTop = 0; else reveal(host.querySelector('[data-next]'));
+    }
+    /** Le pied reste collé en bas ; sa hauteur dépend de la police et de la largeur. Le geste annoncé passe au-dessus. */
+    function reveal(target) {
+      if (!target) return;
+      target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      const hidden = target.getBoundingClientRect().bottom + 12 - foot.getBoundingClientRect().top; if (hidden > 0) center.scrollTop += hidden;
     }
     function ending() {
       const box = el('div', 'rmDemoEnd'), h = heading('Ce que l’équipe y gagne', true), list = el('ul', 'rmHubPoints');
@@ -218,16 +226,18 @@ export function createLearningHub(ctx) {
     }
     paint(true); demo = go; return true;
   }
-  center.addEventListener('keydown', event => {
-    if (!demo || view !== 'demo' || event.altKey || event.ctrlKey || event.metaKey) return;
+  // Sur le document : la télécommande fonctionne aussi après un clic dans une zone vide.
+  const presenter = event => {
+    if (!center.open || !valid() || !demo || view !== 'demo' || event.altKey || event.ctrlKey || event.metaKey) return;
     const delta = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key]; if (!delta) return;
     event.preventDefault(); demo(delta);
-  });
+  };
+  document.addEventListener('keydown', presenter);
 
   const tips = installTips({ role, getPlus, save, valid, caps, ui, screen: ctx.screen, busy: ctx.busy, show(t) {
     if (!ctx.open()) return;
     if (t.practice) openPractice(t.practice); else if (t.lesson) openLesson(t.lesson, null); else if (t.guide && hasGuide(t.guide)) startGuide(t.guide);
   } });
-  return Object.freeze({ homeSection, openJob, openPractice, openDemo, tips, reset() { view = 'home'; demo = null; center.classList.remove('rmLearningWide'); }, stop: () => tips.stop() });
+  return Object.freeze({ homeSection, openJob, openPractice, openDemo, tips, reset() { view = 'home'; demo = null; center.classList.remove('rmLearningWide'); }, stop() { tips.stop(); document.removeEventListener('keydown', presenter); } });
 }
 export { readPlus };

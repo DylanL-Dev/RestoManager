@@ -30,6 +30,9 @@ async function demo(browser, origin, width, theme) {
   const v = await fixture.open(browser, origin, width, 'fb_admin'), { page } = v, id = `${width} ${theme}`; page.setDefaultTimeout(8000);
   await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await page.locator('#rmLearningHelp').click(); await page.locator('.rmHub').waitFor();
   const done = quiet(page); await fits(page, 'accueil ' + id); await contrast(page, 'accueil ' + id); await shot(page, `accueil-${width}-${theme}`);
+  // 360 px : texte élargi, comme avec une police de secours. Le pied grandit sans cacher le geste suivant.
+  if (width === 360) await page.addStyleTag({ content: '#rmLearningCenter .rmDemoHost *, #rmLearningCenter .rmDemoFoot * { letter-spacing: 1.6px !important }' });
+  const keyboardOnly = width === 1440 && theme === 'dark';
   await by(page, 'Lancer la démonstration').click(); let steps = 0, chapters = new Set();
   while (await page.locator('.rmDemoCount').textContent() !== 'Fin') {
     assert.ok(++steps < 60, 'La démonstration se termine'); chapters.add(await page.locator('.rmDemoSay h2').textContent());
@@ -37,8 +40,9 @@ async function demo(browser, origin, width, theme) {
     if (steps % 4 === 1) { await fits(page, `démo ${id} ${steps}`); await contrast(page, `démo ${id} ${steps}`); }
     if (steps === 19) await shot(page, `demo-${width}-${theme}`);
     if (await page.locator('[data-next]').count()) assert.ok(await page.evaluate(() => { const b = document.querySelector('[data-next]').getBoundingClientRect(), f = document.querySelector('.rmDemoFoot').getBoundingClientRect(); return document.querySelector('.rmDemoCount').textContent.includes('étape 1 ') || b.bottom <= f.top + 1; }), `Geste suivant visible ${id} ${steps}`);
-    const before = await page.locator('.rmDemoCount').textContent(); if (steps % 2) await page.keyboard.press(steps % 3 ? 'ArrowRight' : 'PageDown'); else await page.locator('.rmDemoFoot .rmLearnPrimary').click();
+    const before = await page.locator('.rmDemoCount').textContent(); if (keyboardOnly || steps % 2) await page.keyboard.press(steps % 3 ? 'ArrowRight' : 'PageDown'); else await page.locator('.rmDemoFoot .rmLearnPrimary').click();
     await page.waitForFunction(t => document.querySelector('.rmDemoCount').textContent !== t, before);
+    assert.ok(await page.evaluate(sel => document.querySelector(sel).contains(document.activeElement), center), 'Le focus reste dans la fenêtre');
   }
   assert.equal(chapters.size, 6); assert.equal(await page.locator('.rmDemoEnd [data-state=soon]').count(), 3); assert.match(await page.locator('.rmDemoEnd').innerText(), /Client de passage sur poste employé\s+En préparation/);
   await fits(page, 'fin ' + id); await contrast(page, 'fin ' + id); await shot(page, `demo-fin-${width}-${theme}`); await page.keyboard.press('ArrowLeft'); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 6/);
