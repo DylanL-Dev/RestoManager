@@ -108,12 +108,11 @@ async function seed(db) {
     insert into auth.sessions(id,user_id) values (${lit(sessionA)},${lit(manager)}),
       (${lit(sessionB)},${lit(manager)}),(${lit(sessionReception)},${lit(receiver)}),(${lit(sessionOther)},${lit(otherManager)});
     insert into private.rm_release05_qa_control(restaurant_id,enabled) values (${lit(venue)},true);
-    update public.restaurant_hours set lunch_start='05:00',lunch_end='16:59',dinner_start='18:00',dinner_end='23:59',
+    update public.restaurant_hours set lunch_start='05:00',lunch_end='16:59',dinner_start='18:00',dinner_end='23:59',duration=90,
       weekly_schedule=(select jsonb_object_agg(d,jsonb_build_object(
-        'lunch',jsonb_build_object('enabled',not overnight,'start','05:00','end','16:59'),
-        'dinner',jsonb_build_object('enabled',true,'start',case when overnight then '00:00' else '17:00' end,'end','23:59')))
-        from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d
-        cross join (select (clock_timestamp() at time zone 'Europe/Paris')::time < time '05:00' overnight) clock)
+        'lunch',jsonb_build_object('enabled',true,'start','05:00','end','16:59'),
+        'dinner',jsonb_build_object('enabled',true,'start','17:00','end','23:59')))
+        from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d)
       where restaurant_id in (${lit(venue)},${lit(otherVenue)});
     update employee_isolation_private.employee_module set enabled=true,autonomous_enroll_per_hour=10
       where restaurant_id in (${lit(venue)},${lit(otherVenue)});
@@ -127,12 +126,23 @@ async function seed(db) {
       select ${lit(otherVenue)},service_day,service_key,1,jsonb_build_array(
         jsonb_build_object('id','rang-a','name','Rang A','color','#112233','tables',jsonb_build_array(${lit(table(26))},${lit(table(27))})))
       from employee_isolation_private.service_at(${lit(otherVenue)},clock_timestamp());
-    update public.live_floor_service_ranks
-      set sections=jsonb_set(sections,'{0,tables}',(sections#>'{0,tables}')||jsonb_build_array(${lit(table(24))}::text,${lit(table(25))}::text))
-      where restaurant_id=${lit(venue)};
+    update public.live_floor_service_ranks r
+      set service_day=s.service_day,service_key=s.service_key,sections=jsonb_set(sections,'{0,tables}',(sections#>'{0,tables}')||jsonb_build_array(${lit(table(24))}::text,${lit(table(25))}::text))
+      from employee_isolation_private.service_at(${lit(venue)},clock_timestamp()) s
+      where r.restaurant_id=${lit(venue)};
     create or replace function private.rm012_now() returns timestamptz language sql volatile
       security invoker set search_path='' as $$select clock_timestamp()$$;
   `);
+}
+
+// Fixture only: the employee service is attributed to the previous day until 05:00.
+// A confirmed reservation must also be inside that service's real arrival window.
+// Never clamp to civil midnight, which can fall outside the service's last arrival.
+function bookingFixtureWindow(tenant, at = 'clock_timestamp()') {
+  return `from ${pinSchema}.service_at(${lit(tenant)},${at}) s
+    cross join lateral private.rm384_shift_window_v1(${lit(tenant)},s.service_day,s.service_key) w
+    cross join lateral (select greatest(s.starts_at,w.starts_at,
+      least(w.last_arrival,s.ends_at-interval '1 minute',date_trunc('minute',${at})-interval '10 minutes')) stamp) clock`;
 }
 
 async function prepare(db, {destination = 21, capacity = false, twoBookings = false} = {}) {
@@ -140,9 +150,7 @@ async function prepare(db, {destination = 21, capacity = false, twoBookings = fa
     delete from public.reservations where id in (${lit(target)},${lit(neighbour)});
     insert into public.reservations(id,restaurant_id,guest_name,party_size,starts_at,ends_at,status)
       select dossiers.id,${lit(venue)},'Réservation fictive',2,stamp,stamp+interval '90 minutes','confirmed'
-      from employee_isolation_private.service_at(${lit(venue)},clock_timestamp()) s
-      cross join lateral (select greatest(s.starts_at,date_trunc('day',clock_timestamp(),'Europe/Paris'),
-        date_trunc('minute',clock_timestamp())-interval '10 minutes') stamp) clock
+      ${bookingFixtureWindow(venue)}
       cross join unnest(array[${lit(target)}::uuid${twoBookings ? ',' + lit(neighbour) : ''}]) dossiers(id);
     ${destination == null ? '' : `insert into public.reservation_tables(restaurant_id,reservation_id,table_id)
       values (${lit(venue)},${lit(target)},${lit(table(destination))});`}
@@ -199,9 +207,7 @@ function legacy(route,r,revision,destination,changes = []) {
 async function addBooking(db,id,tenant,destination) {
   await db.ok(`insert into public.reservations(id,restaurant_id,guest_name,party_size,starts_at,ends_at,status)
     select ${lit(id)},${lit(tenant)},'Réservation fictive',2,stamp,stamp+interval '90 minutes','confirmed'
-    from ${pinSchema}.service_at(${lit(tenant)},clock_timestamp()) s
-    cross join lateral (select greatest(s.starts_at,date_trunc('day',clock_timestamp(),'Europe/Paris'),
-      date_trunc('minute',clock_timestamp())-interval '10 minutes') stamp) clock;
+    ${bookingFixtureWindow(tenant)};
     insert into public.reservation_tables(restaurant_id,reservation_id,table_id)
     values (${lit(tenant)},${lit(id)},${lit(table(destination))});`);
 }
@@ -271,13 +277,53 @@ async function optionalScenarios(db){
  assert.deepEqual(await policy(manager,sessionA,'set-permissions',a.id,{workWithoutRank:true,allergiesAllowed:true}),ok);
  s=await snapshot(pa);assert.ok(s.reservations.find(r=>r.id===target).service_notes.includes('Allergie fictive'));
  await db.ok(`select employee_isolation_private.lf405_set_lab(${lit(venue)},true)`);
+  // Deterministic regression of the same fixture query on both sides of civil midnight.
+  const midnight = value => `select (stamp at time zone 'Europe/Paris')::text
+    ${bookingFixtureWindow(venue, `${lit(value)}::timestamptz`)}`;
+  assert.equal(await db.ok(midnight('2032-05-07 23:58 Europe/Paris')),'2032-05-07 23:48:00');
+  assert.equal(await db.ok(midnight('2032-05-08 00:04 Europe/Paris')),'2032-05-07 23:54:00');
+  assert.equal(await db.ok(midnight('2032-05-08 04:50 Europe/Paris')),'2032-05-07 23:59:00');
+  // The independent gates agree during the meal, but the PIN frame remains
+  // open after capacity's latest possible meal end. Never assert a fictional
+  // midnight arrival window merely to force a positive capacity result.
+  const eligible = value => {
+    const at = `${lit(value)}::timestamptz`;
+    return `select jsonb_build_array(
+      ${pinSchema}.lf405_booking_in_service(${lit(venue)},s.service_day,s.service_key,stamp),
+      private.rm_release05_same_service_v1(${lit(venue)},stamp,stamp+interval '90 minutes',${at}))
+      ${bookingFixtureWindow(venue, at)}`;
+  };
+  for (const at of ['2032-05-07 23:58 Europe/Paris','2032-05-08 00:04 Europe/Paris']) {
+    assert.deepEqual(await db.json(eligible(at)),[true,true],at);
+  }
+  assert.deepEqual(await db.json(eligible('2032-05-08 04:50 Europe/Paris')),[true,false],
+    'PIN de la veille encore ouvert, capacité réellement hors service');
+
+  assert.equal(await db.ok(`select employee_isolation_private.lf405_booking_in_service(${lit(venue)},s.service_day,s.service_key,r.starts_at) from ${pinSchema}.service_at(${lit(venue)},clock_timestamp()) s cross join public.reservations r where r.id=${lit(target)}`),'t','fixture réservation dans le service PIN réel');
+  pass('fixture LF366 : calendrier nocturne réel et déterministe');
  assert.deepEqual(await act(pa,target,'accompany'),ok);
  assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'confirmed');
- assert.deepEqual(await act(pa,target,'install'),ok);
- assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'seated');
- assert.deepEqual(await act(pa,target,'release'),ok);
- assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'released');
- await db.ok(`update public.reservations set status='confirmed',seated_at=null,released_at=null,arrived_at=null where restaurant_id=${lit(venue)} and id=${lit(target)}`);
+ // PIN's frame may remain open after the last meal. Test the real capacity
+  // denial, and run the positive capacity path with only the disposable
+  // rm012_now fixture clock, restoring it before continuing PIN assertions.
+  const booking = await db.json(`select row_to_json(r) from (select starts_at,ends_at,edit_version,status from public.reservations where id=${lit(target)}) r`);
+  const eligibleNow = await db.ok(`select private.rm_release05_same_service_v1(${lit(venue)},${lit(booking.starts_at)},${lit(booking.ends_at)},clock_timestamp())`) === 't';
+  if (!eligibleNow) {
+    assertCode(await act(pa,target,'install'),'conflict','installation hors service capacité refusée');
+    assert.deepEqual(await db.json(`select row_to_json(r) from (select starts_at,ends_at,edit_version,status from public.reservations where id=${lit(target)}) r`),booking);
+    assert.equal(await db.ok(`select count(*)::text from ${pinSchema}.lf405_live_claim(${lit(target)},clock_timestamp())`),'1');
+  }
+  try {
+    if (!eligibleNow) await db.clock(new Date(booking.starts_at).toISOString().replace(/\.\d{3}Z$/,'Z'));
+    assert.deepEqual(await act(pa,target,'install'),ok);
+    assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'seated');
+    assert.deepEqual(await act(pa,target,'release'),ok);
+    assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'released');
+  } finally {
+    if (!eligibleNow) await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
+  }
+  assert.equal(await db.ok("select abs(extract(epoch from (private.rm012_now()-clock_timestamp())))<1"),'t','horloge réelle restaurée avant les autres opérations PIN');
+  await db.ok(`update public.reservations set status='confirmed',seated_at=null,released_at=null,arrived_at=null where restaurant_id=${lit(venue)} and id=${lit(target)}`);
  console.log('PASS ranks OFF explicit all-service, actual claim/install/release, PIN without permission personal, allergy opt-in only, tenant isolation');
  assert.deepEqual(await policy(manager,sessionA,'set-ranks',null,{ranksEnabled:true}),ok);
  s=await snapshot(pa);assert.equal(s.rights.rank,null);assert.deepEqual(s.rights.scopes,[]);assert.equal(s.rights.can.install,false);
