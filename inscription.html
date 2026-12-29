@@ -6,31 +6,33 @@
  <meta name="robots" content="noindex, nofollow">
  <meta name="referrer" content="no-referrer">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' https://challenges.cloudflare.com; connect-src 'self' https://lykoybacslvmhtzftqsf.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'">
- <meta name="theme-color" content="#102f29">
- <meta name="description" content="RestoManager : inscription professionnelle sécurisée pour restaurants et hôtels, avec vérification SIRET. Pilote DEV fermé.">
- <title>Créer mon établissement · RestoManager — Aperçu DEV</title>
- <link rel="icon" href="pwa-icon.svg" type="image/svg+xml">
+ <meta name="theme-color" content="#0b2a23">
+ <meta name="description" content="LiveFloor : inscription professionnelle sécurisée pour restaurants et hôtels, avec vérification SIRET. Pilote DEV fermé.">
+ <title>Créer mon établissement · LiveFloor — Aperçu DEV</title>
+ <link rel="icon" href="asset/brand/favicon.svg" type="image/svg+xml">
  <link rel="stylesheet" href="rm017-signup.css?v=20261210-rmds0">
+ <link rel="stylesheet" href="ui/brand/livefloor-brand.css?v=lfbrand1">
+ <link rel="stylesheet" href="ui/brand/livefloor-signup.css?v=lfsign1">
  <script defer src="lucide-local.js?v=20261122-rm0171-rm0203"></script>
  <script defer src="rm017-signup-model.js?v=20261123-rm0175"></script>
  <script defer src="rm017-signup.js?v=20261124-rmux032"></script>
  <script type="module" src="rm017-register.js?v=20261123-rm0175"></script>
 </head>
-<body>
+<body class="lfPublic">
  <a class="skip" href="#signupMain">Aller au formulaire</a>
  <div class="preview-bar" role="note"><i data-lucide="circle-help" aria-hidden="true"></i><strong>RM-017.2.1 · Pilote DEV</strong><span id="pilotBannerText">Inscription non ouverte · tests sur invitation uniquement</span></div>
  <header class="topbar wrap">
-   <a class="brand" href="v3-connected.html" aria-label="RestoManager, accueil">
-     <span class="brand-emblem"><img src="asset/img/restomanager-chef-white.svg" width="26" height="26" alt=""><span class="brand-accent"></span></span>
-     <span class="brand-word"><strong>Resto<span>Manager</span></strong><small>Simplifiez votre service</small></span>
+   <a class="brand lfBrand" href="v3-connected.html" aria-label="LiveFloor, accueil">
+     <picture><source media="(prefers-color-scheme: dark)" srcset="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg"><img src="asset/brand/livefloor-horizontal-couleur-fond-clair.svg" width="1141" height="256" alt=""></picture>
+     <small>Une solution Web Labs</small>
    </a>
-   <div class="top-actions"><span>Vous faites déjà partie de RestoManager ?</span><a class="login-link" href="login.html">Se connecter <i data-lucide="chevron-right" aria-hidden="true"></i></a></div>
+   <div class="top-actions"><span>Vous faites déjà partie de LiveFloor ?</span><a class="login-link" href="login.html">Se connecter <i data-lucide="chevron-right" aria-hidden="true"></i></a></div>
  </header>
  <main id="signupMain" class="wrap experience">
-  <aside class="story" aria-label="Découvrir RestoManager">
+  <aside class="story" aria-label="Découvrir LiveFloor">
     <div class="story-glow" aria-hidden="true"></div>
     <div class="story-content">
-      <span class="overline"><span class="gold-line"></span> RESTOMANAGER POUR LES PROFESSIONNELS</span>
+      <span class="overline"><span class="gold-line"></span> Pour les professionnels</span>
       <h1>Votre restaurant.<br><em>Votre façon</em><br> de travailler.</h1>
       <p class="story-lead">Une plateforme pensée pour les vrais services : vos tables, vos arrivées et vos réservations au même endroit.</p>
       <div class="benefit-list">
@@ -38,13 +40,13 @@
         <div><span class="benefit-icon"><i data-lucide="layers" aria-hidden="true"></i></span><span><strong>Une organisation à votre image</strong><small>Restaurant indépendant ou restaurant d'hôtel.</small></span></div>
         <div><span class="benefit-icon"><i data-lucide="check-circle-2" aria-hidden="true"></i></span><span><strong>Une équipe en temps réel</strong><small>Réception et salle partagent la même information.</small></span></div>
       </div>
-      <div class="insight-card" aria-label="Aperçu de l'espace RestoManager">
+      <div class="insight-card" aria-label="Aperçu de l'espace LiveFloor">
         <div class="insight-top"><span class="insight-logo"><i data-lucide="utensils" id="storyIcon" aria-hidden="true"></i></span><div><strong id="storyBusiness">Votre futur établissement</strong><small>Un espace qui s'adapte à vous</small></div><span class="insight-live"><span></span> Aperçu</span></div>
         <div class="insight-stats"><div><span>Vos salles</span><strong>Sur mesure</strong></div><div><span>Vos réservations</span><strong>Au même endroit</strong></div></div>
         <p><i data-lucide="check" aria-hidden="true"></i> Vos données, votre établissement, votre équipe.</p>
       </div>
     </div>
-    <div class="story-bottom"><span>Une solution née sur le terrain.</span><span class="story-tag">RestoManager <span>•</span> Vision 2027</span></div>
+    <div class="story-bottom"><span>Une solution née sur le terrain.</span><span class="story-tag">LiveFloor, une solution Web Labs</span></div>
   </aside>
 
   <section class="signup-side" aria-labelledby="setupTitle">
@@ -57,7 +59,7 @@
        <li data-step="2"><span class="journey-icon"><i data-lucide="building-2" aria-hidden="true"></i></span><span>Établissement</span></li>
        <li data-step="3"><span class="journey-icon"><i data-lucide="clipboard-check" aria-hidden="true"></i></span><span>Récapitulatif</span></li>
       </ol>
-      <span class="form-eyebrow">BIENVENUE SUR RESTOMANAGER</span>
+      <span class="form-eyebrow">Bienvenue sur LiveFloor</span>
       <h2 id="setupTitle">Commençons par votre établissement.</h2>
       <p class="setup-subtitle" id="setupSubtitle">Chaque restaurant est différent. Choisissez votre activité pour découvrir une configuration adaptée.</p>
      </div>
@@ -100,7 +102,7 @@
       </fieldset>
 
       <section class="step-panel" id="stepPreview" aria-label="Récapitulatif du parcours" hidden>
-       <div class="review-head"><span class="review-check"><i data-lucide="check-circle-2" aria-hidden="true"></i></span><div><strong>Votre parcours est prêt à être découvert.</strong><p>Voici le profil que RestoManager pourrait préparer pour votre établissement.</p></div></div>
+       <div class="review-head"><span class="review-check"><i data-lucide="check-circle-2" aria-hidden="true"></i></span><div><strong>Votre parcours est prêt à être découvert.</strong><p>Voici le profil que LiveFloor pourrait préparer pour votre établissement.</p></div></div>
        <dl class="review-fields">
          <div><dt>Type d'établissement</dt><dd id="reviewType"></dd></div>
          <div><dt>Établissement</dt><dd id="reviewName"></dd></div>
@@ -133,7 +135,7 @@
      <section id="registrationDone" class="registration-done" hidden tabindex="-1"><span class="review-check"><i data-lucide="check-circle-2" aria-hidden="true"></i></span><h3>Votre établissement est créé dans DEV.</h3><p>Votre email a été confirmé et votre accès administrateur est prêt. Les services et réservations restent fermés jusqu’à votre configuration.</p><a href="v3-connected.html">Accéder à mon espace de gestion</a></section>
      <p class="disclaimer" id="signupDisclaimer"><i data-lucide="check-circle-2" aria-hidden="true"></i> Pilote DEV désactivé · Aucun paiement ni compte créé depuis cette page.</p>
     </div>
-    <footer class="form-footer"><span>© RestoManager · Simplifiez votre service</span><a href="rm0173-simulation.html">Tester un parcours 100 % fictif</a><a href="login.html">Connexion équipe</a><nav class="legalFooterLinks" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="cgu.html">CGU</a><a href="cgv.html">CGV</a><a href="confidentialite.html">Confidentialité</a><a href="cookies.html">Cookies</a></nav></footer>
+    <footer class="form-footer"><span>© LiveFloor · Simplifiez votre service</span><a href="rm0173-simulation.html">Tester un parcours 100 % fictif</a><a href="login.html">Connexion équipe</a><nav class="legalFooterLinks" aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="cgu.html">CGU</a><a href="cgv.html">CGV</a><a href="confidentialite.html">Confidentialité</a><a href="cookies.html">Cookies</a></nav></footer>
   </section>
  </main>
  <noscript><p class="noscript">Activez JavaScript pour parcourir cet aperçu. Aucune inscription réelle n'est proposée sur cette page.</p></noscript>
