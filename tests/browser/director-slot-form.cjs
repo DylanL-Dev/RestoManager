@@ -109,3 +109,5 @@ const slotTheme=read('ui/booking-slot-cards.css');
   }
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+// Formulaire ouvert à vide sans maintien, dans la même commande : package.json et workflows réservés.
+process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,path.join(__dirname,'lf-booking-hold-opening.cjs')],{stdio:'inherit'}).status??1;});

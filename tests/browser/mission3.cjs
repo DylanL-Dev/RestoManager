@@ -94,7 +94,7 @@ function pass(name){passed++;console.log('PASS mock UI '+name)}
    await page.getByRole('status').filter({hasText:'Vérification de la session'}).waitFor();
    await page.locator('#integrationLoading[data-rm-boot="1"] .rm-boot-mark svg').waitFor({state:'attached'});
    assert.equal(await page.locator('#integrationLoading .rm-boot-bar').count(),1);
-   assert.equal(await page.locator('#integrationLoading .rm-boot-slow').textContent(),'La connexion prend plus de temps que prévu…');
+   assert.equal(await page.locator('#integrationLoading .rm-boot-slow').textContent(),'');assert.equal(await page.locator('.rm-boot-retry').isVisible(),false);
    assert.equal(await page.locator('.rm-boot-exit').count(),0);
    assert.equal(await page.locator('header.top').isVisible(),false);
    assert.equal(await page.locator('#bookingForm').isVisible(),false);
@@ -948,4 +948,6 @@ function pass(name){passed++;console.log('PASS mock UI '+name)}
   assert.match(await foreignClock.page.locator('#serviceReminderPanel').innerText(),/Arrivée à vérifier/);pass('Paris overdue notifications remain correct in a browser configured for New York');await clean(foreignClock);
   console.log(JSON.stringify({passed,failed:0,backend:'in-memory mock, external requests blocked; Auth/RLS/Realtime NOT validated',viewports:['390x844','768x1024','1440x900']}));
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
+ // RM-DESIGN-01 : écran de démarrage, dans la même commande (package.json réservé).
+ if(!process.exitCode)require('node:child_process').execFileSync(process.execPath,[...process.execArgv,path.join(__dirname,'rm-boot.cjs')],{stdio:'inherit'});
 })().catch(error=>{console.error(error);process.exitCode=1});

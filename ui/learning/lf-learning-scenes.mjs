@@ -1,12 +1,14 @@
 /* LF-ONBOARDING-01 — rendu des écrans fictifs. Reçoit l'état de lf-learning-sim.mjs, renvoie du HTML échappé. */
 import {lfxIcon as icon, esc} from '../live-floor/lf-icons.mjs';
-/* Tracé Lucide chef-hat (lucide-local.js) : absent de lf-icons.mjs, module partagé non modifié. */
-export const logo = '<svg class="lfx-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 11v5" /><path d="M14 11v5" /><path d="M6 12.65c0-.457-.316-.844-.727-1.041A4 4 0 017.52 4.034a1.53 1.53 0 001.367-.547 4 4 0 016.225 0 1.53 1.53 0 001.367.547 4 4 0 012.248 7.575c-.411.197-.727.584-.727 1.04V19a2 2 0 01-2 2H8a2 2 0 01-2-2z" /><path d="M6 16h12" /></svg>';
-import {PROFILES, SLOTS, profileOf, visibleArrivals, visibleTables, tableState, proposals, canReassign} from './lf-learning-sim.mjs';
+/* Logo officiel (asset/brand), version pour fond sombre : jamais recoloré ni redessiné. */
+export const logo = `<img class="lfl-logo" src="${esc(new URL('../../asset/brand/livefloor-horizontal-couleur-fond-sombre.svg', import.meta.url).href)}" alt="LiveFloor" width="125" height="28">`;
+import {PROFILES, SLOTS, CASES, roomState, roomName, canWalkin, walkinTables, profileOf, visibleArrivals, visibleTables, tableState, proposals, canReassign} from './lf-learning-sim.mjs';
 
 const btn = (label, act, value = '', cls = '', extra = '') => `<button type="button" class="lfl-b ${cls}" data-sim="${act}" data-v="${esc(value)}"${extra}>${label}</button>`;
 const who = a => a.room ? 'Chambre ' + esc(a.room) : esc(a.name);
-const STATE = {free: 'Libre', booked: 'Réservée', busy: 'Occupée'}, ROOM = {open: 'Ouverte', reserve: 'En réserve', closed: 'Fermée'};
+const STATE = {free: 'Sans client déclaré', booked: 'Réservée', busy: 'Occupée'}, ROOM = {open: 'Ouverte', reserve: 'En réserve', closed: 'Fermée', unknown: 'À vérifier'};
+/* Une table avec un dossier garde son état ; sinon la salle décide. */
+const look = (s, t) => { const k = tableState(s, t), r = roomState(s, t); return k !== 'free' || r === 'open' ? [k, STATE[k]] : ['off', ROOM[r]]; };
 const head = (title, side = '') => `<div class="lfl-sh"><h3>${title}</h3>${side}</div>`;
 
 function profiles() {
@@ -23,12 +25,13 @@ function arrivals(s) {
     <div class="lfl-row">${btn('Je l’accompagne', 'accompany', a.id, 'p')}${canReassign(s) ? btn('Changer de table', 'change', a.id) : ''}</div></article>`).join('') || '<p class="lfl-none">Tous les clients arrivés sont installés.</p>'}</section>`;
 }
 function plan(s) {
-  return `<section class="lfl-col"><h4>Plan</h4><div class="lfl-plan">${visibleTables(s).map(t => { const k = tableState(s, t); return btn(`<b>${t.id}</b><small>${STATE[k]}</small><small>${t.guest ? t.guest.pax + ' pers.' : t.seats + ' places'}</small>`, 'table', t.id, 'lfl-t ' + k, ` aria-label="Table ${t.id}, ${STATE[k].toLowerCase()}, ${t.seats} places"`); }).join('')}</div></section>`;
+  return `<section class="lfl-col"><h4>Plan</h4><div class="lfl-plan">${visibleTables(s).map(t => { const [k, label] = look(s, t); return btn(`<b>${t.id}</b><small>${label}</small><small>${t.guest ? t.guest.pax + ' pers.' : t.seats + ' places'}</small>`, 'table', t.id, 'lfl-t ' + k, ` aria-label="Table ${t.id}, ${label.toLowerCase()}, ${t.seats} places"`); }).join('')}</div></section>`;
 }
 function service(s) {
   const p = profileOf(s);
-  const tools = `<div class="lfl-row">${btn('Rangs ' + (s.ranks ? 'activés' : 'désactivés'), 'ranks', '', 'lfl-q')}${btn('Réseau ' + (s.offline ? 'coupé' : 'actif'), 'offline', '', 'lfl-q')}</div>`;
+  const tools = `<div class="lfl-row">${btn('Rangs ' + (s.ranks ? 'activés' : 'désactivés'), 'ranks', '', 'lfl-q')}${btn('Réseau ' + (s.offline ? 'coupé' : 'actif'), 'offline', '', 'lfl-q')}${p ? btn('État des salles ' + (s.stale ? 'non reçu' : 'reçu'), 'stale', '', 'lfl-q') : ''}</div>`;
   return `<div class="lfl-top"><strong>Dîner</strong>${p ? btn(`<span class="lfl-ava s" aria-hidden="true">${p.name[0]}</span>${p.name}`, 'lock', '', 'lfl-who', ' aria-label="Changer d’utilisateur"') : '<span>Responsable</span>'}</div>
+    ${p && !s.offline ? `<div class="lfl-row lfl-tabs">${btn('Passage', 'open-walkin')}</div>` : ''}
     <div class="lfl-ex"><span>Réglages de l’exercice</span>${tools}</div>
     ${s.offline ? `<div class="lfl-none big">${icon('triangle-alert')}<b>Hors ligne</b><span>Les vues du service sont masquées et les actions suspendues.</span></div>` : `<div class="lfl-two">${arrivals(s)}${plan(s)}</div>`}`;
 }
@@ -37,15 +40,24 @@ function accompany(s) {
   return `${head('J’accompagne', btn('Annuler', 'cancel-claim', '', 'lfl-q'))}<p class="lfl-lead"><b>${who(a)}</b>, ${a.pax} pers. à ${esc(a.time)}</p><div class="lfl-list" role="radiogroup" aria-label="Tables proposées">${list.map(t => btn(`<b>Table ${t.id}</b><small>${t.seats} places${t.id === a.table ? ', table prévue' : ''}</small>`, 'choose', t.id, 'lfl-opt', ` role="radio" aria-checked="${s.choice === t.id}"`)).join('')}</div>${btn(`${icon('check')}Installer à la table ${esc(s.choice)}`, 'install', '', 'p big')}`;
 }
 function tableSheet(s) {
-  const t = s.tables.find(x => x.id === s.table), k = tableState(s, t);
+  const t = s.tables.find(x => x.id === s.table), k = tableState(s, t), room = roomState(s, t);
   const body = s.confirm === 'release' ? `<div class="lfl-ask" role="group" aria-label="Confirmation"><b>Les clients de la table ${t.id} sont-ils partis ?</b><p>Vérifiez en salle avant de confirmer.</p><div class="lfl-row">${btn('Confirmer le départ', 'release-yes', '', 'p')}${btn('Annuler', 'release-no')}</div></div>`
-    : t.guest ? `<p class="lfl-lead"><b>${esc(t.guest.name)}</b>, ${t.guest.pax} pers., installés à ${esc(t.guest.since)}</p>${btn('Libérer', 'release', '', 'p big')}` : `<p class="lfl-lead">${STATE[k]}, ${t.seats} places.</p>`;
+    : t.guest ? `<p class="lfl-lead"><b>${esc(t.guest.name)}</b>, ${t.guest.pax} pers., installés à ${esc(t.guest.since)}</p>${btn('Libérer', 'release', '', 'p big')}` : `<p class="lfl-lead">${STATE[k]}, ${t.seats} places.<br>${esc(roomName(s, t))} : ${ROOM[room].toLowerCase()}.</p>${room === 'open' ? '' : '<p class="lfl-lead"><b>Aucune nouvelle installation</b></p>'}`;
   return head('Table ' + t.id, btn('Fermer', 'back', 'service', 'lfl-q')) + body;
 }
 function change(s) {
   const a = s.arrivals.find(x => x.id === s.arrival);
-  return head('Changer de table', btn('Garder la table actuelle', 'back', 'service', 'lfl-q')) + `<p class="lfl-lead"><b>${who(a)}</b>, ${a.pax} pers., table prévue ${esc(a.table)}</p><div class="lfl-plan">${visibleTables(s).map(t => { const k = tableState(s, t), ok = k === 'free' && t.seats >= a.pax; return btn(`<b>${t.id}</b><small>${ok ? t.seats + ' places' : k === 'free' ? 'Trop petite' : STATE[k]}</small>`, 'change-yes', t.id, 'lfl-t ' + (ok ? 'free' : 'busy')); }).join('')}</div>`;
+  return head('Changer de table', btn('Garder la table actuelle', 'back', 'service', 'lfl-q')) + `<p class="lfl-lead"><b>${who(a)}</b>, ${a.pax} pers., table prévue ${esc(a.table)}</p><div class="lfl-plan">${visibleTables(s).map(t => { const k = tableState(s, t), off = look(s, t)[0] === 'off', ok = k === 'free' && !off && t.seats >= a.pax; return btn(`<b>${t.id}</b><small>${ok ? t.seats + ' places' : off ? look(s, t)[1] : k === 'free' ? 'Trop petite' : STATE[k]}</small>`, 'change-yes', t.id, 'lfl-t ' + (ok ? 'free' : 'busy')); }).join('')}</div>`;
 }
+function walkin(s) {
+  const list = walkinTables(s), w = s.walk, here = visibleTables(s).filter(t => t.guest?.id === 'walkin');
+  const form = !canWalkin(s) ? '<p class="lfl-none">Aucun formulaire : ce profil n’est pas habilité pour ce service.</p>'
+    : !list.length ? '<p class="lfl-none">Aucune table proposée pour un nouveau passage.</p>'
+    : `<p class="lfl-lead">Client extérieur, une seule table</p><div class="lfl-list" role="radiogroup" aria-label="Table">${list.map(t => btn(`<b>Table ${t.id}</b><small>${esc(roomName(s, t))}, ${t.seats} places</small>`, 'walk-table', t.id, 'lfl-opt', ` role="radio" aria-checked="${w.table === t.id}"`)).join('')}</div>
+    <div class="lfl-field"><span>Couverts</span><div class="lfl-row">${btn('−', 'walk-pax', '-', 'sq', ' aria-label="Retirer un couvert"')}<output aria-live="polite">${w.pax}</output>${btn('+', 'walk-pax', '+', 'sq', ' aria-label="Ajouter un couvert"')}</div></div>${btn('Installer le passage', 'walkin-install', '', 'p big')}`;
+  return head('Passage sans réservation', btn('Fermer', 'back', 'service', 'lfl-q')) + form + (here.length ? `<h4>Passages installés</h4>${here.map(t => `<p>Table ${t.id}, ${t.guest.pax} pers.</p>`).join('')}` : '');
+}
+const cases = s => head('Qui installe ce client ?') + `<div class="lfl-list">${CASES.map(c => `<article class="lfl-card"><div><b>${c.text}</b>${s.cases.includes(c.id) ? `<span class="lfl-tag${c.self ? ' ok' : ''}">${c.self ? 'Serveur habilité' : 'Responsable'}</span>` : ''}</div>${s.cases.includes(c.id) ? '' : `<div class="lfl-row">${btn('Je l’installe', 'case', c.id + ':self', '', ` aria-label="Je l’installe : ${esc(c.text)}"`)}${btn('Responsable', 'case', c.id + ':manager', '', ` aria-label="Responsable : ${esc(c.text)}"`)}</div>`}</article>`).join('')}</div>`;
 function slots(s) {
   const b = s.booking;
   return head('Nouvelle réservation') + `<div class="lfl-field"><span>Couverts</span><div class="lfl-row">${btn('−', 'pax', '-', 'sq', ' aria-label="Retirer un couvert"')}<output aria-live="polite">${b.pax}</output>${btn('+', 'pax', '+', 'sq', ' aria-label="Ajouter un couvert"')}</div></div>
@@ -72,5 +84,5 @@ const ranks = s => head('Organisation du service') + `<article class="lfl-card">
 const rooms = s => { const open = s.rooms.filter(r => r.state === 'open').reduce((n, r) => n + r.seats, 0); return head('Salles du service', `<b>${open} places ouvertes</b>`) + `<div class="lfl-list">${s.rooms.map(r => `<article class="lfl-card"><button type="button" class="lfl-line lfl-plain" data-sim="room" data-v="${r.id}" aria-expanded="${s.room === r.id}"><span><b>${r.name}</b><small>${r.seats} places</small></span><span class="lfl-tag${r.state === 'open' ? ' ok' : ''}">${ROOM[r.state]}</span></button>${s.room === r.id ? `<div class="lfl-row">${Object.entries(ROOM).map(([k, l]) => btn(l, 'room-apply', k, '', ` aria-pressed="${r.state === k}"`)).join('')}</div>` : ''}</article>`).join('')}</div>`; };
 const closeout = s => head('Service d’hier soir') + (s.closed ? `<div class="lfl-none big">${icon('check')}<b>Journée clôturée</b><span>Ses chiffres sont archivés.</span></div>` : `${s.forgotten.map(f => `<article class="lfl-card"><div><b>Table ${f.table}, ${f.pax} pers.</b><span>${f.done ? 'Départ confirmé' : 'Départ jamais confirmé'}</span></div>${f.done ? '' : s.confirm === f.id ? `<div class="lfl-ask" role="group" aria-label="Confirmation"><b>Ces clients sont-ils partis ?</b><div class="lfl-row">${btn('Oui, ils sont partis', 'forgot-yes', '', 'p')}${btn('Je ne sais pas', 'back', 'closeout')}</div></div>` : btn('Vérifier', 'forgot', f.id)}</article>`).join('')}${btn('Clôturer la journée', 'close-day', '', 'p big')}`);
 
-const SCENES = {profiles, pin, service, accompany, table: tableSheet, change, slots, follow, team, newemployee, device, ranks, rooms, closeout};
+const SCENES = {walkin, cases, profiles, pin, service, accompany, table: tableSheet, change, slots, follow, team, newemployee, device, ranks, rooms, closeout};
 export const scene = (s, name = s.screen) => (SCENES[name] || service)(s);

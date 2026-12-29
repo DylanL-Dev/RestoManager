@@ -1,0 +1,50 @@
+/* LF-BRAND-01 — inscription et simulation aux couleurs LiveFloor (suite de la connexion, #428).
+   Chargé en dernier par ces deux pages seulement, absentes de la publication officielle. Présentation seule : les feuilles et scripts d'origine ne changent pas.
+   Charte : vert profond #0b2a23, vert service #087f5b, nappe #f3f6f1, menthe #3ddc97 sur fond sombre uniquement. */
+.lfPublic{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.lfPublic .lfBrand small{font-size:12px;letter-spacing:0;margin-top:4px}
+.lfPublic a.lfBrand{--lf-w:176px;min-height:44px;justify-content:center}
+@media(max-width:560px){.lfPublic a.lfBrand{--lf-w:140px}}
+
+/* — Inscription et simulation : mêmes en-tête, panneau et titres — */
+.lfPublic{--gold:#3ddc97}
+.lfPublic .preview-bar{font-size:13px}
+.lfPublic :is(button,a,input,select):focus-visible{outline-color:#087f5b}
+.lfPublic :is(.story,.pilot-hero){background:#0b2a23}
+.lfPublic .story-glow{display:none}
+.lfPublic :is(.overline,.pilot-overline,.form-eyebrow){font-size:13px;font-weight:600;letter-spacing:0}
+.lfPublic :is(.overline,.pilot-overline){color:#c3ded0}
+.lfPublic :is(.story h1,.pilot-hero h1){font-family:inherit;font-weight:700;letter-spacing:-.045em;line-height:1.05}
+.lfPublic :is(.story h1 em,.pilot-hero h1 em){color:#3ddc97}
+.lfPublic .benefit-icon{color:#3ddc97}
+.lfPublic :is(.form-heading h2,.pilot-card-heading h2){font-family:inherit;font-weight:700;letter-spacing:-.035em}
+.lfPublic :is(.insight-top small,.insight-live,.insight-stats span,.insight-card p,.story-bottom,.selected-type small,.review-fields dt,.siret-help,.account-setup .field small,.disclaimer,.form-footer,.availability-note p,.rmSignupJourney li,.login-link,.pilot-legend span,.pilot-company small,.pilot-company span,.pilot-fields .field small,.pilot-caption,.pilot-log-head span,.pilot-assurance p,.pilot-footer){font-size:12px}
+.lfPublic .form-footer a,.lfPublic .pilot-footer a{display:inline-flex;align-items:center;min-height:44px}
+.lfPublic .form-footer .legalFooterLinks{gap:0 16px}
+.lfPublic .pilot-hero-symbol span{letter-spacing:0}
+.lfPublic .pilot-footer{align-items:center;font-size:13px}
+.lfPublic .pilot-hero-symbol{color:#3ddc97;border-color:#1d5a4b;background:#14403a;box-shadow:none}
+.lfPublic .field input,.lfPublic .pilot-fields select,.lfPublic .pilot-danger input{border-color:#6b8a7c;font-size:16px}
+.lfPublic .form-actions .next-button,.lfPublic .pilot-primary{box-shadow:none}
+@media(max-width:560px){.lfPublic .rmSignupJourney li{font-size:12px}}
+
+@media(prefers-color-scheme:dark){
+.lfPublic :is(button,a,input,select):focus-visible{outline-color:#5fd0a2}
+.lfPublic .field input{border-color:#6f9584}
+/* La simulation n'avait pas de thème sombre. */
+.lfPublic .pilot-card{background:#12261f;border-color:#284539;box-shadow:none}
+.lfPublic :is(.pilot-card-heading h2,.pilot-section-head h3,.pilot-company strong,.pilot-states dd,.pilot-log-head h3){color:#e6f2ec}
+.lfPublic :is(.pilot-card-heading p,.pilot-section-head p,.pilot-caption,.pilot-company small,.pilot-company span,.pilot-states dt,.pilot-log-head span,.pilot-timeline,.pilot-assurance p,.pilot-footer,.pilot-fields .field small){color:#a9c2b5}
+.lfPublic :is(.pilot-assurance strong,.pilot-assurance svg,.pilot-timeline li::marker,.pilot-footer a){color:#7fd8ae}
+.lfPublic .pilot-timeline li::marker{color:#7fd8ae}
+.lfPublic .pilot-outline{background:#17332a;border-color:#3a5c4d;color:#a4e3bf}.lfPublic .pilot-outline:hover:not(:disabled){background:#21402f}
+.lfPublic .pilot-role{background:#0c1d18;border-color:#3a5c4d;color:#c3d6cb}.lfPublic .pilot-role.active{background:#1d5a4b;border-color:#5fd0a2;color:#fff;box-shadow:none}
+.lfPublic .pilot-number{background:#17332a;color:#7fd8ae}
+.lfPublic .pilot-fields select,.lfPublic .pilot-danger input{background:#0c1d18;border-color:#6f9584;color:#e6f2ec}
+.lfPublic .pilot-step-surface,.lfPublic .pilot-states>div{border-color:#284539}
+.lfPublic .pilot-feedback{background:#17332a;color:#a4e3bf}.lfPublic .pilot-feedback.is-error{background:#3a1a16;color:#ffb4a8}
+.lfPublic .pilot-company{background:#17332a}.lfPublic .pilot-assurance{background:#0f221b;border-color:#284539}
+.lfPublic .pilot-danger{background:#2c1714;border-color:#6b2f28}.lfPublic :is(.pilot-danger h3,.pilot-danger p,.pilot-danger small,.pilot-danger label){color:#ffc9bf}
+}
+.lfPublic .pilot-company>.pilot-company-icon{display:grid;color:#fff}
+.lfPublic .pilot-company>.pilot-company-icon svg{margin:0}

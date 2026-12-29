@@ -5,6 +5,10 @@
 - Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.
 - Local : `npm test` 869/871 (2 ignorés, 0 échec), ciblé 5/5, Chromium 240 contrôles sur quatre formats. Appareil réel, Safari et raccord non vérifiés. [Rapport](audits/LF-ONBOARDING-01_DIDACTICIEL_20261228.md).
 
+### LF366 — Projection des salles sur le poste PIN — CANDIDAT DEV (28/12/2026)
+
+- Base DEV exacte `9d0be99`. Extraction de la projection déjà recettée sur le poste B avec #417. Les états de salle suivent le service et le profil PIN. Une projection absente ou périmée garde les dossiers et affiche « À vérifier ». [Rapport et preuve physique](audits/LF366_PROJECTION_SALLES_POSTE_20261228.md)
+
 ### LF-OPS-P0 — Conflits PostgREST non réessayables — CANDIDAT DEV (28/12/2026)
 
 - Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)
@@ -20,6 +24,10 @@
 - PR #405 reprise sur DEV exact `c9a5dbb` après #406, #407, #408, sans reprendre les anciens contrats v1 non activables. Codex `58300bf` : proposition v2 inactive et rollback conservés octet pour octet ; 9 groupes isolés PostgreSQL rapportés réussis. Alfred : reprise session personnelle du même poste sans renouvellement, état inconnu/prise étrangère bloque les choix, lecture manager liée à la révision, garde de la cible et de toute permutation secondaire, aucune permission accordée côté UI. L’accompagnement se fait sur poste personnel appairé, pas depuis un compte partagé. Le marqueur de synchronisation ON est préparé hors migrations et ne change pas le contrat OFF.
 - 161/161 tests ciblés locaux, compilation du Live Floor vérifiée, versions exactes des 34 imports et cache strict. Suite locale complète archive : 833/838, 2 ignorés, 3 échecs d’environnement (dépendances npm / métadonnées Git absentes, RM015), pas de verdict CI recyclé. Test navigateur deux postes et groupe PostgreSQL du marqueur préparés pour CI ; aucune recette hébergée de la version intégrée ni activation SQL. La compatibilité du mode sans rang #366 nécessite une décision de droits distincte. Prévoir retour arrière : désarmer après drainage, rollback marqueur puis v2 uniquement sur le laboratoire. DEV exclusivement, aucune modification MAIN/V3/PROD.
 - [Rapport de la proposition et du raccord](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
+
+### LF366 — Passage extérieur sur le poste PIN — CANDIDAT DEV (29/12/2026)
+
+- PR brouillon #417. L’installation acquitte automatiquement le reçu renvoyé pour la commande et la session PIN courantes. Une réponse incertaine conserve la vérification explicite. Le Responsable voit le nom du poste. Le paquet station versionne son entrée avec une empreinte du contenu et requiert `Cache-Control: no-store`. Après le rollback complet, les propositions vérifient et réutilisent les tentatives, les reçus et le journal conservés. Les droits restent à armer par profil et service fictifs après revue. [Rapport, validation et retour](audits/LF366_POSTE_PASSAGE_SALLES_20261228.md)
 
 ### RM-003 — Publication DEV #408 (26/12/2026)
 

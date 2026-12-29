@@ -15,6 +15,7 @@ const L = (id, roles, chapter, title, goal, start, steps, extra = {}) => Object.
 const seated = {id: 'r1', name: 'Exemple Martin', pax: 2, since: '19:30'};
 const seatedStart = {tables: [['1', 2, 'A', seated], ['2', 2, 'A'], ['3', 4, 'A'], ['4', 4, 'A'], ['5', 2, 'B'], ['6', 6, 'B'], ['7', 4, 'B'], ['8', 2, 'B']].map(([id, seats, rank, guest = null]) => ({id, seats, rank, guest})),
   arrivals: [{id: 'r1', name: 'Exemple Martin', room: '204', pax: 2, time: '19:30', rank: 'A', table: '1', status: 'seated'}, {id: 'r2', name: 'Exemple Durand', room: '', pax: 4, time: '19:45', rank: 'B', table: '7', status: 'waiting'}]};
+const walkCases = ['couple', 'hotel', 'group', 'second'];
 const escortSteps = [
   todo('Le client de la chambre 204 est devant vous. Touchez « Je l’accompagne ».', 'accompany', 'Le bouton est sur la carte de l’arrivée, chambre 204.'),
   read('Les autres postes voient maintenant que vous l’accompagnez. Personne ne peut l’installer en même temps que vous.'),
@@ -27,7 +28,7 @@ export const LESSONS = Object.freeze([
   L('pin', ['host', 'server'], 'Mon poste', 'Ouvrir ma session', 'Choisir son profil et entrer son code personnel.', {screen: 'profiles'}, [
     todo('Choisissez votre profil. Chacun a le sien, même sur une tablette partagée.', 'profile', 'Touchez une carte avec un prénom.'),
     todo('Entrez le code de l’exercice : 2, 5, 8, 0. Votre vrai code reste personnel.', 'pin-ok', 'Utilisez les chiffres à l’écran.', pinKeys),
-    read('Votre session est ouverte. Vous ne voyez que ce que votre rôle autorise.', 'Après cinq erreurs, le code se verrouille. Le responsable peut le débloquer dans Gestion.')
+    read('Votre session est ouverte. Vous ne voyez que ce que votre rôle autorise.', 'Les allergies ne s’affichent que si le responsable vous en a donné l’accès. Après cinq erreurs, le code se verrouille : il peut le débloquer.')
   ], {quick: true}),
   L('escort-server', ['server'], 'Accueillir', 'Accompagner et installer', 'Prendre en charge une arrivée, choisir une table, installer.', {actor: 'lea'}, escortSteps, {quick: true}),
   L('escort-host', ['host'], 'Accueillir', 'Accompagner et installer', 'Prendre en charge une arrivée, choisir une table, installer.', {actor: 'ines'}, escortSteps, {quick: true}),
@@ -41,6 +42,26 @@ export const LESSONS = Object.freeze([
     todo('Vous quittez la tablette. Touchez « Changer d’utilisateur ».', 'lock', 'Le bouton porte votre prénom, en haut à droite.'),
     read('Le service est masqué. Votre collègue choisit son profil et entre son propre code.', 'Sans activité, le poste se verrouille tout seul au bout de cinq minutes.')
   ], {quick: true}),
+  L('rooms-station', ['host', 'server'], 'Pendant le repas', 'Lire l’état des salles', 'Savoir où une nouvelle installation est possible.', {actor: 'lea', ranks: false, rooms: [{id: 'main', name: 'Salle principale', seats: 26, state: 'open'}, {id: 'veranda', name: 'Véranda', seats: 20, state: 'reserve'}]}, [
+    todo('Ce soir, la Véranda est en réserve. Ouvrez la table 8, dans cette salle.', 'table', 'La table 8 porte la mention « En réserve ».'),
+    read('En réserve ou fermée : aucune nouvelle installation. Seul le responsable ouvre une salle.'),
+    todo('Fermez la fiche de la table.', 'back', 'Touchez « Fermer », en haut de la fiche.'),
+    todo('Simulez un état des salles non reçu, avec le bouton « État des salles ».', 'stale-on', 'Le bouton est en haut du plan. Il n’existe que dans cet exercice.', ['stale']),
+    read('« À vérifier » ne veut pas dire libre. Les réservations restent affichées, mais aucune nouvelle installation n’est acceptée.', 'Attendez le retour de l’état, ou demandez au responsable.'),
+    todo('Rétablissez l’état des salles.', 'stale-off', 'Touchez de nouveau « État des salles ».', ['stale'])
+  ], {quick: true}),
+  L('walkin', ['server'], 'Accueillir', 'Installer un passage', 'S’entraîner avec un client extérieur, sur une seule table.', {actor: 'lea', walkin: ['lea']}, [
+    read('Dans cet exercice, Léa est habilitée aux passages pour ce service. Dans votre restaurant, il faut cette habilitation.', 'Elle se donne par profil et par service. Sans elle, le responsable installe les passages.'),
+    todo('Deux clients extérieurs arrivent sans réservation. Touchez « Passage ».', 'open-walkin', 'Le bouton est au-dessus du plan.'),
+    todo('Choisissez une table, vérifiez les 2 couverts, puis installez le passage.', 'walkin-install', 'Touchez une table de la liste, puis « Installer le passage ».', ['walk-table', 'walk-pax']),
+    read('Le passage est installé et la table est occupée sur tous les postes.', 'Si le poste affiche « Installation à vérifier », touchez « Vérifier la demande » avant toute nouvelle installation.')
+  ]),
+  L('walkin-limits', ['server'], 'Accueillir', 'Quand demander au responsable', 'Reconnaître les passages qui ne se traitent pas au poste.', {actor: 'hugo'}, [
+    todo('Hugo n’est pas habilité pour ce service. Touchez « Passage ».', 'open-walkin', 'Le bouton est au-dessus du plan.'),
+    read('Aucun formulaire ne s’affiche. Hugo prévient le responsable, qui installe le client depuis son écran.'),
+    {...todo('Vous êtes maintenant habilité. Pour chaque client, dites qui l’installe.', 'cases-done', 'Au poste : un client extérieur, une seule table. Le reste revient au responsable.', ['case']), screen: 'cases'},
+    read('Chambre d’hôtel, tables réunies et second occupant restent chez le responsable.')
+  ]),
   L('change', ['server'], 'Accueillir', 'Changer la table prévue', 'Déplacer une réservation avant l’arrivée à table.', {actor: 'lea'}, [
     todo('Le client préfère une autre table. Touchez « Changer de table » sur son arrivée.', 'change', 'Le bouton est sur la carte de l’arrivée.'),
     todo('Choisissez une table libre et assez grande.', 'change-yes', 'Seules les tables compatibles peuvent être choisies.'),
@@ -53,7 +74,8 @@ export const LESSONS = Object.freeze([
   ]),
   L('host-scope', ['host'], 'Mon poste', 'Ce que l’Accueil peut faire', 'Connaître les limites de son rôle.', {actor: 'ines'}, [
     read('L’Accueil voit tout le service, avec ou sans rangs : arrivées, plan et tables.'),
-    read('Vous pouvez accompagner, installer et confirmer un départ. Changer la table prévue revient au serveur ou au responsable.', 'Les allergies s’affichent seulement si le responsable vous en a donné l’accès.')
+    read('Vous pouvez accompagner, installer et confirmer un départ. Changer la table prévue revient au serveur ou au responsable.', 'Les allergies s’affichent seulement si le responsable vous en a donné l’accès.'),
+    read('Un client arrive sans réservation ? Prévenez le responsable, ou un serveur habilité aux passages.')
   ]),
   L('offline', ['host', 'server'], 'En cas de souci', 'Le réseau se coupe', 'Reconnaître une coupure et attendre sans perdre de client.', {actor: 'lea'}, [
     todo('Simulez une coupure avec le bouton « Réseau ».', 'offline-on', 'Le bouton est en haut du plan. Il n’existe que dans cet exercice.', ['offline']),
@@ -99,8 +121,13 @@ export const LESSONS = Object.freeze([
   L('rooms', ['manager'], 'Préparer le service', 'Ouvrir ou garder une salle en réserve', 'Adapter les places disponibles au service.', {screen: 'rooms'}, [
     todo('Le service sera calme. Touchez la Véranda.', 'room', 'La Véranda est la deuxième salle.'),
     todo('Mettez-la en réserve.', 'room-reserve', 'Touchez « En réserve ».', ['room-apply']),
-    read('Ses places ne sont plus proposées aux réservations. Vous pouvez la rouvrir pendant le service.', 'Si des clients y sont déjà attendus, LiveFloor refuse le changement pour les protéger.')
+    read('Ses places ne sont plus proposées aux réservations. Vous pouvez la rouvrir pendant le service.', 'Les postes de service voient l’état de chaque salle. Si des clients y sont déjà attendus, LiveFloor refuse le changement pour les protéger.')
   ], {quick: true, setup: true, guide: 'management'}),
+  L('passages', ['manager'], 'Pendant le service', 'Qui installe un passage', 'Savoir ce qui reste sur votre écran.', {screen: 'cases', cases: walkCases}, [
+    read('Un serveur habilité peut installer un client extérieur, sur une seule table. L’habilitation vaut pour un profil et un service.'),
+    read('Chambre d’hôtel, tables réunies et second occupant restent sur votre écran.', 'Sans habilitation, tous les passages vous reviennent.'),
+    read('Si une demande est interrompue, elle apparaît dans « Passages à vérifier », dans Équipe et accès.', 'Relisez-la avant de confirmer : rien n’est installé deux fois.')
+  ]),
   L('closeout', ['manager'], 'Finir la journée', 'Régulariser une journée oubliée', 'Vérifier les oublis, puis clôturer.', {screen: 'closeout'}, [
     todo('Essayez de clôturer la journée d’hier.', 'refused:close-day', 'Touchez « Clôturer la journée ».', ['close-day']),
     read('LiveFloor refuse : le départ de la table 3 n’a jamais été confirmé. Rien n’est deviné automatiquement.'),
@@ -112,8 +139,7 @@ export const LESSONS = Object.freeze([
 
 /** Fonctions annoncées mais non prouvées ou non activées : lecture seule. */
 export const UPCOMING = Object.freeze([
-  {id: 'walkin-station', roles: ['host', 'server'], title: 'Passage sans réservation depuis le poste', text: 'En cours de validation. Aujourd’hui, le responsable installe les passages depuis son écran.'},
-  {id: 'rooms-station', roles: ['host', 'server'], title: 'Salles en réserve ou fermées sur le plan du poste', text: 'En cours de validation. En cas de doute sur une salle, demandez au responsable.'},
+  {id: 'walkin-station', roles: ['server', 'manager'], title: 'Passage depuis le poste, en service réel', text: 'Essayé sur deux postes, mais désactivé par défaut. Sans habilitation du profil pour le service, le responsable installe les passages.'},
   {id: 'space-entry', roles: ['host', 'server', 'manager'], title: 'Entrée « Qui utilise LiveFloor ? »', text: 'En préparation. L’entrée actuelle est « Choisissez votre profil ».'},
   {id: 'close-hour', roles: ['manager'], title: 'Heure de clôture par établissement', text: 'En préparation. La journée se clôture aujourd’hui après vérification de tous les dossiers.'},
   {id: 'direction-report', roles: ['manager'], title: 'Nouveau rapport de direction', text: 'En préparation, avec un export PDF et Excel.'}
@@ -126,6 +152,7 @@ export const TIPS = Object.freeze([
   {id: 'other-escort', roles: ['host', 'server', 'manager'], when: 'install', text: '« Un autre poste » sur une arrivée signifie qu’un collègue s’en occupe déjà.'},
   {id: 'offline-paper', roles: ['host', 'server'], when: 'offline', text: 'En cas de coupure, laissez l’écran ouvert : le service revient tout seul.'},
   {id: 'late-table', roles: ['host', 'server', 'manager'], when: 'release', text: 'Une table qui dépasse sa durée n’est pas forcément partie. Allez voir avant de libérer.'},
+  {id: 'room-check', roles: ['host', 'server'], when: 'station-rooms', text: '« À vérifier » sur une table ne veut pas dire qu’elle est libre. Attendez, ou demandez au responsable.'},
   {id: 'capacity', roles: ['manager', 'reception'], when: 'rooms', text: 'Une salle en réserve retire ses places des créneaux proposés à la Réception.'},
   {id: 'full-slot', roles: ['reception'], when: 'slot', text: 'Créneau complet ? Les heures voisines ont souvent encore des places.'},
   {id: 'shortcut', roles: ['manager'], when: 'team', pointer: 'fine', text: 'Au clavier, la touche « / » ouvre la recherche de LiveFloor.'}
@@ -143,7 +170,7 @@ export const DEMO = Object.freeze([
   {say: 'La Réception réserve pour la chambre 204, à 19:30.', side: 'reception', actions: [['pax', '-'], ['pax', '+'], ['slot', '19:30'], ['room-number', '204'], ['book']]},
   {say: 'Le restaurant voit l’arrivée aussitôt, avec une table proposée.', side: 'service', actions: []},
   {say: 'L’accueil prend le client en charge. Tous les postes le voient.', side: 'service', actor: 'ines', actions: [['accompany', 'b1']]},
-  {say: 'Il est installé en un geste. La Réception est prévenue de son arrivée.', side: 'both', actions: [['install']]},
+  {say: 'Il est installé en un geste. La Réception voit qu’il est arrivé.', side: 'both', actions: [['install']]},
   {say: 'Le repas terminé, une personne confirme le départ. La table redevient libre partout.', side: 'service', actions: [['table', '3'], ['release'], ['release-yes']], calm: true}
 ]);
 

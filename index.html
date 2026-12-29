@@ -3,14 +3,17 @@
 <!-- RM-SEC-04: DEV policy. A V3/MAIN promotion must replace the Supabase origin with the PROD one (see docs/audits/RM-SEC-04_CSP_20261125.md). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://lykoybacslvmhtzftqsf.supabase.co wss://lykoybacslvmhtzftqsf.supabase.co; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#103f35">
-<title>RestoManager · Accueil</title>
+<meta name="theme-color" content="#0b2a23">
+<title>LiveFloor · Accueil</title>
 <style>
-:root{background:#103f35;color:#f0fbf5;font:400 16px/1.5 system-ui,sans-serif}
-body{min-height:100vh;margin:0;display:grid;place-content:center;text-align:center}
-a{color:inherit}
-@media(prefers-color-scheme:dark){:root{background:#102821}}
+:root{background:#0b2a23;color:#f0fbf5;font:400 16px/1.5 system-ui,sans-serif}
+body{min-height:100vh;margin:0;display:grid;place-content:center;text-align:center;padding:0 20px;box-sizing:border-box}
+main{max-width:28rem}.brand{font-size:clamp(28px,6vw,36px);font-weight:750;margin:0;letter-spacing:-.03em}.progress{margin:8px 0 0;color:#d3e8de}
+a{display:inline-block;margin-top:12px;padding:8px 14px;color:#f0fbf5;text-decoration:underline;text-underline-offset:3px;animation:show-fallback 0s 2s both}
+a:focus-visible{outline:2px solid #6be4ad;outline-offset:3px}
+@keyframes show-fallback{from{visibility:hidden}to{visibility:visible}}
+@media(prefers-reduced-motion:reduce){a{animation:none}}
 </style>
 <script defer src="redirect-v3-connected.js?v=20261125-rmsec04"></script>
 <noscript><meta http-equiv="refresh" content="0;url=./v3-connected.html"></noscript></head>
-<body><a href="./v3-connected.html">Ouvrir RestoManager</a></body></html>
+<body><main><p class="brand">LiveFloor</p><p class="progress" role="status">Chargement de LiveFloor…</p><a href="./v3-connected.html">Ouvrir LiveFloor</a></main></body></html>

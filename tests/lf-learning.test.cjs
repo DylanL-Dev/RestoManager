@@ -14,6 +14,9 @@ const PLAY = {
   book: {'pax-4': [['pax', '+'], ['pax', '+']], slot: [['slot', '19:30']], book: [['room-number', '204'], ['book']]},
   alternatives: {'refused:slot': [['slot', '19:15']], slot: [['slot', '19:00']]}, follow: {'ask-cancel': [['ask-cancel', 'r2']], 'cancel-booking': [['cancel-booking']]},
   team: {open: [['open', 'newemployee']], 'team-save': [['draft-name', 'Sacha'], ['draft-pin', '1111'], ['team-save']]}, device: {pair: [['pair']], 'pair-done': [['pair-done']]},
+  'rooms-station': {table: [['table', '8']], back: [['back', 'service']], 'stale-on': [['stale']], 'stale-off': [['stale']]},
+  walkin: {'open-walkin': [['open-walkin']], 'walkin-install': [['walk-table', '3'], ['walkin-install']]},
+  'walkin-limits': {'open-walkin': [['open-walkin']], 'cases-done': [['case', 'couple:self'], ['case', 'hotel:manager'], ['case', 'group:manager'], ['case', 'second:manager']]},
   rooms: {room: [['room', 'veranda']], 'room-reserve': [['room-apply', 'reserve']]}, closeout: {'refused:close-day': [['close-day']], forgot: [['forgot', 'f1']], 'forgot-yes': [['forgot-yes']], 'close-day': [['close-day']]}
 };
 
@@ -45,6 +48,33 @@ test('les droits simulés suivent les règles livrées', async () => {
   let p = createSim({screen: 'pin', actor: 'lea'}); for (const k of '1234') p = act(p, 'key', k).state; assert.equal(p.screen, 'pin'); assert.ok(p.note.includes(PIN_DEMO));
   assert.equal(act({...createSim(), room: 'main'}, 'room-apply', 'closed').event, null, 'salle avec engagements protégée');
   const before = JSON.stringify(s); act(s, 'accompany', 'r1'); assert.equal(JSON.stringify(s), before, 'état d’entrée non modifié');
+});
+test('passage au poste : habilitation explicite, client extérieur, une seule table (#417)', async () => {
+  const {createSim, act, walkinTables} = await load('lf-learning-sim.mjs'), {scene} = await load('lf-learning-scenes.mjs');
+  const install = (s, id = '3') => act(act(s, 'walk-table', id).state, 'walkin-install');
+  const base = createSim({actor: 'lea', screen: 'walkin'}), ok = {...base, walkin: ['lea']};
+  assert.equal(install(base).event, null, 'sans habilitation'); assert.doesNotMatch(scene(base), /walkin-install/, 'aucun formulaire sans habilitation');
+  assert.equal(act({...base, actor: 'ines', walkin: ['ines'], walk: {table: '3', pax: 2}}, 'walkin-install').event, null, 'Accueil non éligible');
+  assert.equal(install(ok).event, 'walkin-install'); assert.equal(install(ok).state.tables.filter(t => t.guest).length, 1);
+  assert.equal(install(ok, '7').event, null, 'hors rang'); assert.equal(install(ok, '1').event, null, 'table réservée');
+  assert.equal(act({...ok, walk: {table: '3', pax: 5}}, 'walkin-install').event, null, 'jauge');
+  for (const more of [{stale: true}, {offline: true}, {rooms: ok.rooms.map(r => ({...r, state: 'closed'}))}]) assert.equal(act({...ok, ...more, walk: {table: '3', pax: 2}}, 'walkin-install').event, null, Object.keys(more)[0]);
+  assert.deepEqual(walkinTables({...ok, stale: true}), []);
+  for (const c of ['hotel', 'group', 'second']) assert.equal(act(ok, 'case', c + ':self').event, null, c + ' reste au Responsable');
+});
+test('état des salles au poste : absent ou fermé refuse l’installation, dossiers conservés (#420)', async () => {
+  const {createSim, act, visibleArrivals, proposals} = await load('lf-learning-sim.mjs'), {scene} = await load('lf-learning-scenes.mjs');
+  const s = createSim({actor: 'ines'}), taken = act(s, 'accompany', 'r1').state, stale = act(s, 'stale').state;
+  assert.equal(act({...taken, stale: true}, 'install').event, null); assert.equal(act(taken, 'install').event, 'install');
+  assert.equal(visibleArrivals(stale).length, 2); const html = scene(stale); assert.match(html, /À vérifier/); assert.match(html, /Réservée/); assert.doesNotMatch(html, /<small>(Libre|Sans client déclaré)/);
+  const reserve = {...taken, rooms: taken.rooms.map(r => r.id === 'veranda' ? {...r, state: 'reserve'} : r)}; assert.match(scene({...reserve, screen: 'service'}), /En réserve/);
+  assert.ok(proposals(reserve, {...taken.arrivals[0], table: '', pax: 6}).every(t => t.id !== '6'), 'salle en réserve jamais proposée');
+});
+test('contenu : rien d’annoncé en ligne sans preuve, formulation client', async () => {
+  const all = JSON.stringify(await load('lf-learning-content.mjs')), {UPCOMING} = await load('lf-learning-content.mjs');
+  assert.doesNotMatch(all, /Ajouter un client|Tables V2|e-?mail|RestoManager|Mercure|#4\d\d/i);
+  assert.match(UPCOMING.find(u => u.id === 'walkin-station').text, /désactivé par défaut/); assert.ok(!UPCOMING.some(u => u.id === 'rooms-station'));
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'lf-learning.mjs'), 'utf8'), /démonstration/i);
 });
 test('RM-016 est réutilisé : visites existantes et ouvertes au bon rôle', async () => {
   const {LESSONS, ROLES} = await load('lf-learning-content.mjs');

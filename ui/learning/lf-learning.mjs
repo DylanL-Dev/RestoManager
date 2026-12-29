@@ -19,7 +19,7 @@ export function mountLearning(root, {role = null, scope = null, storage = null, 
   const say = text => { root.querySelector('.lfl-live').textContent = text; };
 
   function rolesPage() {
-    return `<div class="lfl-intro"><h1>Quel est votre métier ?</h1><p>Chaque parcours montre vos gestes, sur un restaurant fictif.</p></div><div class="lfl-roles">${ROLES.map(r => { const q = share(progress, r.id, 'quick'); return b(`${icon(r.icon)}<b>${r.title}</b><span>${r.text}</span><small>${q.n ? `${q.n} sur ${q.total} réussis` : `Prise en main : ${minutes(lessonsFor(r.id, 'quick'))} min`}</small>`, 'role', r.id, 'lfl-role'); }).join('')}</div>${director ? `<div class="lfl-dir"><div><h2>Présenter LiveFloor à une direction</h2><p>Un service complet en cinq étapes, vu par la Réception et le restaurant.</p></div>${b('Lancer la démonstration', 'demo', '', 'p')}</div>` : ''}`;
+    return `<div class="lfl-intro"><h1>Quel est votre métier ?</h1><p>Chaque parcours montre vos gestes, sur un restaurant fictif.</p></div><div class="lfl-roles">${ROLES.map(r => { const q = share(progress, r.id, 'quick'); return b(`${icon(r.icon)}<b>${r.title}</b><span>${r.text}</span><small>${q.n ? `${q.n} sur ${q.total} réussis` : `Prise en main : ${minutes(lessonsFor(r.id, 'quick'))} min`}</small>`, 'role', r.id, 'lfl-role'); }).join('')}</div>${director ? `<div class="lfl-dir"><div><h2>Visite guidée de LiveFloor</h2><p>Un dîner fictif en cinq étapes, vu par la Réception et le restaurant.</p></div>${b('Commencer la visite', 'demo', '', 'p')}</div>` : ''}`;
   }
   function row(l) {
     const ok = progress.done(l);
@@ -54,23 +54,23 @@ export function mountLearning(root, {role = null, scope = null, storage = null, 
   function demoAt(n) { let s = demoStart(); for (const d of DEMO.slice(0, n)) { if (d.actor) s.actor = d.actor; for (const [a, v] of d.actions) s = act(s, a, v).state; } return s; }
   function demoPage() {
     const n = ui.demo, s = demoAt(n), d = DEMO[n - 1], end = n === DEMO.length;
-    return `<div class="lfl-demo"><section class="lfl-coach"><div class="lfl-h"><span>Démonstration</span><span>${n} sur ${DEMO.length}</span></div><div class="lfl-bar" aria-hidden="true"><i style="width:${n / DEMO.length * 100}%"></i></div><h1 tabindex="-1">${d ? d.say : 'Un client de l’hôtel dîne ce soir. Suivez-le sur les deux écrans.'}</h1>
+    return `<div class="lfl-demo"><section class="lfl-coach"><div class="lfl-h"><span>Visite guidée</span><span>${n} sur ${DEMO.length}</span></div><div class="lfl-bar" aria-hidden="true"><i style="width:${n / DEMO.length * 100}%"></i></div><h1 tabindex="-1">${d ? d.say : 'Un client de l’hôtel dîne ce soir. Suivez-le sur les deux écrans.'}</h1>
       <div class="lfl-row">${n ? b('Précédent', 'demo-go', n - 1) : ''}${end ? b('Terminer', 'home', '', 'p') : b(n ? 'Suivant' : 'Commencer', 'demo-go', n + 1, 'p')}</div></section>
       <div class="lfl-pair" inert><section class="${d?.side === 'service' ? '' : 'hot'}" aria-label="Écran de la Réception, fictif"><p class="lfl-fake">Réception, données fictives</p><div class="lfl-sim">${scene(n ? s : {...s, booking: {...s.booking, room: '204'}}, n ? 'follow' : 'slots')}</div></section><section class="${d?.side === 'reception' || !d ? '' : 'hot'}" aria-label="Écran du restaurant, fictif"><p class="lfl-fake">Restaurant, données fictives</p><div class="lfl-sim">${scene(s, s.screen === 'accompany' ? 'accompany' : 'service')}</div></section></div></div>`;
   }
   const PAGES = {roles: rolesPage, home, lesson: lessonPage, done: donePage, demo: demoPage};
   function render(focus = false) {
     const y = root.querySelector('.lfl-main')?.scrollTop ?? 0, live = document.activeElement, keep = root.contains(live) ? [live.dataset.sim, live.dataset.go, live.dataset.v, live.dataset.in] : null, back = ui.page === 'roles' ? null : ui.page === 'home' ? (fixed ? null : 'roles') : 'home';
-    root.innerHTML = nbsp(`<header class="lfl-head">${back ? b(back === 'roles' ? 'Métiers' : 'Quitter', back === 'roles' ? 'roles' : 'home', '', 'lfl-q') : '<span></span>'}<strong>${logo}Apprendre LiveFloor</strong>${onClose ? b(icon('x'), 'close', '', 'sq', ' aria-label="Fermer l’aide"') : '<span></span>'}</header><p class="lfl-live lfl-sr" role="status"></p><main class="lfl-main" data-page="${ui.page}">${PAGES[ui.page]()}</main>`);
+    root.innerHTML = nbsp(`<header class="lfl-head">${back ? b(back === 'roles' ? 'Métiers' : 'Quitter', back === 'roles' ? 'roles' : 'home', '', 'lfl-q') : '<span></span>'}<strong>${logo}<span>Apprendre</span></strong>${onClose ? b(icon('x'), 'close', '', 'sq', ' aria-label="Fermer l’aide"') : '<span></span>'}</header><p class="lfl-live lfl-sr" role="status"></p><main class="lfl-main" data-page="${ui.page}">${PAGES[ui.page]()}</main>`);
     const main = root.querySelector('.lfl-main');
     if (focus) { main.scrollTop = 0; root.scrollIntoView?.({block: 'start'}); main.querySelector('h1')?.focus?.({preventScroll: true}); }
     else { main.scrollTop = y; if (keep) ([...root.querySelectorAll('[data-sim],[data-go],[data-in]')].find(n => n.dataset.sim === keep[0] && n.dataset.go === keep[1] && n.dataset.v === keep[2] && n.dataset.in === keep[3]) || main.querySelector('h1')).focus({preventScroll: true}); } // le geste a fait disparaître le bouton : la consigne reprend le focus
   }
   function advance() {
     ui.hint = '';
-    if (ui.step < ui.lesson.steps.length - 1) { ui.step++; render(); say(step().say); return; }
+    if (ui.step < ui.lesson.steps.length - 1) { ui.step++; if (step().screen) ui.sim.screen = step().screen; render(); say(step().say); return; }
     const l = ui.lesson; progress.complete(l); ui.won = milestone({role: ui.role, lesson: l, progress});
-    const now = Date.now(), when = {pin: 'pin', 'escort-server': 'accompany', 'escort-host': 'accompany', change: 'install', release: 'release', offline: 'offline', rooms: 'rooms', alternatives: 'slot', book: 'rooms', team: 'team', device: 'install', closeout: 'release'}[l.id];
+    const now = Date.now(), when = {pin: 'pin', 'escort-server': 'accompany', 'escort-host': 'accompany', change: 'install', release: 'release', offline: 'offline', 'rooms-station': 'station-rooms', rooms: 'rooms', alternatives: 'slot', book: 'rooms', team: 'team', device: 'install', closeout: 'release'}[l.id];
     ui.tip = pickTip({role: ui.role, when, progress, now, last: ui.lastTip, pointer: matchMedia('(pointer: fine)').matches ? 'fine' : 'coarse'});
     if (ui.tip) { progress.seen(ui.tip); ui.lastTip = now; }
     if (ui.won) { progress.party(ui.won.id); confetti(); }
