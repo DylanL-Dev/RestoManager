@@ -641,7 +641,8 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
   html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { animation: cf-blink 1.4s ease-in-out infinite; }
   @keyframes cf-blink { 50% { opacity: .35; } }
   html body #rmExpress[data-cf27] .cf-in { animation: cf-in 380ms var(--cf-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
-  @keyframes cf-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  /* Nom, heure, couverts et allergies : opaques dès le départ, seul le déplacement est animé. */
+  @keyframes cf-in { from { transform: translateY(8px); } to { transform: none; } }
   html body #rmExpress[data-cf27] .rmExpressOptions .rmExpressTile[aria-pressed="true"]::after { animation: cf-pop 380ms var(--cf-spring) both; }
   @keyframes cf-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
   html body #rmExpress[data-cf27] [data-install]:not([hidden]) .rmExpressPrimary::after {
