@@ -128,14 +128,15 @@ async function framing(browser, origin, theme) {
   assert.deepEqual(await contrast(page), [], 'contraste');
 
   // Clavier : aucun contrôle atteint n'est caché par le récapitulatif ou la barre basse.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await page.locator('.rmac-seg button').first().focus();
   const hidden = [];
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('Tab');
     const at = await page.evaluate(async () => {
-      for (let last = NaN; last !== scrollY;) { last = scrollY; await new Promise(r => setTimeout(r, 60)); } // défilement terminé
-      const el = document.activeElement, r = (el.closest('.rmac-cal') || el).getBoundingClientRect(), top = document.querySelector('.rmac-recap').getBoundingClientRect().top;
-      return { form: Boolean(el.closest('.rmac-form')), over: r.bottom - top, name: el.innerText || el.name || el.type };
+      const el = document.activeElement, box = el.closest('.rmac-cal') || el, over = () => box.getBoundingClientRect().bottom - document.querySelector('.rmac-recap').getBoundingClientRect().top;
+      for (const start = performance.now(); over() > 1 && performance.now() - start < 2000;) await new Promise(r => setTimeout(r, 40)); // défilement animé
+      return { form: Boolean(el.closest('.rmac-form')), over: over(), name: el.innerText || el.name || el.type };
     });
     if (!at.form) break;
     if (at.over > 1) hidden.push(at.name.replace(/\s+/g, ' ') + ' ' + at.over.toFixed(0));

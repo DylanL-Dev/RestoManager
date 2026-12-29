@@ -189,8 +189,6 @@
 .rmac.rmac.rmac .rmac-submit:disabled { opacity: .7; }
 .rmac.rmac.rmac .rmac-cancel { min-height: 44px; border: 0; background: transparent; color: var(--rmds-text-muted, #496658); font-weight: 600; }
 
-/* Un contrôle atteint au clavier reste visible au-dessus du récapitulatif collé en bas. */
-@media (max-width: 1023px) { .rmac.rmac.rmac .rmac-form :is(button, input, textarea) { scroll-margin-bottom: calc(var(--rmac-bottom) + 10rem); } }
 @media (max-width: 719px) {
   [data-add-client] { margin-inline: -8px; }
   .rmac.rmac.rmac .rmac-card { padding: 14px; }

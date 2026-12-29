@@ -126,6 +126,21 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   R('mentions').innerHTML = mentionsFieldsetHTML(state.mentions, { idPrefix: id + '-m', disabled: !mentionsReady(), note: mentionsReady() ? '' : adapter.mentions?.reason ?? '' });
   const unbindMentions = bindMentionsFieldset(R('mentions'), { onChange: m => { if (mentionsReady()) set({ type: 'mentions', value: m }); } });
 
+  /**
+   * Un contrôle atteint au clavier reste au-dessus du récapitulatif collé en bas. Calculé sur le recouvrement réel :
+   * selon sa version, Chromium ignore `scroll-margin` quand le contrôle est déjà dans la fenêtre.
+   */
+  const uncover = event => {
+    const node = event.target.closest('.rmac-cal') ?? event.target;
+    if (!event.target.matches(':focus-visible')) return;
+    win?.requestAnimationFrame?.(() => {
+      if (destroyed) return;
+      const a = node.getBoundingClientRect(), b = $('.rmac-recap').getBoundingClientRect(), over = a.bottom + 12 - b.top;
+      if (over > 0 && a.top < b.bottom && a.left < b.right && a.right > b.left) win.scrollBy({ top: over, behavior: reduceMotion(win) ? 'auto' : 'smooth' });
+    });
+  };
+  form.addEventListener('focusin', uncover);
+
   /** N'écrit que ce qui change : un même contenu n'est ni reconstruit, ni annoncé de nouveau. */
   const written = new Map();
   function write(node, html) {
