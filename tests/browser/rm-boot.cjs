@@ -31,7 +31,8 @@ async function check(page, name) {
   for (const theme of [null, 'light', 'dark']) assert.match(await page.evaluate(([sel, t]) => { const h = document.documentElement, old = h.dataset.theme; if (t) h.dataset.theme = t; const v = getComputedStyle(document.querySelector(sel)).backgroundImage; if (old === undefined) delete h.dataset.theme; else h.dataset.theme = old; return v; }, [L, theme]), /gradient/, name + ' fond ' + theme);
   assert.deepEqual(r, { out: [], low: [], old: false, service: 'hidden' }, name);
 }
-const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.png') });
+// Capture directe : page.screenshot attend document.fonts.ready, qui ne se résout pas sous Chromium 141 tant que la page est retenue.
+async function shot(page, name) { const cdp = await page.context().newCDPSession(page); const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name + '.png'), data, 'base64'); await cdp.detach(); }
 const help = page => page.locator('.rm-boot-help').evaluate(n => getComputedStyle(n).visibility);
 
 async function normal(browser, origin, format, slowToo) {
