@@ -23,3 +23,5 @@ const sdk=`export function createClient(){return {auth:{getSession:async()=>({da
   assert.deepEqual(issues,[]);assert.deepEqual(errors,[]);await page.screenshot({path:path.join(out,'login-'+width+'.png'),fullPage:true,animations:'disabled'});await context.close();console.log('PASS premium login '+width);
  }
  }finally{await browser?.close();server.close()}})().catch(err=>{console.error(err);process.exitCode=1});
+// LF-BRAND-01 : logo de la connexion et de l'en-tête, dans la même étape de CI (workflows et package.json réservés).
+process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,require('node:path').join(__dirname,'lf-brand-01.cjs')],{stdio:'inherit'}).status??1;});
