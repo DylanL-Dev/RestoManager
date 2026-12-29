@@ -103,3 +103,5 @@ async function axe(page,origin){
  }catch(error){console.error(error.stack||error);process.exitCode=1;}
  finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })();
+// LF-BRAND-01 : les trois écrans LiveFloor, dans la même étape de CI (workflows et package.json réservés).
+process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,path.join(__dirname,'lf-brand-01-surfaces.cjs')],{stdio:'inherit'}).status??1;});

@@ -5,21 +5,77 @@
 <!-- RM-SEC-04: DEV policy. A V3/MAIN promotion must replace the Supabase origin with the PROD one (see docs/audits/RM-SEC-04_CSP_20261125.md). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://lykoybacslvmhtzftqsf.supabase.co wss://lykoybacslvmhtzftqsf.supabase.co; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#103e33">
+<meta name="theme-color" content="#0b2a23">
 <meta name="robots" content="noindex,nofollow">
-<title>Console Créateur · RestoManager DEV</title>
-<link rel="icon" type="image/svg+xml" href="pwa-icon.svg">
+<title>Console Créateur · LiveFloor DEV</title>
+<link rel="icon" type="image/svg+xml" href="asset/brand/favicon.svg">
 <link rel="stylesheet" href="creator-console.css?v=20261124-rm0191-visible-rm0191-final">
 <link rel="stylesheet" href="creator-shell.css?v=20261124-rm0201-rm0202-rm0204-rmux01.2">
 <link rel="stylesheet" href="creator-motion.css?v=20261124-rmux01.2">
+<link rel="stylesheet" href="ui/brand/livefloor-brand.css?v=lfbrand1">
+<style>
+/* LF-BRAND-01 — présentation LiveFloor de la console. Dans la page : aucun fichier à ajouter aux listes partagées. */
+/* — Console Créateur : la palette passe par ses propres variables, thème clair/sombre de la console conservé — */
+.lfCreator{--rm-sidebar:#0b2a23;--rm-sidebar-2:#0b2a23}
+.lfCreator .ownerSidebar{background:#0b2a23}
+.lfCreator .ownerSidebarHeader .ownerBrand img{height:auto;box-shadow:none;border-radius:0}
+.lfCreator .ownerSidebarHeader .ownerBrand .lfMark{width:40px;margin:0;display:none}
+.lfCreator .ownerSidebarHeader .ownerBrand small{color:#c3ded0}
+.lfCreator .ownerSidebarHeader .lfBrand{--lf-w:158px}
+.lfCreator .ownerSidebarCaption{color:#a2c2af!important;font-size:12px;font-weight:600;letter-spacing:0}
+.lfCreator .ownerSidebarLegal{color:#a2c2af;font-size:12px}
+.lfCreator .ownerNavigation button{font-size:14px}
+.lfCreator #ownerPanel .ownerNavigation button>span:not(.ownerNavIcon){white-space:normal;line-height:1.25}
+:root[data-creator-theme="dark"] .lfCreator :is(.ownerMetric:first-child .ownerMetricIcon,.ownerShortcutIcon){color:#7fd8ae}
+.lfCreator .ownerNavigation button.active{background:#1d5a4b;border-color:transparent;box-shadow:none}
+.lfCreator .ownerNavigation button.active .ownerNavIcon{background:#3ddc97;color:#0b2a23}
+.lfCreator .ownerWelcomeBanner{background:#0b2a23;border-color:#0b2a23;box-shadow:none}
+.lfCreator .ownerWelcomeKicker{font-size:13px;font-weight:600;letter-spacing:0}
+.lfCreator .ownerWelcomeBanner h2{font-weight:700;letter-spacing:-.04em}
+.lfCreator .ownerWelcomeIllustration{transform:none;border-radius:50%;border-color:#1d5a4b;background:#14403a;box-shadow:none}.lfCreator .ownerWelcomeIllustration svg{transform:none;color:#3ddc97}
+.lfCreator .ownerHeadline h1{font-weight:700;letter-spacing:-.04em}
+.lfCreator :is(.ownerEyebrow,.ownerBreadcrumb small,.ownerMetric span:not(.ownerMetricIcon)){font-size:12px;letter-spacing:0}
+.lfCreator :is(.ownerIconButton,.ownerQuickAccess,.ownerNavClose){min-width:44px;min-height:44px}
+@media(min-width:1001px){
+.lfCreator .ownerShellCompact .ownerSidebarHeader .ownerBrand{align-items:center}
+.lfCreator .ownerShellCompact .ownerSidebarHeader .ownerBrand img:not(.lfMark){display:none}.lfCreator .ownerShellCompact .ownerSidebarHeader .ownerBrand .lfMark{display:block}
+}
+/* Connexion Créateur : suit le système, comme la connexion des équipes. */
+.lfCreator .loginSurface{background:#0b2a23}
+.lfCreator .loginCard{border:0;box-shadow:none}
+.lfCreator .loginCard .ownerBrand img{width:var(--lf-w);height:auto}
+.lfCreator .loginCard .lfBrand{--lf-w:190px}
+.lfCreator .loginCard h1{font-weight:700;letter-spacing:-.04em;text-wrap:balance}
+.lfCreator .loginCard .ownerBadge{font-weight:600;letter-spacing:0;font-size:13px;border-radius:8px}
+.lfCreator .loginCard :is(label){font-size:15px;font-weight:600}
+.lfCreator .loginCard input{min-height:52px;font-size:16px;border-color:#6b8a7c;border-radius:12px}
+.lfCreator .loginCard :is(.ownerAliasHelp,.rootDevNotice,.ownerAuthFeedback){font-size:13px}
+.lfCreator .loginCard button[type=submit],.lfCreator .loginCard #ownerSubmit{background:#17634b;font-size:16px;font-weight:650;min-height:54px}.lfCreator .loginCard button[type=submit]:hover,.lfCreator .loginCard #ownerSubmit:hover{background:#104c39}
+.lfCreator .loginCard .ownerTextButton,.lfCreator .loginBack{font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.lfCreator .loginCard .ownerTextButton{display:flex}
+.lfCreator .loginCard [hidden]{display:none!important}
+@media(prefers-color-scheme:dark){
+.lfCreator .loginSurface{background:#0c1d18}
+.lfCreator .loginCard{background:#12261f;color:#e6f2ec;border:1px solid #284539;color-scheme:dark}
+.lfCreator .loginCard :is(h1,h2,label){color:#e6f2ec}
+.lfCreator .loginCard :is(p,.ownerBrand small,.ownerAliasHelp,.ownerAuthStep p,.ownerAuthFeedback){color:#a9c2b5}
+.lfCreator .loginCard .ownerAliasHelp strong{color:#e6f2ec}
+.lfCreator .loginCard .ownerBadge,.lfCreator .loginCard .rootDevNotice{background:#17332a;border-color:#2c5646;color:#a4e3bf}
+.lfCreator .loginCard input{background:#0c1d18;border-color:#6f9584;color:#e6f2ec}.lfCreator .loginCard input::placeholder{color:#a9c2b5}
+.lfCreator .loginCard button[type=submit],.lfCreator .loginCard #ownerSubmit{background:#1d7a5c}.lfCreator .loginCard button[type=submit]:hover,.lfCreator .loginCard #ownerSubmit:hover{background:#15624a}
+.lfCreator .loginCard .ownerTextButton,.lfCreator .loginBack{color:#7fd8ae}
+.lfCreator .loginCard .ownerAuthStep{border-color:#284539}
+}
+.lfCreator .lfBrand small{font-size:12px;letter-spacing:0;margin-top:4px}
+</style>
 </head>
-<body>
+<body class="lfCreator">
 <section id="loginPanel" class="loginSurface">
  <main class="loginCard">
-  <div class="ownerBrand"><img src="pwa-icon.svg" alt=""><div><strong>RestoManager</strong><small>Assistance & administration</small></div></div>
+  <div class="ownerBrand lfBrand"><picture><source media="(prefers-color-scheme: dark)" srcset="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg"><img src="asset/brand/livefloor-horizontal-couleur-fond-clair.svg" width="1141" height="256" alt=""></picture><div><strong>LiveFloor</strong><small>Assistance & administration</small></div></div>
   <span class="ownerBadge"><span data-lucide="shield-check"></span> CONSOLE CRÉATEUR · DEV</span>
   <h1>Bienvenue dans votre espace Créateur</h1>
-  <p class="ownerIntro">Pilotez vos établissements, l’assistance et le développement de RestoManager depuis une console dédiée. Accès réservé aux administrateurs autorisés.</p>
+  <p class="ownerIntro">Pilotez vos établissements, l’assistance et le développement de LiveFloor depuis une console dédiée. Accès réservé aux administrateurs autorisés.</p>
   <p class="rootDevNotice">Administration DEV · Compte indépendant de la production.</p>
   <form id="creatorLogin" autocomplete="on">
    <label for="ownerUsername">Identifiant Créateur / Root</label>
@@ -46,7 +102,7 @@
  <a class="ownerSkip" href="#ownerContentMain">Aller au contenu principal</a>
  <button id="ownerNavBackdrop" class="ownerNavBackdrop" type="button" aria-label="Fermer le menu de navigation" hidden></button>
  <aside class="ownerSidebar" id="ownerSidebar" aria-label="Menu de navigation administration">
-  <div class="ownerSidebarHeader"><div class="ownerBrand"><img src="pwa-icon.svg" alt=""><div><strong>RestoManager</strong><small>Console Créateur</small></div></div><button id="ownerNavClose" class="ownerNavClose" type="button" aria-label="Fermer le menu"><span data-lucide="x"></span></button></div>
+  <div class="ownerSidebarHeader"><div class="ownerBrand lfBrand"><img src="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg" width="1141" height="256" alt=""><img class="lfMark" src="asset/brand/favicon.svg" width="256" height="256" alt=""><div><strong>LiveFloor</strong><small>Console Créateur</small></div></div><button id="ownerNavClose" class="ownerNavClose" type="button" aria-label="Fermer le menu"><span data-lucide="x"></span></button></div>
   <div class="ownerSidebarEnvironment"><span class="ownerEnvironmentDot" aria-hidden="true"></span><span class="ownerEnvironmentName">Environnement DEV</span><span class="ownerEnvironmentTag">TEST</span></div>
   <span class="ownerSidebarCaption">ESPACE DE PILOTAGE</span>
   <nav class="ownerNavigation" aria-label="Navigation Root">
@@ -58,14 +114,14 @@
    <div class="ownerSidebarNavDivider" role="separator"></div><span class="ownerSidebarCaption ownerSidebarCaptionSecondary">ADMINISTRATION</span><button type="button" data-owner-nav="monitoring"><span class="ownerNavIcon" data-lucide="activity"></span> <span>Supervision</span></button>
    <button type="button" data-owner-nav="settings"><span class="ownerNavIcon" data-lucide="settings-2"></span> <span>Paramètres</span></button>
   </nav>
-  <div class="ownerSidebarBottom"><div class="ownerSidebarIdentity"><span class="ownerIdentityAvatar"><span data-lucide="shield-check"></span></span><div class="ownerIdentityText"><strong>Compte Créateur</strong><small>ROOT · Accès DEV</small></div></div><button id="ownerLogout" class="ownerLogout" type="button" aria-label="Se déconnecter"><span data-lucide="log-out"></span><span>Se déconnecter</span></button><span class="ownerSidebarLegal">RestoManager · Web Labs</span></div>
+  <div class="ownerSidebarBottom"><div class="ownerSidebarIdentity"><span class="ownerIdentityAvatar"><span data-lucide="shield-check"></span></span><div class="ownerIdentityText"><strong>Compte Créateur</strong><small>ROOT · Accès DEV</small></div></div><button id="ownerLogout" class="ownerLogout" type="button" aria-label="Se déconnecter"><span data-lucide="log-out"></span><span>Se déconnecter</span></button><span class="ownerSidebarLegal">LiveFloor · Web Labs</span></div>
  </aside>
  <div class="ownerWorkspace">
   <header class="ownerTopbar">
    <div class="ownerTopbarLeft">
     <button id="ownerNavToggle" class="ownerNavToggle ownerIconButton" type="button" aria-label="Ouvrir la navigation" aria-expanded="false"><span data-lucide="menu"></span></button>
     <button id="ownerSidebarCollapse" class="ownerIconButton ownerDesktopOnly" type="button" aria-label="Réduire le menu latéral" aria-pressed="false" title="Réduire le menu latéral"><span data-lucide="panel-left-close"></span></button>
-    <div class="ownerBreadcrumb"><small>RestoManager <span class="ownerBreadcrumbSeparator">/</span> <span id="ownerBreadcrumbSection">Vue générale</span></small><strong id="ownerPageTitle">Vue générale</strong></div>
+    <div class="ownerBreadcrumb"><small>LiveFloor <span class="ownerBreadcrumbSeparator">/</span> <span id="ownerBreadcrumbSection">Vue générale</span></small><strong id="ownerPageTitle">Vue générale</strong></div>
    </div>
    <div class="ownerTopbarRight">
     <button type="button" class="ownerQuickAccess" data-owner-nav="restaurants" aria-label="Établissements"><span data-lucide="store"></span><span>Établissements</span></button>
@@ -75,7 +131,7 @@
   </header>
   <main class="ownerContent" id="ownerContentMain" tabindex="-1">
    <section data-owner-section="dashboard">
-    <div class="ownerWelcomeBanner"><div class="ownerWelcomeText"><span class="ownerWelcomeKicker"><span data-lucide="sparkles"></span> VOTRE ESPACE DE PILOTAGE</span><h2>Tout RestoManager, au même endroit.</h2><p>Une vue claire de vos établissements, du support et des opérations de la plateforme.</p><div class="ownerWelcomeActions"><button type="button" data-owner-nav="reports" class="ownerWelcomePrimary"><span data-lucide="life-buoy"></span>Voir l’assistance<span data-lucide="arrow-up-right"></span></button><button type="button" data-owner-nav="restaurants" class="ownerWelcomeSecondary">Mes établissements <span data-lucide="chevron-right"></span></button></div></div><div class="ownerWelcomeIllustration" aria-hidden="true"><span data-lucide="chef-hat" data-icon-size="68"></span></div></div>
+    <div class="ownerWelcomeBanner"><div class="ownerWelcomeText"><span class="ownerWelcomeKicker"><span data-lucide="sparkles"></span> VOTRE ESPACE DE PILOTAGE</span><h2>Tout LiveFloor, au même endroit.</h2><p>Une vue claire de vos établissements, du support et des opérations de la plateforme.</p><div class="ownerWelcomeActions"><button type="button" data-owner-nav="reports" class="ownerWelcomePrimary"><span data-lucide="life-buoy"></span>Voir l’assistance<span data-lucide="arrow-up-right"></span></button><button type="button" data-owner-nav="restaurants" class="ownerWelcomeSecondary">Mes établissements <span data-lucide="chevron-right"></span></button></div></div><div class="ownerWelcomeIllustration" aria-hidden="true"><span data-lucide="store" data-icon-size="68"></span></div></div>
     <div class="ownerHeadline"><div><span class="ownerEyebrow">SYNTHÈSE DE LA PLATEFORME</span><h1>Vue générale</h1><p>Suivez l’activité de la plateforme et les demandes d’assistance, sans intervenir dans les réservations.</p></div><button id="ownerRefreshOverview" class="secondary" type="button"><span data-lucide="refresh-cw"></span>Actualiser</button></div>
     <div class="ownerMetrics">
      <article class="ownerMetric"><span class="ownerMetricIcon" data-lucide="building"></span><small>Établissements</small><strong id="ownerTotalRestaurants">—</strong><span>Enregistrés sur la plateforme</span></article>
@@ -90,7 +146,7 @@
     <p class="ownerStatusLine" id="ownerLoadState" role="status">Chargement des données…</p>
    </section>
    <section data-owner-section="restaurants" hidden>
-    <div class="ownerHeadline"><div><span class="ownerEyebrow">ANNUAIRE</span><h1>Établissements</h1><p>Liste des restaurants associés à RestoManager, en lecture seule.</p></div></div>
+    <div class="ownerHeadline"><div><span class="ownerEyebrow">ANNUAIRE</span><h1>Établissements</h1><p>Liste des restaurants associés à LiveFloor, en lecture seule.</p></div></div>
     <div class="ownerDirectoryToolbar"><label for="ownerRestaurantSearch">Rechercher un établissement</label><div class="ownerDirectorySearch"><span class="ownerInlineIcon" data-lucide="search"></span><input id="ownerRestaurantSearch" type="search" placeholder="Nom ou identifiant…" autocomplete="off" aria-controls="ownerRestaurantList"></div><p id="ownerRestaurantSearchCount" role="status" class="ownerHint"></p></div><div id="ownerRestaurantList" class="ownerRestaurantList"></div>
     <p class="ownerHint">Le mode assistance et l'administration réelle des comptes seront ajoutés séparément, avec permissions et journal d'audit. <a href="rm0173-simulation.html">Tester les actions Root fictives (DEV)</a> : aucune suspension ni suppression réelle.</p>
    </section>
@@ -146,7 +202,7 @@
     <div class="ownerSurface"><h2>Accès administrateur</h2><p>Rôle : <strong>platform_admin</strong></p><p>Les identifiants et le mot de passe sont gérés exclusivement dans Supabase. Aucun mot de passe n'est enregistré ici.</p><p class="ownerHint">À prévoir avant ouverture à d'autres établissements : adresse de récupération réelle, MFA, comptes administrateurs nominatifs et journal d'audit.</p></div>
    </section>
   </main>
-  <footer class="ownerFooter"><span>© 2026 Web Labs · Console Créateur DEV</span><span class="ownerFooterLegacy" hidden>RestoManager · Administration de la plateforme <span id="ownerToday"></span></span><nav class="ownerLegalLinks" aria-label="Informations légales"><a href="legal.html"><span class="ownerInlineIcon" data-lucide="file-text"></span>Cadre juridique</a> · <a href="confidentialite.html"><span class="ownerInlineIcon" data-lucide="shield"></span>Confidentialité</a> · <a href="cookies.html"><span class="ownerInlineIcon" data-lucide="cookie"></span>Cookies</a></nav></footer>
+  <footer class="ownerFooter"><span>© 2026 Web Labs · Console Créateur DEV</span><span class="ownerFooterLegacy" hidden>LiveFloor · Administration de la plateforme <span id="ownerToday"></span></span><nav class="ownerLegalLinks" aria-label="Informations légales"><a href="legal.html"><span class="ownerInlineIcon" data-lucide="file-text"></span>Cadre juridique</a> · <a href="confidentialite.html"><span class="ownerInlineIcon" data-lucide="shield"></span>Confidentialité</a> · <a href="cookies.html"><span class="ownerInlineIcon" data-lucide="cookie"></span>Cookies</a></nav></footer>
  </div>
 </div>
 <p id="message" role="status" aria-live="polite" class="ownerGlobalMessage"></p>
