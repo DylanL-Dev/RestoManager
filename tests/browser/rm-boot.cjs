@@ -23,12 +23,12 @@ async function start(browser, origin, { width = 390, height = 844, theme = 'ligh
 /** Tout est visible, entier et lisible ; rien du service n'apparaît dessous. */
 async function check(page, name) {
   const r = await page.evaluate(sel => {
-    const root = document.querySelector(sel), shown = [...root.querySelectorAll('strong, p, button, .rm-boot-mark, .rm-boot-bar')].filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible' && getComputedStyle(n.parentElement).opacity !== '0');
-    const lum = c => c.match(/[\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), bg = lum(document.documentElement.dataset.theme === 'dark' || matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' ? '16, 40, 33' : '16, 63, 53') + .012;
+    const root = document.querySelector(sel), shown = [...root.querySelectorAll('p, button, .rm-boot-mark, .rm-boot-bar')].filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible' && getComputedStyle(n.parentElement).opacity !== '0');
+    const lum = c => c.match(/[\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0), bg = lum('11, 42, 35');
     return { out: shown.filter(n => { const b = n.getBoundingClientRect(); return b.left < 0 || b.top < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || (!n.matches('.rm-boot-bar') && n.scrollWidth > n.clientWidth + 1); }).map(n => n.className || n.textContent), low: shown.filter(n => n.childElementCount === 0 && n.textContent).filter(n => (lum(getComputedStyle(n).color) + .05) / (bg + .05) < 4.5).map(n => n.textContent), old: /RestoManager/.test(root.textContent), service: getComputedStyle(document.querySelector('header.top')).visibility };
   }, L);
   // Le thème, appliqué après coup, ne doit pas effacer le fond.
-  for (const theme of [null, 'light', 'dark']) assert.match(await page.evaluate(([sel, t]) => { const h = document.documentElement, old = h.dataset.theme; if (t) h.dataset.theme = t; const v = getComputedStyle(document.querySelector(sel)).backgroundImage; if (old === undefined) delete h.dataset.theme; else h.dataset.theme = old; return v; }, [L, theme]), /gradient/, name + ' fond ' + theme);
+  for (const theme of [null, 'light', 'dark']) assert.match(await page.evaluate(([sel, t]) => { const h = document.documentElement, old = h.dataset.theme; if (t) h.dataset.theme = t; const v = getComputedStyle(document.querySelector(sel)).backgroundColor; if (old === undefined) delete h.dataset.theme; else h.dataset.theme = old; return v; }, [L, theme]), /^rgb\(11, 42, 35\)$/, name + ' fond de la charte ' + theme);
   assert.deepEqual(r, { out: [], low: [], old: false, service: 'hidden' }, name);
 }
 // Capture directe : page.screenshot attend document.fonts.ready, qui ne se résout pas sous Chromium 141 tant que la page est retenue.

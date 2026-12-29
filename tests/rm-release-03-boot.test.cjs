@@ -47,4 +47,7 @@ test('RM-DESIGN-01: le démarrage affiche LiveFloor et reflète des états réel
  assert.doesNotMatch(js+css,/\d\s?%\s*['"`]|aria-valuenow|role=.progressbar|setInterval/);
  assert.doesNotMatch(js,/textContent = '[^']*RestoManager/);
  assert.doesNotMatch(css,/url\(|@import/);
+ // Charte LiveFloor : couleurs officielles, menthe réservée au fond sombre.
+ for(const color of ['#0b2a23','#f3f6f1','#3ddc97'])assert.ok(css.includes(color),color);
+ assert.match(js,/viewBox: '0 32 505 284'/);assert.match(js,/cx: 168, cy: 88, r: 56/);
 });

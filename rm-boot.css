@@ -2,49 +2,33 @@
    Habille #integrationLoading (déjà présent dans v3-connected.html).
    Présentation uniquement : ne change jamais le moment où l'écran disparaît. */
 
-/* Mêmes fonds que le style intégré à la page : aucun changement de couleur quand cette feuille arrive.
-   `:root` : sans lui, les règles html[data-theme] de la page effacent le dégradé dès que le thème est connu. */
+/* Charte LiveFloor : vert profond, nappe, menthe. Même fond en clair et en sombre : le logo pour fond sombre l'exige.
+   `:root` : sans lui, les règles html[data-theme] de la page changeraient le fond dès que le thème est connu. */
 html:root body :is(#integrationLoading, .rm-boot-exit) {
-  --b-bg: #103f35;
-  --b-bg-2: #0b2a23;
-  --b-ink: #f0fbf5;
-  --b-ink-2: #b9d6c8;
-  --b-tile: #0a8a63;
-  --b-tile-2: #076a4c;
+  --b-ink: #f3f6f1;
+  --b-ink-2: #b4cabf;
   --b-accent: #3ddc97;
-  --b-line: rgba(255, 255, 255, .14);
+  --b-line: rgba(243, 246, 241, .16);
   gap: 0;
   overflow: hidden;
   isolation: isolate;
-  background:
-    radial-gradient(60vmin 60vmin at 50% 42%, rgba(61, 220, 151, .13), transparent 72%),
-    linear-gradient(180deg, var(--b-bg), var(--b-bg-2));
+  background: #0b2a23;
   color: var(--b-ink);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-html[data-theme="dark"] body :is(#integrationLoading, .rm-boot-exit) { --b-bg: #102821; --b-bg-2: #081611; --b-tile: #0b7a58; --b-tile-2: #075a41; }
-@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) body :is(#integrationLoading, .rm-boot-exit) { --b-bg: #102821; --b-bg-2: #081611; --b-tile: #0b7a58; --b-tile-2: #075a41; } }
 
-/* Logo : toque sur tuile émeraude */
-html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark {
-  justify-self: center;
-  width: 88px; height: 88px; margin-bottom: 24px;
-  display: grid; place-items: center;
-  border-radius: 26px;
-  background: linear-gradient(165deg, var(--b-tile), var(--b-tile-2));
-  box-shadow: 0 22px 44px -20px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 255, 255, .1);
-}
-html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark svg { width: 48px; height: 48px; overflow: visible; }
-html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark path { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* Logo. La marge basse respecte l'espace libre de la charte (moitié du diamètre de la table). */
+html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark { justify-self: center; width: min(264px, 70vw); margin-bottom: 32px; }
+html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark svg { display: block; width: 100%; height: auto; overflow: visible; }
+html body :is(#integrationLoading, .rm-boot-exit) :is(.rm-boot-seat, .rm-boot-word) { fill: #f3f6f1; }
+html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-table { fill: var(--b-accent); }
 
-/* Nom, état */
-html body :is(#integrationLoading, .rm-boot-exit) strong {
-  font-size: clamp(32px, 7vw, 42px); font-weight: 700; letter-spacing: -.035em; line-height: 1.1;
-}
+/* Le nom est déjà dans le logo : le texte reste pour les lecteurs d'écran, et s'affiche si le script manque */
+html body :is(#integrationLoading, .rm-boot-exit)[data-rm-boot] strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html body :is(#integrationLoading, .rm-boot-exit) p {
   justify-self: center; max-width: 34ch;
-  margin: 12px 0 0; font-size: 16px; line-height: 1.5; text-wrap: balance; color: var(--b-ink-2);
+  margin: 0; font-size: 16px; line-height: 1.5; text-wrap: balance; color: var(--b-ink-2);
 }
 
 /* Barre indéterminée : elle indique une activité, jamais un avancement */
@@ -84,10 +68,8 @@ html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .
 /* Téléphone à l'horizontale */
 @media (max-height: 480px) {
   html body :is(#integrationLoading, .rm-boot-exit) { padding-block: 12px; align-content: start; }
-  html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark { width: 60px; height: 60px; margin: 6vh 0 12px; border-radius: 18px; }
-  html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark svg { width: 34px; height: 34px; }
-  html body :is(#integrationLoading, .rm-boot-exit) strong { font-size: 30px; }
-  html body :is(#integrationLoading, .rm-boot-exit) p { max-width: 60ch; margin-top: 8px; }
+  html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-mark { width: 176px; margin: 5vh 0 20px; }
+  html body :is(#integrationLoading, .rm-boot-exit) p { max-width: 60ch; }
   html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-bar { margin-top: 14px; }
   html body #integrationLoading .rm-boot-slow { margin-top: 12px; }
   html body #integrationLoading .rm-boot-retry { margin-top: 10px; }
@@ -95,13 +77,10 @@ html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .
 
 /* ---------- Mouvement ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  html body #integrationLoading .rm-boot-mark { animation: rm-boot-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
-  html body #integrationLoading .rm-boot-mark path {
-    stroke-dasharray: var(--len, 60); stroke-dashoffset: var(--len, 60);
-    animation: rm-boot-draw 760ms cubic-bezier(.65, 0, .35, 1) 120ms forwards;
-  }
-  html body #integrationLoading .rm-boot-mark path + path { animation-delay: 620ms; animation-duration: 280ms; }
-  html body #integrationLoading strong { animation: rm-boot-in 420ms cubic-bezier(.2, .8, .2, 1) 80ms both; }
+  html body #integrationLoading .rm-boot-seat { animation: rm-boot-in 420ms cubic-bezier(.2, .8, .2, 1) both; }
+  /* La table vient se poser dans la banquette ; elle grandit sans se déformer */
+  html body #integrationLoading .rm-boot-table { transform-box: fill-box; transform-origin: center; animation: rm-boot-land 460ms cubic-bezier(.2, .9, .3, 1.15) 200ms both; }
+  html body #integrationLoading .rm-boot-word { animation: rm-boot-in 420ms cubic-bezier(.2, .8, .2, 1) 120ms both; }
   html body #integrationLoading .rm-boot-bar::before { animation: rm-boot-slide 1.5s cubic-bezier(.45, 0, .2, 1) infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -109,7 +88,7 @@ html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .
 }
 
 @keyframes rm-boot-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes rm-boot-draw { to { stroke-dashoffset: 0; } }
+@keyframes rm-boot-land { from { opacity: 0; transform: scale(.4); } }
 @keyframes rm-boot-slide { from { transform: translateX(-110%); } to { transform: translateX(275%); } }
 @keyframes rm-boot-show { to { opacity: 1; visibility: visible; } }
 
