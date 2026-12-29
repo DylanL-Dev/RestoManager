@@ -7,7 +7,7 @@ const {ORIGIN,assetResponse,verifyAssets}=require('./asset-policy.cjs');
 const {createRestGuard}=require('./rest-guard.cjs');
 const {createReadPolicy}=require('./read-policy.cjs');
 const {validateExpiredHolds}=require('./expired-hold.cjs');
-const fixtureIds=['e9f41af0-c44a-4179-b717-af3e03f70733','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4','e288d241-9411-477c-9c78-3693838aeafc','6879eb07-4a93-40b7-b3f8-8c513def1356','730ce21a-ef86-4324-8125-ee67337fe7d1','069f71c4-a1b0-413a-a5b0-58fe9b7a5ebe','4b21e3b4-ff5f-428c-97c7-32bf16d9e9a9'];
+const fixtureIds=['e9f41af0-c44a-4179-b717-af3e03f70733','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4','e288d241-9411-477c-9c78-3693838aeafc','6879eb07-4a93-40b7-b3f8-8c513def1356','730ce21a-ef86-4324-8125-ee67337fe7d1','069f71c4-a1b0-413a-a5b0-58fe9b7a5ebe','4b21e3b4-ff5f-428c-97c7-32bf16d9e9a9','f5d13221-f11a-4710-80ad-1de1174b3e78'];
 const NAME='RestoManager — Laboratoire QA';
 const root=path.resolve('candidate'), assets=verifyAssets(root,path.join(__dirname,'allowlist.json'));
 const check=(v,msg)=>{if(!v)throw Error(msg)};
@@ -15,7 +15,7 @@ const marker=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-if(process.argv.includes('--self-test')){console.log('PASS 169 exact assets; no network');process.exit(0)}
+if(process.argv.includes('--self-test')){console.log('PASS 177 exact assets; no network');process.exit(0)}
 check(process.env.LF413_QA_LIVE==='1'&&process.env.LF413_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
 check(day==='2026-12-29','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
@@ -49,7 +49,7 @@ async function inventory(s){
  return {roomIds:rooms.map(x=>x.id),tableIds,holdIds:holds.map(x=>x.id)};
 }
 const readPolicy=createReadPolicy({serviceDays:[day,tomorrow],slotWindows:[{from:day+'T00:00:00+01:00',to:tomorrow+'T00:00:00+01:00'},{from:tomorrow+'T00:00:00+01:00',to:new Date(Date.parse(tomorrow+'T00:00:00Z')+86400000).toISOString().slice(0,10)+'T00:00:00+01:00'}],reservationIds:fixtureIds});
-async function capacity(s){const starts=[day+'T19:00:00+01:00'];const r=await rpc(s,'rm384_reception_slot_capacity_v1',{p_starts:starts});check(Array.isArray(r)&&r.length===1&&r[0].status==='known'&&Date.parse(r[0].start)===Date.parse(starts[0])&&Number.isInteger(r[0].openSeats)&&Number.isInteger(r[0].freeSeats)&&r[0].freeSeats>=0&&r[0].freeSeats<=r[0].openSeats,'capacity unknown');return r[0]}
+async function capacity(s){const starts=[tomorrow+'T19:00:00+01:00'];const r=await rpc(s,'rm384_reception_slot_capacity_v1',{p_starts:starts});check(Array.isArray(r)&&r.length===1&&r[0].status==='known'&&Date.parse(r[0].start)===Date.parse(starts[0])&&Number.isInteger(r[0].openSeats)&&Number.isInteger(r[0].freeSeats)&&r[0].freeSeats>=0&&r[0].freeSeats<=r[0].openSeats,'capacity unknown');return r[0]}
 function validateRead(name,data,inventory){
  if(name==='service_sync_state_v1')return typeof data?.revision==='string'&&!!data.server_time&&data.capabilities&&[data.revisable_reservations,data.promised_reservations].every(v=>v==null||Array.isArray(v)&&v.every(id=>fixtureIds.includes(typeof id==='string'?id:id?.id)));
  if(name==='rm384_room_states_v1')return data&&Array.isArray(data.rooms)&&data.rooms.every(r=>inventory.roomIds.includes(r.room_id));
@@ -63,7 +63,7 @@ function validateRead(name,data,inventory){
 async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  const role='fb_admin',g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
- let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0;
+ let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0;
  const denied=Object.create(null),{category}=require('./deny-category.cjs');
  const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
  await context.addInitScript(({key,session})=>{if(location.origin==='https://dev.livefloor.fr')localStorage.setItem(key,JSON.stringify(session))},{key:'sb-lykoybacslvmhtzftqsf-auth-token',session:s});
@@ -81,6 +81,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
   }
   if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')&&!u.search&&g.verified){
    const name=u.pathname.split('/').pop(),body=req.postDataJSON();
+   if(require('./closeout-suppress.cjs').isOptionalCloseout(name,body,day)){suppressedCloseout++;return r.abort();}
    if(name==='rm015_staff_v1'&&body?.p_action==='state'&&Object.keys(body).sort().join(',')==='p_action,p_payload'&&body.p_payload&&Object.keys(body.p_payload).length===0)return r.abort();
    const verdict=readPolicy.classify({origin:BACKEND,method,rpc:name,body,authenticatedRole:role,verifiedTenant:TENANT});
    if(verdict!=='read'){unsafe++;countDeny(method,u.pathname);return r.abort()}
@@ -109,7 +110,11 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
    // A visible pending slot is disabled by design. Wait for the settled exact real
    // 19:00 slot (the same time previously verified on both server roles), and never
    // mistake pickable but stale/unknown for positive availability. No click/hold.
-   stage='new form settled 19h real verdict';
+   stage='new form select tomorrow without booking';
+   const tomorrowButton=page.locator('[data-add-client] [data-act=date][data-value="'+tomorrow+'"]');
+   check(await tomorrowButton.count()===1,'tomorrow not unique');await tomorrowButton.click();
+   check(await tomorrowButton.getAttribute('aria-pressed')==='true','wrong service day');
+   stage='new form settled tomorrow 19h real verdict';
    const positive=page.locator('[data-add-client] [data-r=slots][aria-busy=false] .rmac-slot[data-value="19:00"]:is([data-tone=ok],[data-tone=few],[data-tone=rush]):not([disabled])');
    try{await positive.waitFor({state:'visible',timeout:15000});check(await positive.count()===1,'ambiguous settled slot');}
    catch{const state=await page.evaluate(()=>{const box=document.querySelector('[data-add-client] [data-r=slots]'),slot=box?.querySelector('.rmac-slot[data-value="19:00"]');return {mounted:!!box,busy:box?.getAttribute('aria-busy'),slotPresent:!!slot,disabled:slot?.disabled,tone:slot?.dataset.tone,slots:box?.querySelectorAll('.rmac-slot').length,service:document.querySelector('[data-add-client] [data-act=service][aria-pressed=true]')?.dataset.value}}).catch(()=>({closed:true}));console.error('UI verdict diagnostic '+JSON.stringify({state,rejected,unsafe,guardError,wsError,requests}));throw Error('real positive slot not verified');}
@@ -117,7 +122,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  else {stage='legacy form visible';await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
  stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
- console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected);
+ console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout);
  await context.close();
 }
 (async()=>{try{

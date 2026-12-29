@@ -1,9 +1,29 @@
 {
-  "candidate": "c1be68796680c8398a73b692a086290086d83d56",
+  "candidate": "b201f3f046a9dbd699424afdec9296ef76be857b",
   "files": [
     {
       "path": "app-release.json",
       "sha": "fc791228301cac047be6abd55dc5779e31733555"
+    },
+    {
+      "path": "asset/brand/apple-touch-icon.png",
+      "sha": "53f56668dec6b965cf7955f4147325ec5a74c8d7"
+    },
+    {
+      "path": "asset/brand/favicon-32.png",
+      "sha": "4f77542eb460a78df142f1c8c5ef5e60fd769d4a"
+    },
+    {
+      "path": "asset/brand/favicon.svg",
+      "sha": "a0ee1cce7e7918039c043f744935d46cc139096f"
+    },
+    {
+      "path": "asset/brand/livefloor-horizontal-couleur-fond-clair.svg",
+      "sha": "22fa90fa0c6a735bd906e23bcbeac01708d5e9ad"
+    },
+    {
+      "path": "asset/brand/livefloor-horizontal-couleur-fond-sombre.svg",
+      "sha": "368cf738bf611788596e7d032f9b4d95a6657dd6"
     },
     {
       "path": "asset/img/logo.png",
@@ -19,11 +39,11 @@
     },
     {
       "path": "booking-draft.js",
-      "sha": "fc18a8eb263e1ee69b8f16d59693d9578f2b8413"
+      "sha": "eecf095816919acaedd384811f0fa681d63f1724"
     },
     {
       "path": "index.html",
-      "sha": "7cef9a266659e9a4e71ae6ca22d587564a9c4ac7"
+      "sha": "5ec805aaf03e72301f570ab48c39cde8920e9fc2"
     },
     {
       "path": "login-environment.js",
@@ -35,7 +55,7 @@
     },
     {
       "path": "login.html",
-      "sha": "a4d8d335ea69963dd6bcdcb9063625a4a7c12043"
+      "sha": "342f5f6b36e17d5be2a148ec8859aee8eb4d0258"
     },
     {
       "path": "lucide-local.js",
@@ -43,7 +63,7 @@
     },
     {
       "path": "manifest.json",
-      "sha": "07cb8c045d375af22489de0f40086e61c0973222"
+      "sha": "bde6588eeee1bc225c9c0b25b1423c29511a0a2a"
     },
     {
       "path": "manifest.webmanifest",
@@ -103,15 +123,15 @@
     },
     {
       "path": "rm-boot.css",
-      "sha": "bfb01b294e6d4d57b36099e1d6ef6bbf35f3e905"
+      "sha": "3f6c17c0bed1ff054bd554e3267dbeab8fbeccae"
     },
     {
       "path": "rm-boot.js",
-      "sha": "58f6cd8e576c6ed2810e28dd5018911b815a60c0"
+      "sha": "7d6aace2788645335bec21e6aa6e60e89f2df719"
     },
     {
       "path": "rm-coupdefeu.css",
-      "sha": "6d6b4a970ea51c8ccc040ffe3df3ff7eb48212fd"
+      "sha": "bb19f5a6284eefd20645acdcc32d6a27de1f104a"
     },
     {
       "path": "rm-coupdefeu.js",
@@ -127,7 +147,7 @@
     },
     {
       "path": "rm-livefloor.js",
-      "sha": "e1664c8c9fc7d0f4a0913185b1e30dcd78d18e6e"
+      "sha": "1400d4560032148388517693c216624217faade8"
     },
     {
       "path": "rm-ux-pack.css",
@@ -136,6 +156,10 @@
     {
       "path": "rm-ux-pack.js",
       "sha": "94dfb59759f5a1c2a38033a706974cdf728b00ce"
+    },
+    {
+      "path": "service-rooms/capacity.mjs",
+      "sha": "d4f9865364f1d80463c41fa6b39fafc780f2df5e"
     },
     {
       "path": "service-rooms/employee-placement-projection.mjs",
@@ -148,6 +172,10 @@
     {
       "path": "service-rooms/placement-scope.mjs",
       "sha": "27e277cf2698d7aaa290389bd32166a2579fae05"
+    },
+    {
+      "path": "service-rooms/policy.mjs",
+      "sha": "a7b05b6e11385b261256e2f6b4d2802a8f3d6914"
     },
     {
       "path": "service-snapshot.js",
@@ -415,7 +443,7 @@
     },
     {
       "path": "service-v3.js",
-      "sha": "3d32feebcb86fb835a9a128f6c4582dad49f4cbb"
+      "sha": "136e1cc46e6b5be5673a6e630ccf7d847115f2b7"
     },
     {
       "path": "smart-placement-engine.js",
@@ -470,12 +498,16 @@
       "sha": "efc7725d4102895e77d1fb97e5005568ad269fe0"
     },
     {
+      "path": "ui/brand/livefloor-brand.css",
+      "sha": "efdf02968ce610ebef87ae0eca5e93f99e9408b2"
+    },
+    {
       "path": "ui/employee/rm-employee-api.mjs",
       "sha": "06d516551c7550068328e4216b3ce782e448ae3a"
     },
     {
       "path": "ui/employee/rm-employee-floor.mjs",
-      "sha": "d78fa86fed08d011d7575050f99574f0f8e3384e"
+      "sha": "c49ec5b722bb38a93548ce7212299b65f681851f"
     },
     {
       "path": "ui/employee/rm-employee-manager.css",
@@ -483,7 +515,7 @@
     },
     {
       "path": "ui/employee/rm-employee-manager.mjs",
-      "sha": "61276fb536b1ab47d11f7b0644f1adbb838d04d3"
+      "sha": "a952fe16af64015ba19191a28a0989c0448c19fb"
     },
     {
       "path": "ui/employee/rm-employee-navigation.mjs",
@@ -495,7 +527,7 @@
     },
     {
       "path": "ui/employee/rm-employee-station.mjs",
-      "sha": "babf25bf0133a0f2d7f71c3d732441d3172b742e"
+      "sha": "841613bb739c7c4091a5c6becc39cb88dd0e7cb8"
     },
     {
       "path": "ui/employee/rm-employee-ui.mjs",
@@ -651,7 +683,7 @@
     },
     {
       "path": "v3-connected.html",
-      "sha": "d3748412db1129b3981ae3a635b2313ce01ebcc1"
+      "sha": "7bcdbefe497c6a47f5c9b9e87e6c4708a1b53755"
     },
     {
       "path": "v3-quick-actions.js",
@@ -659,7 +691,7 @@
     },
     {
       "path": "v3-supabase-booking.js",
-      "sha": "3ba9b6d2040ad7268f9dad47a4e820e832b548d3"
+      "sha": "be3d31ecb47a3e440ad3ce0d36510d624e5bb55b"
     },
     {
       "path": "vendor/jspdf-2.5.2.umd.min.js",

@@ -1,4 +1,4 @@
-name: LF414 - reprise QA DEV ciblée ressources statiques (lecture seule)
+name: LF413 - reprise QA DEV exacte (lecture seule)
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF414 exact 545af92 static dependency closure')
+      startsWith(github.event.head_commit.message, 'test(qa): LF413 exact b201f3f0 future slot read-only')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -27,31 +27,31 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 545af92f8917a7b8476c0cbf7df0343a036b2344
+          ref: b201f3f046a9dbd699424afdec9296ef76be857b
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Exact candidate, 173 assets and offline guards before secrets
+      - name: Exact candidate, 177 assets and offline guards before secrets
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = '545af92f8917a7b8476c0cbf7df0343a036b2344'
-          node --check qa/tools/lf414-native-qa/hosted-ui.cjs
-          node --test qa/tools/lf414-native-qa/*.test.cjs
-          node qa/tools/lf414-native-qa/hosted-ui.cjs --self-test
+          test "$(git -C candidate rev-parse HEAD)" = 'b201f3f046a9dbd699424afdec9296ef76be857b'
+          node --check qa/tools/lf413-native-qa/hosted-ui.cjs
+          node --test qa/tools/lf413-native-qa/*.test.cjs
+          node qa/tools/lf413-native-qa/hosted-ui.cjs --self-test
       - name: Install candidate-locked browser tools before secret injection
         working-directory: candidate
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
-      - name: LF414 authenticated manager read-only and fallback, sign out
+      - name: LF413 authenticated read-only diagnostic, sign out
         timeout-minutes: 6
         env:
-          LF414_QA_LIVE: '1'
-          LF414_SHA: 545af92f8917a7b8476c0cbf7df0343a036b2344
+          LF413_QA_LIVE: '1'
+          LF413_SHA: b201f3f046a9dbd699424afdec9296ef76be857b
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
-          node qa/tools/lf414-native-qa/hosted-ui.cjs
+          node qa/tools/lf413-native-qa/hosted-ui.cjs
