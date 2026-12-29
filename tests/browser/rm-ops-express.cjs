@@ -2134,3 +2134,5 @@ async function testLiveFloorTablet(){
   assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+// RM-DESIGN-01 : lisibilité pendant l'apparition, dans la même commande (package.json et workflows réservés).
+if(!process.argv.includes('--live-floor'))process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,path.join(__dirname,'rm-coupdefeu-contrast.cjs')],{stdio:'inherit'}).status??1;});
