@@ -22,7 +22,17 @@ const server = http.createServer((req, res) => {
   const file = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1);
   if (file.split('/').some(part => part.startsWith('.'))) return res.writeHead(404).end();
   if (file === 'supabase-service-bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
-  fs.readFile(path.join(root, file), (error, data) => (error ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' }).end(data)));
+  fs.readFile(path.join(root, file), (error, data) => {
+    if (error) return res.writeHead(404).end();
+    // This fixture explicitly mounts the component itself to exercise OFF and ON independently.
+    // Keep auto-mounting disabled only inside this fixture; the end-to-end connect fixture uses actual ON.
+    if (file === 'v3-connected.html') {
+      const flag = '<meta name="restomanager-add-client" content="on">';
+      assert.equal(data.toString().split(flag).length, 2);
+      data = Buffer.from(data.toString().replace(flag, flag.replace('"on"', '"off"')));
+    }
+    res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' }).end(data);
+  });
 });
 
 /** Serveur fictif : maintien, libération, confirmation unique, état des salles. */

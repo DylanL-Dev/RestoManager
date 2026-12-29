@@ -2,7 +2,7 @@
 // RM-ADD-CLIENT-UX — vrai point d'entrée de v3-connected.html, avec booking-draft.js, les moteurs et
 // v3-supabase-booking.js réels. Le module Supabase est remplacé par un serveur fictif qui, comme le vrai,
 // lie chaque maintien à l'utilisateur et à l'établissement du jeton. Deux établissements fictifs, A et B.
-// Seule différence avec la page livrée : la balise du drapeau est servie à « on », sauf dans le test OFF.
+// La page livrée DEV est ON ; le test explicite OFF sert une copie avec le seul drapeau OFF.
 // Lancer : node tests/browser/rm-add-client-connect.cjs
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const ops05 = require('../fixtures/rm-ops-05.cjs');
 const root = path.resolve(__dirname, '../..'), out = process.env.BROWSER_ARTIFACTS;
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-const FLAG = '<meta name="restomanager-add-client" content="off">', PENDING = 'restomanager_pending_booking_v1';
+const FLAG = '<meta name="restomanager-add-client" content="on">', PENDING = 'restomanager_pending_booking_v1';
 
 const bridge = `
 const who=()=>localStorage.getItem('fixture-user')||'A',listeners=new Set();
@@ -32,7 +32,10 @@ const server = http.createServer((req, res) => {
   if (file === 'supabase-service-bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
   fs.readFile(path.join(root, file), (error, data) => {
     if (error) return res.writeHead(404).end();
-    if (file === 'v3-connected.html' && !url.searchParams.has('livre')) { assert.ok(data.includes(FLAG)); data = data.toString().replace(FLAG, FLAG.replace('"off"', '"on"')); }
+    if (file === 'v3-connected.html') {
+      assert.equal(data.toString().split(FLAG).length, 2, 'DEV shipped flag ON exactly once');
+      if (url.searchParams.has('livre')) data = data.toString().replace(FLAG, FLAG.replace('"on"', '"off"'));
+    }
     res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' }).end(data);
   });
 });
