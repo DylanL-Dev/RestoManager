@@ -303,7 +303,7 @@ html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="now"] .cf-time {
 html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="soon"] .cf-time::after,
 html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="now"] .cf-time::after { color: var(--cf-accent-ink); }
 html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time { background: var(--cf-danger-soft); }
-html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { color: var(--cf-danger); }
+html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { color: var(--cf-danger-ink); }
 html body #rmExpress[data-cf27] .rmExpressArrival .cf-cov {
   grid-area: cov; display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px;
   background: var(--cf-sunk); font: 800 15px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -639,8 +639,6 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
     html body #rmExpress[data-cf27] button.rmExpressTile:not([aria-pressed="true"]):hover { box-shadow: var(--cf-shadow-lift); border-color: var(--cf-line-2); }
   }
   html body #rmExpress[data-cf27] :is(.rmExpressArrival, button.rmExpressTile, .rmExpressPrimary, .rmExpressRoomTabs > button, .cf-pax button):active { transform: scale(.975); }
-  html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { animation: cf-blink 1.4s ease-in-out infinite; }
-  @keyframes cf-blink { 50% { opacity: .35; } }
   html body #rmExpress[data-cf27] .cf-in { animation: cf-in 380ms var(--cf-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
   /* Nom, heure, couverts et allergies : opaques dès le départ, seul le déplacement est animé. */
   @keyframes cf-in { from { transform: translateY(8px); } to { transform: none; } }

@@ -37,12 +37,27 @@ async function phases(page,panel,name,expected){
  if(expected.includes('cf-in')){assert.ok(rows[0].every(x=>x.y===8),name+' : le déplacement est conservé');assert.ok(new Set(rows[0].map(x=>x.delay)).size>1&&rows[2].some((x,i)=>i&&x.y>rows[2][0].y),name+' : les lignes arrivent l’une après l’autre');}
  if(expected.includes('cf-sheet')){assert.equal(sheet[0].y,40,name+' : la fiche glisse toujours');assert.ok(sheet[2].y>0&&sheet[2].y<40,name+' : glissement progressif');}
 }
+/** Délai des arrivées (« −12 min ») : écrit par .cf-time::after, qu'axe ne lit pas. Contraste calculé au pire instant de toute animation. */
+const delays=page=>page.evaluate(()=>{
+ const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgba=value=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=value;canvas.fillRect(0,0,1,1);const [r,g,b,a]=canvas.getImageData(0,0,1,1).data;return [r,g,b,a/255]};
+ const over=(top,under,alpha=top[3])=>[0,1,2].map(i=>top[i]*alpha+under[i]*(1-alpha)),light=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+ const back=e=>{const chain=[];for(let n=e;n;n=n.parentElement)chain.push(rgba(getComputedStyle(n).backgroundColor));return chain.reverse().reduce((under,top)=>over(top,under),[255,255,255])};
+ return [...document.querySelectorAll('#rmExpress .rmExpressArrival .cf-time[data-eta]')].filter(e=>e.getClientRects().length).map(e=>{
+  const moving=e.getAnimations({subtree:true}).filter(a=>a.effect.pseudoElement==='::after');let opacity=Number(getComputedStyle(e,'::after').opacity);
+  for(const a of moving){const {duration,delay}=a.effect.getTiming();a.pause();for(let step=0;step<=20;step++){a.currentTime=delay+duration*step/20;opacity=Math.min(opacity,Number(getComputedStyle(e,'::after').opacity))}}
+  const style=getComputedStyle(e,'::after'),under=back(e),ink=rgba(style.color),a=light(over(ink,under,ink[3]*opacity)),b=light(under);
+  return {tone:e.closest('.rmExpressArrival').dataset.rmTone||'',text:e.dataset.eta,shown:style.content.includes(e.dataset.eta),opacity,animated:moving.length,ratio:+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2),ink:style.color};
+ })});
 (async()=>{let browser;const {server}=fixture;try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const jobs=[[1440,900],[834,1112],[390,844]].flatMap(([width,height])=>['light','dark'].flatMap(theme=>[false,true].map(reduced=>async()=>{
   const {page,view,context,errors}=await open(browser,origin,width,height,theme,reduced),name=`${width} px ${theme}${reduced?' mouvement réduit':''}`;
   const phone=width===390,fiche='#rmExpress [data-reservation]',passage='#rmExpress [data-passage]';await page.evaluate(axeSource);
+  await view.locator('.rmExpressArrival[data-rm-tone="late"] .cf-time[data-eta]').first().waitFor();const shown=await delays(page);
+  assert.ok(shown.some(x=>x.tone==='late'&&x.shown&&/\d/.test(x.text)),name+' : délai de retard affiché');
+  for(const x of shown.filter(x=>x.tone==='late'))assert.deepEqual([x.opacity,x.ratio>=4.5],[1,true],name+' : délai de retard au pire instant '+JSON.stringify(x));
+  assert.ok(shown.filter(x=>x.tone==='late').every(x=>shown.every(y=>y.tone==='late'||y.ink!==x.ink)),name+' : couleur propre au retard');
   await watch(page,fiche);await choose(view,'214');
   if(reduced){
    assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>['cf-in','cf-sheet'].includes(a.animationName)).length),0,name+' : aucun déplacement');
