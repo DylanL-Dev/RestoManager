@@ -164,17 +164,19 @@ body.tablePickerOpen{overflow:hidden}
 /* Fixed bottom navigation — service-first mobile UI */
 .mobileBottomNav{display:none}
 @media(max-width:900px){
-.mobileBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:500;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:0;background:#fff;border-top:1px solid #dce8e0;box-shadow:0 -6px 25px #103e3414;padding:7px max(7px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}
-.mobileNavItem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:51px;padding:4px 2px;border-radius:11px;color:#6c7f73;text-decoration:none;font-size:10px;font-weight:650;white-space:nowrap}
-.mobileNavIcon{display:grid;place-items:center;width:29px;height:27px;font-size:23px;line-height:1}
-.mobileNavItem.active{background:#e8f6ee;color:#126d4f;font-weight:850}
-.mobileNavAdd .mobileNavIcon{background:#176e55;color:#fff;border-radius:11px;width:34px;height:32px;font-size:25px}
-.mobileNavAdd.active .mobileNavIcon{background:#0e543f}
+.mobileBottomNav{position:fixed;bottom:0;left:0;right:0;z-index:500;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) repeat(3,minmax(0,1fr));align-items:stretch;gap:0;background:#fff;border-top:1px solid #dce8e0;box-shadow:0 -6px 25px #103e3414;padding:7px max(7px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}
+.mobileNavItem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:51px;padding:4px 2px;border-radius:12px;color:#53675b;text-decoration:none;font-size:11px;font-weight:650;white-space:nowrap}
+/* Page active : une seule pastille, derrière l'icône. Ajouter reste reconnaissable par un contour, jamais par un fond. */
+.mobileNavIcon{display:grid;place-items:center;width:48px;height:30px;border-radius:99px;font-size:23px;line-height:1;transition:background-color var(--motion-fast) ease,box-shadow var(--motion-fast) ease}
+.mobileNavAdd .mobileNavIcon{color:#17634b;box-shadow:inset 0 0 0 1.5px #6f9c88}
+.mobileNavItem.active{color:#17634b}
+.mobileNavItem.active .mobileNavIcon{background:#d9eee2;box-shadow:none}
 .mobileNavItem:focus-visible{outline:3px solid #16815e;outline-offset:-2px}
 main{padding-bottom:max(110px,calc(95px + env(safe-area-inset-bottom)))!important}
 html{scroll-padding-bottom:110px}
 }
-@media(max-width:360px){.mobileNavItem{font-size:9px}.mobileBottomNav{padding-left:3px;padding-right:3px}}
+@media(max-width:360px){.mobileBottomNav{padding-left:3px;padding-right:3px}}
+@media(forced-colors:active){.mobileNavItem.active .mobileNavIcon{outline:2px solid Highlight}}
 
 /* Motion system V3: subtle, purposeful and reduced-motion aware */
 :root{--motion-fast:150ms;--motion-normal:240ms;--motion-slow:360ms;--motion-ease:cubic-bezier(.2,.8,.2,1)}
@@ -187,7 +189,6 @@ html{scroll-padding-bottom:110px}
 .quickActions{animation-delay:45ms}.kpis{animation-delay:85ms}
 .mobileNavItem,.quickAction,.tableChoiceTrigger,.tablePickerCard,.tableAdminItem button,.reservationActions button,.tableDetailAction{transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease,transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) ease}
 .mobileNavItem:active,.quickAction:active,.tablePickerCard:active,.tableDetailAction:active{transform:scale(.965)}
-.mobileNavItem.active .mobileNavIcon{animation:restoSoftAppear var(--motion-normal) ease}
 .tableCard{transition:transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) ease,border-color var(--motion-fast) ease}
 .tableCard:active{transform:scale(.975)}
 .tablePickerOverlay:not([hidden]) .tablePickerBackdrop{animation:restoBackdropIn 180ms ease both}
@@ -233,7 +234,7 @@ html{scroll-padding-bottom:110px}
 /* Unified vector icon system, Lucide-style outline */
 .navSvgIcon{display:inline-block;width:20px;height:20px;flex:none;vertical-align:middle;stroke:currentColor}
 .mobileNavIcon .navSvgIcon{width:24px;height:24px}
-.mobileNavAdd .navSvgIcon{width:24px;height:24px;stroke-width:2.4}
+.mobileNavAdd .navSvgIcon{width:22px;height:22px}
 .sidebar a{display:flex;align-items:center;gap:10px}
 .quickAction{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .quickAction .navSvgIcon{width:18px;height:18px}
@@ -820,15 +821,6 @@ html[data-theme="dark"] .historyPanel .historyControls #historyPdf:focus-visible
  html[data-theme="dark"] .mobileBottomNav .mobileNavItem{
   color:#b8d5c6!important;background:transparent;
  }
- html[data-theme="dark"] .mobileBottomNav .mobileNavItem.active{
-  background:#294a3d!important;color:#f0fff6!important;
- }
- html[data-theme="dark"] .mobileBottomNav .mobileNavAdd .mobileNavIcon{
-  background:#168665!important;color:#fff!important;
- }
- html[data-theme="dark"] .mobileBottomNav .mobileNavAdd.active .mobileNavIcon{
-  background:#21a37a!important;
- }
  html[data-theme="dark"] .mobileBottomNav .mobileNavItem:focus-visible{
   outline:2px solid #a5e8c7!important;outline-offset:-2px;
  }
@@ -1158,9 +1150,9 @@ html[data-theme="light"] .quickReleasePanel .quickReleaseRow{background:#f8fbf9;
 @media(max-width:900px){
  html[data-theme="dark"] .mobileBottomNav{background:#152b24!important;border-top:1px solid #3a5b4b!important;box-shadow:0 -6px 24px rgba(0,0,0,.35)!important}
  html[data-theme="dark"] .mobileBottomNav .mobileNavItem{background:transparent;color:#b8d5c6!important}
- html[data-theme="dark"] .mobileBottomNav .mobileNavItem.active{background:#294a3d!important;color:#f0fff6!important}
- html[data-theme="dark"] .mobileBottomNav .mobileNavAdd .mobileNavIcon{background:#168665!important;color:#fff!important}
- html[data-theme="dark"] .mobileBottomNav .mobileNavAdd.active .mobileNavIcon{background:#21a37a!important}
+ html[data-theme="dark"] .mobileBottomNav .mobileNavItem.active{color:#f0fff6!important}
+ html[data-theme="dark"] .mobileBottomNav .mobileNavAdd .mobileNavIcon{color:#8fe0b4;box-shadow:inset 0 0 0 1.5px #5f9079}
+ html[data-theme="dark"] .mobileBottomNav .mobileNavItem.active .mobileNavIcon{background:#2f5a49;color:#f0fff6;box-shadow:none}
 }
 #tables .tableToolbar #roomFilter{font-size:13px!important;font-weight:650!important;line-height:20px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 

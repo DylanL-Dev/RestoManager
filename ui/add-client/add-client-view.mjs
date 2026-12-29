@@ -9,6 +9,8 @@
 //                                  -> Promise<[{ time, state, limited?, rush? }]>
 //   holdTable?({ date, time, guests, kind, room }, { signal }) -> Promise<{ label } | null>
 //   isHeld?({ date, time, guests })-> boolean : maintien réel et encore valable, relu à chaque seconde
+//   syncing?()                     -> boolean : synchronisation en cours, ni refus ni hors connexion
+//   heldLocally?({ date, time, guests }) -> boolean : maintien encore dans son délai, preuve en cours de relecture
 //   releaseTable?()                -> libère le maintien (jour, service ou couverts changés, départ)
 //   chooseTable?()                 -> Promise<{ label } | null> : choix manuel existant
 //   blocked?()                     -> '' ou le motif qui interdit l'enregistrement
@@ -30,6 +32,13 @@ const pressed = on => ` aria-pressed="${on ? 'true' : 'false'}"`;
 
 /** Attente maximale d'un verdict après un clic. Au-delà, refus motivé : rien n'est envoyé. */
 const VERDICT_WAIT = 8000;
+/**
+ * Affichage pendant une relecture : le dernier état connu reste à l'écran au plus ce délai, le temps que la
+ * synchronisation réponde. Il ne vaut jamais verdict (`evaluation` est vidée) et ne retarde aucun refus :
+ * complet, chambre prise, fermé, hors connexion et perte de droits s'affichent dès leur réception.
+ */
+const SETTLE = 2500, SLOW = 900;
+const TRANSIENT = new Set(['pending', 'stale', 'unknown']);
 
 export function mountAddClient(root, { adapter, today, initial = {}, onDone = () => {}, onCancel = null, onBack = null, onStateChange = () => {}, clock = () => Date.now(), roomDelay = 300, notice: firstNotice = '' } = {}) {
   if (!root) throw new TypeError('root is required');
@@ -40,6 +49,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   let slots = [], slotsStatus = 'idle', evaluation = null, table = null, held = false, busy = false, errors = {}, failure = '', notice = firstNotice;
   let request = null, tableRequest = null, roomTimer = null, destroyed = false;
   let waiting = false, loose = []; // clic en attente d'un verdict ; lectures à signaler
+  let known = new Map(), knownScope = '', unsureSince = 0, unsureTimer = null, softError = false; // affichage seulement
   let saved = false; // une vue n'enregistre qu'une réservation ; la suivante part d'un nouvel écran
   const id = 'rmac' + Math.random().toString(36).slice(2, 8);
   const mentionsReady = () => adapter.mentions?.available === true;
@@ -116,14 +126,45 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   R('mentions').innerHTML = mentionsFieldsetHTML(state.mentions, { idPrefix: id + '-m', disabled: !mentionsReady(), note: mentionsReady() ? '' : adapter.mentions?.reason ?? '' });
   const unbindMentions = bindMentionsFieldset(R('mentions'), { onChange: m => { if (mentionsReady()) set({ type: 'mentions', value: m }); } });
 
+  /** N'écrit que ce qui change : un même contenu n'est ni reconstruit, ni annoncé de nouveau. */
+  const written = new Map();
+  function write(node, html) {
+    if (written.get(node) === html) return false;
+    written.set(node, html); node.innerHTML = html;
+    return true;
+  }
+  const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const attr = (node, name, value) => { if (node.getAttribute(name) !== value) node.setAttribute(name, value); };
   function swap(region, html) {
     const node = R(region);
+    if (written.get(node) === html) return;
     const key = doc.activeElement && node.contains(doc.activeElement) ? doc.activeElement.dataset.key : null;
-    node.innerHTML = html;
+    write(node, html);
     if (key) node.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
   }
 
   function views() { return slots.map(s => slotView(s, state.time)); }
+
+  const syncing = () => adapter.syncing?.() === true;
+  const settling = () => unsureSince !== 0 && clock() - unsureSince < SETTLE;
+  /** Suit le début d'une incertitude ; à la fin du délai, l'état réel s'affiche même sans nouvelle réponse. */
+  function track() {
+    const scope = JSON.stringify([state.date, state.service, state.guests]);
+    if (scope !== knownScope) { knownScope = scope; known = new Map(); unsureSince = 0; }
+    const unsure = syncing() || slotsStatus === 'loading' || softError || slots.some(s => TRANSIENT.has(s.state));
+    if (unsure === (unsureSince !== 0)) return;
+    clearTimeout(unsureTimer); unsureTimer = null;
+    unsureSince = unsure ? clock() : 0;
+    if (unsure) unsureTimer = setTimeout(() => { repaint(); unsureTimer = setTimeout(repaint, SETTLE - SLOW + 20); }, SLOW);
+  }
+  const repaint = () => { if (!destroyed) { renderSlots(); renderTable(); renderRecap(); } };
+  /** Créneaux affichés : l'état lu, sauf pendant une relecture courte où le dernier état connu reste en place. */
+  function displayed() {
+    if (!settling() || !known.size) return slots;
+    if (!slots.length) return softError || slotsStatus === 'loading' ? [...known.values()] : slots;
+    return slots.map(s => (TRANSIENT.has(s.state) ? known.get(s.time) ?? s : s));
+  }
+  const shownViews = () => displayed().map(s => slotView(s, state.time));
 
   function renderChoices() {
     swap('kind', [['hotel', 'Client hôtel', ICONS.hotel], ['exterior', 'Extérieur', ICONS.user]].map(([k, label, icon]) =>
@@ -133,7 +174,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     const days = quickDays(today);
     const custom = state.date && !days.some(d => d.date === state.date);
     swap('days', days.map(d => `<button type="button" data-act="date" data-value="${d.date}" data-key="day-${d.date}"${pressed(state.date === d.date)}><small>${esc(d.top)}</small><strong>${esc(d.day)}</strong></button>`).join('')
-      + `<label class="rmac-cal${custom ? ' is-on' : ''}"><small>Autre</small><strong>${custom ? esc(shortDayLabel(state.date)) : 'Choisir'}</strong><input type="date" name="day" data-key="day-cal" min="${esc(today)}" value="${custom ? esc(state.date) : ''}" aria-label="Choisir une autre date"></label>`);
+      + `<label class="rmac-cal${custom ? ' is-on' : ''}"><small>Autre date</small><strong>${custom ? esc(shortDayLabel(state.date)) : 'Choisir'}</strong><input type="date" name="day" data-key="day-cal" min="${esc(today)}" value="${custom ? esc(state.date) : ''}" aria-label="Choisir une autre date"></label>`);
     const big = state.guests > QUICK_GUESTS;
     swap('guests', Array.from({ length: QUICK_GUESTS + 1 }, (_, i) => i + 1).map(n => {
       const plus = n === QUICK_GUESTS + 1;
@@ -143,51 +184,76 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     if (big && form.elements.exact.value !== String(state.guests)) form.elements.exact.value = String(state.guests);
     const services = adapter.services?.(state.date) ?? [];
     swap('services', services.map(s => `<button type="button" data-act="service" data-value="${esc(s.key)}" data-key="s-${esc(s.key)}"${pressed(state.service === s.key)}${s.enabled ? '' : ' disabled'}>${esc(s.label)}</button>`).join(''));
-    R('for').textContent = '· places pour ' + guestsLabel(state.guests);
   }
 
   function renderSlots() {
-    const all = views();
+    track();
+    const all = shownViews(), slow = unsureSince !== 0 && clock() - unsureSince >= SLOW;
+    text(R('for'), slow && slotsStatus !== 'error' && all.length ? '· vérification en cours…' : '· places pour ' + guestsLabel(state.guests));
     const { shown, hidden } = visibleSlots(all, { showAll: state.showAllSlots || !win?.matchMedia?.('(max-width: 719px)').matches });
-    let html;
-    if (slotsStatus === 'loading' && !slots.length) html = '<p class="rmac-hint">Vérification des créneaux…</p>';
-    else if (slotsStatus === 'error') html = '<p class="rmac-hint" role="alert">Vérification impossible. <button type="button" class="rmac-link" data-act="retry">Réessayer</button></p>';
+    let html = '';
+    if (slotsStatus === 'loading' && !all.length) html = '<p class="rmac-hint">Vérification des créneaux…</p>';
+    else if (slotsStatus === 'error' && !all.length) html = '<p class="rmac-hint" role="alert">Vérification impossible. <button type="button" class="rmac-link" data-act="retry">Réessayer</button></p>';
     else if (!all.length) html = '<p class="rmac-hint">Aucun créneau ouvert pour ce service.</p>';
-    else html = shown.map(v => `<button type="button" class="rmac-slot" data-act="time" data-value="${esc(v.time)}" data-key="t-${esc(v.time)}" data-tone="${v.tone}"${pressed(v.selected)}${v.pickable ? '' : ' disabled'} aria-label="${esc(v.time + ', ' + v.label)}"><strong>${esc(v.time)}</strong><span><i aria-hidden="true"></i>${esc(v.label)}</span></button>`).join('');
-    swap('slots', html);
-    R('slots').setAttribute('aria-busy', String(slotsStatus === 'loading'));
+    if (html) swap('slots', html); else patchSlots(shown);
+    attr(R('slots'), 'aria-busy', String(slotsStatus === 'loading'));
     const more = R('more');
     more.hidden = !(hidden || state.showAllSlots) || !win?.matchMedia?.('(max-width: 719px)').matches;
     more.textContent = state.showAllSlots ? 'Moins d’horaires' : 'Voir ' + hidden + ' autres horaires';
+  }
+
+  /** Mêmes heures : les boutons restent en place et seuls les états changés sont mis à jour. */
+  function patchSlots(shown) {
+    const box = R('slots'), times = shown.map(v => v.time).join('|');
+    if (box.dataset.times !== times || !box.querySelector('.rmac-slot')) {
+      swap('slots', shown.map(v => `<button type="button" class="rmac-slot" data-act="time" data-value="${esc(v.time)}" data-key="t-${esc(v.time)}"><strong>${esc(v.time)}</strong><span><i aria-hidden="true"></i><b></b></span></button>`).join(''));
+      box.dataset.times = times;
+    }
+    const focused = box.contains(doc.activeElement) ? doc.activeElement : null;
+    [...box.children].forEach((node, i) => {
+      const v = shown[i];
+      attr(node, 'data-tone', v.tone); attr(node, 'aria-pressed', String(v.selected)); attr(node, 'aria-label', v.time + ', ' + v.label);
+      if (node.disabled === v.pickable) node.disabled = !v.pickable;
+      text(node.querySelector('b'), v.label);
+    });
+    if (focused?.disabled) box.querySelector('[aria-pressed="true"], button:not(:disabled)')?.focus({ preventScroll: true });
   }
 
   const holdQuery = () => ({ date: state.date, time: state.time, guests: state.guests });
   // Seule une preuve du maintien existant autorise à dire que la table est gardée.
   function readHeld() { try { return Boolean(state.time && table && table !== 'loading' && adapter.isHeld?.(holdQuery()) === true); } catch { return false; } }
 
+  /** Relecture courte d'un maintien encore dans son délai : la mention ne clignote pas. Libéré ou expiré, elle disparaît aussitôt. */
+  function showHeld() {
+    if (readHeld()) return true;
+    try { return held && Boolean(state.time && table && table !== 'loading') && syncing() && settling() && adapter.heldLocally?.(holdQuery()) === true; } catch { return false; }
+  }
+
   function renderTable() {
+    track();
     const box = R('table');
     box.hidden = !state.time;
     if (!state.time) return;
-    held = readHeld();
+    held = showHeld();
     const label = table === 'loading' ? 'Recherche d’une table…' : table?.label ?? 'Table à attribuer à l’enregistrement';
     const focused = box.contains(doc.activeElement);
-    box.innerHTML = `<span class="rmac-badge">${ICONS.table}</span><span class="rmac-grow"><span class="rmac-step">${held ? 'Table maintenue pour vous' : 'Table proposée'}</span><strong>${esc(label)}</strong></span>${adapter.chooseTable && table?.label ? '<button type="button" class="rmac-ghost" data-act="table">Changer</button>' : ''}`;
-    if (focused) box.querySelector('button')?.focus();
+    const changed = write(box, `<span class="rmac-badge">${ICONS.table}</span><span class="rmac-grow"><span class="rmac-step">${held ? 'Table maintenue pour vous' : 'Table proposée'}</span><strong>${esc(label)}</strong></span>${adapter.chooseTable && table?.label ? '<button type="button" class="rmac-ghost" data-act="table">Changer</button>' : ''}`);
+    if (changed && focused) box.querySelector('button')?.focus();
   }
 
   function renderRecap() {
-    const all = views();
+    track();
+    const all = shownViews();
     const r = recap(state, { tableLabel: table && table !== 'loading' ? table.label?.split(' · ')[0] : '', tableHeld: held });
-    R('rows').innerHTML = r.rows.map(x => `<div><dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd></div>`).join('');
-    R('main').textContent = r.main;
-    R('sub').textContent = r.sub;
+    write(R('rows'), r.rows.map(x => `<div><dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd></div>`).join(''));
+    text(R('main'), r.main);
+    text(R('sub'), r.sub);
     const alert = alertFor(all, state.time);
-    const blocked = adapter.blocked?.() || '';
-    R('alert').innerHTML = failure || blocked
+    const blocked = pausing() ? '' : adapter.blocked?.() || '';
+    write(R('alert'), failure || blocked
       ? `<div class="rmac-alert" role="alert">${lfxIcon('triangle-alert')}<span>${esc(failure || blocked)}</span></div>`
       : notice ? `<div class="rmac-alert" role="status">${lfxIcon(notice === firstNotice ? 'check' : 'clock')}<span>${esc(notice)}</span></div>`
-      : alert ? `<div class="rmac-alert" role="status">${lfxIcon('triangle-alert')}<span>${esc(alert.text)}</span>${alert.alternative ? `<button type="button" data-act="time" data-value="${esc(alert.alternative)}">Proposer ${esc(alert.alternative)} au client</button>` : ''}</div>` : '';
+      : alert ? `<div class="rmac-alert" role="status">${lfxIcon('triangle-alert')}<span>${esc(alert.text)}</span>${alert.alternative ? `<button type="button" data-act="time" data-value="${esc(alert.alternative)}">Proposer ${esc(alert.alternative)} au client</button>` : ''}</div>` : '');
     const submit = $('.rmac-submit');
     submit.disabled = busy || waiting || saved || Boolean(blocked);
     submit.setAttribute('aria-busy', String(busy || waiting));
@@ -202,6 +268,9 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     }
     for (const key of ['room', 'name', 'guests', 'time', 'allergies', 'notes']) root.querySelector('#' + id + '-err-' + key).textContent = errors[key] ?? '';
   }
+
+  /** Synchronisation courte : le bouton ne clignote pas, et un appui attend le verdict au lieu d'être perdu. */
+  const pausing = () => syncing() && settling();
 
   function render() { renderChoices(); renderSlots(); renderTable(); renderRecap(); }
 
@@ -220,9 +289,9 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     const live = () => !ctrl.signal.aborted && !destroyed && request === ctrl;
     const key = contextKey(state), asked = evaluationContext(state);
     const times = adapter.slotTimes?.(state.date, state.service) ?? [];
-    slotsStatus = 'loading'; evaluation = null;
+    slotsStatus = 'loading'; evaluation = null; if (!quiet) softError = false;
     if (!quiet || !slots.length) slots = times.map(time => ({ time, state: 'pending' }));
-    renderSlots(); renderRecap();
+    renderSlots(); renderTable(); renderRecap();
     try {
       const at = clock();
       const out = times.length ? await adapter.evaluateSlots({ ...asked, times }, { signal: ctrl.signal }) : [];
@@ -230,7 +299,9 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
       // Réponse malformée : aucune heure n'est réputée réservable.
       if (!Array.isArray(out)) throw new Error('Réponse de disponibilité invalide.');
       slots = out.filter(s => times.includes(s?.time));
-      slotsStatus = 'ready';
+      slotsStatus = 'ready'; softError = false;
+      track();
+      known = new Map(slots.map(s => [s.time, TRANSIENT.has(s.state) ? known.get(s.time) : s]).filter(([, s]) => s));
       evaluation = { status: 'ready', key, at, slots };
       // Une heure devenue non réservable est retirée plutôt que gardée en silence.
       if (state.time && !views().some(v => v.selected)) {
@@ -238,9 +309,9 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
         state = reduce(state, { type: 'time', value: null }); dropTable(); onStateChange(state);
         notice = lost + ' n’est plus disponible. Choisissez un autre créneau.';
       } else if (state.time && !table) loadTable();
-    } catch {
+    } catch (error) {
       if (!live()) return;
-      slots = []; slotsStatus = 'error'; evaluation = null;
+      slots = []; slotsStatus = 'error'; evaluation = null; softError = error?.code === 'NOT_SYNCED';
     }
     renderSlots(); renderTable(); renderRecap();
     wake();
@@ -325,9 +396,10 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
 
   const FIELDS = { room: 'room', name: 'name', guests: 'exact', allergies: 'allergies', notes: 'notes' };
   async function submit() {
-    if (busy || waiting || saved || destroyed || adapter.blocked?.()) return;
+    const paused = pausing();
+    if (busy || waiting || saved || destroyed || (!paused && adapter.blocked?.())) return;
     failure = ''; notice = '';
-    let verdict = verdictFor(evaluation, state, clock());
+    let verdict = paused ? { ok: false, reason: 'missing' } : verdictFor(evaluation, state, clock());
     let out = buildRequest(state, { verdict, mentionsEnabled: mentionsReady() });
     if (!out.ok) {
       errors = out.errors;
@@ -420,7 +492,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   // Le verdict est relu avant de vieillir, pour qu'une saisie longue ne demande pas deux validations.
   const heldTimer = setInterval(() => {
     if (evaluation && !busy && !saved && doc.visibilityState !== 'hidden' && clock() - evaluation.at > VERDICT_MAX_AGE * .75) loadSlots({ quiet: true });
-    if (table && table !== 'loading' && readHeld() !== held) { renderTable(); renderRecap(); }
+    if (table && table !== 'loading' && showHeld() !== held) { renderTable(); renderRecap(); }
   }, 1000);
   render();
   loadSlots();
@@ -434,7 +506,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     get busy() { return busy; },
     destroy() {
       if (destroyed) return;
-      clearInterval(heldTimer); clearTimeout(roomTimer);
+      clearInterval(heldTimer); clearTimeout(roomTimer); clearTimeout(unsureTimer);
       request?.abort(); if (!busy) dropTable(); destroyed = true; wake(); unbindMentions();
       root.removeEventListener('click', onClick); root.removeEventListener('click', onPicker); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange);
       form.removeEventListener('submit', onSubmit); media?.removeEventListener?.('change', onResize);
