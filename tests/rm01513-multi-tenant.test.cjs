@@ -123,6 +123,6 @@ test('RM-015.13: hotel demo requires guest status and fictional room, unlike ind
    assert.match(staff.slice(at,at+220),/data-lucide="hotel"/,part);
  }
  assert.match(staff,/class="sidebarEstablishment"><i data-lucide="building-2"/); // Generic establishment identity remains generic.
- assert.match(staff,/src="asset\/img\/restomanager-chef-white\.svg"/); // Preserve RestoManager logo.
+ assert.match(staff,/src="asset\/brand\/livefloor-horizontal-couleur-fond-sombre\.svg"/); // LF-BRAND-01: product logo, never the establishment's.
 
 });
