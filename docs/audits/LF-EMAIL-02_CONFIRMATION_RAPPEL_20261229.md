@@ -8,7 +8,7 @@ Issue #402. Base DEV exacte `e64a69cdfe61da2ae874d11cc28ae04f91ef13bf`. Branche 
 
 - **Une seule file :** `private.rm015_mail`, avec son bail, ses reprises et sa clé d'idempotence. Aucun second système.
 - **Huit messages :** confirmée, modifiée, annulée, en attente, refusée, expirée, mise à jour par l'établissement, rappel. Chacun a une version HTML et une version texte.
-- **Modèles #403 :** la coquille est compilée depuis la bibliothèque au commit `90ade928`. La confirmation et le rappel obtenus sont identiques ligne à ligne à ceux de la bibliothèque, avec les mêmes données fictives. Les messages en attente, refusés, expirés et mis à jour reprennent les mêmes composants ; leurs textes sont nouveaux et restent à valider.
+- **Modèles #403 :** la coquille est compilée depuis la bibliothèque au commit `90ade928`. La confirmation et le rappel obtenus sont identiques ligne à ligne à ceux de la bibliothèque, avec les mêmes données fictives. Seule différence depuis : le titre du rappel est « C’est bientôt l’heure », choisi par Dylan le 29/12. Les messages en attente, refusés, expirés et mis à jour reprennent les mêmes composants ; leurs textes sont nouveaux et restent à valider.
 - **Rappel H−1 :** proposition SQL distincte, non appliquée.
 
 | Fichier | Rôle |
@@ -64,7 +64,7 @@ Ces informations viennent de recherches web, pas d'un essai. Je n'ai pas pu lire
 
 - `node tests/check-syntax.cjs` : 503 fichiers, 0 échec.
 - `npm test` : 906 réussis sur 909, 0 échec, 3 ignorés, puis 18 sur 18. Un des ignorés est le contrôle de la coquille, car #403 n'est pas dans DEV ; je l'ai lancé à part, il passe.
-- `node --test tests/lf-email-02.test.cjs` : 11 réussis, 1 ignoré (le même).
+- `node --test tests/lf-email-02.test.cjs` : 12 réussis, 1 ignoré (le même).
 - `node tests/postgres/lf-email-02-reminder.cjs` : 15 sur 15, PostgreSQL 17 jetable sans réseau, vraie file et vrai worker, transport simulé. Deux protections retirées une à une : le test échoue à chaque fois.
 - `deno check` 2.5.6 sur les deux fonctions : réussi.
 - Rendu Chromium : ordinateur, téléphone, sombre, images bloquées. Aucun débordement.

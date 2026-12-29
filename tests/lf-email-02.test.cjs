@@ -20,6 +20,7 @@ test('une demande en attente, refusée ou expirée n’est jamais annoncée comm
  for(const [e,state] of [['pending','pending_change'],['rejected','confirmed'],['expired','confirmed']]){const m=await render(e,{state,booking:{...draft,party:2}});assert.match(m.subject,/^Modification/);assert.match(m.text,/Votre réservation initiale reste conservée/);assert.match(m.text,e==='pending'?/4 personnes/:/2 personnes/);}
  for(const [e,r] of [['confirmed',{state:'pending'}],['confirmed',{booking:null}],['reminder',{state:'pending_change'}],['reminder',{state:'cancelled'}],['cancelled',{state:'confirmed'}],['rejected',{state:'confirmed'}],['unknown',{}],['constructor',{}]])await assert.rejects(render(e,r),x=>x.permanent===true,e);
 });
+test('le rappel annonce l’heure dès son titre',async()=>{const m=await render('reminder');assert.match(m.html,/C’est bientôt l’heure<\/h1>/);assert.match(m.text,/C’EST BIENTÔT L’HEURE/);});
 test('les actions suivent les droits renvoyés par le serveur',async()=>{
  const none=await render('confirmed',{canModify:false,canCancel:false});assert.doesNotMatch(none.html+none.text,/Modifier ma|Annuler ma/);assert.match(none.html,/Consulter ma réservation/);
  const gone=await render('cancelled');assert.doesNotMatch(gone.html+gone.text,/Modifier ma|Annuler ma/);
