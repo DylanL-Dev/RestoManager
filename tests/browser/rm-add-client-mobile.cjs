@@ -115,11 +115,12 @@ async function framing(browser, origin, theme) {
   await page.getByText('Table maintenue pour vous').waitFor();
   await page.evaluate(() => document.head.insertAdjacentHTML('beforeend', '<style id="zoom"></style>'));
   const problems = [];
-  for (const [width, height] of SIZES) for (const zoom of [100, 130, 200]) {
+  // Inter n'est pas installée partout : les largeurs sont aussi vérifiées avec une police nettement plus large.
+  for (const wide of [false, true]) for (const [width, height] of SIZES) for (const zoom of [100, 130, 200]) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(z => { document.getElementById('zoom').textContent = `html{font-size:${z}%}`; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, zoom);
-    for (const bad of await measure(page)) problems.push(`${width}×${height} ${zoom} % : ${bad}`);
-    if (out && zoom === 100) { fs.mkdirSync(out, { recursive: true }); await page.locator('.rmac-days').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(out, `lf413-${width}-${theme}.png`) }); }
+    await page.evaluate(([z, wide]) => { document.getElementById('zoom').textContent = `html{font-size:${z}%}` + (wide ? '.rmac.rmac.rmac.rmac,.mobileBottomNav{font-family:"DejaVu Sans",Verdana,sans-serif}' : ''); return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, [zoom, wide]);
+    for (const bad of await measure(page)) problems.push(`${width}×${height} ${zoom} %${wide ? ' police large' : ''} : ${bad}`);
+    if (out && zoom === 100 && !wide) { fs.mkdirSync(out, { recursive: true }); await page.locator('.rmac-days').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(out, `lf413-${width}-${theme}.png`) }); }
   }
   assert.deepEqual(problems, [], 'cadrage');
   await page.setViewportSize({ width: 360, height: 740 });

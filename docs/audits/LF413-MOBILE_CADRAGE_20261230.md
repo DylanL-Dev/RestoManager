@@ -16,9 +16,11 @@ Chaque synchronisation (`supabase-snapshot`, `connection-state`, `arrival-basis`
 - **Barre basse** : une pastille discrète derrière l'icône de la page ouverte ; « Ajouter » garde un simple contour ; même graisse partout, donc aucun décalage ; clignotement d'icône retiré.
 - **Défaut voisin trouvé** : à 1024 px, les boutons « Combien » ne faisaient que 13 px de large (37 px à 1440). Corrigé.
 
+Non lié : `tests/browser/rm-design-01-rooms-raccord.cjs` (hors CI) échoue en local à `testReception`, à l'identique sur DEV sans ce lot. Cause non établie.
+
 ## Contrôles
 
-`tests/browser/rm-add-client-mobile.cjs`, lancé par `rm-add-client-ux.cjs` : 320, 360, 390, 430, 768, 844 × 390, 1024, 1440 ; texte à 100, 130 et 200 % ; deux thèmes ; marges, cibles, chevauchements, contraste, clavier, barre basse, trois synchronisations de suite, synchronisation bloquée, coupure réseau, refus réel, droits retirés, envoi unique. Les quatre blocs échouent sur le code de DEV.
+`tests/browser/rm-add-client-mobile.cjs`, lancé par `rm-add-client-ux.cjs` : 320, 360, 390, 430, 768, 844 × 390, 1024, 1440 ; texte à 100, 130 et 200 %, avec Inter puis une police plus large ; deux thèmes ; marges, cibles, chevauchements, contraste, clavier, barre basse, trois synchronisations de suite, synchronisation bloquée, coupure réseau, refus réel, droits retirés, envoi unique. Les quatre blocs échouent sur le code de DEV.
 
 ## À composer par Alfred
 
@@ -27,5 +29,5 @@ Versions de cache de `service-v3.css`, `rm-ux-pack.css` et des modules `ui/add-c
 ## Limites
 
 - Chromium seulement : pas encore vu sur le téléphone de Dylan ni en PWA installée.
-- À 320 px, ou avec un texte très agrandi, les créneaux passent sur deux colonnes ou moins.
+- À 320 px, ou avec un texte très agrandi, dates et créneaux passent sur deux colonnes, voire une.
 - Le récapitulatif reste collé en bas : il recouvre encore une partie du formulaire pendant le défilement.

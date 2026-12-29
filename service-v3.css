@@ -175,7 +175,7 @@ body.tablePickerOpen{overflow:hidden}
 main{padding-bottom:max(110px,calc(95px + env(safe-area-inset-bottom)))!important}
 html{scroll-padding-bottom:110px}
 }
-@media(max-width:360px){.mobileBottomNav{padding-left:3px;padding-right:3px}}
+@media(max-width:360px){.mobileBottomNav{padding-left:0;padding-right:0;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) repeat(3,minmax(0,1fr))}}
 @media(forced-colors:active){.mobileNavItem.active .mobileNavIcon{outline:2px solid Highlight}}
 
 /* Motion system V3: subtle, purposeful and reduced-motion aware */
