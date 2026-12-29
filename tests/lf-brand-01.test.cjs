@@ -32,7 +32,7 @@ test('LF-BRAND-01: références livrées avec l’application, anciens fichiers 
  const worker=read('sw.js'),site=JSON.parse(read('deployment/rm015-site-files.json')),login=read('login.html'),app=read('v3-connected.html');
  for(const file of [...Object.keys(KIT).map(f=>'asset/brand/'+f),'ui/brand/livefloor-brand.css'])assert.ok(site.includes(file),file);
  for(const url of [...app.matchAll(/(?:href|src)="((?:asset|ui)\/brand\/[^"]+)"/g)].map(m=>m[1]))assert.ok(worker.includes(JSON.stringify(url.split('?')[0])),'hors ligne : '+url);
- assert.match(worker,/const CACHE='[^']*-startup1-lfboot2-lfbrand1-/);
+ assert.match(worker,/const CACHE='[^']*-startup1-lfboot3-lfbrand1-/);
  for(const file of ['asset/img/restomanager-chef-white.svg','asset/img/logo.png','pwa-icon.svg','pwa-icon-192.png','pwa-icon-512.png'])assert.ok(fs.existsSync(path.join(root,file))&&site.includes(file),file);
  for(const page of [login,app])assert.doesNotMatch(page,/restomanager-chef|href="pwa-icon|img\/logo\.png/);
  // Le parcours de connexion ne bouge pas.
