@@ -125,7 +125,7 @@ export function floorDraftSession({scope, currentScope, api, storage, online, ch
       timer=setTimeout(() => void save(),delay);
   }
   function failure(error) {
-    if (error?.code === '40001') {
+    if (['40001','PT409'].includes(error?.code)) {
       s.conflict=true;
       signal('Conflit · votre copie est conservée. Exportez-la ou rechargez le serveur.');
     } else {

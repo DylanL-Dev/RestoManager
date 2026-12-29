@@ -26,12 +26,17 @@ let selected = null, release = null, message = '', reassignment = null;
 let floor, rush;
 let floorOpen = false;
 let snapshotRequestedAt = -Infinity;
+let roomExpiryTimer;
+const ROOM_PROJECTION_LIFETIME = 5000;
 // Tables V2 (drapeau OFF par défaut). sessionSeal : identité opaque de la session, sans lien avec le jeton.
 const tablesV2 = document.querySelector('meta[name="rm-employee-tables-v2"]')?.content === 'on';
 let tables, tablesOpen = false, sessionSeal = null;
+
 // Measure freshness from request start, never from mutable wall-clock or stored claim data.
 const escortFresh = () => Boolean(snapshot && navigator.onLine !== false && document.visibilityState === 'visible' &&
   (snapshot.escort_hold === undefined || performance.now() - snapshotRequestedAt < 5000));
+const roomProjectionFresh = () => Boolean(snapshot && online() && document.visibilityState === 'visible' &&
+  performance.now() - snapshotRequestedAt < ROOM_PROJECTION_LIFETIME);
 const escortDecision = (row,rights = readServerRights(snapshot?.rights)) =>
   employeeEscortDecision(snapshot?.escort_hold,row,rights,escortFresh());
 const escortAllows = (operation,row) => employeeEscortActionAllowed(snapshot?.escort_hold,operation,row,readServerRights(snapshot?.rights),escortFresh());
@@ -82,6 +87,7 @@ function clearSnapshot() {
   hideFloor();
   snapshot = null;
   snapshotRequestedAt = -Infinity;
+  clearTimeout(roomExpiryTimer);
   rush?.close();
   selected = release = reassignment = null;
   lastMarkup = null;
@@ -232,7 +238,8 @@ function model(value) {
       seatedAt:row.seated_at,duration:(Date.parse(row.ends_at)-Date.parse(row.starts_at))/MINUTE,
       tables:row.table_ids.map(id=>byId.get(id)?.number).filter(Number.isInteger)};
   });
-  return {tables,byId,roomPlacement:employeeRoomPlacement(value,tables),rooms:[...roomMap.values()],reservations,links:(value.links ?? []).map(pair=>pair.map(id=>byId.get(id)?.number)).filter(pair=>pair.every(Number.isInteger)),now:parisTime(new Date(value.at))};
+  const roomPlacement = employeeRoomPlacement({...value,fresh:roomProjectionFresh()},tables);
+  return {tables,byId,roomPlacement,rooms:[...roomMap.values()],reservations,links:(value.links ?? []).map(pair=>pair.map(id=>byId.get(id)?.number)).filter(pair=>pair.every(Number.isInteger)),now:parisTime(new Date(value.at))};
 }
 
 function arrivalsFor(current,rights) {
@@ -296,6 +303,11 @@ function draw() {
     navigationHtml:menu+renderSessionTools({online:online(),theme}),allowExit:false}));
 }
 
+function repaintSnapshot() {
+  draw();
+  if (floorOpen || tablesOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
+}
+
 async function refresh() {
   if (pending || refreshing || !session || navigator.onLine === false) return;
   const expected = generation;
@@ -322,6 +334,8 @@ async function refresh() {
     const before = employeeWorkScopeKey(snapshot);
     snapshot = value;
     snapshotRequestedAt = started;
+    clearTimeout(roomExpiryTimer);
+    roomExpiryTimer = setTimeout(repaintSnapshot, ROOM_PROJECTION_LIFETIME - (performance.now() - started) + 1);
     // A changed, revoked or expired claim cannot keep an open install panel.
     if (value.escort_hold !== undefined && selected !== null && escortDecision(value.reservations.find(row=>row.id === selected)) !== 'resume') {
       selected = reassignment = null;
@@ -337,8 +351,7 @@ async function refresh() {
       rush?.close();
       selected = release = reassignment = null;
     }
-    draw();
-    if (floorOpen || tablesOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
+    repaintSnapshot();
   } finally {
     refreshing = false;
     if (olderResponse(expected) && session) void refresh();
@@ -462,7 +475,7 @@ async function openFloor() {
 
 // Tables V2 : les gestes sont ceux du plan (openReservation). Le droit est relu à l'affichage et au clic.
 const TABLES_OPERATIONS = {accompany:['accompany'],install:['accompany','install'],'check-departure':['release']};
-const tablesFresh = () => escortFresh() && performance.now() - snapshotRequestedAt < 5000;
+const tablesFresh = () => escortFresh() && roomProjectionFresh();
 function tablesAllowed(id,ref) {
   const row = snapshot?.reservations.find(item=>item.id === ref.reservationId);
   const operations = Object.hasOwn(TABLES_OPERATIONS,id) ? TABLES_OPERATIONS[id] : null;

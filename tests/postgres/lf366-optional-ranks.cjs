@@ -11,6 +11,8 @@ const {uid} = require('./rm012-support.cjs');
 const contract = 'supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-v2.';
 const proposals = 'supabase/proposals/';
 const marker = 'supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-sync-marker.';
+const conflictMigration = 'supabase/migrations/20261228140000_lfops_deterministic_conflicts.sql';
+const conflictRollback = 'supabase/rollbacks/20261228140000_lfops_deterministic_conflicts.sql';
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const actSignature = 'employee_isolation_private.act(bytea,bytea,text,uuid,uuid)';
 const snapshotSignature = 'employee_isolation_private.snapshot_at(bytea,bytea,timestamptz)';
@@ -70,6 +72,10 @@ async function installBaseline(db) {
     create function auth.jwt() returns jsonb language sql stable set search_path='' as
       $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
   `);
+  const reception = read(proposals+'rm-reception-370/reception-gateway-v1.PROPOSAL.sql');
+  const mapper = reception.slice(reception.indexOf('create function private.rm_reception_state_v1('),reception.indexOf('-- Consignes :'));
+  assert.match(mapper,/grant execute on function private\.rm_reception_state_v1/);
+  await db.ok(mapper);
 }
 
 const sessionA = uid(71);
@@ -254,6 +260,19 @@ async function optionalScenarios(db){
  assert.equal(await db.ok("select md5(pg_get_functiondef('employee_isolation_private.snapshot_at(bytea,bytea,timestamptz)'::regprocedure))"),'cd671ec70f4ef47f47f0fcc13c979f72');
  const offSnapshot=await readFixed(po);
  await db.apply(optional+'PROPOSAL.sql');
+ const originalConflictCatalog = await catalogue(db);
+ if (!process.argv.includes('--unpatched-conflicts')) {
+   await db.ok(`create function private.lfops_unreviewed_fixture() returns void language plpgsql as $$
+     begin raise sqlstate '40001' using message='Conflit fictif hors inventaire'; end $$;`);
+   await reject(db,read(conflictMigration),/raises 40001 hors inventaire/,'un conflit non examiné annule le lot');
+   assert.deepEqual(await catalogue(db),originalConflictCatalog,'le prévol en dérive ne laisse aucune modification');
+   await db.ok('drop function private.lfops_unreviewed_fixture();');
+   await db.apply(conflictMigration);
+   assert.deepEqual(await db.json(`select jsonb_build_array(
+     private.rm_reception_state_v1('40001','',''),private.rm_reception_state_v1('PT409','',''),
+     private.rm_reception_state_v1('42501','',''))`),['fully_booked','fully_booked','forbidden']);
+   pass(`catalogue migré sur ${await db.ok('select count(*) from private.lfops_conflict_backup_v1')} définitions de la fixture`);
+ }
  assert.deepEqual(await readFixed(po),offSnapshot,'no new mode without explicit activation');
  assert.equal((await snapshot(pa)).ok,true,'PIN no-rank remains valid');
  const denied={ok:false,code:'denied'};
@@ -277,6 +296,46 @@ async function optionalScenarios(db){
  assert.deepEqual(await policy(manager,sessionA,'set-permissions',a.id,{workWithoutRank:true,allergiesAllowed:true}),ok);
  s=await snapshot(pa);assert.ok(s.reservations.find(r=>r.id===target).service_notes.includes('Allergie fictive'));
  await db.ok(`select employee_isolation_private.lf405_set_lab(${lit(venue)},true)`);
+ if (!process.argv.includes('--unpatched-conflicts')) {
+   const opened = Promise.withResolvers();
+   const latch = enable=>`select ${pinSchema}.lf405_set_lab(${lit(venue)},${enable})`;
+   const oldSnapshot = db.sql(`begin isolation level repeatable read;
+     select ${pinSchema}.lf405_enabled(${lit(venue)});
+     \\echo LFOPS_ENGINE_SNAPSHOT
+     select pg_sleep(3);
+     select ${pinSchema}.lf405_write_enabled(${lit(venue)}); commit;`,
+     output=>{if(output.includes('LFOPS_ENGINE_SNAPSHOT'))opened.resolve();});
+   await Promise.race([opened.promise,oldSnapshot.then(()=>assert.fail('instantané REPEATABLE READ absent'))]);
+   await db.ok(latch(false));
+   const nativeConflict = await oldSnapshot;
+   assert.notEqual(nativeConflict.code,0);
+   assert.match(nativeConflict.stderr,/40001:.*could not serialize access due to concurrent update/);
+   await db.ok(latch(true));
+   pass('sérialisation PostgreSQL native préservée : 40001');
+ }
+ const stale = '999999999999999999';
+ const conflictVersion = await db.ok(`select edit_version from public.reservations where id=${lit(target)}`);
+ const readRevision = async()=> (await db.json(staff('select public.service_sync_state_v1()'))).revision;
+ const beforeConflict = await readRevision();
+ const seat = revision=>staff(`select public.express_seat_v2(${lit(revision)},${lit(target)},'confirmed',${lit(conflictVersion)},${seats()},'[]'::jsonb)`);
+ const claims = revision=>staff(`select public.express_claims_v2(${lit(revision)})`);
+ const replies = await Promise.all([db.sql(claims(stale)),db.sql(seat(stale))]);
+ const codes = replies.map(result=>result.stderr.match(/ERROR:\s+([A-Z0-9]+)/)?.[1]);
+ assert.deepEqual(codes,['PT409','PT409'],`SQLSTATE claims/placement observés : ${codes.join(', ')}`);
+ assert.match(replies[0].stderr,/Révision des accompagnements inconnue\.[\s\S]*DETAIL:\s+NOT_SYNCED/);
+ assert.match(replies[1].stderr,/Le service a changé\.[\s\S]*DETAIL:\s+STALE_VERSION/);
+ await reject(db,staff(`select set_config('restomanager.rm_release05_capacity','on',true);
+   select private.rm_release05_confirm_capacity_v1(${lit(venue)},${lit(target)},${seats([22])},'promised')`,
+   {role:'resto_service_writer'}),/PT409:[\s\S]*DETAIL:\s+CAPACITY_STALE/,'affectation de capacité périmée');
+ if (process.argv.includes('--postgrest')) {
+   await require('./lfops-pt409-http.cjs')(db,{manager,sessionA,receiver,sessionReception,stale,revision:beforeConflict,
+     seat:{p_reservation_id:target,p_expected_status:'confirmed',p_version:conflictVersion,p_tables:[table(21)],p_changes:[]}});
+ }
+ assert.equal(await readRevision(),beforeConflict);
+ assert.equal(await db.ok(`select edit_version from public.reservations where id=${lit(target)}`),conflictVersion);
+ assert.deepEqual((await db.json(claims(await readRevision()))).claims,[]);
+ await reject(db,staff('select public.express_claims_v2(null)',{actor:receiver,session:sessionReception}),/42501/,'Réception sans exposition des claims');
+ pass('PT409 RPC Lecture et écriture périmées, détails stables, aucune mutation, révision relue');
   // Deterministic regression of the same fixture query on both sides of civil midnight.
   const midnight = value => `select (stamp at time zone 'Europe/Paris')::text
     ${bookingFixtureWindow(venue, `${lit(value)}::timestamptz`)}`;
@@ -302,6 +361,8 @@ async function optionalScenarios(db){
   assert.equal(await db.ok(`select employee_isolation_private.lf405_booking_in_service(${lit(venue)},s.service_day,s.service_key,r.starts_at) from ${pinSchema}.service_at(${lit(venue)},clock_timestamp()) s cross join public.reservations r where r.id=${lit(target)}`),'t','fixture réservation dans le service PIN réel');
   pass('fixture LF366 : calendrier nocturne réel et déterministe');
  assert.deepEqual(await act(pa,target,'accompany'),ok);
+ const expires=await db.ok(`select expires_at from employee_isolation_private.employee_claims where reservation_id=${lit(target)}`);
+ assert.equal(await db.ok(`select count(*) from ${pinSchema}.lf405_live_claim(${lit(target)},${lit(expires)}::timestamptz)`),'0','prise exclue à son échéance exacte');
  assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'confirmed');
  // PIN's frame may remain open after the last meal. Test the real capacity
   // denial, and run the positive capacity path with only the disposable
@@ -319,6 +380,14 @@ async function optionalScenarios(db){
     assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'seated');
     assert.deepEqual(await act(pa,target,'release'),ok);
     assert.equal(await db.ok(`select status from public.reservations where id=${lit(target)}`),'released');
+    const version = await db.ok(`select edit_version from public.reservations where id=${lit(target)}`);
+    await db.ok(`insert into private.quick_release_receipts
+      (reservation_id,restaurant_id,actor_id,release_version,table_context,expires_at)
+      values (${lit(target)},${lit(venue)},${lit(manager)},${lit(version)},'{}',clock_timestamp()-interval '1 second');`);
+    await reject(db,staff(`select public.quick_release_v1(${lit(target)},${lit(version)},${seats()},true)`),
+      /PT409:.*Annulation impossible : cette libération a expiré/,'reçu de libération expiré');
+    assert.equal(await db.ok(`select edit_version from public.reservations where id=${lit(target)}`),version);
+    await db.ok(`delete from private.quick_release_receipts where reservation_id=${lit(target)};`);
   } finally {
     if (!eligibleNow) await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
   }
@@ -354,6 +423,8 @@ async function optionalScenarios(db){
  await db.ok(`select employee_isolation_private.lf405_set_lab(${lit(venue)},false)`);
  console.log('PASS LF405 existing exclusivity and mid-service scope change rechecked server-side');
  // Ensure no broad grants; rollback must refuse to discard actual settings.
+ await db.apply(conflictRollback);
+ assert.deepEqual(await catalogue(db),originalConflictCatalog,'catalogue exact avant le correctif');
  assert.equal(await db.ok("select has_table_privilege('authenticated','employee_isolation_private.lf366_work_policy','SELECT')"),'f');
  const refusal=await db.sql(read(optional+'ROLLBACK.sql'));assert.notEqual(refusal.code,0);
  // Disposable fictitious records only. No hosted database call.
