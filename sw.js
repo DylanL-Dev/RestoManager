@@ -256,7 +256,7 @@ self.addEventListener('fetch',event=>{
  }).catch(async()=>{
   const shell={cacheName:CACHE};
   const exact=await caches.match(request,shell)||await caches.match(request);
-  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|-rm406rec1|^rm-design-01-raccord2-rec1|^rm-design-01-raccord[12]|-rm366-(?:nav1|return1|lock1)|^rm366-nav1|^sess2-rm366|-hours-save1|(?:^|-)lf405-claim1|(?:^|-)lf366-policy1|-lot0fix1)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
+  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|-rm406rec1|^rm-design-01-raccord2-rec1|^rm-design-01-raccord[12]|-rm366-(?:nav1|return1|lock1)|^rm366-nav1|^sess2-rm366|-hours-save1|(?:^|-)lf405-claim1|(?:^|-)lf366-policy1|-lot0fix1|^rmac3)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
   return exact||await caches.match(url.pathname,shell)||await caches.match(url.pathname)
    ||(request.mode==='navigate'?await caches.match(ROOT+'v3-connected.html',shell)||await caches.match(ROOT+'v3-connected.html'):null)
    ||Response.error();
