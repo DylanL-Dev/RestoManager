@@ -18,7 +18,15 @@ js = R(js, "      if (t >= s && t < e) return {k:'seated', r, s, e, p:(t - s) / 
        "      const installedInLiveMinute = REAL && t === NOW && Math.floor(s) === t;\n"
        "      if ((t >= s || installedInLiveMinute) && t < e) return {k:'seated', r, s, e, p:Math.max(0, t - s) / r.dur};")
 
+# ---------------- Logo ----------------
+# LF-BRAND-01 : symbole LiveFloor officiel (kit du 29/12/2026, version fond sombre), à la place de la toque. La barre reste sombre dans les deux thèmes.
+LOGO = ('<svg viewBox="32 32 192 192"><path fill="#F3F6F1" d="M46 32H78A14 14 0 0 1 92 46V88A76 76 0 0 0 168 164H210A14 14 0 0 1 224 178V210A14 14 0 0 1 210 224H104A72 72 0 0 1 32 152V46A14 14 0 0 1 46 32z"/>'
+        '<circle fill="#3DDC97" cx="168" cy="88" r="56"/></svg>')
+html, logos = re.subn(r'(<div class="logo" aria-hidden="true">)<svg.*?</svg>', lambda m: m.group(1) + LOGO, html)
+assert logos == 1, logos
+
 # ---------------- CSS ----------------
+css = R(css, '.logo svg{width:30px;height:30px;stroke:var(--brass)}', '.logo svg{width:32px;height:32px}')
 css = R(css, ':root{color-scheme:light dark;', '.lf{color-scheme:light dark;')
 css = R(css, ':root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}', '.lf[data-theme=light]{color-scheme:light}.lf[data-theme=dark]{color-scheme:dark}')
 css = R(css, 'html,body{height:100%}', ':host{all:initial;position:fixed;inset:0;z-index:2147482000;display:block}:host([hidden]){display:none}')
