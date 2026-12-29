@@ -13,8 +13,11 @@ test('RM-018 legal pages are independent public draft resources, with one shared
   assert.match(html,/<html lang="fr">/);
   assert.match(html,/name="viewport"/);
   assert.match(html,/name="robots" content="noindex,nofollow"/);
-  assert.match(html,/Brouillon de travail — non contractuel/);
-  assert.match(html,/legal\.css\?v=20261210-rmds0/);
+  assert.match(html,/PROJET DEV NON CONTRACTUEL/);
+  assert.match(html,/<time datetime="2026-12-29">/);
+  assert.doesNotMatch(html,/RestoManager/,filename+' : ancienne marque');
+  assert.match(html,/livefloor-horizontal-couleur-fond-sombre\.svg/);
+  assert.match(html,/legal\.css\?v=20261229-lflegal1/);
   assert.match(html,/<main id="legalContent"/);
   assert.match(html,/aria-label="Documents juridiques"/);
   assert.match(html,/href="confidentialite\.html"/);
@@ -22,34 +25,47 @@ test('RM-018 legal pages are independent public draft resources, with one shared
   assert.doesNotMatch(html,/<script\b|<iframe\b|tracking|googletagmanager|gtag\(/i,filename);
   for(const href of html.matchAll(/\bhref="([^"]+)"/g)){
    const target=href[1];
-   if(/^(https?:|#)/.test(target))continue;
-   assert.equal(fs.existsSync(path.join(root,target.split('?')[0])),true,`${filename} points to missing ${target}`);
+   if(/^https?:/.test(target))continue;
+   if(target.startsWith('#')){assert.ok(html.includes(`id="${target.slice(1)}"`),`${filename} ${target}`);continue;}
+   const [file,anchor]=target.split('#');
+   assert.equal(fs.existsSync(path.join(root,file.split('?')[0])),true,`${filename} points to missing ${target}`);
+   if(anchor)assert.ok(get(file).includes(`id="${anchor}"`),`${filename} points to missing anchor ${target}`);
   }
  }
 });
 test('RM-018 legal roles, legal identity, limitations and missing commercial terms are explicit',()=>{
  const mentions=get('mentions-legales.html'),privacy=get('confidentialite.html'),
   cgv=get('cgv.html'),cgu=get('cgu.html'),cookies=get('cookies.html'),dpa=get('dpa.html');
- for(const id of ['853 148 161','853 148 161 00039','Entrepreneur individuel','Saint-Aubin-lès-Elbeuf'])
+ for(const id of ['853 148 161','853 148 161 00047','entrepreneur individuel (EI)','Web Labs','8 novembre 2023','Render','eu-west-1'])
   assert.ok(mentions.includes(id),id);
- assert.match(mentions,/Téléphone professionnel/);
- assert.match(mentions,/À compléter avant publication/);
- assert.match(mentions,/hébergeur concerné/);
- assert.match(cgu,/restaurant/);
- assert.match(cgu,/allergies ou informations de santé/);
+ // L'adresse et les autres points non validés restent des mentions à compléter, jamais des valeurs.
+ assert.match(mentions,/<dt>Adresse<\/dt><dd><span class="pending">Adresse légale à valider avant publication<\/span>/);
+ assert.match(mentions,/<dt>Téléphone professionnel<\/dt><dd><span class="pending">/);
+ assert.match(mentions,/<dt>TVA<\/dt><dd><span class="pending">/);
+ for(const file of docs){
+  const html=get(file);
+  assert.doesNotMatch(html,/\b\d{5} [A-Z][a-zé]+-|\b(?:rue|avenue|boulevard) d|mailto:|tel:/i,file+' : aucune adresse, aucun téléphone, aucun contact non confirmé');
+  assert.doesNotMatch(html,/\d+(?:,\d+)? ?% de disponibilité|€ (?:HT|TTC|par mois)/i,file);
+ }
+ for(const address of ['contact','assistance','reservation','notifications'])assert.ok(mentions.includes(address+'@livefloor.fr'),address);
+ assert.match(cgu,/aucune allergie ne doit être saisie avec un nom/);
+ assert.match(cgu,/Non opposable/);
+ assert.match(cgv,/Aucune vente n’est ouverte/);
  assert.match(cgv,/À définir/);
- assert.match(cgv,/aucune vente|Aucune vente/i);
  assert.match(cgv,/indemnité forfaitaire/);
- assert.match(privacy,/responsable du traitement/);
- assert.match(privacy,/sous-traitant technique/);
- assert.match(privacy,/potentiellement sensibles/);
+ assert.match(privacy,/Responsable du traitement/);
+ assert.match(privacy,/Sous-traitant : agit sur instruction/);
+ assert.match(privacy,/article 6 du RGPD\) <strong>et<\/strong> une exception prévue par l’article 9/);
+ assert.match(privacy,/articles 12 à 22/);
  assert.match(privacy,/Durées de conservation/);
- assert.match(dpa,/article 28/);
+ assert.match(dpa,/article 28/i);
  assert.match(dpa,/projet non signé/i);
- assert.match(cookies,/localStorage/);
+ assert.match(dpa,/article 32/);
+ assert.match(cookies,/stockage local/i);
  assert.match(cookies,/Turnstile/);
  assert.match(cookies,/aucun choix factice/i);
- assert.match(cookies,/l’intégralité de RestoManager/);
+ assert.match(cookies,/refuser serait aussi simple qu’accepter/);
+ assert.match(cookies,/l’intégralité de LiveFloor/);
 });
 test('RM-018 legal links are integrated without authentication, payment or forced cookie banners',()=>{
  for(const page of ['inscription.html','login.html','creator.html']){

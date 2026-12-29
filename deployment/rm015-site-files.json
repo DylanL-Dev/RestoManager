@@ -149,5 +149,14 @@
   "login-ui.js",
   "redirect-v3-connected.js",
   "v3-booking-type-visual.js",
-  "v3-quick-actions.js"
+  "v3-quick-actions.js",
+  "asset/brand/apple-touch-icon.png",
+  "asset/brand/favicon-32.png",
+  "asset/brand/favicon.svg",
+  "asset/brand/icon-192.png",
+  "asset/brand/icon-512.png",
+  "asset/brand/livefloor-horizontal-couleur-fond-clair.svg",
+  "asset/brand/livefloor-horizontal-couleur-fond-sombre.svg",
+  "asset/brand/maskable-512.png",
+  "ui/brand/livefloor-brand.css"
 ]

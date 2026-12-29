@@ -69,7 +69,8 @@ function refresh(event) {
   snapshot = bridge.read();
   const catalogChanged = JSON.stringify([previous?.rooms, previous?.tables, previous?.links]) !==
     JSON.stringify([snapshot?.rooms, snapshot?.tables, snapshot?.links]);
-  const revisionChanged = snapshot?.revision !== previous?.revision || snapshot?.fresh !== previous?.fresh ||
+  const revisionChanged = snapshot?.rights?.can?.walkinExterior !== previous?.rights?.can?.walkinExterior ||
+    snapshot?.revision !== previous?.revision || snapshot?.fresh !== previous?.fresh ||
     snapshot?.scope !== previous?.scope || event?.type==='restomanager:supabase-snapshot';
   const roomChanged = snapshot?.roomRevision !== previous?.roomRevision;
   const oldFrame = SV;

@@ -1,6 +1,6 @@
-/* RestoManager · écran de démarrage LiveFloor (v2, RM-DESIGN-01)
+/* RestoManager · écran de démarrage LiveFloor (v3, RM-DESIGN-01)
    À charger SANS defer, juste après <div id="integrationLoading">.
-   - ajoute le logo (le nom écrit reste lu par les lecteurs d'écran), la barre indéterminée et l'aide affichée si l'attente se prolonge ;
+   - ajoute le logo (le nom écrit reste lu par les lecteurs d'écran), la barre indéterminée et un message si l'attente se prolonge ;
    - reflète trois états déjà exposés par la page : session vérifiée (restomanager:notification-context),
      appareil hors ligne, fichier de l'application impossible à charger ;
    - quand l'app retire l'écran (v3-connected-auth.js : .remove()), une copie s'efface en fondu.
@@ -31,24 +31,48 @@
   const bar = make('div', 'rm-boot-bar');
   bar.setAttribute('aria-hidden', 'true');
   const help = make('div', 'rm-boot-help');
-  const slow = make('p', 'rm-boot-slow', 'La connexion prend plus de temps que prévu…');
+  const slow = make('p', 'rm-boot-slow');
   const retry = make('button', 'rm-boot-retry', 'Actualiser');
   retry.type = 'button';
+  retry.hidden = true;
   retry.addEventListener('click', () => location.reload());
   help.append(slow, retry);
   const status = el.querySelector('p');
   (status || el.querySelector('strong') || mark).after(bar, help);
 
-  let step = status?.textContent ?? '', failed = false;
-  const say = text => { if (status && status.textContent !== text) status.textContent = text; };
+  /* Attente : rassurer d'abord. « Actualiser » n'apparaît que sur un problème réel, ou après WAIT.stuck sans aucune
+     réponse récente. Tant que des réponses arrivent, on attend encore, jusqu'à WAIT.limit. */
+  const WAIT = { soon: 8000, long: 20000, stuck: 45000, limit: 90000, answer: 15000 };
+  const started = Date.now();
+  let step = status?.textContent ?? '', ready = false, failed = false, answered = started, wait = '', timer = 0;
+  const set = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
   const paint = () => {
-    const offline = !failed && navigator.onLine === false;
+    const offline = navigator.onLine === false;
     el.dataset.state = failed ? 'error' : offline ? 'offline' : 'pending';
-    say(failed ? 'LiveFloor n’a pas pu se charger. Vérifiez la connexion, puis actualisez.' : offline ? 'Appareil hors ligne. Vérifiez la connexion Internet.' : step);
+    el.dataset.wait = wait;
+    if (failed || offline) {
+      set(status, offline ? 'Appareil hors ligne. Vérifiez la connexion Internet.' : 'LiveFloor n’a pas pu se charger.');
+      set(slow, !failed ? 'Dès le retour du réseau, le chargement reprend s’il le peut.' : offline ? '' : 'Vérifiez la connexion, puis actualisez. Si le problème continue, prévenez votre responsable.');
+    } else {
+      set(status, step);
+      set(slow, wait === 'stuck' ? 'L’attente est inhabituelle, sans erreur signalée. Vous pouvez patienter ou actualiser. Si cela se répète, prévenez votre responsable.'
+        : wait === 'long' ? 'Le chargement continue. Il prend plus de temps que d’habitude, vous n’avez rien à faire.'
+        : wait === 'soon' ? (ready ? 'Préparation de votre espace…' : 'Encore quelques secondes…') : '');
+    }
+    retry.hidden = !(failed || !offline && wait === 'stuck');
+  };
+  const tick = () => {
+    const now = Date.now(), spent = now - started;
+    const quiet = spent >= WAIT.stuck && (now - answered >= WAIT.answer || spent >= WAIT.limit);
+    wait = quiet ? 'stuck' : spent >= WAIT.long ? 'long' : spent >= WAIT.soon ? 'soon' : '';
+    paint();
+    const next = spent < WAIT.soon ? WAIT.soon - spent : spent < WAIT.long ? WAIT.long - spent : spent < WAIT.stuck ? WAIT.stuck - spent : 5000;
+    if (!quiet) timer = setTimeout(tick, next);
   };
   const verified = () => {
     const role = window.RestoNotificationContext?.role;
     if (!role) return;
+    ready = true;
     step = role === 'reception' ? 'Session vérifiée. Ouverture de l’espace Réception…' : 'Session vérifiée. Ouverture de l’espace Restaurant…';
     paint();
   };
@@ -58,16 +82,21 @@
     failed = true;
     paint();
   };
+  // Compte seulement l'arrivée d'une réponse ; ni adresse ni contenu ne sont lus.
+  let answers = null;
+  try { answers = new PerformanceObserver(() => { answered = Date.now(); }); answers.observe({ type: 'resource' }); } catch { answers = null; }
   window.addEventListener('restomanager:notification-context', verified);
   window.addEventListener('offline', paint);
   window.addEventListener('online', paint);
   window.addEventListener('error', broken, true);
-  paint();
+  tick();
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mo = new MutationObserver(() => {
     if (el.isConnected) return;
     mo.disconnect();
+    clearTimeout(timer);
+    answers?.disconnect();
     window.removeEventListener('restomanager:notification-context', verified);
     window.removeEventListener('offline', paint);
     window.removeEventListener('online', paint);
