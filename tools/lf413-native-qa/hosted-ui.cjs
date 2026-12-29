@@ -63,7 +63,7 @@ function validateRead(name,data,inventory){
 async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  const role='fb_admin',g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
- let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0;
+ let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0,suppressedEmployeeList=0;
  const denied=Object.create(null),{category}=require('./deny-category.cjs');
  const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
  await context.addInitScript(({key,session})=>{if(location.origin==='https://dev.livefloor.fr')localStorage.setItem(key,JSON.stringify(session))},{key:'sb-lykoybacslvmhtzftqsf-auth-token',session:s});
@@ -73,6 +73,11 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
   if(u.origin!==BACKEND||++requests>180){rejected++;return r.abort()}
   if(method==='OPTIONS'&&(/^\/(auth\/v1\/user|rest\/v1\/[a-z_]+(?:\/[a-z0-9_]+)?)$/.test(u.pathname)))return r.continue();
   if((await req.allHeaders()).authorization!=='Bearer '+s.access_token){guardError++;return r.abort()}
+  if(method==='POST'&&u.pathname==='/functions/v1/rm-employee'&&!u.search){
+   const body=req.postDataJSON();
+   if(require('./employee-list-suppress.cjs').isOptionalEmployeeList({origin:u.origin,method,path:u.pathname,body,role,verified:g.verified})&&suppressedEmployeeList<2){suppressedEmployeeList++;return r.abort()}
+   unsafe++;countDeny(method,u.pathname);return r.abort();
+  }
   if(method==='GET'){
    const d=g.classify({url,method,authUserId:s.user.id,role});if(!d){rejected++;return r.abort()}
    const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){guardError++;return r.abort()}
@@ -102,7 +107,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  });
  const page=await context.newPage();page.setDefaultTimeout(16000);
  await page.goto(ORIGIN+'/v3-connected.html'+(legacy?'?ajout=historique':''),{waitUntil:'domcontentloaded'});
- try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));throw Error('real UI synchronization not verified')}
+ try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  await page.evaluate(()=>window.RestoScreens.show('reservationForm'));
  if(on&&!legacy){
@@ -120,9 +125,9 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
    catch{const state=await page.evaluate(()=>{const box=document.querySelector('[data-add-client] [data-r=slots]'),slot=box?.querySelector('.rmac-slot[data-value="19:00"]');return {mounted:!!box,busy:box?.getAttribute('aria-busy'),slotPresent:!!slot,disabled:slot?.disabled,tone:slot?.dataset.tone,slots:box?.querySelectorAll('.rmac-slot').length,service:document.querySelector('[data-add-client] [data-act=service][aria-pressed=true]')?.dataset.value}}).catch(()=>({closed:true}));console.error('UI verdict diagnostic '+JSON.stringify({state,rejected,unsafe,guardError,wsError,requests}));throw Error('real positive slot not verified');}
   }
  else {stage='legacy form visible';await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
- stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));
+ stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
- console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout);
+ console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout+'; optional employee list blocked '+suppressedEmployeeList);
  await context.close();
 }
 (async()=>{try{

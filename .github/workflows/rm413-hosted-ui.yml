@@ -1,4 +1,4 @@
-name: LF413 - reprise QA DEV exacte (lecture seule)
+name: LF413 - diagnostic final DEV (lectures optionnelles bloquees)
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF413 exact b201f3f0 future slot read-only')
+      startsWith(github.event.head_commit.message, 'test(qa): LF413 exact b201f3f0 employee background blocked')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
