@@ -6,6 +6,7 @@ const {CANDIDATE,TENANT,BACKEND}=require('./guard.cjs');
 const {ORIGIN,assetResponse,verifyAssets}=require('./asset-policy.cjs');
 const {createRestGuard}=require('./rest-guard.cjs');
 const {createReadPolicy}=require('./read-policy.cjs');
+const {validateExpiredHolds}=require('./expired-hold.cjs');
 const fixtureIds=['e9f41af0-c44a-4179-b717-af3e03f70733','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4','e288d241-9411-477c-9c78-3693838aeafc','6879eb07-4a93-40b7-b3f8-8c513def1356','730ce21a-ef86-4324-8125-ee67337fe7d1'];
 const NAME='RestoManager — Laboratoire QA';
 const root=path.resolve('candidate'), assets=verifyAssets(root,path.join(__dirname,'allowlist.json'));
@@ -43,8 +44,9 @@ async function inventory(s){
  const r=await call(route('reservations',{select:'id,status',...filter}),{session:s});check(same(r.map(x=>x.id),fixtureIds)&&r.every(x=>['released','cancelled'].includes(x.status)),'laboratory history changed');
  const rooms=await call(route('restaurant_rooms',{select:'id',...filter}),{session:s});check(rooms.length===2&&rooms.every(x=>marker.test(x.id))&&new Set(rooms.map(x=>x.id)).size===2,'laboratory rooms changed');
  const tables=await call(route('restaurant_tables',{select:'id,room_id',...filter}),{session:s});check(tables.length===40&&tables.every(x=>marker.test(x.id)&&rooms.some(r=>r.id===x.room_id))&&new Set(tables.map(x=>x.id)).size===40,'laboratory tables changed');
- const holds=await call(route('table_holds',{select:'id'}),{session:s});check(Array.isArray(holds)&&holds.length===0,'laboratory holds not empty');
- return {roomIds:rooms.map(x=>x.id),tableIds:tables.map(x=>x.id)};
+ const tableIds=tables.map(x=>x.id);
+ const holds=await call(route('table_holds',{select:'id,table_id,held_by,created_at,expires_at'}),{session:s});check(validateExpiredHolds(holds,{actor:s.user.id,tableIds}),'unexpected or active hold');
+ return {roomIds:rooms.map(x=>x.id),tableIds,holdIds:holds.map(x=>x.id)};
 }
 const readPolicy=createReadPolicy({serviceDays:[day,tomorrow],slotWindows:[{from:day+'T00:00:00+01:00',to:tomorrow+'T00:00:00+01:00'},{from:tomorrow+'T00:00:00+01:00',to:new Date(Date.parse(tomorrow+'T00:00:00Z')+86400000).toISOString().slice(0,10)+'T00:00:00+01:00'}],reservationIds:fixtureIds});
 async function capacity(s){const starts=[day+'T19:00:00+01:00'];const r=await rpc(s,'rm384_reception_slot_capacity_v1',{p_starts:starts});check(Array.isArray(r)&&r.length===1&&r[0].status==='known'&&Date.parse(r[0].start)===Date.parse(starts[0])&&Number.isInteger(r[0].openSeats)&&Number.isInteger(r[0].freeSeats)&&r[0].freeSeats>=0&&r[0].freeSeats<=r[0].openSeats,'capacity unknown');return r[0]}
@@ -72,7 +74,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
   if(method==='GET'){
    const d=g.classify({url,method,authUserId:s.user.id,role});if(!d){rejected++;return r.abort()}
    const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){guardError++;return r.abort()}
-   const data=await response.json(),range=response.headers()['content-range']||'',total=/\/(\d+)$/.exec(range);if(!g.validateResponse(d,data,{count:total?Number(total[1]):null})){guardError++;return r.abort()}
+   const data=await response.json(),range=response.headers()['content-range']||'',total=/\/(\d+)$/.exec(range);if(!g.validateResponse(d,data,{count:total?Number(total[1]):null})||(d.name==='table_holds'&&!validateExpiredHolds(data,{actor:s.user.id,tableIds:inventory.tableIds}))){guardError++;return r.abort()}
    return r.fulfill({response});
   }
   if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')&&!u.search&&g.verified){
@@ -97,11 +99,12 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  });
  const page=await context.newPage();page.setDefaultTimeout(16000);
  await page.goto(ORIGIN+'/v3-connected.html'+(legacy?'?ajout=historique':''),{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});
+ try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  await page.evaluate(()=>window.RestoScreens.show('reservationForm'));
  if(on&&!legacy){await page.locator('[data-add-client] h1').waitFor({state:'visible'});await page.locator('[data-add-client] .rmac-slot').first().waitFor({state:'visible'});check(await page.locator('[data-add-client] .rmac-slot:not([disabled])').count()>0,'no real available slot');}
  else {await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
+ if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
  console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected);
  await context.close();

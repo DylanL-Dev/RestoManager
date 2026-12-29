@@ -55,3 +55,5 @@ jobs:
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
           node qa/tools/lf413-native-qa/hosted-ui.cjs
+
+# Authorized targeted reprise: accept only the verified Dec 6 expired QA hold or no hold.
