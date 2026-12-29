@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coup de feu harmonisé — maquette</title>
+<!-- RM-COUPDEFEU-UX-01 · maquette autonome, sans réseau ni dépendance, données entièrement fictives.
+     Aucun code applicatif : ce fichier n'est chargé par aucune page de RestoManager.
+     Aucune règle de service, permission, statut ni sélection réelle n'est simulée ou modifiée :
+     les états affichés reproduisent seulement les conditions d'affichage déjà présentes dans
+     service-v3-express.mjs (DEV 63d391f). Icônes : tracés Lucide 1.79.0 (ISC) copiés de lucide-local.js. -->
+<style>
+/* ——— Page de maquette (hors produit) : jetons RMDS (ui/tokens.css) ——— */
+:root{
+  --rmds-canvas:#f2f7f4;--rmds-surface:#fff;--rmds-border:#dce9e1;--rmds-border-strong:#b8cfc2;
+  --rmds-text:#173c30;--rmds-text-muted:#496658;--rmds-action:#17634b;--rmds-on-action:#fff;--rmds-focus:#087f5b;
+  --rmds-warning-text:#70460c;--rmds-warning-bg:#fff4df;--rmds-warning-border:#e2c99c;
+  --rmds-font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --rmds-canvas:#0c1d18;--rmds-surface:#12261f;--rmds-border:#284539;--rmds-border-strong:#3a5c4d;
+  --rmds-text:#e6f2ec;--rmds-text-muted:#a9c2b5;--rmds-action:#1d7a5c;--rmds-focus:#5fd0a2;
+  --rmds-warning-text:#f0c985;--rmds-warning-bg:#35280f;--rmds-warning-border:#5c4519;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --rmds-canvas:#0c1d18;--rmds-surface:#12261f;--rmds-border:#284539;--rmds-border-strong:#3a5c4d;
+  --rmds-text:#e6f2ec;--rmds-text-muted:#a9c2b5;--rmds-action:#1d7a5c;--rmds-focus:#5fd0a2;
+  --rmds-warning-text:#f0c985;--rmds-warning-bg:#35280f;--rmds-warning-border:#5c4519;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--rmds-canvas);color:var(--rmds-text);font:14px/1.45 var(--rmds-font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.page{max-width:1520px;margin:0 auto;padding:16px 16px 48px}
+.head h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+.head p{margin:0 0 12px;color:var(--rmds-text-muted);max-width:920px}
+.warn{display:inline-flex;gap:8px;align-items:center;background:var(--rmds-warning-bg);color:var(--rmds-warning-text);border:1px solid var(--rmds-warning-border);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;margin-bottom:12px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;background:var(--rmds-surface);border:1px dashed var(--rmds-border-strong);border-radius:16px;padding:10px 12px;margin-bottom:14px}
+.ctl fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ctl legend{font-size:12px;font-weight:700;color:var(--rmds-text-muted);padding:0;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--rmds-border-strong);background:var(--rmds-surface);font-weight:600;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--rmds-action);color:var(--rmds-on-action);border-color:transparent}
+.seg button:focus-visible{outline:3px solid var(--rmds-focus);outline-offset:2px}
+.stage{display:flex;justify-content:center;overflow:auto;padding:8px 0}
+.why{max-width:920px;margin:14px auto 0;color:var(--rmds-text-muted);font-size:13px}
+.why b{color:var(--rmds-text)}
+
+/* ——— Cadre d'appareil ——— */
+#device{flex:none;position:relative;overflow:hidden;border-radius:22px;border:1px solid var(--rmds-border-strong);box-shadow:0 30px 80px -40px #0008}
+#device[data-device="phone"]{width:390px;height:844px;border-radius:36px;border-width:8px;border-color:#111}
+#device[data-device="tablet"]{width:1024px;height:768px;border-radius:26px;border-width:10px;border-color:#111}
+#device[data-device="desktop"]{width:1440px;height:900px;border-radius:12px}
+
+/* ——— Prototype : traitements Live Floor (scripts/live-floor/prototype/live-floor-prototype-v3.html) ——— */
+.proto{--ground:#e9ece6;--chrome:#123a30;--chrome-ink:#e8f3ee;--chrome-2:#9cc8b6;--panel:#fff;--panel-2:#f4f6f2;--line:#dbe1da;
+  --ink:#0f241e;--ink-2:#566a62;--free:#15924f;--booked:#2563eb;--seated:#61707a;--over:#c2530a;--over-soft:#fdeee2;--rec:#0e8fa3;
+  --act:#123a30;--act-ink:#fff;--danger:#a8322b;--on-danger:#fff;--danger-soft:#fff1ed;--danger-ink:#842c24;
+  --focus:#087f5b;--scrim:rgba(10,35,29,.52);--brass:#e9b872;
+  --dur:200ms;--ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;position:absolute;inset:0;background:var(--ground);color:var(--ink);font:14.5px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.proto[data-theme="dark"]{--ground:#0b1a16;--chrome:#0e2a23;--chrome-2:#86b4a2;--panel:#10221d;--panel-2:#142a24;--line:#1f3a32;
+  --ink:#e9f2ee;--ink-2:#93ada3;--free:#3ecf8e;--booked:#6aa4ff;--seated:#9aa9a3;--over:#ff8a3d;--over-soft:#3a2312;--rec:#4fd8e8;
+  --act:#f1efe6;--act-ink:#0f241e;--danger:#c0453c;--danger-soft:#3a1a16;--danger-ink:#ffb4a8;--focus:#5fd0a2;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+@media (prefers-reduced-motion:reduce){.proto{--dur:0ms}}
+.proto .tight{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.proto svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.proto button{cursor:pointer}
+.proto :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* bandeau Coup de feu */
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--chrome);color:var(--chrome-ink)}
+.bar .flame{color:var(--brass)}
+.bar strong{font:800 17px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
+.bar small{display:block;font-size:12px;color:var(--chrome-2)}
+.bar .sp{flex:1}
+.bar .x{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.08);color:inherit;display:grid;place-items:center}
+.body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px;min-height:0;overflow:auto}
+.proto[data-device="tablet"] .body{grid-template-columns:330px minmax(0,1fr)}
+.proto[data-device="desktop"] .body{grid-template-columns:380px minmax(0,620px);justify-content:center;padding:18px}
+.proto[data-device="phone"] .arrivals{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.card h2{margin:0 2px 8px;font-size:15px;font-weight:750;display:flex;align-items:center;gap:8px}
+.card h2 small{margin-left:auto;font-size:12px;font-weight:500;color:var(--ink-2)}
+.guest{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid transparent}
+.guest.on{border-color:var(--rec);background:color-mix(in srgb,var(--rec) 8%,transparent)}
+.guest .t{font:800 14px/1.1 "Inter Tight",Inter,sans-serif;text-align:center;min-width:46px;font-variant-numeric:tabular-nums}
+.guest .t small{display:block;font:600 11.5px Inter,sans-serif;color:var(--ink-2)}
+.guest .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guest .s{font-size:12px;color:var(--ink-2)}
+.pax{font:800 15px "Inter Tight",Inter,sans-serif;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pax svg.i{width:15px;height:15px;color:var(--ink-2)}
+/* fiche */
+.sheet{display:flex;flex-direction:column;gap:12px}
+.sheet-head{display:flex;align-items:flex-start;gap:12px}
+.tableBadge{flex:none;min-width:64px;height:64px;border-radius:16px;display:grid;place-items:center;padding:0 8px;background:var(--panel-2);border:2px solid var(--seated);font:800 26px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.tableBadge[data-tone="over"]{border-color:var(--over)}
+.sheet-head h3{margin:0;font:800 22px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.sheet-head .meta{color:var(--ink-2);font-size:13.5px;margin-top:2px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tag{font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;background:var(--panel-2);color:var(--ink-2);white-space:nowrap}
+.tag.al{background:var(--danger-soft);color:var(--danger-ink)}
+.pill{font:700 12px Inter,sans-serif;padding:4px 10px;border-radius:999px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.pill.seated{background:color-mix(in srgb,var(--seated) 18%,transparent);color:var(--ink)}
+.pill.over{background:var(--over-soft);color:var(--over)}
+.proto[data-theme="light"] .pill.over{color:#8f3d06}
+.timeline .prog{height:8px;border-radius:9px;background:var(--panel-2);margin:2px 0 6px;overflow:hidden;display:flex}
+.prog i{background:var(--seated)}.prog s{background:var(--over)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.row b{color:var(--ink)}
+.hint{margin:0;font-size:13px;color:var(--ink-2)}
+.muted{color:var(--ink-2);font-size:13px;margin:0}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:12px;min-height:48px;padding:0 14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color var(--dur) var(--ease),transform var(--dur) var(--ease)}
+.btn:active{transform:scale(.98)}
+.btn.main{background:var(--act);color:var(--act-ink);border-color:transparent;min-height:52px;font-size:15.5px}
+.btn.danger{background:var(--danger);color:var(--on-danger);border-color:transparent}
+.btn.quiet-danger{color:var(--danger-ink)}
+.proto[data-theme="light"] .btn.quiet-danger{color:#842c24}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts .btn{flex:1 1 auto;white-space:nowrap;padding:0 12px}
+.acts .main,.acts .solo{flex-basis:100%}
+.acts-note{flex-basis:100%;margin:2px 0 0;font-size:12.5px;color:var(--ink-2);display:flex;gap:6px;align-items:center}
+.acts-note svg.i{width:15px;height:15px}
+/* dialogue intégré */
+.scrim{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20;animation:fade var(--dur) var(--ease)}
+.dlg{width:min(100%,420px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 30px 60px -24px rgba(0,0,0,.55);animation:rise var(--dur) var(--ease)}
+.proto[data-device="phone"] .scrim{align-items:flex-end;padding:0}
+.proto[data-device="phone"] .dlg{width:100%;border-radius:24px 24px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));border-bottom:0}
+.grip{display:none;width:88px;height:28px;margin:-6px auto 4px;border:0;padding:0;background:none;touch-action:none;position:relative}
+.grip::before{content:"";position:absolute;left:22px;right:22px;top:11px;height:5px;border-radius:9px;background:var(--line)}
+.proto[data-device="phone"] .grip{display:block}
+.dlg-ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--danger-soft);color:var(--danger-ink);margin-bottom:12px}
+.dlg-ico svg.i{width:24px;height:24px}
+.dlg h3{margin:0 0 4px;font:800 26px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.dlg p{margin:0 0 12px;color:var(--ink-2);font-size:15px}
+.recap{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;background:var(--panel-2);border-radius:14px;padding:10px 12px;margin-bottom:14px;font-size:13.5px}
+.recap dt{color:var(--ink-2)}.recap dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.dlg .acts .btn{min-height:52px;flex:1 1 0}
+.dlg .acts .solo{flex-basis:100%}
+.err{display:flex;gap:8px;align-items:flex-start;background:var(--danger-soft);color:var(--danger-ink);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin:0 0 12px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin{animation:none;border-right-color:currentColor;opacity:.6}}
+/* avant : alerte native */
+.native{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(92%,420px);background:#fff;color:#202124;border-radius:0 0 8px 8px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:18px 20px 14px;font:14px Roboto,Arial,sans-serif;z-index:30}
+.native b{display:block;margin-bottom:12px;font-weight:500}
+.native .na{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.native .na span{padding:8px 16px;border-radius:4px;border:1px solid #dadce0;color:#1a73e8;font-weight:500}
+.native .na span.ok{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.before-tag{position:absolute;left:12px;bottom:12px;z-index:31;background:#202124;color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+/* toast */
+.toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:12px;background:var(--chrome);color:var(--chrome-ink);border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);font-weight:650;animation:rise var(--dur) var(--ease);white-space:nowrap}
+.toast button{min-height:44px;border:0;border-radius:10px;padding:0 12px;background:rgba(255,255,255,.12);color:inherit;font-weight:700;display:inline-flex;gap:6px;align-items:center}
+/* sélecteur de destination */
+.picker{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--scrim);padding:20px;animation:fade var(--dur) var(--ease)}
+.pk{width:min(100%,600px);max-height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 30px 60px -24px rgba(0,0,0,.55);animation:rise var(--dur) var(--ease);overflow:hidden}
+.proto[data-device="phone"] .picker{align-items:flex-end;padding:40px 0 0}
+.proto[data-device="phone"] .pk{border-radius:24px 24px 0 0;border-bottom:0;height:100%}
+.pk-head{padding:10px 16px 10px;border-bottom:1px solid var(--line)}
+.pk-head .top{display:flex;align-items:center;gap:10px}
+.pk-head h3{margin:0;font:800 20px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;flex:1}
+.pk-head .sub{color:var(--ink-2);font-size:13px;margin:2px 0 0}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.chips button{flex:none;min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:650;font-size:13px}
+.chips button[aria-pressed="true"]{background:var(--act);color:var(--act-ink);border-color:transparent}
+.proto[data-device="phone"] .chips button{min-height:44px}
+.pk-body{overflow:auto;padding:12px 16px 16px;flex:1;min-height:0}
+.room-h{display:flex;align-items:baseline;gap:8px;margin:12px 2px 6px;font-size:12px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.room-h:first-child{margin-top:0}
+.room-h small{letter-spacing:0;text-transform:none;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.proto:not([data-device="phone"]) .grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tile{position:relative;min-height:64px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:2px;transition:border-color var(--dur) var(--ease),background-color var(--dur) var(--ease)}
+.tile b{font:800 24px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile.group b{font-size:20px}
+.tile span{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.tile span svg.i{width:13px;height:13px}
+.tile[aria-checked="true"]{border-color:var(--free);background:color-mix(in srgb,var(--free) 10%,var(--panel));box-shadow:inset 0 0 0 1.5px var(--free)}
+.tile .ok{position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;background:var(--free);color:#fff;display:none;place-items:center}
+.proto[data-theme="dark"] .tile .ok{color:#0b1a16}
+.tile .ok svg.i{width:13px;height:13px;stroke-width:3}
+.tile[aria-checked="true"] .ok{display:grid}
+.current{width:100%;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--panel-2);text-align:left}
+.current b{font:800 22px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.current .lbl{display:flex;flex-direction:column;flex:1;font-weight:650}
+.current .lbl small{font-weight:500;font-size:12px;color:var(--ink-2)}
+.current[aria-checked="true"]{border-style:solid;border-color:var(--seated);box-shadow:inset 0 0 0 1.5px var(--seated)}
+.current .ok{width:22px;height:22px;border-radius:50%;display:none;place-items:center;background:var(--seated);color:var(--panel)}
+.current .ok svg.i{width:14px;height:14px;stroke-width:3}
+.current[aria-checked="true"] .ok{display:grid}
+.pk-foot{border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:var(--panel)}
+.change{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:650;color:var(--ink);background:color-mix(in srgb,var(--booked) 10%,transparent);border-radius:10px;padding:6px 10px}
+.change svg.i{width:15px;height:15px;color:var(--booked)}
+.pk-foot .acts .btn{min-height:52px}
+.confirm-line{margin:0;font-size:14px;font-weight:650;text-align:center}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{transform:translateY(12px);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{animation-name:toastIn}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <h1>Coup de feu harmonisé avec Live Floor — RM-COUPDEFEU-UX-01</h1>
+    <p>Trois écrans : confirmation de libération intégrée, hiérarchie des actions de la fiche, sélecteur de table de destination. Téléphone prioritaire ; tablette et ordinateur vérifiés, thèmes clair et sombre.</p>
+    <span class="warn">Maquette · données fictives · aucune écriture, aucun appel réseau</span>
+  </header>
+  <div class="ctl" role="group" aria-label="Commandes de la maquette">
+    <fieldset><legend>Appareil</legend><div class="seg" data-ctl="device">
+      <button type="button" data-v="phone">Téléphone</button><button type="button" data-v="tablet">Tablette</button><button type="button" data-v="desktop">Ordinateur</button></div></fieldset>
+    <fieldset><legend>Thème</legend><div class="seg" data-ctl="theme">
+      <button type="button" data-v="light">Clair</button><button type="button" data-v="dark">Sombre</button></div></fieldset>
+    <fieldset><legend>Écran</legend><div class="seg" data-ctl="screen">
+      <button type="button" data-v="release">1 · Libération</button><button type="button" data-v="sheet">2 · Fiche</button><button type="button" data-v="move">3 · Destination</button></div></fieldset>
+    <fieldset><legend>État de la fiche (conditions existantes)</legend><div class="seg" data-ctl="state">
+      <button type="button" data-v="meal">Repas en cours</button><button type="button" data-v="over">Départ à vérifier</button><button type="button" data-v="norights">Modification indisponible</button><button type="button" data-v="readonly">Consultation</button></div></fieldset>
+    <fieldset><legend>Écran 1</legend><div class="seg" data-ctl="dlg">
+      <button type="button" data-v="ready">Prêt</button><button type="button" data-v="busy">Envoi</button><button type="button" data-v="error">Service changé</button><button type="button" data-v="before">Avant (alerte Chrome)</button></div></fieldset>
+  </div>
+  <div class="stage"><div id="device"></div></div>
+  <p class="why" id="why"></p>
+</div>
+<script>
+'use strict';
+/* ——— Données fictives ——— */
+const GUEST={name:'Famille Morel',time:'19:30',guests:4,table:'T6',room:'Salle',cap:4,allergy:'Arachide',note:'Anniversaire — dessert à 21 h',seatedAt:'19:42',end:'21:12',over:18};
+const ARRIVALS=[{t:'20:00',n:'Durand',s:'Extérieur',p:2},{t:'20:15',n:'Ch. 214 · Lemaire',s:'Hôtel',p:3},{t:'19:30',n:'Famille Morel',s:'Installé · T6',p:4,on:true},{t:'20:30',n:'Nguyen',s:'Extérieur',p:5}];
+/* L'ordre et la liste restent ceux fournis par l'adaptateur existant (moveInstalled) : la maquette ne trie ni ne filtre rien de réel. */
+const DEST=[{id:'T2',room:'Salle',cap:2},{id:'T9',room:'Salle',cap:4},{id:'T3 + T4',room:'Salle',cap:8},{id:'T11',room:'Véranda',cap:4},{id:'T12',room:'Véranda',cap:6},{id:'T14',room:'Terrasse',cap:4},{id:'T15',room:'Terrasse',cap:2}];
+const ROOMS=['Salle','Véranda','Terrasse'];
+const I={ /* Lucide 1.79.0 (ISC) */
+ flame:'<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/>', /* zap */
+ x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+ move:'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+ info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+ pin:'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/>' /* clock-3 */
+};
+const ic=(n,label)=>`<svg class="i" viewBox="0 0 24 24" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${I[n]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ——— État de la maquette ——— */
+const q=new URLSearchParams(location.search);
+const S={device:q.get('device')||'phone',theme:q.get('theme')||'light',screen:q.get('screen')||'sheet',state:q.get('state')||'meal',dlg:q.get('dlg')||'ready',
+  overlay:null,choice:'',filter:'Toutes',confirmMove:false,toast:null,returnFocus:null};
+if(S.screen==='release'){S.overlay='release';if(q.get('state')==null)S.state='over';}
+if(S.screen==='move'){S.overlay='move';S.choice=q.get('choice')||'';}
+const dev=document.getElementById('device');
+
+function sync(){
+  document.documentElement.dataset.theme=S.theme;
+  document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(S[seg.dataset.ctl]===b.dataset.v))));
+  dev.dataset.device=S.device;
+  render();
+  why();
+}
+document.querySelectorAll('.seg').forEach(seg=>seg.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=seg.dataset.ctl;S[k]=b.dataset.v;
+  if(k==='screen'){S.overlay=b.dataset.v==='sheet'?null:b.dataset.v;S.choice='';S.confirmMove=false;S.toast=null;if(b.dataset.v==='release'&&S.state!=='over'&&S.state!=='norights')S.state='over';}
+  if(k==='dlg'){S.screen='release';S.overlay='release';}
+  if(k==='state'){S.toast=null;if(S.overlay==='move'&&!canEdit())S.overlay=null;}
+  sync();
+}));
+
+const canEdit=()=>S.state==='meal'||S.state==='over';
+const canRelease=()=>S.state!=='readonly';
+
+/* ——— Rendu ——— */
+function render(){
+  const over=S.state==='over';
+  dev.innerHTML=`<div class="proto" data-theme="${S.theme}" data-device="${S.device}" id="proto">
+   <header class="bar">${ic('flame').replace('class="i"','class="i flame"')}<div><strong>Coup de feu</strong><small>Dîner · ven. 18 déc. · 20:30</small></div><span class="sp"></span>
+    <button type="button" class="x" aria-label="Fermer Coup de feu">${ic('x')}</button></header>
+   <div class="body">
+    <section class="card arrivals" aria-label="Arrivées"><h2>Arrivées <small>4 · fictives</small></h2>
+     ${ARRIVALS.map(a=>`<div class="guest${a.on?' on':''}"><div class="t">${a.t}<small>${a.s.startsWith('Installé')?'installé':'prévu'}</small></div><div><div class="n">${esc(a.n)}</div><div class="s">${esc(a.s)}</div></div><div class="pax">${ic('users')}${a.p}</div></div>`).join('')}
+    </section>
+    <section class="card sheet" aria-label="Fiche Coup de feu" id="sheet">${sheet(over)}</section>
+   </div>
+   ${S.overlay==='release'?releaseDialog():''}
+   ${S.overlay==='move'?movePicker():''}
+   ${S.toast?`<div class="toast" role="status" aria-live="polite"><span>${esc(S.toast)}</span>${S.toast.endsWith('libérée')?'<button type="button" data-act="undo">Annuler</button>':''}</div>`:''}
+  </div>`;
+  bind();
+}
+
+function sheet(over){
+  const g=GUEST;
+  const status=S.state==='readonly'?'<span class="pill seated">Consultation</span>':over?`<span class="pill over">${ic('clock')}Départ à vérifier · +${g.over} min</span>`:'<span class="pill seated">Installé</span>';
+  const fill=over?Math.round(90/(90+g.over)*100):62;
+  let html=`<div class="sheet-head"><div class="tableBadge" data-tone="${over?'over':''}" aria-hidden="true">${g.table}</div>
+    <div><h3 tabindex="-1" id="sheetTitle">${esc(g.name)}</h3><div class="meta">${g.time} · ${g.guests} couverts · ${g.room}</div>
+    <div class="tags"><span class="tag al">Allergie : ${esc(g.allergy)}</span><span class="tag">${esc(g.note)}</span></div></div></div>
+   <div>${status}</div>
+   <div class="timeline"><div class="prog" aria-hidden="true"><i style="width:${fill}%"></i>${over?`<s style="width:${100-fill}%"></s>`:''}</div>
+    <div class="row"><span>Installé à <b>${g.seatedAt}</b></span><span>Fin prévue <b>${g.end}</b></span><b>${over?'+'+g.over+' min':'dans les temps'}</b></div></div>`;
+  if(over)html+=`<p class="hint">Va voir en salle. Si la table est partie, libère-la pour qu’elle revienne dans les propositions.</p>`;
+  html+=actions(over);
+  return html;
+}
+
+/* Une seule action principale selon l'état ; les conditions d'affichage restent celles du code existant. */
+function actions(over){
+  const T=GUEST.table;
+  const mod=`<button type="button" class="btn${!over?' main':''}" data-act="edit">${ic('pencil')}Modifier</button>`;
+  const mv=`<button type="button" class="btn" data-act="move">${ic('move')}Changer de table</button>`;
+  const rel=(cls)=>`<button type="button" class="btn ${cls}" data-act="release">${ic('check')}Libérer ${T}</button>`;
+  if(S.state==='readonly')return `<p class="muted">Dossier hors du service actuel · consultation</p>`;
+  if(S.state==='norights')return `<div class="acts" role="group" aria-label="Actions de la fiche">${rel('main')}<p class="acts-note">${ic('info')}Modifier et Changer de table : mode complet.</p></div>`;
+  if(over)return `<div class="acts" role="group" aria-label="Actions de la fiche">${rel('main')}${mod}${mv}</div>`;
+  return `<div class="acts" role="group" aria-label="Actions de la fiche">${mod}${mv}${rel('quiet-danger')}</div>`;
+}
+
+function releaseDialog(){
+  const g=GUEST,T=g.table;
+  if(S.dlg==='before')return `<div class="native" role="presentation"><b>Cette page indique</b>Confirmez que ${T} est vide. Libérer maintenant ?<div class="na"><span>Annuler</span><span class="ok">OK</span></div></div><span class="before-tag">Avant · alerte du navigateur</span>`;
+  const busy=S.dlg==='busy',err=S.dlg==='error';
+  return `<div class="scrim" data-scrim="release"><section class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgD" ${busy?'aria-busy="true"':''}>
+   <button type="button" class="grip" data-grip tabindex="-1" aria-label="Fermer sans libérer"></button>
+   <div class="dlg-ico">${ic('alert')}</div>
+   <h3 id="dlgT">Libérer ${T} ?</h3>
+   <p id="dlgD">Confirmez que ${T} est vide. Elle reviendra dans les propositions.</p>
+   <dl class="recap"><dt>Client</dt><dd>${esc(g.name)} · ${g.guests} couverts</dd><dt>Installé</dt><dd>${g.seatedAt} · fin prévue ${g.end}</dd></dl>
+   ${err?`<p class="err" role="alert">${ic('alert')}<span>Le service a changé. Vérifiez la table avant de la libérer.</span></p>`:''}
+   <div class="acts">${err?`<button type="button" class="btn solo" data-act="cancel">Fermer</button>`:
+     `<button type="button" class="btn" data-act="cancel" ${busy?'disabled':''}>Annuler</button>
+      <button type="button" class="btn danger" data-act="confirm-release" ${busy?'disabled':''}>${busy?'<span class="spin" aria-hidden="true"></span>Libération…':`Libérer ${T}`}</button>`}</div>
+  </section></div>`;
+}
+
+function movePicker(){
+  const g=GUEST,ch=S.choice,sel=DEST.find(d=>d.id===ch);
+  const rooms=S.filter==='Toutes'?ROOMS:[S.filter];
+  const roomChange=sel&&sel.room!==g.room;
+  return `<div class="picker" data-scrim="move"><section class="pk" role="dialog" aria-modal="true" aria-labelledby="pkT">
+   <div class="pk-head"><button type="button" class="grip" data-grip tabindex="-1" aria-label="Fermer sans déplacer"></button>
+    <div class="top"><h3 id="pkT">Table de destination</h3><button type="button" class="iconbtn" data-act="cancel" aria-label="Fermer sans déplacer">${ic('x')}</button></div>
+    <p class="sub">${esc(g.name)} · ${g.guests} couverts · actuellement ${g.table}</p>
+    <div class="chips" role="group" aria-label="Filtrer par salle">${['Toutes',...ROOMS].map(r=>`<button type="button" data-filter="${r}" aria-pressed="${S.filter===r}">${r}</button>`).join('')}</div>
+   </div>
+   <div class="pk-body"><div role="radiogroup" aria-labelledby="pkT" id="rg">
+    <button type="button" role="radio" class="current" data-choice="" aria-checked="${ch===''}" tabindex="${ch===''?0:-1}"><b>${g.table}</b><span class="lbl">Conserver la table actuelle<small>${g.room} · ${g.cap} places</small></span><span class="ok">${ic('check')}</span></button>
+    ${rooms.map(r=>{const list=DEST.filter(d=>d.room===r);return list.length?`<div class="room-h" aria-hidden="true">${r} <small>${list.length} libre${list.length>1?'s':''}</small></div><div class="grid">${list.map(d=>`<button type="button" role="radio" class="tile${d.id.includes('+')?' group':''}" data-choice="${d.id}" aria-checked="${ch===d.id}" tabindex="${ch===d.id?0:-1}" aria-label="${d.id}, ${d.room}, ${d.cap} places"><b>${d.id}</b><span>${ic('users')}${d.cap} pl.</span><span class="ok">${ic('check')}</span></button>`).join('')}</div>`:''}).join('')}
+   </div></div>
+   <div class="pk-foot">
+    ${roomChange?`<div class="change" role="status">${ic('pin')}Changement de salle · ${g.room} → ${sel.room}</div>`:''}
+    ${S.confirmMove&&sel?`<p class="confirm-line" id="mvQ">Confirmez le déplacement vers ${sel.id}.</p><div class="acts"><button type="button" class="btn" data-act="back-move">Retour</button><button type="button" class="btn main" style="flex-basis:auto" data-act="confirm-move" aria-describedby="mvQ">${ic('check')}Confirmer ${g.table} → ${sel.id}</button></div>`:
+      `<div class="acts">${sel?`<button type="button" class="btn main" data-act="ask-move">${ic('move')}Déplacer vers ${sel.id}</button>`:`<button type="button" class="btn main" data-act="keep">${ic('check')}Conserver ${g.table}</button>`}</div>`}
+   </div>
+  </section></div>`;
+}
+
+/* ——— Interactions : focus piégé, Échap, retour du focus, geste de glissement ——— */
+function proto(){return document.getElementById('proto')}
+function focusables(root){return [...root.querySelectorAll('button:not([disabled]):not([tabindex="-1"])')].filter(e=>e.offsetParent!==null||e.getClientRects().length)}
+function bind(){
+  const P=proto();
+  P.addEventListener('click',onClick);
+  const modal=P.querySelector('.dlg,.pk');
+  if(modal){
+    const first=S.overlay==='release'?(modal.querySelector('[data-act="cancel"]')):(modal.querySelector('[role="radio"][tabindex="0"]'));
+    if(S.overlay==='move'&&S.confirmMove)modal.querySelector('[data-act="back-move"]')?.focus({preventScroll:true});
+    else (first||modal).focus({preventScroll:true});
+    modal.addEventListener('keydown',trap);
+    swipe(modal);
+  }
+}
+function trap(e){
+  const modal=e.currentTarget;
+  if(e.key==='Escape'){e.preventDefault();if(S.dlg!=='busy')closeOverlay();return;}
+  if(e.key==='Tab'){const f=focusables(modal),i=f.indexOf(document.activeElement);
+    if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}return;}
+  const r=e.target.closest('[role="radio"]');
+  if(r&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'].includes(e.key)){
+    e.preventDefault();const all=[...modal.querySelectorAll('[role="radio"]')],i=all.indexOf(r);
+    const n=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(['ArrowRight','ArrowDown'].includes(e.key)?1:-1)+all.length)%all.length;
+    S.choice=all[n].dataset.choice;S.confirmMove=false;render();
+  }
+}
+function swipe(modal){
+  if(S.device!=='phone')return;const grip=modal.querySelector('[data-grip]');if(!grip)return;
+  let y0=null;
+  grip.addEventListener('pointerdown',e=>{if(S.dlg==='busy'&&S.overlay==='release')return;y0=e.clientY;grip.setPointerCapture(e.pointerId)});
+  grip.addEventListener('pointermove',e=>{if(y0==null)return;modal.style.transform=`translateY(${Math.max(0,e.clientY-y0)}px)`});
+  grip.addEventListener('pointerup',e=>{if(y0==null)return;const d=e.clientY-y0;y0=null;if(d>80)closeOverlay();else modal.style.transform=''});
+}
+function closeOverlay(){
+  const back=S.overlay==='release'?'release':'move';
+  S.overlay=null;S.confirmMove=false;S.choice='';
+  if(S.dlg==='before'||S.dlg==='error'||S.dlg==='busy')S.dlg='ready';
+  S.screen='sheet';sync();
+  proto().querySelector(`[data-act="${back}"]`)?.focus({preventScroll:true});
+}
+function onClick(e){
+  const P=proto();
+  if(e.target.matches('[data-scrim]')){if(!(S.overlay==='release'&&S.dlg==='busy'))closeOverlay();return;}
+  const f=e.target.closest('[data-filter]');if(f){S.filter=f.dataset.filter;render();return;}
+  const r=e.target.closest('[role="radio"]');if(r){S.choice=r.dataset.choice;S.confirmMove=false;render();proto().querySelector(`[data-choice="${CSS.escape(S.choice)}"]`)?.focus({preventScroll:true});return;}
+  if(e.target.closest('[data-grip]'))return;
+  const a=e.target.closest('[data-act]');if(!a)return;
+  switch(a.dataset.act){
+    case 'release':S.overlay='release';S.screen='release';S.dlg='ready';sync();break;
+    case 'move':S.overlay='move';S.screen='move';S.choice='';S.confirmMove=false;S.filter='Toutes';sync();break;
+    case 'edit':S.toast='Modifier ouvre le formulaire existant (hors périmètre)';render();break;
+    case 'cancel':case 'keep':closeOverlay();break;
+    case 'confirm-release':
+      S.dlg='busy';render();
+      setTimeout(()=>{S.overlay=null;S.screen='sheet';S.dlg='ready';S.toast=GUEST.table+' libérée';sync();proto().querySelector('#sheetTitle')?.focus({preventScroll:true});},700);
+      break;
+    case 'ask-move':S.confirmMove=true;render();break;
+    case 'back-move':S.confirmMove=false;render();proto().querySelector('[data-act="ask-move"]')?.focus({preventScroll:true});break;
+    case 'confirm-move':{const to=S.choice;S.overlay=null;S.screen='sheet';S.confirmMove=false;S.choice='';S.toast=`Déplacement vers ${to} demandé`;sync();proto().querySelector('#sheetTitle')?.focus({preventScroll:true});break;}
+    case 'undo':S.toast=null;render();break;
+  }
+}
+function why(){
+  const t={release:'<b>Écran 1.</b> La confirmation native du navigateur (window.confirm, sans floorSession) et le dialogue générique RestoDialog sont remplacés par un même dialogue intégré Live Floor : titre nommant la table, récapitulatif, « Annuler » à gauche et focalisé par défaut, « Libérer T6 » destructif à droite. Envoi : boutons verrouillés, aria-busy. Service changé : message role="alert" et seul « Fermer ». Échap, clic sur le voile ou glissement vers le bas = Annuler (bloqués pendant l’envoi). Réussite : toast « T6 libérée · Annuler » existant, focus rendu à la fiche.',
+    sheet:'<b>Écran 2.</b> Une seule action principale. Repas en cours : « Modifier » ; « Changer de table » et « Libérer T6 » en secondaires (Libérer en texte rouge, jamais plein). Départ à vérifier : « Libérer T6 » devient principale. Modification indisponible (writesAvailable(\'editInstalled\') faux) : Libérer seule. Consultation hors service : aucune action. Les conditions d’affichage ne changent pas.',
+    move:'<b>Écran 3.</b> Le select natif devient une feuille : table actuelle épinglée en tête (« Conserver T6 », choix par défaut), tables regroupées par salle, numéro en 24 px dominant, capacité en secondaire, filtre par salle. Le bouton de pied nomme l’action ; la validation reste en deux temps (« Déplacer vers T12 » puis « Confirmer T6 → T12 ») à la place de window.confirm. Clavier : flèches, Début/Fin, Échap.'};
+  document.getElementById('why').innerHTML=t[S.screen];
+}
+sync();
+</script>
+</body>
+</html>
