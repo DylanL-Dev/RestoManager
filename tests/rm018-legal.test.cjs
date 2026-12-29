@@ -44,9 +44,18 @@ test('RM-018 legal roles, legal identity, limitations and missing commercial ter
  assert.match(mentions,/<dt>TVA<\/dt><dd><span class="pending">/);
  for(const file of docs){
   const html=get(file);
-  assert.doesNotMatch(html,/\b\d{5} [A-Z][a-zé]+-|\b(?:rue|avenue|boulevard) d|mailto:|tel:/i,file+' : aucune adresse, aucun téléphone, aucun contact non confirmé');
+  const withoutVerifiedHostAddress=html.replace('chemin des Pardiaux, 63000 Clermont-Ferrand, France','');
+  assert.doesNotMatch(withoutVerifiedHostAddress,/\b\d{5} [A-Z][a-zé]+-|\b(?:rue|avenue|boulevard) d|mailto:|tel:/i,file+' : aucune adresse personnelle ou contact non confirmé');
   assert.doesNotMatch(html,/\d+(?:,\d+)? ?% de disponibilité|€ (?:HT|TTC|par mois)/i,file);
  }
+ assert.match(mentions,/510 909 807 00032/);
+ assert.match(mentions,/chemin des Pardiaux, 63000 Clermont-Ferrand, France ; 04 44 44 60 40/);
+ assert.match(mentions,/Render Services, Inc\., 525 Brannan Street, Suite 300, San Francisco, CA 94107/);
+ assert.match(mentions,/Téléphone publié dans ses conditions au titre des signalements : \+1 415 319 8186/);
+ assert.match(mentions,/l’entité effective dépend de la commande/);
+ assert.match(privacy,/ne garantit pas que toutes les opérations restent dans l’UE/);
+ assert.match(dpa,/30 jours à compter du lancement autorisé/);
+ assert.match(cgv,/sans transformation automatique en offre payante/);
  for(const address of ['contact','assistance','reservation','notifications'])assert.ok(mentions.includes(address+'@livefloor.fr'),address);
  assert.match(cgu,/aucune allergie ne doit être saisie avec un nom/);
  assert.match(cgu,/Non opposable/);

@@ -22,7 +22,7 @@ test('RM-RELEASE-03: local startup assets ship in the PWA shell and site allowli
   assert.ok(read(name).length>0);
  }
  assert.match(worker,/const CACHE='[^']*-startup1-lfboot3-/);
- assert.match(worker,/const CACHE='[^']*-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1';/);
+ assert.match(worker,/const CACHE='[^']*-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1';/);
 });
 
 test('RM-RELEASE-03: decoration observes removal without taking over session validation',()=>{
