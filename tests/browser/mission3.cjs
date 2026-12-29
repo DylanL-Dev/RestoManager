@@ -948,4 +948,6 @@ function pass(name){passed++;console.log('PASS mock UI '+name)}
   assert.match(await foreignClock.page.locator('#serviceReminderPanel').innerText(),/Arrivée à vérifier/);pass('Paris overdue notifications remain correct in a browser configured for New York');await clean(foreignClock);
   console.log(JSON.stringify({passed,failed:0,backend:'in-memory mock, external requests blocked; Auth/RLS/Realtime NOT validated',viewports:['390x844','768x1024','1440x900']}));
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
+ // RM-DESIGN-01 : écran de démarrage, dans la même commande (package.json réservé).
+ if(!process.exitCode)require('node:child_process').execFileSync(process.execPath,[...process.execArgv,path.join(__dirname,'rm-boot.cjs')],{stdio:'inherit'});
 })().catch(error=>{console.error(error);process.exitCode=1});
