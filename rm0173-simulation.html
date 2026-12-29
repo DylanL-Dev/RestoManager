@@ -1,34 +1,36 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr">
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="robots" content="noindex,nofollow">
  <meta name="referrer" content="no-referrer">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
- <meta name="theme-color" content="#10382f">
- <title>Simulation des comptes · RestoManager DEV</title>
- <link rel="icon" type="image/svg+xml" href="pwa-icon.svg">
+ <meta name="theme-color" content="#0b2a23">
+ <title>Simulation des comptes · LiveFloor DEV</title>
+ <link rel="icon" type="image/svg+xml" href="asset/brand/favicon.svg">
  <link rel="stylesheet" href="rm017-signup.css?v=20261122-rm0171">
  <link rel="stylesheet" href="rm0173-simulation.css?v=20261122-rm01731">
+ <link rel="stylesheet" href="ui/brand/livefloor-brand.css?v=lfbrand1">
+ <link rel="stylesheet" href="ui/brand/livefloor-signup.css?v=lfsign1">
  <script defer src="lucide-local.js?v=20261122-rm0171"></script>
  <script defer src="rm0173-pilot-model.js?v=20261122-rm01731"></script>
  <script defer src="rm0173-simulation.js?v=20261122-rm01731"></script>
 </head>
-<body>
+<body class="lfPublic">
  <a href="#pilotMain" class="skip">Aller à la simulation</a>
  <div class="preview-bar" role="note"><i data-lucide="check-circle-2" aria-hidden="true"></i><strong>RM-017.3.1 · LABORATOIRE DEV</strong><span>100 % fictif · aucune inscription, aucun email, aucune suppression réelle</span></div>
  <header class="topbar wrap">
-  <a class="brand" href="inscription.html" aria-label="RestoManager, retour à l'inscription">
-   <span class="brand-emblem"><img src="asset/img/restomanager-chef-white.svg" width="30" height="30" alt=""><span class="brand-accent"></span></span>
-   <span class="brand-word"><strong>Resto<span>Manager</span></strong><small>Simplifiez votre service</small></span>
+  <a class="brand lfBrand" href="inscription.html" aria-label="LiveFloor, retour à l'inscription">
+   <picture><source media="(prefers-color-scheme: dark)" srcset="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg"><img src="asset/brand/livefloor-horizontal-couleur-fond-clair.svg" width="1141" height="256" alt=""></picture>
+   <small>Une solution Web Labs</small>
   </a>
   <a class="login-link" href="inscription.html"><i data-lucide="arrow-left" aria-hidden="true"></i> Retour à l'inscription</a>
  </header>
  <main class="wrap pilot-main" id="pilotMain">
   <section class="pilot-hero" aria-labelledby="pilotTitle">
    <div class="pilot-hero-copy">
-    <span class="pilot-overline"><i data-lucide="activity" aria-hidden="true"></i> SIMULATION INTERACTIVE · RM-017.3.1</span>
+    <span class="pilot-overline"><i data-lucide="activity" aria-hidden="true"></i> Simulation interactive</span>
     <h1 id="pilotTitle">Le parcours d'un restaurant, <em>de A à Z.</em></h1>
     <p>Testez une création d'établissement, une demande de fermeture et les interventions de la console Créateur. Tout se déroule uniquement dans cette page, sans contacter Supabase.</p>
     <div class="pilot-legend"><span><i data-lucide="check-circle-2" aria-hidden="true"></i> Aucun accès Root réel</span><span><i data-lucide="zap" aria-hidden="true"></i> Aucune donnée enregistrée</span></div>
@@ -38,7 +40,7 @@
   <div class="pilot-content">
    <section class="pilot-card" aria-labelledby="workspaceTitle">
     <div class="pilot-card-heading">
-     <div><span class="form-eyebrow">PARCOURS INTERACTIF</span><h2 id="workspaceTitle">Essayer les deux rôles</h2><p>Un exemple local qui disparaît en rechargeant la page.</p></div>
+     <div><span class="form-eyebrow">Parcours interactif</span><h2 id="workspaceTitle">Essayer les deux rôles</h2><p>Un exemple local qui disparaît en rechargeant la page.</p></div>
      <button id="pilotReset" class="pilot-outline" type="button"><i data-lucide="refresh-cw" aria-hidden="true"></i> Recommencer</button>
     </div>
     <div class="pilot-role-picker" role="group" aria-label="Choisir la vue de simulation">
@@ -88,7 +90,7 @@
     <p class="pilot-feedback" id="pilotFeedback" role="status" aria-live="polite">Commencez par simuler une inscription.</p>
    </section>
    <aside class="pilot-card pilot-summary" aria-labelledby="pilotSummaryTitle">
-    <div class="pilot-card-heading"><div><span class="form-eyebrow">SUIVI DE LA SIMULATION</span><h2 id="pilotSummaryTitle">État du restaurant</h2><p>Ce panneau reflète seulement les actions réalisées sur cette page.</p></div></div>
+    <div class="pilot-card-heading"><div><span class="form-eyebrow">Suivi de la simulation</span><h2 id="pilotSummaryTitle">État du restaurant</h2><p>Ce panneau reflète seulement les actions réalisées sur cette page.</p></div></div>
     <div class="pilot-company">
      <span class="pilot-company-icon"><i data-lucide="utensils" aria-hidden="true"></i></span>
      <div><small>ÉTABLISSEMENT FICTIF</small><strong id="pilotSummaryName">Aucun exemple créé</strong><span id="pilotSummaryType">—</span></div>
@@ -102,10 +104,10 @@
     </dl>
     <div class="pilot-log-head"><h3>Journal de la démonstration</h3><span id="pilotEventCount">0 étape</span></div>
     <ol id="pilotEventLog" class="pilot-timeline"><li>Aucune action simulée pour le moment.</li></ol>
-    <div class="pilot-assurance"><i data-lucide="check-circle-2" aria-hidden="true"></i><p><strong>Sans effet sur RestoManager.</strong> Aucun appel réseau, stockage, invitation, email ou suppression. Rechargez la page pour repartir à zéro.</p></div>
+    <div class="pilot-assurance"><i data-lucide="check-circle-2" aria-hidden="true"></i><p><strong>Sans effet sur LiveFloor.</strong> Aucun appel réseau, stockage, invitation, email ou suppression. Rechargez la page pour repartir à zéro.</p></div>
    </aside>
   </div>
-  <footer class="pilot-footer">RestoManager · Démonstration isolée sur DEV · <a href="inscription.html">Retour à l'inscription sécurisée</a></footer>
+  <footer class="pilot-footer">LiveFloor · Démonstration isolée sur DEV · <a href="inscription.html">Retour à l'inscription sécurisée</a></footer>
  </main>
  <noscript>Cette simulation fictive nécessite JavaScript. Aucun compte réel ne peut être créé depuis cette page.</noscript>
 </body>

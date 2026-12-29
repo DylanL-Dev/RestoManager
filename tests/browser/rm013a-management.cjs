@@ -57,12 +57,15 @@ function rpc(name,args){
  else throw Error('Unexpected fixture RPC '+name);
  return {data:id(999),error:null};
 }
+// Comme le client Supabase réel : la session lue localement est celle du compte connecté (aucun jeton ici).
+// `sessionUserId` simule un autre compte, `null` une session illisible.
+const sessionMock="getSession:async()=>({data:{session:window.__rmSessionUserId===null?null:{user:{id:window.__rmSessionUserId||window.__rmUserId||'fictional-user'}}},error:null})";
 const bridge=`
 export async function requireStaff(){return {user:{id:window.__rmUserId||'fictional-user'},profile:{role:window.__rmRole,active:true,display_name:'Équipe fictive',restaurant_id:window.__rmVenue||'fictional-venue'}}}
 export async function loadSharedService(){return window.__rmSnapshot()}
 export async function subscribeSharedService(onSnapshot,onError,onConnection){const apply=async()=>{onConnection(true);onSnapshot(await loadSharedService())};window.addEventListener('rm:push',apply);setTimeout(apply,0);return ()=>{}}
 function query(table){const spec={table,mode:'select',filters:[],single:false};const q={select(){return q},eq(k,v){spec.filters.push([k,v]);return q},update(v){spec.mode='update';spec.values=v;return q},insert(v){spec.mode='insert';spec.values=v;return q},single(){spec.single=true;return q},maybeSingle(){spec.single=true;return q},then(yes,no){return window.__rmQuery(spec).then(yes,no)}};q.in=(k,v)=>{spec.filters.push([k,v,'in']);return q};q.is=(k,v)=>{spec.filters.push([k,v,'is']);return q};for(const n of ['order','limit','range','gte','lte','neq'])q[n]=()=>q;return q}
-export const supabase={storage:{from:bucket=>({getPublicUrl:name=>({data:{publicUrl:location.origin+'/storage/v1/object/public/'+bucket+'/'+name}}),upload:async(name,file,options)=>window.__rmStorage('upload',{bucket,name,bytes:Array.from(new Uint8Array(await file.arrayBuffer())),options}),remove:names=>window.__rmStorage('remove',{bucket,names})})},from:query,rpc:(name,args)=>window.__rmRpc(name,args),auth:{getUser:async()=>({data:{user:{id:window.__rmUserId||'fictional-user'}}}),signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
+export const supabase={storage:{from:bucket=>({getPublicUrl:name=>({data:{publicUrl:location.origin+'/storage/v1/object/public/'+bucket+'/'+name}}),upload:async(name,file,options)=>window.__rmStorage('upload',{bucket,name,bytes:Array.from(new Uint8Array(await file.arrayBuffer())),options}),remove:names=>window.__rmStorage('remove',{bucket,names})})},from:query,rpc:(name,args)=>window.__rmRpc(name,args),auth:{getUser:async()=>({data:{user:{id:window.__rmUserId||'fictional-user'}}}),${sessionMock},signOut:async()=>({error:null})},removeChannel:async()=>{},channel:()=>({on(){return this},subscribe(){return this}})};`;
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const file=decodeURIComponent(url.pathname).replace(process.argv.includes('--pwa-fixture')?/^\/(?:RestoManager\/)?/:/^\//,'');
@@ -79,7 +82,7 @@ async function open(browser,origin,width,role,options={}){
  reset();
  options.configure?.(state);
  const context=await browser.newContext({viewport:{width,height:options.height??(width<768?844:width===768?1024:width===1920?1080:900)},colorScheme:options.colorScheme,serviceWorkers:options.serviceWorkers||'block',timezoneId:'Europe/Paris',isMobile:options.isMobile??(width<768),hasTouch:options.hasTouch??(width<=1024)});
- await context.addInitScript(({role,user,venue})=>{window.__rmRole=role;window.__rmUserId=user;window.__rmVenue=venue},{role,user:options.userId,venue:options.restaurantId});
+ await context.addInitScript(({role,user,venue,session})=>{window.__rmRole=role;window.__rmUserId=user;window.__rmVenue=venue;window.__rmSessionUserId=session},{role,user:options.userId,venue:options.restaurantId,session:options.sessionUserId});
  if(options.storage)await context.exposeFunction('__rmStorage',options.storage);
  await context.exposeFunction('__rmSnapshot',options.snapshot?async()=>({...await options.snapshot(),syncSequence:++sequence}):snapshot);await context.exposeFunction('__rmQuery',options.query?spec=>options.query(spec,query):query);await context.exposeFunction('__rmRpc',options.rpc?async(name,args)=>(name.startsWith('rm012_')||name.startsWith('rm015_')||options.rpcNames?.includes(name))?options.rpc(name,args):rpc(name,args):rpc);
  // Other suites reuse open() with a server of their own.
@@ -92,7 +95,7 @@ async function open(browser,origin,width,role,options={}){
  await context.routeWebSocket('**/*',ws=>ws.close());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.clock.install({time:new Date(options.time||'2032-11-08T10:00:00Z')});
- await page.goto(pageOrigin+(options.basePath||'')+'/v3-connected.html');await page.waitForFunction(()=>window.RestoSupabaseReady===true);
+ await page.goto(pageOrigin+(options.basePath||'')+'/v3-connected.html'+(options.search||''));await page.waitForFunction(()=>window.RestoSupabaseReady===true);
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible())await page.getByRole('button',{name:'Plus tard',exact:true}).click();
  await page.evaluate(()=>window.RestoScreens.show('administration'));
  return {context,page,errors};

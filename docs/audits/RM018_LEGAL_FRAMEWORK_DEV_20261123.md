@@ -31,7 +31,7 @@ Observations confirmées à partir des fichiers du dépôt DEV :
 - **Aucun bandeau « Accepter/Refuser » simulé**. Si un traceur non essentiel est découvert, son chargement doit être conditionné à un consentement valide, symétrique et révocable ; préférences traçables.
 
 ## Données de l'éditeur — confirmées pour ces brouillons
-Web Labs : entreprise individuelle de Dylan LEFEBVRE ; SIREN 853 148 161, SIRET 853 148 161 00039, RNE 08/11/2023, siège professionnel 600 rue de la Résistance, 76410 Saint-Aubin-lès-Elbeuf ; APE 5829C.
+Web Labs : entreprise individuelle de Dylan LEFEBVRE ; SIREN 853 148 161, RNE 08/11/2023. Identité à jour et points à valider : `LF-LEGAL-LOGIN_20261229.md`.
 **Ne pas exposer l'email personnel DEV comme adresse de contact commerciale/DSAR sans décision explicite.**
 
 ## Bloquants avant mise en service / validation juridique
