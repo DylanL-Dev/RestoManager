@@ -15,19 +15,19 @@ async function open(browser,origin,width,height,theme,reduced){
  return {...v,view};
 }
 const choose=async(view,room)=>{await view.getByRole('searchbox').fill(room);await view.locator('[data-arrivals]').getByRole('button',{name:new RegExp('Ch. '+room)}).click();await view.locator('[data-booking] h2').filter({hasText:room}).waitFor();};
-const contrast=(page,panel)=>page.evaluate(async panel=>(await window.axe.run('#rmExpress '+panel,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>v.id+' : '+v.nodes.map(n=>n.target+' '+(n.any[0]?.message||'')).join(' | ')),panel);
+const contrast=(page,panel)=>page.evaluate(async panel=>(await window.axe.run(panel,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>v.id+' : '+v.nodes.map(n=>n.target+' '+(n.any[0]?.message||'')).join(' | ')),panel);
 /** Images réellement affichées après une vraie ouverture : la plus faible opacité, ancêtres compris, et le plus grand décalage du panneau. */
 const watch=(page,panel)=>page.evaluate(panel=>{const seen=window.__seen={frames:0,opacity:1,shift:0};const until=performance.now()+700;(function frame(){
- const box=document.querySelector('#rmExpress '+panel);if(box&&box.getClientRects().length){seen.frames++;let o=1;for(let e=box;e;e=e.parentElement)o*=Number(getComputedStyle(e).opacity);seen.opacity=Math.min(seen.opacity,o);const m=getComputedStyle(box).transform;if(m!=='none')seen.shift=Math.max(seen.shift,new DOMMatrix(m).m42)}
+ const box=document.querySelector(panel);if(box&&box.getClientRects().length){seen.frames++;let o=1;for(let e=box;e;e=e.parentElement)o*=Number(getComputedStyle(e).opacity);seen.opacity=Math.min(seen.opacity,o);const m=getComputedStyle(box).transform;if(m!=='none')seen.shift=Math.max(seen.shift,new DOMMatrix(m).m42)}
  if(performance.now()<until)requestAnimationFrame(frame);else seen.done=true})()},panel);
 /** Rejoue ensemble, depuis leur début, les animations d'apparition que l'ouverture vient de lancer ; mesure chaque phase. */
 async function phases(page,panel,name,expected){
- const names=await page.evaluate(panel=>{const box=document.querySelector('#rmExpress '+panel);
-  window.__in=[box,...box.querySelectorAll('*')].flatMap(e=>e.getAnimations()).filter(a=>['cf-in','cf-sheet'].includes(a.animationName));for(const a of window.__in)a.pause();return window.__in.map(a=>a.animationName)},panel);
+ const names=await page.evaluate(panel=>{const box=document.querySelector(panel);
+  window.__in=[box,...box.querySelectorAll('*')].flatMap(e=>e.getAnimations()).filter(a=>['cf-in','cf-sheet','cf-fade-bg'].includes(a.animationName)||a.effect.target===box&&['transform','opacity'].includes(a.transitionProperty));for(const a of window.__in)a.pause();return window.__in.map(a=>a.animationName||a.transitionProperty)},panel);
  for(const animation of expected)assert.ok(names.includes(animation),name+' : '+animation+' non trouvée dans '+names);
  const seen=[];
  for(const at of PHASES){
-  const state=await page.evaluate(at=>window.__in.map(a=>{a.currentTime=at;const s=getComputedStyle(a.effect.target);return {name:a.animationName,opacity:Number(s.opacity),y:s.transform==='none'?0:new DOMMatrix(s.transform).m42,delay:a.effect.getTiming().delay}}),at);
+  const state=await page.evaluate(at=>window.__in.map(a=>{a.currentTime=at;const s=getComputedStyle(a.effect.target);return {name:a.animationName||a.transitionProperty,opacity:Number(s.opacity),y:s.transform==='none'?0:new DOMMatrix(s.transform).m42,delay:a.effect.getTiming().delay}}),at);
   assert.ok(state.every(x=>x.opacity===1),name+' : opacité à '+at+' ms '+JSON.stringify(state.map(x=>[x.name,x.opacity])));
   assert.deepEqual(await contrast(page,panel),[],name+' à '+at+' ms');seen.push(state);
  }
@@ -42,7 +42,7 @@ async function phases(page,panel,name,expected){
  browser=await chromium.launch({headless:true,args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const jobs=[[1440,900],[834,1112],[390,844]].flatMap(([width,height])=>['light','dark'].flatMap(theme=>[false,true].map(reduced=>async()=>{
   const {page,view,context,errors}=await open(browser,origin,width,height,theme,reduced),name=`${width} px ${theme}${reduced?' mouvement réduit':''}`;
-  const phone=width===390,fiche='[data-reservation]',passage='[data-passage]';await page.evaluate(axeSource);
+  const phone=width===390,fiche='#rmExpress [data-reservation]',passage='#rmExpress [data-passage]';await page.evaluate(axeSource);
   await watch(page,fiche);await choose(view,'214');
   if(reduced){
    assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>['cf-in','cf-sheet'].includes(a.animationName)).length),0,name+' : aucun déplacement');
@@ -55,18 +55,46 @@ async function phases(page,panel,name,expected){
   }
   if(phone){
    // Gestes et clavier de la fiche : réduire, agrandir, choisir une table.
-   const handle=view.locator('.cf-handle'),opened=await handle.getAttribute('aria-expanded'),height=async()=>(await view.locator(fiche).boundingBox()).height,full=await height();
+   const handle=view.locator('.cf-handle'),opened=await handle.getAttribute('aria-expanded'),height=async()=>(await page.locator(fiche).boundingBox()).height,full=await height();
    assert.equal(opened,'true',name);await handle.tap();assert.equal(await handle.getAttribute('aria-expanded'),'false');await page.waitForTimeout(400);assert.ok(await height()<full,name+' : fiche réduite');
    await handle.focus();await page.keyboard.press('Enter');assert.equal(await handle.getAttribute('aria-expanded'),'true');assert.equal(await handle.evaluate(e=>document.activeElement===e),true,name+' : focus gardé sur la poignée');await page.waitForTimeout(400);
    await view.locator('[data-suggestions] button').first().tap();await page.waitForFunction(()=>document.activeElement?.dataset.action==='install');
   }
   if(phone){
    // Seconde fiche du téléphone qui glisse de la même façon.
-   await watch(page,passage);await view.getByRole('button',{name:'Passage',exact:true}).evaluate(button=>button.click());await view.locator(passage).waitFor();
+   await watch(page,passage);await view.getByRole('button',{name:'Passage',exact:true}).evaluate(button=>button.click());await page.locator(passage).waitFor();
    if(reduced)assert.deepEqual(await contrast(page,passage),[],name+' passage');
    else{await page.waitForFunction(()=>window.__seen.done);assert.equal(await page.evaluate(()=>window.__seen.opacity),1,name+' passage : première image');await phases(page,passage,name+' passage',['cf-sheet']);}
+   await page.locator(passage+' [data-action="dismiss-sheet"]').click();await page.locator(passage).waitFor({state:'hidden'});
   }
+  // Panneau de choix : installer le client fictif, ouvrir « Modifier », puis le type de client. Le voile s'installe, le panneau reste opaque.
+  await choose(view,'214');await page.keyboard.press('1');await page.waitForFunction(()=>document.activeElement?.dataset.action==='install');await page.keyboard.press('Enter');
+  const edit=view.locator('[data-action="edit-installed"]');await edit.waitFor();await edit.click();const picker='.v3-picker-backdrop';
+  await watch(page,picker+' .v3-picker-panel');await view.locator('[data-edit-type]').click();await page.locator(picker).waitFor();
+  assert.ok(await page.evaluate(()=>document.activeElement.closest('.v3-picker-panel')!==null),name+' : focus dans le panneau de choix');
+  if(reduced)assert.deepEqual(await contrast(page,picker),[],name+' panneau de choix');
+  else{
+   await page.waitForFunction(()=>window.__seen.done);const seen=await page.evaluate(()=>window.__seen);assert.ok(seen.frames>3&&seen.opacity===1&&seen.shift>0,name+' panneau de choix : images affichées '+JSON.stringify(seen));
+   await phases(page,picker,name+' panneau de choix',['cf-fade-bg','cf-sheet']);
+   assert.deepEqual(await page.evaluate(()=>{const a=window.__in.find(x=>x.animationName==='cf-fade-bg'),alpha=at=>{a.currentTime=at;return Number(getComputedStyle(a.effect.target).backgroundColor.match(/[\d.]+/g)[3]??1)};const result=[alpha(0)===0,alpha(110)>0,alpha(220)>.5];a.finish();return result}),[true,true,true],name+' : le voile apparaît toujours progressivement');
+  }
+  await page.keyboard.press('Escape');await page.locator(picker).waitFor({state:'hidden'});await view.locator('[data-action="cancel-installed"]').click();
+  // « Départ à vérifier », puis la notification de libération : même principe, par transition.
+  const floor=view.locator('details[data-floor]');if(!await floor.evaluate(d=>d.open))await floor.locator('summary').click();
+  const appear=async(panel,label)=>{
+   await page.locator(panel).waitFor();await page.waitForFunction(()=>window.__seen.done);assert.equal(await page.evaluate(()=>window.__seen.opacity),1,name+label+' : première image');
+   // La transition dure 0,2 s : elle est relancée sur le même élément pour en mesurer chaque phase.
+   await page.evaluate(panel=>{const box=document.querySelector(panel);box.style.transition='none';box.classList.remove('cf-show');void box.offsetWidth;box.style.transition='';box.classList.add('cf-show');void box.offsetWidth;for(const a of box.getAnimations())a.pause()},panel);
+   const moving=await page.evaluate(panel=>document.querySelector(panel).getAnimations().some(a=>a.transitionProperty==='transform'),panel);assert.ok(moving,name+label+' : le déplacement est conservé');
+   await phases(page,panel,name+label,['transform']);
+  };
+  // Un défilement ferme cette fiche, c'est voulu : amener d'abord la table au milieu de l'écran.
+  const late=floor.locator('[data-state="departure"][data-cf-arm]').first();await late.evaluate(tile=>tile.scrollIntoView({block:'center',behavior:'instant'}));await page.waitForTimeout(300);
+  await watch(page,'.cf-dep');await late.click();await appear('.cf-dep',' départ à vérifier');
+  assert.ok(await page.evaluate(()=>document.activeElement.closest('.cf-dep')!==null),name+' : focus dans la fiche de départ');
+  await watch(page,'.cf-rel');await page.locator('.cf-dep .cf-dep-free').click();await appear('.cf-rel',' notification');
+  assert.equal(await page.locator('.cf-rel').getByRole('button',{name:'Annuler'}).isEnabled(),true);
   assert.deepEqual(errors,[]);await context.unrouteAll({behavior:'ignoreErrors'});await context.close();console.log('PASS Coup de feu lisible '+(reduced?'':'à chaque phase ')+name);
  })));
- await Promise.all(Array.from({length:3},async()=>{while(jobs.length)await jobs.shift()()}));
+ await Promise.all(Array.from({length:4},async()=>{while(jobs.length)await jobs.shift()()}));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(error=>{console.error(error);process.exitCode=1});
