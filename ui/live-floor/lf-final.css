@@ -4,6 +4,9 @@
  * Cibles tactiles ≥ 44 px ; mouvement réduit respecté. Lors du raccord en Shadow DOM, ce fichier
  * est injecté tel quel dans le style du composant (les jetons sont hérités de :root). */
 
+.lf { --unavailable: var(--ink-2); }
+.st-unavailable { --st: var(--unavailable); }
+
 .lfx-root {
   --lfx-gold: #7a5200; --lfx-gold-bg: #fff4d6;
   --lfx-blue: #1f5fae; --lfx-blue-bg: #e4efff;
