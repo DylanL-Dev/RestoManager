@@ -28,7 +28,7 @@ Issue #402. Base DEV exacte `e64a69cdfe61da2ae874d11cc28ae04f91ef13bf`. Branche 
 - **Heure :** calculée sur l'instant réel. Le changement d'heure et minuit ne la décalent pas. L'heure affichée est celle de Paris, seul fuseau géré par le moteur de réservation.
 - **Une fois par heure réservée :** une note ou une table modifiée ne provoque pas de second rappel. Un report en provoque un nouveau, une heure avant la nouvelle heure.
 - **Jamais envoyé si :** annulation, arrivée, installation, demande en attente, adresse absente, réservation faite ou changée moins d'une heure avant.
-- **Dernière relecture :** juste avant l'envoi, pour tous les messages. Une annulation dans les instants qui suivent peut encore croiser le message.
+- **Dernière relecture :** juste avant l'envoi, pour tous les messages. Seul un accord explicite de la base autorise l'envoi. Une erreur ou une réponse absente reporte le message, sans contacter le transport. Une annulation dans les instants qui suivent peut encore croiser le message.
 - **Le garde-fou de 23 heures est conservé :** la ligne de rappel n'est créée qu'à H−1, comme demandé dans #402.
 
 ## Couper les rappels
@@ -43,7 +43,7 @@ Issue #402. Base DEV exacte `e64a69cdfe61da2ae874d11cc28ae04f91ef13bf`. Branche 
 
 ## Protection des données
 
-La proposition SQL limite ce que la base donne au worker : prénom, adresse e-mail, référence, date, heure, couverts, droits, nom, adresse et téléphone de l'établissement. Ni note, ni allergie, ni chambre, ni téléphone du client. Sans cette proposition, la file actuelle transmet encore le bloc contact au worker, mais le rendu n'en lit que le prénom.
+La proposition SQL limite ce que la base donne au worker : prénom, adresse e-mail, référence, date, heure, couverts, droits, nom, adresse et téléphone de l'établissement. Ni note, ni allergie, ni chambre, ni téléphone du client. Le worker refuse une base sans cette proposition.
 
 Le lien personnel garde son format actuel. Le worker n'accepte que le projet Supabase DEV et les origines exactes de `RM015_ALLOWED_ORIGINS`, déjà utilisées par la réservation publique. Images, lien et pages légales doivent venir d'une de ces origines. Le transport n'appelle qu'une seule adresse, celle de Resend, et refuse les redirections. Pas de pixel, pas de lien traceur.
 
@@ -52,6 +52,7 @@ Le lien personnel garde son format actuel. Le worker n'accepte que le projet Sup
 - Une réservation ne dépend jamais de l'e-mail : le worker est séparé.
 - Un réglage manquant répond 503 avant toute lecture de la file. Aucun message n'est consommé.
 - Une clé ou un domaine refusé (401, 403) laisse le message en attente. Avant ce lot, il était marqué en échec définitif.
+- Une base sans la proposition SQL est refusée (503) avant toute lecture de la file. Le worker et le SQL doivent donc être installés ensemble, dans n'importe quel ordre, envois coupés.
 - Une panne du rappel n'empêche pas les confirmations de partir.
 - Le compteur `delivered` du worker signifie « accepté par le transport », pas « reçu ».
 
@@ -83,9 +84,9 @@ Ces informations viennent de recherches web, pas d'un essai. Je n'ai pas pu lire
 ## Tests exécutés
 
 - `node tests/check-syntax.cjs` : 503 fichiers, 0 échec.
-- `npm test` : 908 réussis sur 911, 0 échec, 3 ignorés, puis 18 sur 18. Un des ignorés est le contrôle de la coquille, car #403 n'est pas dans DEV ; je l'ai lancé à part, il passe.
-- `node --test tests/lf-email-02.test.cjs` : 13 réussis, 1 ignoré (le même).
-- `node tests/postgres/lf-email-02-reminder.cjs` : 17 sur 17, PostgreSQL 17 jetable sans réseau, vraie file et vrai worker, transport simulé. Quatre protections retirées une à une : le test échoue à chaque fois.
+- `npm test` : 910 réussis sur 913, 0 échec, 3 ignorés, puis 18 sur 18. Un des ignorés est le contrôle de la coquille, car #403 n'est pas dans DEV ; je l'ai lancé à part, il passe.
+- `node --test tests/lf-email-02.test.cjs` : 15 réussis, 1 ignoré (le même).
+- `node tests/postgres/lf-email-02-reminder.cjs` : 18 sur 18, PostgreSQL 17 jetable sans réseau, vraie file et vrai worker, transport simulé. Cinq protections retirées une à une : le test échoue à chaque fois.
 - `deno check` 2.5.6 sur les deux fonctions : réussi.
 - Rendu Chromium : ordinateur, téléphone, sombre, images bloquées. Aucun débordement.
 
@@ -95,7 +96,7 @@ Ces informations viennent de recherches web, pas d'un essai. Je n'ai pas pu lire
 2. **Images :** les icônes sont dans #403, non fusionnée. Il faut les servir depuis l'origine du portail (`RM015_EMAIL_ASSET_BASE`). Sans images, le message reste lisible.
 3. **Domaine et expéditeur :** DNS et réglages à faire par Dylan ou Alfred, puis un vrai essai vers une boîte de test.
 4. **Droits SQL :** la proposition et son retour ne modifient aucune appartenance de rôle. `CREATE` est ajouté seulement s'il manque, puis retiré. L'installateur doit déjà pouvoir prendre le rôle `rm015_public_writer`, sinon le script s'arrête. Testé aussi avec un installateur non superutilisateur.
-5. **Ordre :** publier la fonction, appliquer le SQL, puis activer `RM015_REMINDERS_ENABLED`. Un ancien worker mettrait les rappels en échec.
+5. **Ordre :** garder `RM015_EMAIL_ENABLED` coupé, installer le SQL et la fonction, puis activer les confirmations et enfin `RM015_REMINDERS_ENABLED`.
 6. **Messages déjà en file :** ceux de moins de 23 heures partiraient dès l'activation. À vérifier avant d'activer.
 7. **Pages légales :** les liens pointent vers celles du portail, encore à valider juridiquement.
 
@@ -112,4 +113,4 @@ Gmail, Outlook et Apple Mail réels, délivrabilité, réponse aux messages, ét
 
 ## Retour arrière
 
-Désactiver `RM015_REMINDERS_ENABLED`, appliquer `v1.ROLLBACK.sql`, puis republier l'ancienne fonction. L'historique des rappels est conservé. Tant que rien n'est activé, retirer la PR suffit.
+Désactiver `RM015_EMAIL_ENABLED` et `RM015_REMINDERS_ENABLED`, appliquer `v1.ROLLBACK.sql`, puis republier l'ancienne fonction. L'historique des rappels est conservé. Tant que rien n'est activé, retirer la PR suffit.

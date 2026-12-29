@@ -52,23 +52,30 @@ test('réglages, jeton et lien expiré refusés',async()=>{
 });
 async function fixture({jobs,answer={},...options}){
  const [{createMailWorker},{encryptToken}]=await Promise.all([shared('rm015-mail'),shared('rm015-crypto')]),keys={v1:'07'.repeat(32)},calls=[],sent=[];for(const j of jobs)j.tokenCipher=await encryptToken(keys,'v1',j.restaurant,token);
- const {mailSettings,reservationMail}=await shared('lf-reservation-mail'),handler=createMailWorker({enabled:true,keys,workerSecret:'s'.repeat(64),publicBase:base,prepare:()=>mailSettings({publicBase:base,assetBase:base,origins:['https://dev.example.test']}),render:(j,t,s)=>reservationMail(j,t,s,NOW),rpc:async(_,a)=>{calls.push(a.p_action);return answer[a.p_action]||{data:a.p_action==='claim'?jobs:{accepted:true},error:null};},sendMessage:async(m,o)=>{sent.push({m,o});return {id:'x'};},...options});
+ const {mailSettings,reservationMail}=await shared('lf-reservation-mail'),handler=createMailWorker({enabled:true,keys,workerSecret:'s'.repeat(64),publicBase:base,prepare:()=>mailSettings({publicBase:base,assetBase:base,origins:['https://dev.example.test']}),render:(j,t,s)=>reservationMail(j,t,s,NOW),rpc:async(_,a)=>{calls.push(a.p_action);return answer[a.p_action]||{data:a.p_action==='protocol'?{version:2}:a.p_action==='claim'?jobs:{accepted:true},error:null};},sendMessage:async(m,o)=>{sent.push({m,o});return {id:'x'};},...options});
  const r=await handler(new Request('https://w.example.test',{method:'POST',headers:{authorization:'Bearer '+'s'.repeat(64)}}));return {status:r.status,body:await r.json(),calls,sent};
 }
 test('worker : rappel relu juste avant l’envoi, panne du rappel sans effet sur les confirmations',async()=>{
- let r=await fixture({jobs:[job('reminder')],reminders:()=>true});assert.deepEqual(r.calls,['remind','claim','verify','ack']);assert.equal(r.sent[0].o.idempotencyKey,'rm015-j1');
+ let r=await fixture({jobs:[job('reminder')],reminders:()=>true});assert.deepEqual(r.calls,['protocol','remind','claim','verify','ack']);assert.equal(r.sent[0].o.idempotencyKey,'rm015-j1');
  let turn=0;r=await fixture({jobs:[job('reminder'),job()],reminders:()=>true,answer:{get verify(){return {data:{accepted:turn++>0},error:null};}}});assert.equal(r.sent.length,1);assert.match(r.sent[0].m.subject,/confirmée/);assert.equal(r.body.skipped,1);
  r=await fixture({jobs:[job()],reminders:()=>true,answer:{remind:{data:null,error:{code:'42501'}}}});assert.deepEqual(r.body,{delivered:1,failed:0,skipped:0,reminderError:true});
- r=await fixture({jobs:[job()]});assert.deepEqual(r.calls,['claim','verify','ack']);
- // Base sans la proposition : la confirmation part, un rappel jamais.
- const old={verify:{data:null,error:{code:'42501'}}};r=await fixture({jobs:[job(),job('reminder')],reminders:()=>true,answer:old});assert.deepEqual(r.sent.map(x=>x.m.subject.slice(0,11)),['Réservation']);assert.equal(r.body.failed,1);
+ r=await fixture({jobs:[job()]});assert.deepEqual(r.calls,['protocol','claim','verify','ack']);
  // Message remplacé juste avant l’envoi, même ordinaire.
  r=await fixture({jobs:[job()],answer:{verify:{data:{accepted:false},error:null}}});assert.equal(r.sent.length,0);assert.equal(r.body.skipped,1);
 });
 test('worker : rappels coupés, un rappel déjà en file ou déjà réservé ne part pas, les confirmations continuent',async()=>{
  for(const reminders of [undefined,()=>false,()=>undefined,()=>'true']){const r=await fixture({jobs:[job('reminder'),job()],reminders});assert.equal(r.sent.length,1,String(reminders));assert.match(r.sent[0].m.subject,/confirmée/);assert.ok(!r.calls.includes('remind')&&!r.calls.includes('fail'));assert.equal(r.calls.filter(c=>c==='ack').length,1);}
  // Coupure pendant le traitement : actif à la réservation du message, coupé juste avant l’envoi.
- let on=true;const r=await fixture({jobs:[job('reminder')],reminders:()=>on,answer:{get verify(){on=false;return {data:{accepted:true},error:null};}}});assert.deepEqual(r.calls,['remind','claim','verify']);assert.equal(r.sent.length,0);assert.equal(r.body.skipped,1);
+ let on=true;const r=await fixture({jobs:[job('reminder')],reminders:()=>on,answer:{get verify(){on=false;return {data:{accepted:true},error:null};}}});assert.deepEqual(r.calls,['protocol','remind','claim','verify']);assert.equal(r.sent.length,0);assert.equal(r.body.skipped,1);
+});
+test('worker : sans verdict positif de la base, aucun message ne part',async()=>{
+ const verdicts=[{data:null,error:{code:'42501'}},{data:null,error:{code:'500'}},{data:null,error:null},{data:{},error:null},{data:{accepted:'true'},error:null},{data:{accepted:1},error:null},{data:{accepted:true},error:{code:'500'}}];
+ for(const event of ['confirmed','modified','cancelled','pending','reminder'])for(const verify of verdicts){const r=await fixture({jobs:[job(event)],reminders:()=>true,answer:{verify}});assert.equal(r.sent.length,0,event+' '+JSON.stringify(verify));assert.equal(r.body.failed,1);assert.deepEqual(r.calls.slice(-2),['verify','fail']);assert.ok(!r.calls.includes('ack'));}
+ // Appel interrompu : même règle.
+ const cut=await fixture({jobs:[job()],answer:{get verify(){throw Error('coupure');}}});assert.equal(cut.sent.length,0);assert.equal(cut.body.failed,1);
+});
+test('worker : base sans le contrat attendu, rien n’est lu ni consommé',async()=>{
+ for(const protocol of [{data:null,error:{code:'42501'}},{data:{version:1},error:null},{data:{version:'2'},error:null},{data:null,error:null},{data:{accepted:false},error:null}]){const r=await fixture({jobs:[job()],reminders:()=>true,answer:{protocol}});assert.equal(r.status,503);assert.deepEqual(r.body,{error:'EMAIL_PROTOCOL'});assert.deepEqual(r.calls,['protocol']);assert.equal(r.sent.length,0);}
 });
 test('worker : un réglage absent ne consomme aucun message',async()=>{
  const r=await fixture({jobs:[job()],reminders:()=>true,prepare:()=>{throw Error('x');}});assert.equal(r.status,503);assert.deepEqual(r.calls,[]);assert.deepEqual(r.sent,[]);

@@ -109,6 +109,11 @@ const EVENING='2032-06-12T18:00:00Z'; // samedi 20 h 00 à Paris
   const on=worker();await on.run();await on.run();assert.equal(on.sent.length,1);
   await reset();const d=await book(),u=await at(d,EVENING);await clock(u-60*MIN);await call('rm015_mail_v1','remind');await clock(u-29*MIN);const late=worker();await late.run();assert.equal(late.sent.length,0);assert.deepEqual(await states(),['superseded']);
  });
+ await test('Dernier contrôle en erreur, vraie base : la confirmation attend puis part une seule fois',async()=>{
+  const b=await book();let broken=true;const w=worker({reminders:false,rpc:async(name,args)=>args.p_action==='verify'&&broken?{data:null,error:{code:'42501'}}:db.backendRpc(name,args)});
+  const r=await w.run();assert.equal(r.failed,1);assert.equal(w.sent.length,0);assert.deepEqual((await states('confirmed')).filter(s=>s!=='superseded'),['queued']);
+  broken=false;await clock(Date.now()+2*MIN);await w.run();await w.run();assert.equal(w.sent.length,1);assert.ok(w.sent[0].text.includes(b.token));assert.deepEqual((await states('confirmed')).filter(s=>s!=='superseded'),['sent']);
+ });
  await test('Deux workers simultanés : un seul rappel',async()=>{
   const b=await book(),t=await at(b,EVENING);await clock(t-60*MIN);const a=worker(),c=worker();await Promise.all([a.run(),c.run(),a.run(),c.run()]);await a.run();assert.equal(a.sent.length+c.sent.length,1);assert.equal((await rows()).length,1);
  });
@@ -128,9 +133,11 @@ const EVENING='2032-06-12T18:00:00Z'; // samedi 20 h 00 à Paris
  await test('Retour arrière : définition, propriétaire et droits d’origine ; historique conservé ; réapplication possible',async()=>{
   const b=await book(),t=await at(b,EVENING);await clock(t-60*MIN);await call('rm015_mail_v1','remind');await db.ok(down);
   assert.equal(await definition(),before);assert.deepEqual(await access(),accessBefore);assert.deepEqual(await states(),['superseded']);assert.ok((await db.rpc('rm015_mail_v1','remind',{})).error);
-  // Base sans la proposition : le rappel échoue seul, la confirmation part.
-  await db.ok(realNow);const c=await book(),w=worker(),r=await w.run();assert.equal(r.reminderError,true);assert.ok(w.sent.some(m=>m.text.includes(c.token)&&/confirmée/.test(m.subject)));
-  await db.ok(up);await call('rm015_mail_v1','remind');
+  // Base sans la proposition : le worker s'arrête avant la file, le message attend. Après réapplication, il part une fois.
+  await db.ok(realNow);const c=await book(),w=worker(),r=await w.run();assert.deepEqual(r,{status:503,error:'EMAIL_PROTOCOL'});assert.equal(w.sent.length,0);
+  assert.equal(await db.ok(`select bool_and(state='queued' and attempts=0) from private.rm015_mail where request_id='${c.id}'`),'t');
+  await db.ok(up);await w.run();await w.run();assert.equal(w.sent.filter(m=>m.text.includes(c.token)).length,1);
+  await call('rm015_mail_v1','remind');
  });
  await test('Installateur non superutilisateur, comme sur une base hébergée : appartenance et droits rendus à l’identique',async()=>{
   await db.ok("create role lf_installer nologin bypassrls;grant rm015_public_writer to lf_installer with admin false, inherit false, set true;alter schema private owner to lf_installer;alter schema public owner to lf_installer;alter table private.rm015_mail owner to lf_installer;");

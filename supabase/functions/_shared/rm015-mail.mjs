@@ -26,6 +26,8 @@ export function mailContent(job,token,publicBase){
 }
 // `reminders` est relu à chaque étape : une coupure retient aussi un rappel déjà en file ou déjà réservé.
 // `prepare` vérifie les réglages avant de réserver un message ; `render` produit son contenu.
+// Contrat de la file (proposition lf-email-02-reminder). Une base plus ancienne est refusée avant toute lecture de la file.
+export const MAIL_PROTOCOL=2;
 export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,enabled=false,reminders=()=>false,prepare=()=>publicBase,render=mailContent}){
  const remindersOn=()=>reminders()===true;
  return async request=>{
@@ -34,6 +36,7 @@ export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,e
   if(!equalSecret(request.headers.get('authorization')?.replace(/^Bearer /,''),workerSecret))return reply({error:'FORBIDDEN'},403);
   if(!enabled)return reply({error:'EMAIL_NOT_ACTIVATED'},503);
   let settings;try{settings=prepare();}catch{return reply({error:'EMAIL_CONFIGURATION'},503)}
+  try{const known=await rpc('rm015_mail_v1',{p_action:'protocol',p_payload:{}});if(known.error||known.data?.version!==MAIL_PROTOCOL)return reply({error:'EMAIL_PROTOCOL'},503);}catch{return reply({error:'EMAIL_UNAVAILABLE'},503)}
   // Transaction distincte : une panne du rappel ne retarde jamais une confirmation.
   let reminderError=false;const wanted=remindersOn();
   if(wanted)try{reminderError=Boolean((await rpc('rm015_mail_v1',{p_action:'remind',p_payload:{}})).error);}catch{reminderError=true;}
@@ -44,9 +47,9 @@ export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,e
     try{
      const token=await decryptToken(keys,job.restaurant,job.tokenCipher),content=render(job,token,settings);
      // Dernière relecture : annulation, report ou arrivée survenus depuis la réservation du message.
-     // Sans la proposition SQL, `verify` n'existe pas : les messages ordinaires gardent leur comportement, un rappel ne part jamais.
+     // Seul un verdict positif autorise l'envoi. Erreur, refus d'accès ou réponse absente : nouvel essai plus tard, sans transport.
      const check=await rpc('rm015_mail_v1',{p_action:'verify',p_payload:{id:job.id,lease:job.lease}});
-     if(check.error&&job.event==='reminder')throw Error('Reminder not verified');if(!check.error&&!check.data?.accepted){skipped++;continue;}
+     if(check.error||typeof check.data?.accepted!=='boolean')throw Error('Message not verified');if(!check.data.accepted){skipped++;continue;}
      // Coupé entre-temps : rien n'est envoyé ni marqué. Le bail expire ; la file reprendra seulement si le rappel est réactivé à temps.
      if(job.event==='reminder'&&!remindersOn()){skipped++;continue;}
      const response=await sendMessage(content,{idempotencyKey:'rm015-'+job.id});

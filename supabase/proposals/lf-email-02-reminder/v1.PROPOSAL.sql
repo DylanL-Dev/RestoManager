@@ -50,7 +50,8 @@ $$;
 create or replace function public.rm015_mail_v1(p_action text,p_payload jsonb default '{}') returns jsonb language plpgsql security definer set search_path='' as $$
 declare j private.rm015_mail;r private.rm015_requests;c private.rm015_settings;claimed uuid;result jsonb:='[]';v jsonb;added integer;total integer:=0;stamp timestamptz:=private.rm015_now();
 begin
- if current_setting('role',true) is distinct from 'service_role' or (coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb ->> 'sub'))::uuid) is not null or p_action not in ('claim','ack','fail','remind','verify') then raise exception 'Accès refusé' using errcode='42501';end if;
+ if current_setting('role',true) is distinct from 'service_role' or (coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb ->> 'sub'))::uuid) is not null or p_action not in ('claim','ack','fail','remind','verify','protocol') then raise exception 'Accès refusé' using errcode='42501';end if;
+ if p_action='protocol' then return jsonb_build_object('version',2);end if;
  if p_action='remind' then
   -- Repérage sans verrou, puis relecture sous le verrou du restaurant concerné, toujours dans le même ordre.
   for c in select * from private.rm015_settings order by restaurant_id loop
