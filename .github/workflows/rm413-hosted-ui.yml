@@ -39,6 +39,7 @@ jobs:
           node --check qa/tools/lf413-native-qa/hosted-ui.cjs
           node --test qa/tools/lf413-native-qa/*.test.cjs
           node qa/tools/lf413-native-qa/hosted-ui.cjs --self-test
+          node qa/tools/lf413-native-qa/slot-race-proof.mjs
       - name: Install candidate-locked browser tools before secret injection
         working-directory: candidate
         run: |
@@ -57,3 +58,5 @@ jobs:
           node qa/tools/lf413-native-qa/hosted-ui.cjs
 
 # Authorized targeted reprise: accept only the verified Dec 6 expired QA hold or no hold.
+
+# Final authorized targeted test: await settled real 19h verdict, no writes.

@@ -102,9 +102,18 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  await page.evaluate(()=>window.RestoScreens.show('reservationForm'));
- if(on&&!legacy){await page.locator('[data-add-client] h1').waitFor({state:'visible'});await page.locator('[data-add-client] .rmac-slot').first().waitFor({state:'visible'});check(await page.locator('[data-add-client] .rmac-slot:not([disabled])').count()>0,'no real available slot');}
- else {await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
- if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));
+ if(on&&!legacy){
+   stage='new form mounted';await page.locator('[data-add-client] h1').waitFor({state:'visible'});console.log('PASS new form mounted on authenticated real snapshot');
+   // A visible pending slot is disabled by design. Wait for the settled exact real
+   // 19:00 slot (the same time previously verified on both server roles), and never
+   // mistake pickable but stale/unknown for positive availability. No click/hold.
+   stage='new form settled 19h real verdict';
+   const positive=page.locator('[data-add-client] [data-r=slots][aria-busy=false] .rmac-slot[data-value="19:00"]:is([data-tone=ok],[data-tone=few],[data-tone=rush]):not([disabled])');
+   try{await positive.waitFor({state:'visible',timeout:15000});check(await positive.count()===1,'ambiguous settled slot');}
+   catch{const state=await page.evaluate(()=>{const box=document.querySelector('[data-add-client] [data-r=slots]'),slot=box?.querySelector('.rmac-slot[data-value="19:00"]');return {mounted:!!box,busy:box?.getAttribute('aria-busy'),slotPresent:!!slot,disabled:slot?.disabled,tone:slot?.dataset.tone,slots:box?.querySelectorAll('.rmac-slot').length,service:document.querySelector('[data-add-client] [data-act=service][aria-pressed=true]')?.dataset.value}}).catch(()=>({closed:true}));console.error('UI verdict diagnostic '+JSON.stringify({state,rejected,unsafe,guardError,wsError,requests}));throw Error('real positive slot not verified');}
+  }
+ else {stage='legacy form visible';await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
+ stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
  console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected);
  await context.close();
