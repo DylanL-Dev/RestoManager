@@ -71,6 +71,7 @@ function refresh(event) {
     JSON.stringify([snapshot?.rooms, snapshot?.tables, snapshot?.links]);
   const revisionChanged = snapshot?.revision !== previous?.revision || snapshot?.fresh !== previous?.fresh ||
     snapshot?.scope !== previous?.scope || event?.type==='restomanager:supabase-snapshot';
+  const roomChanged = snapshot?.roomRevision !== previous?.roomRevision;
   const oldFrame = SV;
   const direct = live();
   clock();
@@ -100,7 +101,7 @@ function refresh(event) {
   }
   $('#svcName').textContent = mode === 'edit' ? 'Gestion · plan de salle' :
     SV.key ? `${SV.name} · ${hm(SV.s)} – ${hm(SV.e)}` : SV.name;
-  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || ['restomanager:room-state-projection','restomanager:express-ready','restomanager:placement-ready','restomanager:livefloor-mentions-ready'].includes(event?.type)) {
+  if (NOW !== oldFrame.now || catalogChanged || revisionChanged || roomChanged || ['restomanager:room-state-projection','restomanager:express-ready','restomanager:placement-ready','restomanager:livefloor-mentions-ready'].includes(event?.type)) {
     after(); popRender();
     if (q.value && root.activeElement === q) q.dispatchEvent(new Event('input'));
   }

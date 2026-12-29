@@ -1,4 +1,4 @@
-import {createRoomPlacementScope,RM384_ROOM_STATE_RACCORD} from './placement-scope.mjs?v=rm384-placement2';
+import {createRoomPlacementScope} from './placement-scope.mjs?v=rm384-placement2';
 
 // A station's snapshot was already authorized by the employee gateway. Do not
 // call the manager's RPC or reconstruct room state from a full catalog here.
@@ -22,10 +22,11 @@ export function employeeWorkScopeKey(value){
   return JSON.stringify([rights.employeeId,'service','without-rank']);
  return null;
 }
-export function employeeRoomPlacement(value,tables,enabled=RM384_ROOM_STATE_RACCORD){
+// This is already a scoped PIN snapshot. Manager release flags are unrelated.
+export function employeeRoomPlacement(value,tables,enabled=true){
  const scope=employeeWorkScopeKey(value);
  const revision=typeof value?.at==='string'&&Number.isFinite(Date.parse(value.at))?value.at:null;
- const context={scope,day:value?.service?.day,key:value?.service?.key,revision,fresh:!!scope&&!!revision&&value?.ok===true};
+ const context={scope,day:value?.service?.day,key:value?.service?.key,revision,fresh:!!scope&&!!revision&&value?.ok===true&&value.fresh!==false};
  const raw=value?.room_states;
  const visible=new Set(tables.map(t=>t.roomId));
  const exact=raw&&raw.day===context.day&&raw.key===context.key&&raw.observedAt===revision&&Array.isArray(raw.rooms)&&raw.rooms.every(r=>visible.has(r?.room_id));
