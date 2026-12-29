@@ -42,10 +42,12 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
     assert.match(text,/http-equiv="Content-Security-Policy"/);assert.doesNotMatch(text,/lykoybacslvmhtzftqsf|tnsrkargogckgtsxipwd/);
     data=Buffer.from(text);
    }
-   if(addClientQA&&pathname==='/v3-connected.html'){
-    const flag='<meta name="restomanager-add-client" content="off">',text=data.toString();
-    assert.equal(text.split(flag).length,2,'Exact inactive flag must exist once');
-    data=Buffer.from(text.replace(flag,flag.replace('"off"','"on"')));
+   if(pathname==='/v3-connected.html'){
+    const flag='<meta name="restomanager-add-client" content="on">',text=data.toString();
+    assert.equal(text.split(flag).length,2,'Exact activated DEV flag must exist once');
+    // The dedicated addClientQA journey uses the actual shipped ON page; the historical
+    // engine/regression fixtures continue verifying OFF without rewriting feature code.
+    if(!addClientQA)data=Buffer.from(text.replace(flag,flag.replace('"on"','"off"')));
    }
    if(['supabase-service-bridge.js','supabase-login.js'].includes(path.basename(file))){
     data=Buffer.from(data.toString().replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^']+/,appUrl+'/__sdk.mjs').replaceAll('https://tnsrkargogckgtsxipwd.supabase.co',url).replace(/sb_publishable_[A-Za-z0-9_-]+/g,anonKey));

@@ -1,14 +1,14 @@
 'use strict';
-// RM-ADD-CLIENT-UX — raccord : drapeau livré OFF, versions exactes, client partagé, garde de compte.
+// RM-ADD-CLIENT-UX — raccord : drapeau DEV activé, versions exactes, client partagé, garde de compte.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const load = f => import(pathToFileURL(path.join(root, f)).href);
 const files = fs.readdirSync(path.join(root, 'ui/add-client'));
 
-test('RM-ADD-CLIENT raccord: shipped OFF, DEV channel only, no URL activation', async () => {
+test('RM-ADD-CLIENT raccord: shipped ON, DEV channel only, no URL activation', async () => {
   const html = read('v3-connected.html');
-  assert.deepEqual(html.match(/<meta name="restomanager-add-client"[^>]*>/g), ['<meta name="restomanager-add-client" content="off">']);
+  assert.deepEqual(html.match(/<meta name="restomanager-add-client"[^>]*>/g), ['<meta name="restomanager-add-client" content="on">']);
   const { addClientEnabled, approvedByPage, RM_ADD_CLIENT_DEFAULT } = await load('ui/add-client/add-client-entry.mjs');
   assert.equal(RM_ADD_CLIENT_DEFAULT, false);
   const page = metas => ({ querySelector: s => { const n = s.match(/name="([^"]+)"/)[1]; return n in metas ? { content: metas[n] } : null; } });
