@@ -38,7 +38,7 @@ test('Passage manager uses distinct strict operations and verifies the same bear
  const calls=[];
  const read={operation:'manager-walkin-read'};
  const resolve={operation:'manager-walkin-resolve',post:emp,command:sid,phase:'installed'};
- const verdict={ok:true,hasMore:false,attempts:[{post:emp,command:sid,phase:'installed',receipt:'confirmed'}]};
+ const verdict={ok:true,hasMore:false,attempts:[{post:emp,postLabel:'Salle fictive A',command:sid,phase:'installed',receipt:'confirmed'}]};
  const valid=jwt({sub:actor,session_id:sid});
  const handler=employeeHandler({config,managerId:async bearer=>bearer===valid?actor:null,database:{
   managerWalkinRead:async(...args)=>{calls.push(args);return verdict;},
@@ -60,7 +60,7 @@ test('Passage manager uses distinct strict operations and verifies the same bear
 });
 
 test('manager recovery suppresses sensitive or inconsistent responses and keeps native retry separate',async()=>{
- let result={ok:true,hasMore:false,attempts:[{post:emp,command:sid,phase:'installed',receipt:'confirmed',notes:'fictitious'}]};
+ let result={ok:true,hasMore:false,attempts:[{post:emp,postLabel:'Salle fictive A',command:sid,phase:'installed',receipt:'confirmed',notes:'fictitious'}]};
  let failure;
  let calls=0;
  const handler=employeeHandler({config,managerId:async()=>actor,database:{

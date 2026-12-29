@@ -29,8 +29,9 @@ function readWalkinRecovery(value) {
   const attempts = value.attempts.map(row=>{
     if (typeof row?.post!=='string' || !walkinIdentifier.test(row.post) || typeof row.command!=='string' ||
         !walkinIdentifier.test(row.command) || !walkinRecoveryPhases.has(row.phase) ||
+        typeof row.postLabel!=='string' || !row.postLabel.trim() || [...row.postLabel].length>40 || walkinIdentifier.test(row.postLabel.trim()) ||
         !['absent','confirmed','inconsistent'].includes(row.receipt)) return null;
-    return {post:row.post, command:row.command, phase:row.phase, receipt:row.receipt};
+    return {post:row.post, postLabel:row.postLabel, command:row.command, phase:row.phase, receipt:row.receipt};
   });
   if (attempts.some(row=>!row) || new Set(attempts.map(row=>row.command)).size!==attempts.length) return null;
   return {attempts,hasMore:value.hasMore};
@@ -58,7 +59,7 @@ function mountWalkinRecovery(host, request) {
     content.innerHTML = refresh + (view ? `${view.attempts.length ? `<ul class="rmtm-list" role="list">${view.attempts.map(row=>{
       const phase = walkinRecoveryPhases.get(row.phase);
       const receipt = {absent:'Aucun reçu',confirmed:'Reçu confirmé',inconsistent:'Reçu incohérent'}[row.receipt];
-      return `<li class="rmtm-card"><div><strong>Poste <code>${esc(row.post)}</code></strong><p>${phase.label} · ${receipt}</p></div>
+      return `<li class="rmtm-card"><div><strong>${esc(row.postLabel)}</strong><p>${phase.label} · ${receipt}</p></div>
         ${actionable(row) && confirmation?.command!==row.command ? `<button class="rmemp-btn" type="button" data-rmemp-action="review-walkin" data-id="${esc(row.command)}">${phase.action}</button>` : ''}
         ${confirmation?.command===row.command ? `<p>${phase.confirm}</p>
         <button class="rmemp-btn p" type="button" data-rmemp-action="confirm-walkin">Confirmer</button>

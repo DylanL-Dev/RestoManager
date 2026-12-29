@@ -126,10 +126,13 @@ begin
    order by a.prepared_at,a.command_id limit 21
   )
   select jsonb_build_object('ok',true,'hasMore',count(*)>20,'attempts',coalesce(
-   jsonb_agg(jsonb_build_object('post',(p.attempt).post_id,'command',(p.attempt).command_id,
+   jsonb_agg(jsonb_build_object('post',(p.attempt).post_id,'postLabel',
+    case when char_length(btrim(i.label)) between 1 and 40 and btrim(i.label) !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then btrim(i.label) else 'Poste sans nom' end,
+    'command',(p.attempt).command_id,
     'phase',(p.attempt).phase,'receipt',employee_isolation_private.lf366_walkin_manager_receipt(p.attempt))
     order by p.position) filter (where p.position<=20),'[]'::jsonb))
-  from pending p
+  from pending p left join employee_isolation_private.employee_post_identities i
+   on (i.restaurant_id,i.auth_user)=(venue,(p.attempt).post_id)
  );
 end $read$;
 

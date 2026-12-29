@@ -30,8 +30,9 @@ function managerWalkinCommand(data) {
 function managerWalkinList(value) {
   if (!exactKeys(value,['ok','hasMore','attempts']) || value.ok!==true || typeof value.hasMore!=='boolean' ||
       !Array.isArray(value.attempts) || value.attempts.length>20 || value.attempts.some(row=>
-        !exactKeys(row,['post','command','phase','receipt']) ||
+        !exactKeys(row,['post','postLabel','command','phase','receipt']) ||
         typeof row.post!=='string' || !uuidPattern.test(row.post) || typeof row.command!=='string' ||
+        typeof row.postLabel!=='string' || !row.postLabel.trim() || [...row.postLabel].length>40 || uuidPattern.test(row.postLabel.trim()) ||
         !uuidPattern.test(row.command) || !managerWalkinPhases.has(row.phase) ||
         !['absent','confirmed','inconsistent'].includes(row.receipt))) return null;
   return value;
@@ -70,7 +71,7 @@ function verifiedManagerSession(authorization,actor){
 const management = new Set(['list','enroll','rotate-post','revoke-post','create-profile','rename-profile','reset-pin','revoke-profile','assign-rank',
   'set-role','unlock-profile']);
 const actions = new Set(['accompany','install','release','cancel-claim']);
-const walkinFields = new Set(['operation','post','session','command','table','service','guests']);
+const walkinFields = new Set(['operation','post','session','command','table','service','guests','contract']);
 const walkinRecoveryFields = new Set(['operation','post','session','command']);
 const walkinConflicts = new Set(['STALE_SERVICE','COMMAND_CHANGED','OUTSIDE_SERVICE','ROOM_UNAVAILABLE',
   'HOLD_CONFLICT','TABLE_CONFLICT','INVALID_INPUT','CLAIMED_ELSEWHERE','CAPACITY_UNPLACED']);
@@ -129,12 +130,16 @@ async function parseBody(request) {
 export function employeeHandler({config, managerId, database}) {
   const denied = {ok:false,code:'denied'};
   let pepperKey;
+  function signingKey() {
+    return pepperKey ??= crypto.subtle.importKey('raw',Uint8Array.from(config.pepper.match(/../g),v=>parseInt(v,16)),
+      {name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+  }
+  const walkinProofInput = (post,token,employee,command) =>
+    encoder.encode(JSON.stringify(['rm366-walkin-installed-v2',post,token,employee,command]));
   async function pinProof(data) {
     if (!/^[0-9]{4}$/.test(data.pin ?? '') || typeof data.pin !== 'string') return null;
     try {
-      pepperKey ??= crypto.subtle.importKey('raw',Uint8Array.from(config.pepper.match(/../g),v=>parseInt(v,16)),
-        {name:'HMAC',hash:'SHA-256'},false,['sign']);
-      return encode(await crypto.subtle.sign('HMAC',await pepperKey,encoder.encode(data.pin)));
+      return encode(await crypto.subtle.sign('HMAC',await signingKey(),encoder.encode(data.pin)));
     } finally { delete data.pin; }
   }
   // Domain-separate native credentials, pair codes and session tokens. The SQL issuer
@@ -268,18 +273,44 @@ export function employeeHandler({config, managerId, database}) {
         const value = await database.snapshot(post,token);
         return respond(value?.ok ? 200 : 403,value ?? denied);
       }
-      if (['walkin-prepare','walkin-exterior','walkin-reconcile','walkin-ack'].includes(data.operation)) {
-        const recovery = data.operation==='walkin-reconcile' || data.operation==='walkin-ack';
+      if (['walkin-prepare','walkin-exterior','walkin-reconcile','walkin-ack','walkin-auto-ack'].includes(data.operation)) {
+        const automatic = data.operation==='walkin-auto-ack';
+        const recovery = data.operation==='walkin-reconcile' || data.operation==='walkin-ack' || automatic;
         const reconcile = data.operation==='walkin-reconcile';
         const fields = recovery ? walkinRecoveryFields : walkinFields;
-        if (Object.keys(data).some(key=>!fields.has(key)) ||
+        if ((automatic ? !exactKeys(data,['operation','post','session','command','employee','proof']) :
+            Object.keys(data).some(key=>!fields.has(key))) ||
             (reconcile ? Object.hasOwn(data,'command') : typeof data.command!=='string' || !uuidPattern.test(data.command)) ||
             (!recovery && (!validServiceAddress(data.service) || typeof data.table!=='string' || !uuidPattern.test(data.table) ||
             !Number.isSafeInteger(data.guests) || data.guests<1 || data.guests>50))) return respond(400,denied);
+        if (!recovery && data.contract!==2) return respond(409,{ok:false,code:'upgrade'});
         try {
-          const action = recovery ? data.operation : `${data.operation}:${data.service}:${data.guests}`;
+          let action = recovery ? data.operation : `${data.operation}:${data.service}:${data.guests}`;
+          if (automatic) {
+            if (typeof data.employee!=='string' || !uuidPattern.test(data.employee) ||
+                typeof data.proof!=='string' || !/^[a-f0-9]{64}$/.test(data.proof)) return respond(400,denied);
+            const signature = Uint8Array.from(data.proof.match(/../g),v=>parseInt(v,16));
+            if (!await crypto.subtle.verify('HMAC',await signingKey(),signature,
+              walkinProofInput(post,token,data.employee,data.command))) return respond(403,denied);
+            action = `walkin-auto-ack:${data.employee}`;
+          }
           const result = await database.action(post,token,action,data.table??null,data.command??null);
-          return respond(result?.ok ? 200 : 403,result?.ok ? result : denied);
+          if (data.operation==='walkin-exterior' && result?.autoAck===true) {
+            const {employee,command} = result;
+            if (result.ok!==true || result.outcome!=='installed' || command!==data.command ||
+                typeof employee!=='string' || !uuidPattern.test(employee)) return respond(503,{ok:false,code:'unavailable'});
+            const proof = encode(await crypto.subtle.sign('HMAC',await signingKey(),walkinProofInput(post,token,employee,command)));
+            return respond(200,{ok:true,outcome:'installed',command,employee,proof});
+          }
+          if (result?.ok!==true) return respond(403,denied);
+          if (reconcile && typeof result.command==='string' && uuidPattern.test(result.command) &&
+              ['installed','cancelled'].includes(result.outcome)) {
+            return respond(200,{ok:true,command:result.command,outcome:result.outcome});
+          }
+          if (recovery && !reconcile) return respond(200,{ok:true});
+          if (!recovery && (result.outcome==='installed' ||
+              (data.operation==='walkin-prepare' && result.outcome==='prepared'))) return respond(200,{ok:true,outcome:result.outcome});
+          return respond(503,{ok:false,code:'unavailable'});
         } catch (error) {
           if (error?.code === '42501') return respond(403,denied);
           if (error?.code === 'PT409') return respond(409,{ok:false,code:'conflict',

@@ -312,20 +312,28 @@ function submitWalkin(form) {
   if (!table || !Number.isInteger(guests) || guests<1 || guests>50 || guests>table.capacity) {
     message = 'Choisissez une table et un nombre de couverts compatible.'; draw(); return;
   }
-  const command = {command:crypto.randomUUID(),table:table.id,guests,service:`${snapshot.service.day}:${snapshot.service.key}`};
+  const employee = snapshot.rights?.employeeId;
+  const command = {command:crypto.randomUUID(),table:table.id,guests,service:`${snapshot.service.day}:${snapshot.service.key}`,contract:2};
   return runWalkin(async(call,current)=>{
     const prepared = await call('walkin-prepare',command);
     if (!current()) return;
     if (!prepared.ok || prepared.outcome!=='prepared') {
-      message = prepared.code==='conflict' ? 'Installation refusée. Vérifiez le service et la table.' : 'Vérifiez la demande avant une nouvelle installation.';
+      message = prepared.code==='upgrade' ? 'Rechargez le poste avant une nouvelle installation.' :
+        prepared.code==='conflict' ? 'Installation refusée. Vérifiez le service et la table.' : 'Vérifiez la demande avant une nouvelle installation.';
       return;
     }
     const installed = await call('walkin-exterior',command);
     if (!current()) return;
-    if (installed.ok && installed.outcome==='installed') {
-      walkinResult = {command:command.command,outcome:'installed'};
-      walkinTable = '';
-    } else message = 'Résultat à vérifier avant une nouvelle installation.';
+    if (!installed.ok || installed.outcome!=='installed' || !employee || installed.employee!==employee ||
+        snapshot?.rights?.employeeId!==employee || installed.command!==command.command ||
+        typeof installed.proof!=='string' || !/^[a-f0-9]{64}$/.test(installed.proof)) {
+      message = 'Résultat à vérifier avant une nouvelle installation.';
+      return;
+    }
+    walkinTable = '';
+    const answer = await call('walkin-auto-ack',{command:command.command,employee,proof:installed.proof});
+    if (!current()) return;
+    message = answer.ok ? 'Passage installé.' : 'Passage installé. Vérifiez le résultat si la demande reste en attente.';
   });
 }
 

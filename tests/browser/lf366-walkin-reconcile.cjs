@@ -12,7 +12,8 @@ const identities=new Map([[tokenA,{post:postA,employee:employeeA}]]);
 let tokenCounter=10;
 const passageTable='00000000-0000-4000-8000-000000000023',prestige='00000000-0000-4000-8000-000000000033';
 const time=Date.now(),iso=t=>new Date(t).toISOString(),day=iso(time).slice(0,10);
-let walkinRequests=[],loseReply=false,attempt=null;
+const proof='f'.repeat(64);
+let walkinRequests=[],automatic=[],mode='certain',attempt=null,releaseInstall,installationCommitted;
 function view(session){
  const {employee,post}=identities.get(session);
  const waiting=attempt?.post===post&&!attempt.acknowledged;
@@ -46,6 +47,7 @@ const server=http.createServer(async(req,res)=>{
    if(b.operation==='snapshot')value=view(session);
    else if(b.operation==='close'){identities.delete(session);value={ok:true};}
    else if(b.operation==='walkin-prepare'||b.operation==='walkin-exterior'){
+    assert.equal(b.contract,2);
     const payload={command:b.command,table:b.table,guests:b.guests,service:b.service};
     walkinRequests.push({operation:b.operation,...payload});
     if(b.operation==='walkin-prepare'){
@@ -56,9 +58,27 @@ const server=http.createServer(async(req,res)=>{
      assert.deepEqual(payload,attempt.payload);
      assert.equal(attempt.phase,'prepared');
      attempt.phase='installed';
-     if(loseReply){loseReply=false;res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;}
-     value={ok:true,outcome:'installed'};
+     if(mode==='lost'){res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;}
+     if(mode==='lock'){
+      installationCommitted();
+      await new Promise(resolve=>{releaseInstall=resolve;});
+     }
+     value={ok:true,outcome:'installed',command:mode==='wrong-command' ? employeeA.id : b.command,
+      employee:mode==='wrong-actor' ? employeeB.id : identity.employee.id,proof:mode==='unverified'?'':proof};
     }
+   }
+   else if(b.operation==='walkin-auto-ack'&&attempt?.post===b.post&&attempt.employeeId===identity.employee.id){
+    assert.equal(b.command,attempt.payload.command);
+    assert.equal(b.employee,identity.employee.id);
+    assert.equal(b.proof,proof);
+    assert.equal(attempt.phase,'installed');
+    automatic.push(b.command);
+    if(mode==='lost-ack'){
+     attempt.acknowledged=true;
+     res.writeHead(200,{'Content-Type':'application/json'}).end('{');return;
+    }
+    attempt.acknowledged=true;
+    value={ok:true};
    }
    else if(b.operation==='walkin-reconcile'&&attempt?.post===b.post&&attempt.employeeId===identity.employee.id){
     assert.equal(attempt.phase,'installed');
@@ -80,7 +100,7 @@ const server=http.createServer(async(req,res)=>{
  let browser;
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
   async function open(post,token,width,height,theme='light'){
    const ctx=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:true,serviceWorkers:'block'});
    await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -103,7 +123,7 @@ const server=http.createServer(async(req,res)=>{
     return write.call(this,key,value);
    };
   });
-  loseReply=true;
+  mode='lost';
   await tablet.getByRole('button',{name:'Installer le passage',exact:true}).click();
   await tablet.getByRole('button',{name:'Vérifier la demande',exact:true}).waitFor();
   assert.equal(walkinRequests.length,2);
@@ -136,7 +156,46 @@ const server=http.createServer(async(req,res)=>{
   await tablet.getByRole('button',{name:'Installer le passage',exact:true}).waitFor();
   assert.equal(walkinRequests.length,2,'no second install across lock and switch');
   assert.equal(await tablet.locator('html').getAttribute('data-theme'),'dark');
+  assert.deepEqual(automatic,[]);
+  const desktop=await open(postA,[...identities.keys()].at(-1),1440,950);
+  const mobile=await open(postA,[...identities.keys()].at(-1),390,844,'dark');
+  async function install(page){
+   await page.getByRole('button',{name:'Passage',exact:true}).click();
+   await page.locator('#employeeWalkin [name="table"]').selectOption(passageTable);
+   await page.getByRole('button',{name:'Installer le passage',exact:true}).click();
+  }
+  for(const [page,scenario] of [[desktop,'certain'],[tablet,'certain'],[mobile,'lost-ack']]){
+   attempt=null;
+   mode=scenario;
+   await install(page);
+   await page.getByText(scenario==='certain'?'Passage installé.':'Passage installé. Vérifiez le résultat si la demande reste en attente.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Installer le passage',exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'Confirmer le résultat',exact:true}).count(),0);
+   assert.equal(automatic.at(-1),attempt.payload.command);
+   assert.equal(attempt.acknowledged,true);
+  }
+  for(const [page,scenario] of [[desktop,'wrong-command'],[mobile,'wrong-actor'],[tablet,'unverified']]){
+   attempt=null;
+   mode=scenario;
+   await install(page);
+   await page.getByRole('button',{name:'Vérifier la demande',exact:true}).waitFor();
+   assert.equal(automatic.length,3);
+   assert.equal(Boolean(attempt.acknowledged),false);
+   await page.getByRole('button',{name:'Vérifier la demande',exact:true}).click();
+   await page.getByRole('button',{name:'Confirmer le résultat',exact:true}).click();
+   await page.getByRole('button',{name:'Installer le passage',exact:true}).waitFor();
+  }
+  attempt=null;
+  mode='lock';
+  const committed=new Promise(resolve=>{installationCommitted=resolve;});
+  await install(tablet);
+  await committed;
+  await tablet.getByRole('button',{name:'Verrouiller',exact:true}).click();
+  releaseInstall();
+  await tablet.getByRole('heading',{name:'Code personnel'}).waitFor();
+  assert.equal(automatic.length,3);
+  assert.equal(Boolean(attempt.acknowledged),false);
   assert.equal(error,undefined);
-  console.log('PASS LF366 station browser: server reconciliation after lock, profile switch and lost response; mock backend only');
+  console.log('PASS LF366 Chromium desktop/tablet/mobile: certain receipts, lost replies, forged binding, lock and profile switch; mock backend only');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(err=>{console.error(err.message);process.exitCode=1;});

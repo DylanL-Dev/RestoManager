@@ -31,7 +31,7 @@ const server=http.createServer(async(req,res)=>{
     reads++;
     if(scenario==='unavailable')return reply(503,{ok:false,code:'unavailable'});
     if(scenario==='empty')return reply(200,{ok:true,hasMore:false,attempts:[]});
-    return reply(200,{ok:true,hasMore:false,attempts:[{post,command,phase:observedPhase,
+    return reply(200,{ok:true,hasMore:false,attempts:[{post,postLabel:'Poste côté terrasse',command,phase:observedPhase,
      receipt:scenario==='inconsistent'?'inconsistent':observedPhase==='installed'?'confirmed':'absent'}]});
    }
    if(body.operation==='manager-walkin-resolve'){
@@ -66,6 +66,8 @@ const server=http.createServer(async(req,res)=>{
   scenario='pending';
   await page.getByRole('button',{name:'Actualiser les passages'}).click();
   await page.getByRole('button',{name:'Annuler avant installation'}).waitFor();
+  assert.equal(await page.getByText('Poste côté terrasse',{exact:true}).count(),1);
+  assert.equal(await page.getByText(post,{exact:false}).count(),0);
   assert.ok(await page.getByText('Passages à vérifier',{exact:true}).locator('..')
     .evaluate(node=>node.scrollWidth<=node.clientWidth+1));
   observedPhase='installed';

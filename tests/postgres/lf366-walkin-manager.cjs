@@ -14,7 +14,8 @@ module.exports = async function managerRecovery(db,actors) {
  const primitiveDefinition=()=>db.json(`select jsonb_build_array(pg_get_functiondef(oid),proowner,proacl)
   from pg_proc where oid=${lit(primitive)}::regprocedure`);
  const before=await primitiveDefinition();
- await db.apply(proposal+'PROPOSAL.sql');
+ const apply=()=>db.apply(proposal+'PROPOSAL.sql');
+ await apply();
  assert.deepEqual(await primitiveDefinition(),before);
  assert.equal(await db.ok(`select has_function_privilege('rm_employee_isolation_service',${lit(primitive)},'EXECUTE')
   or has_table_privilege('rm_employee_isolation_service','${scope}.lf366_walkin_manager_audit','SELECT')
@@ -62,7 +63,8 @@ module.exports = async function managerRecovery(db,actors) {
 
  async function resolvePriorService(post,key) {
   const command=uid(key);
-  const sample={post,command,phase:'prepared',receipt:'absent'};
+  const postLabel=await db.ok(`select label from ${scope}.employee_post_identities where auth_user=${lit(post)}`);
+  const sample={post,postLabel,command,phase:'prepared',receipt:'absent'};
   assert.deepEqual(await read(),{status:200,body:{ok:true,hasMore:false,attempts:[sample]}});
   assert.deepEqual(await send(null,{operation:'manager-walkin-read'}),denied);
   for (const actor of [reception,employee,[manager,actors.sessionOther],[manager,uid(999)]])assert.deepEqual(await read(actor),denied);
@@ -108,7 +110,7 @@ module.exports = async function managerRecovery(db,actors) {
   assert.equal(bounded.status,200);
   assert.equal(bounded.body.hasMore,true);
   assert.equal(bounded.body.attempts.length,20);
-  assert.ok(bounded.body.attempts.every(row=>Object.keys(row).sort().join(',')==='command,phase,post,receipt'));
+  assert.ok(bounded.body.attempts.every(row=>Object.keys(row).sort().join(',')==='command,phase,post,postLabel,receipt' && row.postLabel==='Poste sans nom'));
   const isolated=await read(other);
   assert.equal(isolated.body.attempts.length,1);
   assert.equal(isolated.body.hasMore,false);
@@ -167,7 +169,7 @@ module.exports = async function managerRecovery(db,actors) {
    }finally{await db.ok(restore);}
    assert.deepEqual(await entries(),history);
   }
-  await db.apply(proposal+'PROPOSAL.sql');
+  await apply();
   assert.equal(await oid(),tableOid);
   assert.deepEqual(await primitiveDefinition(),before);
   assert.deepEqual((await read()).body.attempts,[]);
@@ -176,5 +178,5 @@ module.exports = async function managerRecovery(db,actors) {
   assert.deepEqual(await attempt(),tombstone);
   console.log('PASS LF366 manager reactivation: exact retained audit OID, unchanged rows and tombstone, owner/RLS/ACL/schema drift rejected, idempotent replay');
  }
- return {managerA,read,resolve,resolvePriorService,checkBound,checkNativeSerialization,checkReactivation,rollback,conflict,transport,entries};
+ return {managerA,read,resolve,resolvePriorService,checkBound,checkNativeSerialization,checkReactivation,apply,rollback,conflict,transport,entries};
 };

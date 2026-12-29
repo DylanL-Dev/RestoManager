@@ -4,15 +4,9 @@ set local search_path = pg_catalog;
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
-create table employee_isolation_private.lf366_walkin_permissions (
- restaurant_id uuid not null,
- employee_id uuid not null,
- service_day date not null,
- service_key text not null check (service_key in ('lunch','dinner')),
- primary key (restaurant_id,employee_id,service_day,service_key),
- foreign key (restaurant_id,employee_id) references employee_isolation_private.employee_profiles(restaurant_id,id) on delete cascade
-);
-create table employee_isolation_private.lf366_walkin_receipts (
+-- Use transient catalogue references for both a fresh install and reactivation.
+-- Retained journals are locked and verified before anything persistent is changed.
+create temporary table lf366_expected_receipts (
  restaurant_id uuid not null,
  command_id uuid not null,
  employee_id uuid not null,
@@ -24,8 +18,8 @@ create table employee_isolation_private.lf366_walkin_receipts (
  reservation_id uuid not null unique,
  installed_at timestamptz not null,
  primary key (restaurant_id,command_id)
-);
-create table employee_isolation_private.lf366_walkin_attempts (
+) on commit drop;
+create temporary table lf366_expected_attempts (
  restaurant_id uuid not null,
  command_id uuid not null,
  employee_id uuid not null,
@@ -40,9 +34,117 @@ create table employee_isolation_private.lf366_walkin_attempts (
  manager_resolved boolean not null default false,
  primary key (restaurant_id,command_id),
  check (acknowledged_at is null or phase<>'prepared')
+) on commit drop;
+create unique index on pg_temp.lf366_expected_attempts(restaurant_id,post_id) where acknowledged_at is null;
+create temporary table lf366_expected_manager_audit (
+ restaurant_id uuid not null,
+ post_id uuid not null,
+ command_id uuid not null,
+ actor_id uuid not null,
+ observed_phase text not null check (observed_phase in ('prepared','installed','cancelled')),
+ recorded_at timestamptz not null,
+ primary key (restaurant_id,command_id)
+) on commit drop;
+
+do $retained$
+declare
+ entry record;
+ journal pg_class;
+ actual oid;
+ baseline oid;
+ kind text;
+ receipts regclass:=to_regclass('employee_isolation_private.lf366_walkin_receipts');
+ attempts regclass:=to_regclass('employee_isolation_private.lf366_walkin_attempts');
+ audit regclass:=to_regclass('employee_isolation_private.lf366_walkin_manager_audit');
+begin
+ if current_user<>'postgres' or (receipts is null)<>(attempts is null) or
+    (attempts is null and audit is not null) or
+    to_regclass('employee_isolation_private.lf366_walkin_permissions') is not null or
+    to_regclass('employee_isolation_private.lf366_walkin_original') is not null then
+  raise exception 'LF366 Passage : état de réactivation inattendu';
+ end if;
+ if attempts is null then
+  create table employee_isolation_private.lf366_walkin_receipts (like pg_temp.lf366_expected_receipts including all);
+  create table employee_isolation_private.lf366_walkin_attempts (like pg_temp.lf366_expected_attempts including defaults including constraints);
+  alter table employee_isolation_private.lf366_walkin_attempts add primary key (restaurant_id,command_id);
+  create unique index lf366_walkin_one_unresolved_post
+   on employee_isolation_private.lf366_walkin_attempts(restaurant_id,post_id) where acknowledged_at is null;
+  alter table employee_isolation_private.lf366_walkin_receipts enable row level security;
+  alter table employee_isolation_private.lf366_walkin_attempts enable row level security;
+  revoke all on employee_isolation_private.lf366_walkin_receipts,employee_isolation_private.lf366_walkin_attempts
+   from public,anon,authenticated,service_role,resto_service_writer,rm_employee_gateway_login,rm_employee_isolation_service;
+  receipts:=to_regclass('employee_isolation_private.lf366_walkin_receipts');
+  attempts:=to_regclass('employee_isolation_private.lf366_walkin_attempts');
+ end if;
+ for entry in select * from (values
+  ('employee_isolation_private.lf366_walkin_receipts',receipts,'pg_temp.lf366_expected_receipts'::regclass),
+  ('employee_isolation_private.lf366_walkin_attempts',attempts,'pg_temp.lf366_expected_attempts'::regclass),
+  ('employee_isolation_private.lf366_walkin_manager_audit',audit,'pg_temp.lf366_expected_manager_audit'::regclass)
+ ) as t(qualified_name,retained,expected) where retained is not null loop
+  actual:=entry.retained;
+  baseline:=entry.expected;
+  if not exists(select from pg_class where oid=actual and relkind='r') then
+   raise exception 'LF366 Passage : journal ordinaire requis (%)',entry.retained;
+  end if;
+  execute format('lock table only %s in access exclusive mode',entry.qualified_name);
+  select * into strict journal from pg_class where oid=actual;
+  if to_regclass(entry.qualified_name) is distinct from entry.retained
+   or journal.relkind<>'r' or journal.relpersistence<>'p' or journal.relispartition
+   or journal.relowner<>'postgres'::regrole or not journal.relrowsecurity or journal.relforcerowsecurity
+   or exists(select from pg_inherits where inhrelid=actual or inhparent=actual)
+   or exists(select from pg_policy where polrelid=actual)
+   or exists(select from pg_trigger where tgrelid=actual)
+   or exists(select from pg_rewrite where ev_class=actual)
+   or exists(select from pg_attribute where attrelid=actual and attnum>0 and attacl is not null)
+   or array(select item::text from unnest(coalesce(journal.relacl,acldefault('r',journal.relowner))) item order by item::text)
+      is distinct from array(select item::text from unnest(acldefault('r','postgres'::regrole)) item order by item::text) then
+   raise exception 'LF366 Passage : propriétaire, RLS ou ACL inattendus (%)',entry.retained;
+  end if;
+  kind:=null;
+  with catalog(relation,property,definition) as (
+   select attrelid,'colonnes',jsonb_build_array(attnum,attname,atttypid,atttypmod,attcollation,attnotnull,
+     attisdropped,atthasdef,attidentity,attgenerated,pg_get_expr(adbin,adrelid,true),attinhcount,attislocal)
+    from pg_attribute left join pg_attrdef on (adrelid,adnum)=(attrelid,attnum)
+    where attrelid in (actual,baseline) and attnum>0
+   union all
+   select conrelid,'contraintes',jsonb_build_array(pg_get_constraintdef(oid,true),convalidated,condeferrable,
+     condeferred,conislocal,coninhcount,connoinherit)
+    from pg_constraint where conrelid in (actual,baseline)
+   union all
+   select indrelid,'index',jsonb_build_array(relam,indisunique,indisprimary,indisexclusion,indimmediate,
+     indisvalid,indisready,indislive,indnullsnotdistinct,indnkeyatts,indnatts,indkey,indcollation,indclass,indoption,
+     pg_get_expr(indpred,indrelid,true),pg_get_expr(indexprs,indrelid,true))
+    from pg_index join pg_class on oid=indexrelid where indrelid in (actual,baseline)
+  )
+  select property into kind from catalog group by property
+   having jsonb_agg(definition order by definition) filter(where relation=actual) is distinct from
+          jsonb_agg(definition order by definition) filter(where relation=baseline) limit 1;
+  if kind is not null then raise exception 'LF366 Passage : % inattendus (%)',kind,entry.retained; end if;
+ end loop;
+ if exists (
+  select from employee_isolation_private.lf366_walkin_attempts a
+  full join employee_isolation_private.lf366_walkin_receipts r using (restaurant_id,command_id)
+  where a.acknowledged_at is null or (a.phase='installed') is distinct from (r.command_id is not null)
+     or (r.command_id is not null and (r.employee_id,r.post_id,r.service_day,r.service_key,r.table_id,r.guests)
+      is distinct from (a.employee_id,a.post_id,a.service_day,a.service_key,a.table_id,a.guests))
+ ) then raise exception 'LF366 Passage : historique ou reçu incohérent'; end if;
+ if audit is not null then
+  if exists (
+   select from employee_isolation_private.lf366_walkin_manager_audit x
+   left join employee_isolation_private.lf366_walkin_attempts a using (restaurant_id,command_id)
+   where (a.post_id,a.phase,a.manager_resolved) is distinct from
+    (x.post_id,case when x.observed_phase='prepared' then 'cancelled' else x.observed_phase end,true)
+  ) then raise exception 'LF366 Passage : audit Responsable incohérent'; end if;
+ end if;
+end $retained$;
+create table employee_isolation_private.lf366_walkin_permissions (
+ restaurant_id uuid not null,
+ employee_id uuid not null,
+ service_day date not null,
+ service_key text not null check (service_key in ('lunch','dinner')),
+ primary key (restaurant_id,employee_id,service_day,service_key),
+ foreign key (restaurant_id,employee_id) references employee_isolation_private.employee_profiles(restaurant_id,id) on delete cascade
 );
-create unique index lf366_walkin_one_unresolved_post
- on employee_isolation_private.lf366_walkin_attempts(restaurant_id,post_id) where acknowledged_at is null;
 create table employee_isolation_private.lf366_walkin_original (
  signature regprocedure primary key,
  owner_oid oid not null,
@@ -52,11 +154,8 @@ create table employee_isolation_private.lf366_walkin_original (
  installed text
 );
 alter table employee_isolation_private.lf366_walkin_permissions enable row level security;
-alter table employee_isolation_private.lf366_walkin_receipts enable row level security;
-alter table employee_isolation_private.lf366_walkin_attempts enable row level security;
 alter table employee_isolation_private.lf366_walkin_original enable row level security;
-revoke all on employee_isolation_private.lf366_walkin_permissions,employee_isolation_private.lf366_walkin_receipts,
- employee_isolation_private.lf366_walkin_attempts,employee_isolation_private.lf366_walkin_original
+revoke all on employee_isolation_private.lf366_walkin_permissions,employee_isolation_private.lf366_walkin_original
  from public,anon,authenticated,service_role,resto_service_writer,
  rm_employee_gateway_login,rm_employee_isolation_service;
 
@@ -102,7 +201,8 @@ declare
  finish timestamptz;
  requested text[] := regexp_match(p_address,'^walkin-(prepare|exterior):([0-9]{4}-[0-9]{2}-[0-9]{2}):(lunch|dinner):([1-9]|[1-4][0-9]|50)$');
  is_reconcile boolean := p_address='walkin-reconcile';
- is_ack boolean := p_address='walkin-ack';
+ automatic_actor text := substring(p_address from '^walkin-auto-ack:([0-9a-f-]{36})$');
+ is_ack boolean := p_address='walkin-ack' or automatic_actor is not null;
  covers integer;
  span tstzrange;
  booking uuid;
@@ -146,6 +246,12 @@ begin
    raise exception 'Passage indisponible.' using errcode='42501',detail='FORBIDDEN';
   end if;
   if is_ack then
+   if automatic_actor is not null and (scope.employee_id::text<>automatic_actor or attempt.phase<>'installed'
+     or not exists(select from employee_isolation_private.lf366_walkin_receipts r
+      where (r.restaurant_id,r.command_id,r.employee_id,r.post_id,r.service_day,r.service_key,r.table_id,r.guests)=
+       (attempt.restaurant_id,attempt.command_id,attempt.employee_id,attempt.post_id,attempt.service_day,attempt.service_key,attempt.table_id,attempt.guests))) then
+    raise exception 'Le reçu Passage ne correspond plus.' using errcode='PT409',detail='COMMAND_CHANGED';
+   end if;
    update employee_isolation_private.lf366_walkin_attempts set acknowledged_at=coalesce(acknowledged_at,stamp)
     where (restaurant_id,command_id)=(scope.restaurant_id,attempt.command_id);
    return '{"ok":true}';
@@ -221,7 +327,7 @@ begin
  values(scope.restaurant_id,p_command,scope.employee_id,post.auth_user,scope.service_day,scope.service_key,p_table,covers,booking,stamp);
  update employee_isolation_private.lf366_walkin_attempts set phase='installed'
   where (restaurant_id,command_id)=(scope.restaurant_id,p_command);
- return '{"ok":true,"outcome":"installed"}';
+ return jsonb_build_object('ok',true,'outcome','installed','command',p_command,'employee',scope.employee_id,'autoAck',true);
 exception
  when exclusion_violation or check_violation or invalid_parameter_value then
   get stacked diagnostics reason=PG_EXCEPTION_DETAIL;
@@ -282,7 +388,7 @@ begin
    -- Run the new operation outside the legacy serialization catch.
    patched := replace(replace(entry.def,old_body,$body$
 begin
-  if starts_with(p_action,'walkin-exterior:') or starts_with(p_action,'walkin-prepare:')
+  if starts_with(p_action,'walkin-exterior:') or starts_with(p_action,'walkin-prepare:') or starts_with(p_action,'walkin-auto-ack:')
      or p_action in ('walkin-reconcile','walkin-ack') then
     return employee_isolation_private.lf366_walkin_exterior(p_post,p_token,p_action,p_reservation,p_version);
   end if;
