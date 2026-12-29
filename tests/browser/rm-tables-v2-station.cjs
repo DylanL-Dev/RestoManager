@@ -145,16 +145,23 @@ const scenarios = {
     await login(page, 'Beta'); await enter(page); await page.reload(); await page.getByRole('button', { name: 'Ouvrir les tables' }).waitFor(); assert.equal(await page.locator('.rmtv-station').count(), 0);
     await done();
   },
-  // Adresse actuelle du poste : elle n'est pas dans la liste qui active #384. Le nouvel écran échoue fermé.
+  // Le poste natif reçoit désormais la projection via #420. Vérifier le contrat positif et l'absence de projection sur ce même poste.
   async 'adresse actuelle du poste'(b) { for (const view of [{ width: 390, height: 844, theme: 'dark' }, { width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900, theme: 'dark' }]) {
     const { G, page, done } = await open(b, NATIVE, view); G.tables.push(['t4', 'Table 4', 'main', 2, 'rang-a']); G.state = 'reserve';
-    await login(page, 'Alpha'); await enter(page); await page.locator('[data-rooms-unverified]').waitFor();
+    await login(page, 'Alpha'); await enter(page);
+    const panel = page.locator('.rmtv-station');
+    await panel.locator('.rmtv-st').getByText('En réserve', { exact: true }).first().waitFor();
+    assert.equal(await panel.locator('[data-rooms-unverified]').count(), 0);
+    assert.match(await text(page), /Client Assis/);
+    G.rooms = 'absent'; await panel.locator('[data-rooms-unverified]').waitFor();
     const t = await text(page); assert.match(t, /État à vérifier[\s\S]*Non confirmée/); assert.doesNotMatch(t, /\bLibre\b|Disponible|Salle ouverte/); assert.match(t, /Client Assis/);
     assert.equal(await page.locator('.rmtv-station [data-id="accompany"], .rmtv-station [data-id="install"], .rmtv-station [data-id="walk-in"]').count(), 0); assert.equal(await page.locator('.rmtv-tb [data-id="check-departure"]').count(), 1);
     // La police dépend de l'appareil : vérifié avec celle de la page, puis avec une plus large.
     for (const wide of [false, true]) { if (wide) await page.addStyleTag({ content: '.rmtv *{letter-spacing:.06em!important}' }); assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.rmtv-tb .rmtv-st, .rmtv-tb h3, .rmtv-tb[data-state=unknown] .rmtv-open')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)]), [0], 'libellés entiers' + (wide ? ', police large' : '')); }
     if (out) { fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, `station-non-attestee-${view.width}-${view.theme ?? 'light'}.png`) }); }
-    // L'ancienne interface garde ses gestes.
+    // Après rétablissement de la projection ouverte, l'ancienne interface garde ses gestes.
+    G.rooms = null; G.state = 'open'; await panel.getByText('Disponible', { exact: true }).first().waitFor();
+    assert.equal(await panel.locator('[data-rooms-unverified]').count(), 0);
     await page.getByRole('button', { name: 'Retour au service' }).click(); await gone(page); await page.getByRole('button', { name: 'Je l’accompagne', exact: true }).click(); await page.getByRole('button', { name: 'Installer à Table 1', exact: true }).waitFor();
     await done();
   } },
