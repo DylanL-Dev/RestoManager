@@ -1,10 +1,10 @@
-import {publicRuntime} from '../../reservation/environment.mjs';
+import {publicRuntime,devWidgetCheckOrigin} from '../../reservation/environment.mjs?v=20261229-lfdevorigin1';
 import {createVerification} from '../../reservation/turnstile.mjs';
 
 const status=document.getElementById('checkStatus'),button=document.getElementById('checkProtection');
 async function start(){
  try{
-  if(location.origin!=='https://restomanager-v3-supabase-integration.onrender.com')throw Error('Ce contrôle est réservé au clone DEV.');
+  if(!devWidgetCheckOrigin(location.origin))throw Error('Ce contrôle est réservé au clone DEV.');
   const response=await fetch('../../reservation/runtime.json',{cache:'no-store',credentials:'omit'});if(!response.ok)throw Error('La configuration DEV est indisponible.');
   const runtime=publicRuntime(await response.json(),location.href);if(runtime.channel!=='dev'||!runtime.activated||!runtime.turnstileSiteKey)throw Error('La vérification n’est pas encore configurée sur DEV.');
   const verify=createVerification({dialog:document.getElementById('verificationDialog'),siteKey:runtime.turnstileSiteKey});
