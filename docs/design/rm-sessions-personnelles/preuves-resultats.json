@@ -1,0 +1,1312 @@
+{
+  "total": 242,
+  "echecs": 0,
+  "resultats": [
+    {
+      "name": "trois espaces proposés · pc/clair",
+      "ok": true,
+      "detail": [
+        "Restaurant",
+        "Réception",
+        "Administration"
+      ]
+    },
+    {
+      "name": "icônes Lucide rendues · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · accueil pc/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · accueil pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "flèche droite → Réception · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "focus suit l’onglet · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : focus sur le clavier · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : aucun champ de saisie · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN erroné annoncé · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : chiffres absents du DOM · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · PIN pc/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · PIN erreur pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "session serveur ouverte · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "serveur limité à son rang (T1–T4) · pc/clair",
+      "ok": true,
+      "detail": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "name": "pas de défilement horizontal · session serveur pc/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · session serveur pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouillage clavier Alt+V · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · verrouillé pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reprise après PIN · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors ligne · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions suspendues hors ligne · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors ligne pc/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · hors ligne pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "retour au choix · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "accueil Restaurant voit les 10 tables · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Réception sans action sur les tables · pc/clair",
+      "ok": true,
+      "detail": [
+        "Prévenir le restaurant",
+        "Prévenir le restaurant"
+      ]
+    },
+    {
+      "name": "axe sans violation grave · session Réception pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN refusé pour l’administration · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · admin PIN refusé pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "administration ouverte par l’accès protégé · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · admin pc/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · admin pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouiller l’admin ferme la session (pas de reprise par PIN) · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "3 erreurs → clavier bloqué · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Échap → retour au choix, profil marqué verrouillé · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste non associé : aucun profil · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · non associé pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "association → profils de l’établissement · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste Brasserie : aucun profil des Tilleuls · pc/clair",
+      "ok": true,
+      "detail": [
+        "Yann Kerbrat",
+        "Chloé Daniel"
+      ]
+    },
+    {
+      "name": "association révoquée : aucun profil · pc/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · pc/clair",
+      "ok": true,
+      "detail": {
+        "l": 0,
+        "s": 0
+      }
+    },
+    {
+      "name": "aucune erreur JavaScript · pc/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "trois espaces proposés · pc/sombre",
+      "ok": true,
+      "detail": [
+        "Restaurant",
+        "Réception",
+        "Administration"
+      ]
+    },
+    {
+      "name": "icônes Lucide rendues · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · accueil pc/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · accueil pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "flèche droite → Réception · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "focus suit l’onglet · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : focus sur le clavier · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : aucun champ de saisie · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN erroné annoncé · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : chiffres absents du DOM · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · PIN pc/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · PIN erreur pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "session serveur ouverte · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "serveur limité à son rang (T1–T4) · pc/sombre",
+      "ok": true,
+      "detail": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "name": "pas de défilement horizontal · session serveur pc/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · session serveur pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouillage clavier Alt+V · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · verrouillé pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reprise après PIN · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors ligne · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions suspendues hors ligne · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors ligne pc/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · hors ligne pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "retour au choix · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "accueil Restaurant voit les 10 tables · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Réception sans action sur les tables · pc/sombre",
+      "ok": true,
+      "detail": [
+        "Prévenir le restaurant",
+        "Prévenir le restaurant"
+      ]
+    },
+    {
+      "name": "axe sans violation grave · session Réception pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN refusé pour l’administration · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · admin PIN refusé pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "administration ouverte par l’accès protégé · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · admin pc/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "axe sans violation grave · admin pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouiller l’admin ferme la session (pas de reprise par PIN) · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "3 erreurs → clavier bloqué · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Échap → retour au choix, profil marqué verrouillé · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste non associé : aucun profil · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · non associé pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "association → profils de l’établissement · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste Brasserie : aucun profil des Tilleuls · pc/sombre",
+      "ok": true,
+      "detail": [
+        "Yann Kerbrat",
+        "Chloé Daniel"
+      ]
+    },
+    {
+      "name": "association révoquée : aucun profil · pc/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · pc/sombre",
+      "ok": true,
+      "detail": {
+        "l": 0,
+        "s": 0
+      }
+    },
+    {
+      "name": "aucune erreur JavaScript · pc/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "trois espaces proposés · tablette/clair",
+      "ok": true,
+      "detail": [
+        "Restaurant",
+        "Réception",
+        "Administration"
+      ]
+    },
+    {
+      "name": "icônes Lucide rendues · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · accueil tablette/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · accueil tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · accueil tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "flèche droite → Réception · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "focus suit l’onglet · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : focus sur le clavier · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : aucun champ de saisie · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN erroné annoncé · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : chiffres absents du DOM · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · PIN tablette/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · PIN tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · PIN erreur tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "session serveur ouverte · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "serveur limité à son rang (T1–T4) · tablette/clair",
+      "ok": true,
+      "detail": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "name": "pas de défilement horizontal · session serveur tablette/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · session serveur tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · session serveur tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouillage clavier Alt+V · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · verrouillé tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reprise après PIN · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors ligne · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions suspendues hors ligne · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors ligne tablette/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · hors ligne tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors ligne tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "retour au choix · tablette/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · tablette/clair",
+      "ok": true,
+      "detail": {
+        "l": 0,
+        "s": 0
+      }
+    },
+    {
+      "name": "aucune erreur JavaScript · tablette/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "trois espaces proposés · tablette/sombre",
+      "ok": true,
+      "detail": [
+        "Restaurant",
+        "Réception",
+        "Administration"
+      ]
+    },
+    {
+      "name": "icônes Lucide rendues · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · accueil tablette/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · accueil tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · accueil tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "flèche droite → Réception · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "focus suit l’onglet · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : focus sur le clavier · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : aucun champ de saisie · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN erroné annoncé · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : chiffres absents du DOM · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · PIN tablette/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · PIN tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · PIN erreur tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "session serveur ouverte · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "serveur limité à son rang (T1–T4) · tablette/sombre",
+      "ok": true,
+      "detail": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "name": "pas de défilement horizontal · session serveur tablette/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · session serveur tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · session serveur tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouillage clavier Alt+V · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · verrouillé tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reprise après PIN · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors ligne · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions suspendues hors ligne · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors ligne tablette/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · hors ligne tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors ligne tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "retour au choix · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "accueil Restaurant voit les 10 tables · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Réception sans action sur les tables · tablette/sombre",
+      "ok": true,
+      "detail": [
+        "Prévenir le restaurant",
+        "Prévenir le restaurant"
+      ]
+    },
+    {
+      "name": "axe sans violation grave · session Réception tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN refusé pour l’administration · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · admin PIN refusé tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "administration ouverte par l’accès protégé · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · admin tablette/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · admin tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · admin tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouiller l’admin ferme la session (pas de reprise par PIN) · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "3 erreurs → clavier bloqué · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Échap → retour au choix, profil marqué verrouillé · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste non associé : aucun profil · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · non associé tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "association → profils de l’établissement · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste Brasserie : aucun profil des Tilleuls · tablette/sombre",
+      "ok": true,
+      "detail": [
+        "Yann Kerbrat",
+        "Chloé Daniel"
+      ]
+    },
+    {
+      "name": "association révoquée : aucun profil · tablette/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · tablette/sombre",
+      "ok": true,
+      "detail": {
+        "l": 0,
+        "s": 0
+      }
+    },
+    {
+      "name": "aucune erreur JavaScript · tablette/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "trois espaces proposés · telephone/clair",
+      "ok": true,
+      "detail": [
+        "Restaurant",
+        "Réception",
+        "Administration"
+      ]
+    },
+    {
+      "name": "icônes Lucide rendues · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · accueil telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · accueil telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · accueil telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "flèche droite → Réception · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "focus suit l’onglet · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : focus sur le clavier · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : aucun champ de saisie · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN erroné annoncé · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : chiffres absents du DOM · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · PIN telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · PIN telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · PIN erreur telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "session serveur ouverte · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "serveur limité à son rang (T1–T4) · telephone/clair",
+      "ok": true,
+      "detail": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "name": "pas de défilement horizontal · session serveur telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · session serveur telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · session serveur telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouillage clavier Alt+V · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · verrouillé telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reprise après PIN · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors ligne · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions suspendues hors ligne · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors ligne telephone/clair",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · hors ligne telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors ligne telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "retour au choix · telephone/clair",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · telephone/clair",
+      "ok": true,
+      "detail": {
+        "l": 0,
+        "s": 0
+      }
+    },
+    {
+      "name": "aucune erreur JavaScript · telephone/clair",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "trois espaces proposés · telephone/sombre",
+      "ok": true,
+      "detail": [
+        "Restaurant",
+        "Réception",
+        "Administration"
+      ]
+    },
+    {
+      "name": "icônes Lucide rendues · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · accueil telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · accueil telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · accueil telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "flèche droite → Réception · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "focus suit l’onglet · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : focus sur le clavier · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : aucun champ de saisie · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN erroné annoncé · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "PIN : chiffres absents du DOM · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · PIN telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · PIN telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · PIN erreur telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "session serveur ouverte · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "serveur limité à son rang (T1–T4) · telephone/sombre",
+      "ok": true,
+      "detail": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "name": "pas de défilement horizontal · session serveur telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · session serveur telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · session serveur telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouillage clavier Alt+V · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · verrouillé telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "reprise après PIN · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "bandeau hors ligne · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "actions suspendues hors ligne · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · hors ligne telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · hors ligne telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · hors ligne telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "retour au choix · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "accueil Restaurant voit les 10 tables · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Réception sans action sur les tables · telephone/sombre",
+      "ok": true,
+      "detail": [
+        "Prévenir le restaurant",
+        "Prévenir le restaurant"
+      ]
+    },
+    {
+      "name": "axe sans violation grave · session Réception telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "PIN refusé pour l’administration · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · admin PIN refusé telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "administration ouverte par l’accès protégé · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pas de défilement horizontal · admin telephone/sombre",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "cibles ≥ 44 px · admin telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "axe sans violation grave · admin telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "verrouiller l’admin ferme la session (pas de reprise par PIN) · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "3 erreurs → clavier bloqué · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Échap → retour au choix, profil marqué verrouillé · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste non associé : aucun profil · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "axe sans violation grave · non associé telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "association → profils de l’établissement · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "poste Brasserie : aucun profil des Tilleuls · telephone/sombre",
+      "ok": true,
+      "detail": [
+        "Yann Kerbrat",
+        "Chloé Daniel"
+      ]
+    },
+    {
+      "name": "association révoquée : aucun profil · telephone/sombre",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "aucun stockage navigateur · telephone/sombre",
+      "ok": true,
+      "detail": {
+        "l": 0,
+        "s": 0
+      }
+    },
+    {
+      "name": "aucune erreur JavaScript · telephone/sombre",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "gabarit phone appliqué (390px)",
+      "ok": true,
+      "detail": 390
+    },
+    {
+      "name": "gabarit tablet appliqué (834px)",
+      "ok": true,
+      "detail": 834
+    },
+    {
+      "name": "gabarit pc appliqué (1280px)",
+      "ok": true,
+      "detail": 1280
+    },
+    {
+      "name": "aucune requête réseau externe",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}
