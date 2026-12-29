@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-AUTH-UX-01 — Récupération autonome Staff — CANDIDAT DEV INACTIF (29/12/2026)
+
+- #401. Noyau indépendant du login et des écrans Root. Réponse neutre, preuve GoTrue gardée côté serveur, droit court à usage unique et profil Staff revalidé avant la mise à jour. Révocation et nouvelle connexion vérifiées sur PostgreSQL et GoTrue jetables. Raccord visuel, transport autorisé et contrôles du parcours natif à valider avant activation. [Rapport et raccord](audits/LF-AUTH-UX-01_RECUPERATION_STAFF_20261229.md)
+
 ### LF366 — Projection des salles sur le poste PIN — CANDIDAT DEV (28/12/2026)
 
 - Base DEV exacte `9d0be99`. Extraction de la projection déjà recettée sur le poste B avec #417. Les états de salle suivent le service et le profil PIN. Une projection absente ou périmée garde les dossiers et affiche « À vérifier ». [Rapport et preuve physique](audits/LF366_PROJECTION_SALLES_POSTE_20261228.md)
