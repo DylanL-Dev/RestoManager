@@ -208,9 +208,18 @@ export function setupBookingDraft(supabase, parisDateTime){
   // Keep actual validation/connection errors visible until they are resolved.
   if(feedback&&/^Saisie abandonnée(?:\.| hors ligne\.)/.test(feedback.textContent.trim()))feedback.textContent='';
  }
+ // Opening the form resets the guest type and announces it with a scripted "change",
+ // so the display follows. Nobody has chosen anything yet: it must not occupy a table.
+ // Pickers and bridges also send scripted events after a real action, so nothing else
+ // is skipped here, and only while no booking is being entered.
+ const openingReset=event=>event?.isTrusted===false&&event.target?.id==='bookingType'&&!active&&!draft;
+ // True until the current script ends, when a scripted event has just started a booking.
+ let startedByScript=false;
  function inputChanged(event){
+  if(openingReset(event))return;
   if(submitting||window.RestoTutorial?.isReading?.()||!window.RestoSupabaseReady||window.RestoScreens?.current()!=='reservationForm')return;
   clearPreviousAbandonMessage();
+  if(event?.isTrusted===false&&!active&&!draft){startedByScript=true;void Promise.resolve().then(()=>{startedByScript=false})}
   active=true;
   if(['bookingDate','bookingTime','bookingGuests','bookingTable'].includes(event?.target?.id))holdGeneration++;
   clearTimeout(debounce);
@@ -274,7 +283,7 @@ export function setupBookingDraft(supabase, parisDateTime){
   if(committedRecovered){
    const ok=window.RestoDialog?await window.RestoDialog.confirm('La réservation a déjà été enregistrée. Commencer une nouvelle saisie ?',{title:'Nouvelle réservation',acceptLabel:'Commencer'}):window.confirm?.('La réservation a déjà été enregistrée. Commencer une nouvelle saisie ?');
    if(!ok)return;
-   committedRecovered=false;persistRecovery(null);draft=null;abandon.textContent='Abandonner';
+   committedRecovered=false;persistRecovery(null);draft=null;active=false;clearTimeout(debounce);panel.hidden=true;abandon.textContent='Abandonner';
    window.RestoPrepareNewReservation?.();setSubmit();return;
   }
   if(recovery){void recover();return}
@@ -296,6 +305,9 @@ export function setupBookingDraft(supabase, parisDateTime){
   if(active)show('Reconnexion en cours. Les maintiens seront revérifiés dès la synchronisation.',false);
  });
  window.addEventListener('restomanager:supabase-snapshot',()=>{
+  // service-v3.js may have just corrected the default time from this very snapshot:
+  // that is not a choice either, so the hold it scheduled is dropped before being sent.
+  if(startedByScript){startedByScript=false;active=false;clearTimeout(debounce)}
   setSubmit();
   if(onlineReady()){
    void flushPendingReleases();
