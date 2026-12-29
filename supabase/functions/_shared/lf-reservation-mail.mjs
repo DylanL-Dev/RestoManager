@@ -7,10 +7,10 @@ const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f\u
 const invalid = () => { throw Object.assign(Error('Invalid transactional email data'), {permanent: true}); };
 const LOCAL = ['localhost', '127.0.0.1'];
 
-/** Adresses publiques vérifiées avant toute lecture de la file : une erreur de réglage ne consomme aucun e-mail. */
-export function mailSettings({publicBase, assetBase}) {
+/** Adresses publiques vérifiées avant toute lecture de la file, contre la liste exacte des origines de l'environnement : une erreur de réglage ne consomme aucun e-mail. */
+export function mailSettings({publicBase, assetBase, origins}) {
   const parse = value => { let url; try { url = new URL(value); } catch { throw Error('Email settings invalid'); } if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL.includes(url.hostname)))) throw Error('Email settings invalid'); return url.href.endsWith('/') ? url : new URL(url.href + '/'); };
-  const base = parse(publicBase), asset = parse(assetBase); if (asset.origin !== base.origin) throw Error('Email settings invalid');
+  const base = parse(publicBase), asset = parse(assetBase); if (asset.origin !== base.origin || !Array.isArray(origins) || !origins.includes(base.origin)) throw Error('Email settings invalid');
   const page = file => new URL(file, base).href;
   return Object.freeze({base: base.href, asset: asset.href.replace(/\/$/, ''), legalUrl: page('mentions-legales.html'), privacyUrl: page('confidentialite.html'), termsUrl: page('cgu.html')});
 }

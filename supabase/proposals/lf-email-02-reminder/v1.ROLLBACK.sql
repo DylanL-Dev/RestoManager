@@ -3,10 +3,24 @@
 begin;
 set local lock_timeout='5s';
 set local statement_timeout='30s';
-do $$begin execute format('grant rm015_public_writer to %I with inherit true, set true',current_user);end$$;
-grant create on schema private,public to rm015_public_writer;
+-- Rôle propriétaire des fonctions : déjà accordé avec SET par RM-015. Aucune appartenance n'est créée ni modifiée ici.
+do $$begin
+ if not pg_has_role(current_user,'rm015_public_writer','SET') then raise exception 'LF-EMAIL-02 : SET ROLE rm015_public_writer requis';end if;
+ perform set_config('lf_email_02.installer',current_user,true);
+end $$;
+-- CREATE est ajouté seulement s'il manque, puis retiré seulement dans ce cas.
+do $$declare s text;added text:='';begin
+ foreach s in array array['private','public'] loop
+  if not exists(select 1 from pg_namespace n,aclexplode(n.nspacl) a where n.nspname=s and a.grantee='rm015_public_writer'::regrole and a.privilege_type='CREATE') then
+   execute format('grant create on schema %I to rm015_public_writer',s);added:=added||s||',';
+  end if;
+ end loop;
+ perform set_config('lf_email_02.create_added',added,true);
+end $$;
+do $$begin if not (select rolsuper or rolbypassrls from pg_roles where rolname=current_user) then raise exception 'LF-EMAIL-02 : un rôle qui voit toute la file est requis';end if;end $$;
 update private.rm015_mail set state='superseded',lease_until=null where event='reminder' and state in ('queued','sending');
 do $$begin if exists(select 1 from private.rm015_mail where event='reminder' and state in ('queued','sending')) then raise exception 'LF-EMAIL-02 : rappels encore actifs';end if;end $$;
+set local role rm015_public_writer;
 create or replace function public.rm015_mail_v1(p_action text,p_payload jsonb default '{}') returns jsonb language plpgsql security definer set search_path='' as $$
 declare j private.rm015_mail;r private.rm015_requests;c private.rm015_settings;claimed uuid;result jsonb:='[]';stamp timestamptz:=private.rm015_now();
 begin
@@ -35,6 +49,10 @@ begin
 end $$;
 drop function if exists private.rm015_reminder_live(private.rm015_mail,timestamptz);
 drop function if exists private.rm015_reminder_due(uuid,timestamptz);
-revoke create on schema private,public from rm015_public_writer;
-do $$begin execute format('grant rm015_public_writer to %I with inherit false, set true',current_user);end$$;
+do $$begin perform set_config('role',current_setting('lf_email_02.installer'),true);end $$;
+do $$declare s text;begin
+ foreach s in array array['private','public'] loop
+  if s=any(string_to_array(current_setting('lf_email_02.create_added'),',')) then execute format('revoke create on schema %I from rm015_public_writer',s);end if;
+ end loop;
+end $$;
 commit;

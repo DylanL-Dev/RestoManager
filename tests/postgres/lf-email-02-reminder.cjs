@@ -21,7 +21,7 @@ async function book({party=2,who=contact,restaurant=settings.slug,days=3}={}){
 /** Place le dossier fictif à une heure précise, confirmation reçue deux jours avant. */
 async function at(b,iso){const t=db.lit(iso);await db.ok(`alter table public.reservations disable trigger user;update public.reservations set starts_at=${t}::timestamptz,ends_at=${t}::timestamptz+interval '90 minutes' where id='${b.id}';alter table public.reservations enable trigger user;update private.rm015_requests set starts_at=${t}::timestamptz,ends_at=${t}::timestamptz+interval '90 minutes',token_expires_at=${t}::timestamptz+interval '7 days' where id='${b.id}';update private.rm015_mail set state='sent',created_at=${t}::timestamptz-interval '2 days' where request_id='${b.id}' and event<>'reminder'`);return Date.parse(iso);}
 function worker({send,reminders=true,rpc=db.backendRpc}={}){
- const sent=[],handler=mail.createMailWorker({enabled:true,reminders,keys,workerSecret:secret,publicBase:base,prepare:()=>render.mailSettings({publicBase:base,assetBase:base+'mail'}),render:(job,token,s)=>render.reservationMail(job,token,s,0),rpc,sendMessage:async(m,meta)=>{sent.push({...m,key:meta.idempotencyKey});return send?send(m,meta):{id:'fictif-'+sent.length};}});
+ const sent=[],handler=mail.createMailWorker({enabled:true,reminders:()=>reminders,keys,workerSecret:secret,publicBase:base,prepare:()=>render.mailSettings({publicBase:base,assetBase:base+'mail',origins:['https://dev.example.test']}),render:(job,token,s)=>render.reservationMail(job,token,s,0),rpc,sendMessage:async(m,meta)=>{sent.push({...m,key:meta.idempotencyKey});return send?send(m,meta):{id:'fictif-'+sent.length};}});
  return {sent,run:async()=>{const r=await handler(new Request('https://worker.example.test',{method:'POST',headers:{authorization:'Bearer '+secret}}));return {status:r.status,...await r.json()};}};
 }
 async function test(name,fn){await reset();await fn();passed++;results.push(name);console.log('PASS '+name);}
@@ -30,7 +30,14 @@ const EVENING='2032-06-12T18:00:00Z'; // samedi 20 h 00 à Paris
  [crypt,mail,render]=await Promise.all(['rm015-crypto','rm015-mail','lf-reservation-mail'].map(f=>import('../../supabase/functions/_shared/'+f+'.mjs')));
  keys={v1:'07'.repeat(32)};
  db=await start();const definition=()=>db.ok("select md5(prosrc)||proowner::text||coalesce(proacl::text,'')||proconfig::text from pg_proc where oid='public.rm015_mail_v1(text,jsonb)'::regprocedure"),before=await definition();
- await db.ok(up);await db.ok(up);
+ const access=()=>db.json(`select jsonb_build_object(
+  'members',(select jsonb_agg(jsonb_build_array(roleid::regrole,member::regrole,grantor::regrole,admin_option,inherit_option,set_option) order by roleid,member,grantor) from pg_auth_members),
+  'schemas',(select jsonb_agg(jsonb_build_array(nspname,nspowner::regrole,nspacl::text) order by nspname) from pg_namespace where nspname in ('private','public')),
+  'tables',(select jsonb_agg(jsonb_build_array(relname,relowner::regrole,relacl::text,relrowsecurity,relforcerowsecurity) order by relname) from pg_class where relnamespace in ('private'::regnamespace,'public'::regnamespace) and relkind='r'),
+  'policies',(select jsonb_agg(to_jsonb(p) order by schemaname,tablename,policyname) from pg_policies p),
+  'functions',(select jsonb_agg(jsonb_build_array(oid::regprocedure,proowner::regrole,proacl::text,prosecdef,proconfig,case when proname in ('rm015_mail_v1','rm015_now') then null else md5(prosrc) end) order by oid::regprocedure::text) from pg_proc where pronamespace in ('private'::regnamespace,'public'::regnamespace) and proname not like 'rm015_reminder_%'))`);
+ const accessBefore=await access();
+ await db.ok(up);assert.deepEqual(await access(),accessBefore,'appartenances, droits, propriétaires et RLS inchangés');await db.ok(up);assert.deepEqual(await access(),accessBefore);
  // Horloge fictive : les lignes de la file suivent la même heure que le moteur (base jetable seulement).
  await db.ok('alter table private.rm015_mail alter column created_at set default private.rm015_now(),alter column next_at set default private.rm015_now()');
  await test('Proposition réapplicable, fonctions internes fermées, file non lisible par les clients',async()=>{
@@ -47,8 +54,8 @@ const EVENING='2032-06-12T18:00:00Z'; // samedi 20 h 00 à Paris
   assert.match(w.sent[0].subject,/^Rappel : .* vous attend à 20 h 00$/);assert.match(w.sent[0].text,/Samedi 12 juin 2032/);assert.match(w.sent[0].text,new RegExp('#manage='+b.token));assert.equal(w.sent[0].to,contact.email);
  });
  await test('La base ne transmet ni note, ni allergie, ni chambre, ni téléphone du client',async()=>{
-  const b=await book();const [job]=await call('rm015_mail_v1','claim');assert.equal(job.event,'confirmed');assert.equal(job.firstName,'Camille');assert.doesNotMatch(JSON.stringify(job),/CONFIDENTIEL|Allergie|0600000000|Fictif|hotelRoom|contact/);
-  assert.match(render.reservationMail(job,b.token,render.mailSettings({publicBase:base,assetBase:base+'mail'})).text,/votre réservation est confirmée/);
+  const b=await book();const [job]=await call('rm015_mail_v1','claim');assert.equal(job.event,'confirmed');assert.equal(job.firstName,'Camille');assert.deepEqual(Object.keys(job.restaurantProfile).sort(),['address','phone']);assert.doesNotMatch(JSON.stringify(job),/CONFIDENTIEL|Allergie|0600000000|Fictif|hotelRoom|contact/);
+  assert.match(render.reservationMail(job,b.token,render.mailSettings({publicBase:base,assetBase:base+'mail',origins:['https://dev.example.test']})).text,/votre réservation est confirmée/);
  });
  await test('Annulation, arrivée ou installation avant H-1 : aucun rappel',async()=>{
   let tested=0;for(const status of ['cancelled','arrived','seated','completed','no_show']){
@@ -91,6 +98,17 @@ const EVENING='2032-06-12T18:00:00Z'; // samedi 20 h 00 à Paris
   await reset();const d=await book(),u=await at(d,EVENING);down=true;for(let m=60;m>=0;m-=2){await clock(u-m*MIN);await w.run();}assert.deepEqual(await states(),['superseded']);assert.ok((await rows())[0].attempts<=8);
   assert.equal(await db.ok(`select status from public.reservations where id='${d.id}'`),'confirmed','la panne ne change pas la réservation');
  });
+ await test('Rappels coupés : rappel en file ou déjà réservé jamais envoyé, confirmations servies, reprise seulement à temps',async()=>{
+  const c=await book({who:{...contact,email:'autre@example.test'}}),b=await book(),t=await at(b,EVENING);await clock(t-60*MIN);await call('rm015_mail_v1','remind');
+  await db.ok(`update private.rm015_mail set created_at=private.rm015_now(),next_at=private.rm015_now() where request_id='${c.id}'`);
+  const off=worker({reminders:false});await off.run();assert.equal(off.sent.length,1);assert.ok(off.sent[0].text.includes(c.token));assert.deepEqual(await states(),['queued']);assert.equal((await rows())[0].attempts,0);
+  for(const payload of [{},{reminders:'true'},{reminders:false}])assert.deepEqual(await call('rm015_mail_v1','claim',payload),[]);
+  // Déjà réservé par un premier passage, puis coupé : le bail expire sans reprise.
+  assert.equal((await call('rm015_mail_v1','claim',{reminders:true})).length,1);await clock(t-57*MIN);await off.run();assert.equal(off.sent.length,1);assert.deepEqual(await states(),['sending']);
+  // Réactivé à temps : un seul envoi. Réactivé trop tard : abandon.
+  const on=worker();await on.run();await on.run();assert.equal(on.sent.length,1);
+  await reset();const d=await book(),u=await at(d,EVENING);await clock(u-60*MIN);await call('rm015_mail_v1','remind');await clock(u-29*MIN);const late=worker();await late.run();assert.equal(late.sent.length,0);assert.deepEqual(await states(),['superseded']);
+ });
  await test('Deux workers simultanés : un seul rappel',async()=>{
   const b=await book(),t=await at(b,EVENING);await clock(t-60*MIN);const a=worker(),c=worker();await Promise.all([a.run(),c.run(),a.run(),c.run()]);await a.run();assert.equal(a.sent.length+c.sent.length,1);assert.equal((await rows()).length,1);
  });
@@ -109,10 +127,20 @@ const EVENING='2032-06-12T18:00:00Z'; // samedi 20 h 00 à Paris
  });
  await test('Retour arrière : définition, propriétaire et droits d’origine ; historique conservé ; réapplication possible',async()=>{
   const b=await book(),t=await at(b,EVENING);await clock(t-60*MIN);await call('rm015_mail_v1','remind');await db.ok(down);
-  assert.equal(await definition(),before);assert.deepEqual(await states(),['superseded']);assert.ok((await db.rpc('rm015_mail_v1','remind',{})).error);
+  assert.equal(await definition(),before);assert.deepEqual(await access(),accessBefore);assert.deepEqual(await states(),['superseded']);assert.ok((await db.rpc('rm015_mail_v1','remind',{})).error);
   // Base sans la proposition : le rappel échoue seul, la confirmation part.
   await db.ok(realNow);const c=await book(),w=worker(),r=await w.run();assert.equal(r.reminderError,true);assert.ok(w.sent.some(m=>m.text.includes(c.token)&&/confirmée/.test(m.subject)));
   await db.ok(up);await call('rm015_mail_v1','remind');
+ });
+ await test('Installateur non superutilisateur, comme sur une base hébergée : appartenance et droits rendus à l’identique',async()=>{
+  await db.ok("create role lf_installer nologin bypassrls;grant rm015_public_writer to lf_installer with admin false, inherit false, set true;alter schema private owner to lf_installer;alter schema public owner to lf_installer;alter table private.rm015_mail owner to lf_installer;");
+  const as=sql=>db.ok('set role lf_installer;'+sql);
+  for(const created of [false,true]){
+   if(created)await db.ok('grant create on schema private to rm015_public_writer');
+   const start=await access();for(const sql of [down,up,up,down,up]){await as(sql);assert.deepEqual(await access(),start,'CREATE préexistant : '+created);}
+   if(created)await db.ok('revoke create on schema private from rm015_public_writer');
+  }
+  await db.ok('create role lf_stranger nologin bypassrls;grant usage on schema private to lf_stranger');const refused=await db.sql('set role lf_stranger;'+up);assert.notEqual(refused.code,0);assert.match(refused.stderr,/SET ROLE rm015_public_writer requis/);
  });
  console.log(JSON.stringify({passed,results,sharedDatabaseWrites:0,realEmailsSent:0}));
 }finally{await db?.stop();}})().catch(e=>{console.error(e);process.exitCode=1;});

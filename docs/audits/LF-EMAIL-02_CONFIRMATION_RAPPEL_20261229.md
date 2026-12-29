@@ -28,14 +28,24 @@ Issue #402. Base DEV exacte `e64a69cdfe61da2ae874d11cc28ae04f91ef13bf`. Branche 
 - **Heure :** calculée sur l'instant réel. Le changement d'heure et minuit ne la décalent pas. L'heure affichée est celle de Paris, seul fuseau géré par le moteur de réservation.
 - **Une fois par heure réservée :** une note ou une table modifiée ne provoque pas de second rappel. Un report en provoque un nouveau, une heure avant la nouvelle heure.
 - **Jamais envoyé si :** annulation, arrivée, installation, demande en attente, adresse absente, réservation faite ou changée moins d'une heure avant.
-- **Dernière relecture :** juste avant l'envoi. Une annulation dans les instants qui suivent peut encore croiser le message.
+- **Dernière relecture :** juste avant l'envoi, pour tous les messages. Une annulation dans les instants qui suivent peut encore croiser le message.
 - **Le garde-fou de 23 heures est conservé :** la ligne de rappel n'est créée qu'à H−1, comme demandé dans #402.
+
+## Couper les rappels
+
+`RM015_REMINDERS_ENABLED` doit valoir exactement `true`. Toute autre valeur bloque les rappels à trois endroits, sans toucher aux confirmations :
+
+1. aucun nouveau rappel n'est créé ;
+2. la base ne sert pas les rappels déjà en file ;
+3. le worker relit le réglage juste avant l'envoi. Un rappel déjà réservé n'est ni envoyé ni marqué.
+
+**Reprise :** si le rappel est réactivé plus de 30 minutes avant l'heure réservée, il part une seule fois. Sinon il est abandonné.
 
 ## Protection des données
 
-La proposition SQL limite ce que la base donne au worker : prénom, adresse, référence, date, heure, couverts, droits. Ni note, ni allergie, ni chambre, ni téléphone du client. Sans cette proposition, la file actuelle transmet encore le bloc contact au worker, mais le rendu n'en lit que le prénom.
+La proposition SQL limite ce que la base donne au worker : prénom, adresse e-mail, référence, date, heure, couverts, droits, nom, adresse et téléphone de l'établissement. Ni note, ni allergie, ni chambre, ni téléphone du client. Sans cette proposition, la file actuelle transmet encore le bloc contact au worker, mais le rendu n'en lit que le prénom.
 
-Le lien personnel garde son format actuel. Les images, le lien et les pages légales doivent venir de la même origine que le portail. Pas de pixel, pas de lien traceur.
+Le lien personnel garde son format actuel. Le worker n'accepte que le projet Supabase DEV et les origines exactes de `RM015_ALLOWED_ORIGINS`, déjà utilisées par la réservation publique. Images, lien et pages légales doivent venir d'une de ces origines. Le transport n'appelle qu'une seule adresse, celle de Resend, et refuse les redirections. Pas de pixel, pas de lien traceur.
 
 ## Pannes
 
@@ -56,16 +66,26 @@ Le lien personnel garde son format actuel. Les images, le lien et les pages lég
 | Code | Prêt et testé avec un transport simulé | Client SMTP à écrire |
 | Domaine | Enregistrements DNS à ajouter | Boîte et DNS à vérifier |
 
-**Recommandation : Resend en offre gratuite pour le pilote.** Il évite les doublons et ne demande aucun nouveau code. La limite de 100 par jour couvre environ 50 réservations avec confirmation et rappel. Au-delà, il faudra choisir une offre payante ou o2switch.
+**Recommandation : Resend en offre gratuite pour le pilote.** Il évite les doublons et ne demande aucun nouveau code. Au-delà de la limite, il faudra choisir une offre payante ou o2switch.
+
+**Charge pour 100 e-mails par jour, tous établissements confondus** (calcul, pas une mesure) :
+
+| Cas, par réservation avec adresse | E-mails | Réservations par jour |
+| --- | --- | --- |
+| Confirmation et rappel | 2 | 50 |
+| Avec un cinquième de modifications ou d'annulations | 2,2 | 45 |
+| Groupes : attente, confirmation, rappel | 3 | 33 |
+
+Un hôtel rempli peut donc atteindre la limite à lui seul. Une fois la limite atteinte, un message est retenté huit fois au plus, sur environ deux heures, puis abandonné : **des confirmations seraient perdues jusqu'au lendemain.** Il faut suivre ce compteur avant d'ouvrir à un deuxième établissement. Le worker traite cinq messages par appel : à un appel par minute, 40 rappels pour la même heure partent en huit minutes environ.
 
 Ces informations viennent de recherches web, pas d'un essai. Je n'ai pas pu lire le DNS public de `livefloor.fr` : l'accès est bloqué depuis mon environnement. L'état SPF, DKIM et DMARC est donc inconnu.
 
 ## Tests exécutés
 
 - `node tests/check-syntax.cjs` : 503 fichiers, 0 échec.
-- `npm test` : 906 réussis sur 909, 0 échec, 3 ignorés, puis 18 sur 18. Un des ignorés est le contrôle de la coquille, car #403 n'est pas dans DEV ; je l'ai lancé à part, il passe.
-- `node --test tests/lf-email-02.test.cjs` : 12 réussis, 1 ignoré (le même).
-- `node tests/postgres/lf-email-02-reminder.cjs` : 15 sur 15, PostgreSQL 17 jetable sans réseau, vraie file et vrai worker, transport simulé. Deux protections retirées une à une : le test échoue à chaque fois.
+- `npm test` : 908 réussis sur 911, 0 échec, 3 ignorés, puis 18 sur 18. Un des ignorés est le contrôle de la coquille, car #403 n'est pas dans DEV ; je l'ai lancé à part, il passe.
+- `node --test tests/lf-email-02.test.cjs` : 13 réussis, 1 ignoré (le même).
+- `node tests/postgres/lf-email-02-reminder.cjs` : 17 sur 17, PostgreSQL 17 jetable sans réseau, vraie file et vrai worker, transport simulé. Quatre protections retirées une à une : le test échoue à chaque fois.
 - `deno check` 2.5.6 sur les deux fonctions : réussi.
 - Rendu Chromium : ordinateur, téléphone, sombre, images bloquées. Aucun débordement.
 
@@ -74,9 +94,10 @@ Ces informations viennent de recherches web, pas d'un essai. Je n'ai pas pu lire
 1. **Rien ne déclenche le worker.** Il faut un appel chaque minute, pour la confirmation comme pour le rappel. Option sans coût ni secret en base : une tâche cron o2switch qui appelle la fonction avec son secret, à confirmer avec Alfred. L'autre option, `pg_cron` et `pg_net`, demande Vault.
 2. **Images :** les icônes sont dans #403, non fusionnée. Il faut les servir depuis l'origine du portail (`RM015_EMAIL_ASSET_BASE`). Sans images, le message reste lisible.
 3. **Domaine et expéditeur :** DNS et réglages à faire par Dylan ou Alfred, puis un vrai essai vers une boîte de test.
-4. **Ordre :** publier la fonction, appliquer le SQL, puis activer `RM015_REMINDERS_ENABLED`. Un ancien worker mettrait les rappels en échec.
-5. **Messages déjà en file :** ceux de moins de 23 heures partiraient dès l'activation. À vérifier avant d'activer.
-6. **Pages légales :** les liens pointent vers celles du portail, encore à valider juridiquement.
+4. **Droits SQL :** la proposition et son retour ne modifient aucune appartenance de rôle. `CREATE` est ajouté seulement s'il manque, puis retiré. L'installateur doit déjà pouvoir prendre le rôle `rm015_public_writer`, sinon le script s'arrête. Testé aussi avec un installateur non superutilisateur.
+5. **Ordre :** publier la fonction, appliquer le SQL, puis activer `RM015_REMINDERS_ENABLED`. Un ancien worker mettrait les rappels en échec.
+6. **Messages déjà en file :** ceux de moins de 23 heures partiraient dès l'activation. À vérifier avant d'activer.
+7. **Pages légales :** les liens pointent vers celles du portail, encore à valider juridiquement.
 
 ## Données absentes, non inventées
 

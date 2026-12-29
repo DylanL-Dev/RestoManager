@@ -24,8 +24,10 @@ export function mailContent(job,token,publicBase){
  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(subject)+'</title></head><body style="margin:0;background:#f4f7f2;color:#183f33;font:16px/1.65 Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word"><table role="presentation" style="width:100%;border:0;border-collapse:collapse"><tr><td style="padding:24px 12px"><table role="presentation" style="width:100%;max-width:560px;margin:auto;border:1px solid #dce7df;border-radius:20px;border-collapse:separate;background:#fff"><tr><td style="padding:26px"><p style="margin:0 0 12px;font-size:14px;font-weight:bold;color:#146c55">'+esc(restaurant)+'</p><h1 style="margin:0 0 12px;font-size:25px;line-height:1.3">'+esc(subject)+'</h1><p style="margin:0 0 20px;color:#536b5d;font-size:13px">Référence : '+esc(r.reference)+'</p><table role="presentation" style="width:100%;border:1px solid #dce7df;border-radius:14px;background:#f1f6f1"><tr><td style="padding:16px"><p style="margin:0;font-weight:bold">'+esc(dateText)+'</p><p style="margin:5px 0 0">'+esc(d.time)+' · '+esc(partyText)+'</p></td></tr></table>'+information.map(line=>'<p style="margin:18px 0;white-space:pre-line">'+esc(line)+'</p>').join('')+'<p style="margin:24px 0"><a href="'+esc(url.href)+'" style="display:inline-block;box-sizing:border-box;padding:14px 20px;border-radius:12px;background:#146c55;color:white;font-weight:bold;text-decoration:none;max-width:100%;text-align:center">Consulter ma réservation</a></p>'+((address||tel)?'<div style="border-top:1px solid #dce7df;padding-top:16px;margin-top:20px"><p style="margin:0 0 8px;font-weight:bold">Votre restaurant</p>'+(address?'<p style="margin:6px 0;white-space:pre-line">'+esc(address)+'</p>':'')+(tel?'<p style="margin:6px 0"><a href="'+tel+'" style="color:#146c55">'+esc(phone)+'</a></p>':'')+'</div>':'')+'<p style="margin:22px 0 0;font-size:13px;color:#536b5d">Ce lien est personnel. Ne le partagez pas. Aucun compte n’est nécessaire.</p><p style="margin:14px 0 0;font-size:12px;color:#536b5d">Réservation gérée avec RestoManager · Aucune inscription publicitaire.</p></td></tr></table></td></tr></table></body></html>';
  return {to:job.email,subject:subject+' — '+restaurant,text:lines.filter(Boolean).join('\n\n'),html};
 }
+// `reminders` est relu à chaque étape : une coupure retient aussi un rappel déjà en file ou déjà réservé.
 // `prepare` vérifie les réglages avant de réserver un message ; `render` produit son contenu.
-export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,enabled=false,reminders=false,prepare=()=>publicBase,render=mailContent}){
+export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,enabled=false,reminders=()=>false,prepare=()=>publicBase,render=mailContent}){
+ const remindersOn=()=>reminders()===true;
  return async request=>{
   const reply=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
   if(request.method!=='POST')return reply({error:'METHOD'},405);
@@ -33,19 +35,20 @@ export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,e
   if(!enabled)return reply({error:'EMAIL_NOT_ACTIVATED'},503);
   let settings;try{settings=prepare();}catch{return reply({error:'EMAIL_CONFIGURATION'},503)}
   // Transaction distincte : une panne du rappel ne retarde jamais une confirmation.
-  let reminderError=false;
-  if(reminders)try{reminderError=Boolean((await rpc('rm015_mail_v1',{p_action:'remind',p_payload:{}})).error);}catch{reminderError=true;}
+  let reminderError=false;const wanted=remindersOn();
+  if(wanted)try{reminderError=Boolean((await rpc('rm015_mail_v1',{p_action:'remind',p_payload:{}})).error);}catch{reminderError=true;}
   try{
-   const claim=await rpc('rm015_mail_v1',{p_action:'claim',p_payload:{}});if(claim.error)throw Error('Queue unavailable');
+   const claim=await rpc('rm015_mail_v1',{p_action:'claim',p_payload:wanted?{reminders:true}:{}});if(claim.error)throw Error('Queue unavailable');
    let delivered=0,failed=0,skipped=0;
    for(const job of claim.data){
     try{
      const token=await decryptToken(keys,job.restaurant,job.tokenCipher),content=render(job,token,settings);
-     if(job.event==='reminder'){
-      // Dernière relecture : annulation, report ou arrivée survenus depuis la réservation du message.
-      const check=await rpc('rm015_mail_v1',{p_action:'verify',p_payload:{id:job.id,lease:job.lease}});
-      if(check.error)throw Error('Reminder not verified');if(!check.data?.accepted){skipped++;continue;}
-     }
+     // Dernière relecture : annulation, report ou arrivée survenus depuis la réservation du message.
+     // Sans la proposition SQL, `verify` n'existe pas : les messages ordinaires gardent leur comportement, un rappel ne part jamais.
+     const check=await rpc('rm015_mail_v1',{p_action:'verify',p_payload:{id:job.id,lease:job.lease}});
+     if(check.error&&job.event==='reminder')throw Error('Reminder not verified');if(!check.error&&!check.data?.accepted){skipped++;continue;}
+     // Coupé entre-temps : rien n'est envoyé ni marqué. Le bail expire ; la file reprendra seulement si le rappel est réactivé à temps.
+     if(job.event==='reminder'&&!remindersOn()){skipped++;continue;}
      const response=await sendMessage(content,{idempotencyKey:'rm015-'+job.id});
      const ack=await rpc('rm015_mail_v1',{p_action:'ack',p_payload:{id:job.id,lease:job.lease,providerId:response.id}});
      if(ack.error||!ack.data?.accepted)throw Error('Lease not acknowledged');delivered++;
@@ -53,7 +56,7 @@ export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,e
      failed++;await rpc('rm015_mail_v1',{p_action:'fail',p_payload:{id:job.id,lease:job.lease,terminal:error.permanent===true}});
     }
    }
-   return reply({delivered,failed,...(reminders?{skipped,reminderError}:{})});
+   return reply({delivered,failed,...(skipped||wanted?{skipped}:{}),...(wanted?{reminderError}:{})});
   }catch{return reply({error:'EMAIL_UNAVAILABLE'},503)}
  };
 }
@@ -61,7 +64,7 @@ export function resendTransport({apiKey,from,fetcher=fetch}){
  return async(message,{idempotencyKey})=>{
   if(typeof apiKey!=='string'||!apiKey.trim()||typeof from!=='string'||!from.trim()||/[\r\n]/.test(from))throw Object.assign(Error('Email provider configuration missing'),{permanent:true});
   const sender=message.fromName&&/^[^\s@<>"]+@[^\s@<>"]+$/.test(from)?'"'+message.fromName.replace(/[\r\n"<>\\]+/g,' ')+'" <'+from+'>':from;
-  const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from:sender,to:[message.to],subject:message.subject,text:message.text,html:message.html}),signal:AbortSignal.timeout(12000)});
+  const response=await fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},body:JSON.stringify({from:sender,to:[message.to],subject:message.subject,text:message.text,html:message.html}),signal:AbortSignal.timeout(12000)});
   if(!response.ok){
    // 401/403 : clé ou domaine à corriger, le message n'est pas en cause. 409 concurrent : premier essai encore en cours.
    const concurrent=response.status===409&&(await response.json().catch(()=>null))?.name==='concurrent_idempotent_requests';

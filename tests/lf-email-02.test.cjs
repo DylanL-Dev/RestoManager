@@ -2,7 +2,7 @@
 /* LF-EMAIL-02 — rendu, échappement, réglages et reprise. Transport simulé : aucun réseau, données fictives. */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const shared=f=>import('../supabase/functions/_shared/'+f+'.mjs'),token='a'.repeat(64),base='https://dev.example.test/',NOW=Date.parse('2027-01-10T10:00:00Z');
-const draft={date:'2027-01-16',time:'20:00',party:4},settings=async()=>(await shared('lf-reservation-mail')).mailSettings({publicBase:base,assetBase:base+'emails/livefloor/assets'});
+const draft={date:'2027-01-16',time:'20:00',party:4},settings=async()=>(await shared('lf-reservation-mail')).mailSettings({publicBase:base,assetBase:base+'emails/livefloor/assets',origins:['https://dev.example.test']});
 const STATE={confirmed:'confirmed',modified:'confirmed',cancelled:'cancelled',reminder:'confirmed',pending:'pending',rejected:'rejected',expired:'expired',change_superseded:'confirmed'},ALONE=['pending','rejected','expired'];
 const job=(event='confirmed',record={},change={})=>({id:'j1',lease:'l1',event,email:'alex@example.test',restaurant:'la-table-fictive',restaurantName:'La Table des Halles',firstName:'Alex',restaurantProfile:{address:'8 place du Marché\n00000 Ville-Exemple',phone:'+33 (0)1 00 00 00 00'},record:{state:STATE[event],reference:'WEB-FAKE',draft,booking:ALONE.includes(event)?null:draft,deadline:'2027-01-16T18:30:00Z',tokenExpiresAt:'2027-01-23T19:00:00Z',canModify:true,canCancel:true,...record},...change});
 const render=async(...a)=>(await shared('lf-reservation-mail')).reservationMail(job(...a),token,await settings(),NOW);
@@ -45,34 +45,45 @@ test('aucun traceur : images et liens seulement depuis notre origine',async()=>{
 });
 test('réglages, jeton et lien expiré refusés',async()=>{
  const {mailSettings,reservationMail}=await shared('lf-reservation-mail'),ok=await settings();
- for(const [publicBase,assetBase] of [['http://dev.example.test/',base],['https://u:p@dev.example.test/',base],[base+'?a=1',base],['',base],[base,'https://dev.example.test.evil.test/'],[base,'']])assert.throws(()=>mailSettings({publicBase,assetBase}));
+ for(const [publicBase,assetBase] of [['http://dev.example.test/',base],['https://u:p@dev.example.test/',base],[base+'?a=1',base],['',base],[base,'https://dev.example.test.evil.test/'],[base,''],['https://dev.example.test.evil.test/','https://dev.example.test.evil.test/'],['https://sub.dev.example.test/','https://sub.dev.example.test/'],['https://dev.example.test:8443/','https://dev.example.test:8443/']])assert.throws(()=>mailSettings({publicBase,assetBase,origins:['https://dev.example.test']}),publicBase);
+ for(const origins of [undefined,[],'https://dev.example.test',['*'],['https://dev.example.test/']])assert.throws(()=>mailSettings({publicBase:base,assetBase:base,origins}));
  for(const bad of ['',token.toUpperCase(),'x'.repeat(64)])assert.throws(()=>reservationMail(job(),bad,ok,NOW));assert.throws(()=>reservationMail(job('confirmed',{tokenExpiresAt:'2027-01-10T09:59:00Z'}),token,ok,NOW));assert.throws(()=>reservationMail(job('confirmed',{},{restaurant:'../x'}),token,ok,NOW));
  for(const d of [{date:'2027-02-30'},{time:'24:00'},{party:0},{party:'4'}])assert.throws(()=>reservationMail(job('confirmed',{booking:{...draft,...d}}),token,ok,NOW));
 });
 async function fixture({jobs,answer={},...options}){
  const [{createMailWorker},{encryptToken}]=await Promise.all([shared('rm015-mail'),shared('rm015-crypto')]),keys={v1:'07'.repeat(32)},calls=[],sent=[];for(const j of jobs)j.tokenCipher=await encryptToken(keys,'v1',j.restaurant,token);
- const {mailSettings,reservationMail}=await shared('lf-reservation-mail'),handler=createMailWorker({enabled:true,keys,workerSecret:'s'.repeat(64),publicBase:base,prepare:()=>mailSettings({publicBase:base,assetBase:base}),render:(j,t,s)=>reservationMail(j,t,s,NOW),rpc:async(_,a)=>{calls.push(a.p_action);return answer[a.p_action]||{data:a.p_action==='claim'?jobs:{accepted:true},error:null};},sendMessage:async(m,o)=>{sent.push({m,o});return {id:'x'};},...options});
+ const {mailSettings,reservationMail}=await shared('lf-reservation-mail'),handler=createMailWorker({enabled:true,keys,workerSecret:'s'.repeat(64),publicBase:base,prepare:()=>mailSettings({publicBase:base,assetBase:base,origins:['https://dev.example.test']}),render:(j,t,s)=>reservationMail(j,t,s,NOW),rpc:async(_,a)=>{calls.push(a.p_action);return answer[a.p_action]||{data:a.p_action==='claim'?jobs:{accepted:true},error:null};},sendMessage:async(m,o)=>{sent.push({m,o});return {id:'x'};},...options});
  const r=await handler(new Request('https://w.example.test',{method:'POST',headers:{authorization:'Bearer '+'s'.repeat(64)}}));return {status:r.status,body:await r.json(),calls,sent};
 }
 test('worker : rappel relu juste avant l’envoi, panne du rappel sans effet sur les confirmations',async()=>{
- let r=await fixture({jobs:[job('reminder')],reminders:true});assert.deepEqual(r.calls,['remind','claim','verify','ack']);assert.equal(r.sent[0].o.idempotencyKey,'rm015-j1');
- r=await fixture({jobs:[job('reminder'),job()],reminders:true,answer:{verify:{data:{accepted:false},error:null}}});assert.equal(r.sent.length,1);assert.match(r.sent[0].m.subject,/confirmée/);assert.equal(r.body.skipped,1);
- r=await fixture({jobs:[job()],reminders:true,answer:{remind:{data:null,error:{code:'42501'}}}});assert.deepEqual(r.body,{delivered:1,failed:0,skipped:0,reminderError:true});
- r=await fixture({jobs:[job()]});assert.deepEqual(r.calls,['claim','ack']);
+ let r=await fixture({jobs:[job('reminder')],reminders:()=>true});assert.deepEqual(r.calls,['remind','claim','verify','ack']);assert.equal(r.sent[0].o.idempotencyKey,'rm015-j1');
+ let turn=0;r=await fixture({jobs:[job('reminder'),job()],reminders:()=>true,answer:{get verify(){return {data:{accepted:turn++>0},error:null};}}});assert.equal(r.sent.length,1);assert.match(r.sent[0].m.subject,/confirmée/);assert.equal(r.body.skipped,1);
+ r=await fixture({jobs:[job()],reminders:()=>true,answer:{remind:{data:null,error:{code:'42501'}}}});assert.deepEqual(r.body,{delivered:1,failed:0,skipped:0,reminderError:true});
+ r=await fixture({jobs:[job()]});assert.deepEqual(r.calls,['claim','verify','ack']);
+ // Base sans la proposition : la confirmation part, un rappel jamais.
+ const old={verify:{data:null,error:{code:'42501'}}};r=await fixture({jobs:[job(),job('reminder')],reminders:()=>true,answer:old});assert.deepEqual(r.sent.map(x=>x.m.subject.slice(0,11)),['Réservation']);assert.equal(r.body.failed,1);
+ // Message remplacé juste avant l’envoi, même ordinaire.
+ r=await fixture({jobs:[job()],answer:{verify:{data:{accepted:false},error:null}}});assert.equal(r.sent.length,0);assert.equal(r.body.skipped,1);
+});
+test('worker : rappels coupés, un rappel déjà en file ou déjà réservé ne part pas, les confirmations continuent',async()=>{
+ for(const reminders of [undefined,()=>false,()=>undefined,()=>'true']){const r=await fixture({jobs:[job('reminder'),job()],reminders});assert.equal(r.sent.length,1,String(reminders));assert.match(r.sent[0].m.subject,/confirmée/);assert.ok(!r.calls.includes('remind')&&!r.calls.includes('fail'));assert.equal(r.calls.filter(c=>c==='ack').length,1);}
+ // Coupure pendant le traitement : actif à la réservation du message, coupé juste avant l’envoi.
+ let on=true;const r=await fixture({jobs:[job('reminder')],reminders:()=>on,answer:{get verify(){on=false;return {data:{accepted:true},error:null};}}});assert.deepEqual(r.calls,['remind','claim','verify']);assert.equal(r.sent.length,0);assert.equal(r.body.skipped,1);
 });
 test('worker : un réglage absent ne consomme aucun message',async()=>{
- const r=await fixture({jobs:[job()],reminders:true,prepare:()=>{throw Error('x');}});assert.equal(r.status,503);assert.deepEqual(r.calls,[]);assert.deepEqual(r.sent,[]);
- const entry=fs.readFileSync(path.join(__dirname,'../supabase/functions/rm015-mail/index.ts'),'utf8');assert.match(entry,/RM015_EMAIL_ENABLED'\)==='true'/);assert.match(entry,/RM015_REMINDERS_ENABLED'\)==='true'/);assert.doesNotMatch(entry,/@livefloor/);
+ const r=await fixture({jobs:[job()],reminders:()=>true,prepare:()=>{throw Error('x');}});assert.equal(r.status,503);assert.deepEqual(r.calls,[]);assert.deepEqual(r.sent,[]);
+ const entry=fs.readFileSync(path.join(__dirname,'../supabase/functions/rm015-mail/index.ts'),'utf8');assert.match(entry,/RM015_EMAIL_ENABLED'\)==='true'/);assert.match(entry,/reminders:\(\)=>env\('RM015_REMINDERS_ENABLED'\)==='true'/);assert.match(entry,/RM015_ALLOWED_ORIGINS/);assert.match(entry,/PROJECT_URL='https:\/\/lykoybacslvmhtzftqsf\.supabase\.co'/);assert.doesNotMatch(entry,/@livefloor/);
 });
 test('transport : expéditeur nommé, clé stable, refus temporaire distingué du refus définitif',async()=>{
  const {resendTransport}=await shared('rm015-mail'),seen=[];const send=(status,body={id:'fictif'},from='reservations@example.test')=>resendTransport({apiKey:'fictive',from,fetcher:async(url,o)=>{seen.push({url,...o,body:JSON.parse(o.body)});return new Response(JSON.stringify(body),{status});}})({...message},{idempotencyKey:'rm015-j1'}),message=await render();
- assert.deepEqual(await send(200),{id:'fictif'});assert.equal(seen[0].body.from,'"La Table des Halles via LiveFloor" <reservations@example.test>');assert.equal(seen[0].headers['Idempotency-Key'],'rm015-j1');assert.ok(seen[0].body.text&&seen[0].body.html);
+ assert.deepEqual(await send(200),{id:'fictif'});assert.equal(seen[0].body.from,'"La Table des Halles via LiveFloor" <reservations@example.test>');assert.equal(seen[0].headers['Idempotency-Key'],'rm015-j1');assert.equal(seen[0].redirect,'error');assert.ok(seen[0].body.text&&seen[0].body.html);
  for(const status of [401,403,408,429,500,503])await assert.rejects(send(status),e=>!e.permanent,String(status));for(const status of [400,422])await assert.rejects(send(status),e=>e.permanent===true,String(status));
  await assert.rejects(send(409,{name:'concurrent_idempotent_requests'}),e=>!e.permanent);await assert.rejects(send(409,{name:'invalid_idempotent_request'}),e=>e.permanent===true);
+ assert.deepEqual([...new Set(seen.map(x=>x.url))],['https://api.resend.com/emails'],'une seule destination');
 });
 test('la proposition SQL garde sa base vérifiée et n’active rien',()=>{
  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),sql=read('supabase/proposals/lf-email-02-reminder/v1.PROPOSAL.sql'),down=read('supabase/proposals/lf-email-02-reminder/v1.ROLLBACK.sql'),old=read('supabase/migrations/20261120074140_rm015_public_restaurant_profile.sql');
  const pick=t=>t.slice(t.indexOf('create or replace function public.rm015_mail_v1'),t.indexOf('end $$;',t.indexOf('create or replace function public.rm015_mail_v1')));assert.equal(pick(down),pick(old));
- const code=sql.replace(/--.*$/gm,'');assert.doesNotMatch(code,/cron\.|net\.http|vault|grant execute/i);assert.ok(!fs.readdirSync(path.join(__dirname,'../supabase/migrations')).some(f=>/lf.?email/.test(f)));
+ const code=sql.replace(/--.*$/gm,'');assert.doesNotMatch(code+down.replace(/--.*$/gm,''),/cron\.|net\.http|vault|grant execute|grant rm015_public_writer/i);assert.ok(!fs.readdirSync(path.join(__dirname,'../supabase/migrations')).some(f=>/lf.?email/.test(f)));
 });
 test('modèles #403 : coquille à jour quand la bibliothèque est présente',{skip:!fs.existsSync(path.join(__dirname,'../emails/livefloor/node_modules/mjml'))&&'bibliothèque #403 absente de DEV'},()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'../scripts/email/build-reservation-shell.mjs'),path.join(__dirname,'../emails/livefloor'),'--check']);});
