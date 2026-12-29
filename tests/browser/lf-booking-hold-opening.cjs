@@ -137,3 +137,5 @@ function engine(){
  assert.equal(results.length,11);
  console.log(JSON.stringify({passed:results.length,failed:0,backend:'in-memory fictitious engine'}));
 }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(e=>{console.error(e);process.exitCode=1});
+// Synchronisation pendant la confirmation, dans la même commande : package.json et workflows réservés.
+process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,require('node:path').join(__dirname,'lf-booking-confirm-race.cjs')],{stdio:'inherit'}).status??1;});

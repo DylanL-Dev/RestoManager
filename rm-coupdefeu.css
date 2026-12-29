@@ -303,7 +303,7 @@ html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="now"] .cf-time {
 html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="soon"] .cf-time::after,
 html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="now"] .cf-time::after { color: var(--cf-accent-ink); }
 html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time { background: var(--cf-danger-soft); }
-html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { color: var(--cf-danger); }
+html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { color: var(--cf-danger-ink); }
 html body #rmExpress[data-cf27] .rmExpressArrival .cf-cov {
   grid-area: cov; display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px;
   background: var(--cf-sunk); font: 800 15px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -610,7 +610,8 @@ html[data-theme="dark"].rmExpressActive .v3-picker-panel footer [data-cancel] { 
 @media (prefers-reduced-motion: no-preference) {
   html.rmExpressActive .v3-picker-backdrop:not([hidden]) { animation: cf-fade-bg 220ms ease-out both; }
   html.rmExpressActive .v3-picker-backdrop:not([hidden]) .v3-picker-panel { animation: cf-sheet 380ms var(--cf-ease, ease-out) both; }
-  @keyframes cf-fade-bg { from { opacity: 0; } to { opacity: 1; } }
+  /* Seul le voile s'installe : le panneau qu'il contient reste opaque. */
+  @keyframes cf-fade-bg { from { background-color: transparent; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
   html.rmExpressActive .v3-picker-items button { transition: background-color 200ms, border-color 200ms, box-shadow 200ms, transform 160ms; }
   html.rmExpressActive .v3-picker-items button:active { transform: scale(.98); }
 }
@@ -638,10 +639,9 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
     html body #rmExpress[data-cf27] button.rmExpressTile:not([aria-pressed="true"]):hover { box-shadow: var(--cf-shadow-lift); border-color: var(--cf-line-2); }
   }
   html body #rmExpress[data-cf27] :is(.rmExpressArrival, button.rmExpressTile, .rmExpressPrimary, .rmExpressRoomTabs > button, .cf-pax button):active { transform: scale(.975); }
-  html body #rmExpress[data-cf27] .rmExpressArrival[data-rm-tone="late"] .cf-time::after { animation: cf-blink 1.4s ease-in-out infinite; }
-  @keyframes cf-blink { 50% { opacity: .35; } }
   html body #rmExpress[data-cf27] .cf-in { animation: cf-in 380ms var(--cf-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
-  @keyframes cf-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  /* Nom, heure, couverts et allergies : opaques dès le départ, seul le déplacement est animé. */
+  @keyframes cf-in { from { transform: translateY(8px); } to { transform: none; } }
   html body #rmExpress[data-cf27] .rmExpressOptions .rmExpressTile[aria-pressed="true"]::after { animation: cf-pop 380ms var(--cf-spring) both; }
   @keyframes cf-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
   html body #rmExpress[data-cf27] [data-install]:not([hidden]) .rmExpressPrimary::after {
@@ -722,11 +722,12 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
 @media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
   html body #rmExpress[data-cf27]:is([data-rm-step="table"], [data-rm-step="install"]) [data-reservation],
   html body #rmExpress[data-cf27] [data-passage]:not([hidden]) { animation: cf-sheet 420ms var(--cf-ease) both; transition: max-height 320ms var(--cf-ease); }
-  @keyframes cf-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Fiche mobile : opaque dès la première image, elle glisse sans transparence. */
+  @keyframes cf-sheet { from { transform: translateY(40px); } to { transform: none; } }
 }
 
 /* cf-sheet-global */
-@keyframes cf-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cf-sheet { from { transform: translateY(40px); } to { transform: none; } }
 
 /* ===== 2027.4 · Départs et présences à vérifier, libération sur place ===== */
 /* CF27 · Départs & présences à vérifier */
@@ -745,11 +746,11 @@ html.rmExpressActive .cf-dep {
   border: 1px solid var(--d-line);
   box-shadow: 0 24px 48px -16px rgba(6, 37, 27, .35), 0 2px 6px rgba(6, 37, 27, .08);
   font: 500 14px/1.4 Inter, system-ui, sans-serif;
-  opacity: 0; transform: translateY(6px) scale(.98); transform-origin: 50% 0;
-  transition: opacity 160ms ease, transform 220ms cubic-bezier(.2, .9, .3, 1.2);
+  transform: translateY(6px) scale(.98); transform-origin: 50% 0;
+  transition: transform 220ms cubic-bezier(.2, .9, .3, 1.2);
 }
 html.rmExpressActive .cf-dep[data-side="above"] { transform-origin: 50% 100%; }
-html.rmExpressActive .cf-dep.cf-show { opacity: 1; transform: none; }
+html.rmExpressActive .cf-dep.cf-show { transform: none; }
 html.rmExpressActive .cf-dep[data-kind="check"] { --d-k: var(--d-info); --d-k-soft: var(--d-info-soft); --d-k-ink: var(--d-info-ink); }
 html[data-theme="dark"].rmExpressActive .cf-dep {
   --d-bg: #0f1d18; --d-ink: #e4f1eb; --d-ink-2: #9db3a9; --d-line: rgba(228, 241, 235, .12);
@@ -816,9 +817,9 @@ html.rmExpressActive .cf-rel {
   display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 8px 0 18px; overflow: hidden;
   border-radius: 16px; background: #0f2a21; color: #fff; font: 650 15px/1.2 Inter, system-ui, sans-serif;
   box-shadow: 0 18px 40px -12px rgba(6, 37, 27, .55);
-  opacity: 0; transform: translate(-50%, 16px); transition: opacity 160ms ease, transform 260ms cubic-bezier(.2, .9, .3, 1.2);
+  transform: translate(-50%, 16px); transition: transform 260ms cubic-bezier(.2, .9, .3, 1.2);
 }
-html.rmExpressActive .cf-rel.cf-show { opacity: 1; transform: translate(-50%, 0); }
+html.rmExpressActive .cf-rel.cf-show { transform: translate(-50%, 0); }
 html.rmExpressActive .cf-rel::before { content: ""; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #34d399; -webkit-mask: none; }
 html.rmExpressActive .cf-rel[data-tone="err"]::before { background: #f87171; }
 html.rmExpressActive .cf-rel button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, .12); color: #a7f3d0; font: inherit; cursor: pointer; }
