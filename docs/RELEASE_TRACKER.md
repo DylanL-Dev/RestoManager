@@ -20,6 +20,10 @@
 - 161/161 tests ciblés locaux, compilation du Live Floor vérifiée, versions exactes des 34 imports et cache strict. Suite locale complète archive : 833/838, 2 ignorés, 3 échecs d’environnement (dépendances npm / métadonnées Git absentes, RM015), pas de verdict CI recyclé. Test navigateur deux postes et groupe PostgreSQL du marqueur préparés pour CI ; aucune recette hébergée de la version intégrée ni activation SQL. La compatibilité du mode sans rang #366 nécessite une décision de droits distincte. Prévoir retour arrière : désarmer après drainage, rollback marqueur puis v2 uniquement sur le laboratoire. DEV exclusivement, aucune modification MAIN/V3/PROD.
 - [Rapport de la proposition et du raccord](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
 
+### LF366 — Passage extérieur sur le poste PIN — CANDIDAT DEV (29/12/2026)
+
+- PR brouillon #417. L’installation acquitte automatiquement le reçu renvoyé pour la commande et la session PIN courantes. Une réponse incertaine conserve la vérification explicite. Le Responsable voit le nom du poste. Le paquet station versionne son entrée avec une empreinte du contenu et requiert `Cache-Control: no-store`. Après le rollback complet, les propositions vérifient et réutilisent les tentatives, les reçus et le journal conservés. Les droits restent à armer par profil et service fictifs après revue. [Rapport, validation et retour](audits/LF366_POSTE_PASSAGE_SALLES_20261228.md)
+
 ### RM-003 — Publication DEV #408 (26/12/2026)
 
 - `a7512393` 18/18 CI, recette authentifiée [51940594126](https://github.com/DylanL-Dev/RestoManager/actions/runs/51940594126) : sélecteur d’heure réel, enregistrement et relecture après rechargement, Réception lecture seule, refus d’écriture, zéro requête inattendue. Laboratoire fictif restauré à l’empreinte initiale.
