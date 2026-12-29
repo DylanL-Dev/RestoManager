@@ -12,3 +12,8 @@ for(const name of ['index.html','service-v3.html'])test(`${name}: first paint an
 test('legacy redirect preserves search and fragment without external destinations',()=>{
  const calls=[];vm.runInNewContext(read('redirect-v3-connected.js'),{location:{search:'?from=historic',hash:'#reservations',replace:x=>calls.push(x)}});assert.deepEqual(calls,['./v3-connected.html?from=historic#reservations']);
 });
+
+test('new DEV shell generation contains both branded legacy destinations',()=>{
+ const sw=read('sw.js');assert.match(sw,/const CACHE='[^']*-lfredirect1-[^']*'/);
+ for(const page of ['index.html','service-v3.html'])assert.ok(sw.includes('"'+page+'"'));
+});
