@@ -723,11 +723,12 @@ html body #rmExpress[data-cf27] [data-install] .rmExpressPrimary:focus-visible::
 @media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
   html body #rmExpress[data-cf27]:is([data-rm-step="table"], [data-rm-step="install"]) [data-reservation],
   html body #rmExpress[data-cf27] [data-passage]:not([hidden]) { animation: cf-sheet 420ms var(--cf-ease) both; transition: max-height 320ms var(--cf-ease); }
-  @keyframes cf-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Fiche mobile : opaque dès la première image, elle glisse sans transparence. */
+  @keyframes cf-sheet { from { transform: translateY(40px); } to { transform: none; } }
 }
 
 /* cf-sheet-global */
-@keyframes cf-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cf-sheet { from { transform: translateY(40px); } to { transform: none; } }
 
 /* ===== 2027.4 · Départs et présences à vérifier, libération sur place ===== */
 /* CF27 · Départs & présences à vérifier */
