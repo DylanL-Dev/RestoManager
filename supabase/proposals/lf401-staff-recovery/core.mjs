@@ -44,7 +44,8 @@ async function boundedJSON(request) {
 }
 
 export function staffRecovery({ store, auth, mail, trustedSource, vaultKey, budgetKey }) {
-  if (vaultKey.byteLength!==32 || budgetKey.byteLength!==32) throw Error('invalid recovery configuration');
+  if (![vaultKey,budgetKey].every(key=>key instanceof Uint8Array && key.byteLength===32) ||
+      !vaultKey.some((byte,index)=>byte!==budgetKey[index])) throw Error('invalid recovery configuration');
   const vault = crypto.subtle.importKey('raw',vaultKey,'AES-GCM',false,['encrypt','decrypt']);
   const budget = crypto.subtle.importKey('raw',budgetKey,{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const rateKey = async (label,value) =>

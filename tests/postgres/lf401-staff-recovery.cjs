@@ -270,6 +270,7 @@ async function main() {
   stage = 'two independently valid grants and a promoted identity';
   const concurrent = await user('concurrent@lf401.example.org');
   const promoted = await user('promoted@lf401.example.org');
+  const screen = await user('screen@lf401.example.org');
   loseUpdateResponse = false;
   const firstGrant = (await open(await linkFor(concurrent))).grant;
   await owner`delete from lf401_private.budgets where key like 'request:address:%'`;
@@ -282,8 +283,11 @@ async function main() {
   await owner`insert into public.platform_admins values (${promoted.id},true)`;
   assert.deepEqual(await finish(promotionGrant),{status:200,state:'invalid'});
   assert.equal((await login(promoted.email)).status,200);
+  const screenProof = await linkFor(screen);
+  await owner`insert into public.platform_admins values (${screen.id},true)`;
+  assert.deepEqual(await open(screenProof),{status:200,state:'invalid'});
   assert.equal(updates,3);
-  console.log('PASS independent grant race and Root promotion between proof and password change');
+  console.log('PASS independent grant race and Root promotion before the form or password change');
 }
 
 (async()=>{

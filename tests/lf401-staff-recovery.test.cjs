@@ -26,7 +26,10 @@ test('apparent recovery data with a failed HTTP status cannot activate a form',a
   const {RECOVERY_ENDPOINT}=await import('../ui/staff-recovery/contract.mjs');
   const paths=[];
   const location={origin:'https://dev.livefloor.fr',pathname:'/staff-recovery.html',search:'',hash:'#recover='+'a'.repeat(43)};
-  const client=recoveryClient({location,history:{replaceState:(_state,_title,path)=>paths.push(path)},
+  const client=recoveryClient({location,history:{replaceState:(_state,_title,path)=>{
+    paths.push(path);
+    Object.assign(location,{pathname:path,search:'',hash:''});
+  }},
     fetcher:async (url,options)=>{
       assert.equal(url,RECOVERY_ENDPOINT);
       assert.deepEqual(paths,['/staff-recovery.html']);
