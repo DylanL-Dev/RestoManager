@@ -1,29 +1,35 @@
 {
-  "name": "RestoManager — Simplifiez votre service",
-  "short_name": "RestoManager",
+  "name": "LiveFloor — Simplifiez votre service",
+  "short_name": "LiveFloor",
   "description": "Gestion du service, des tables et des réservations",
   "id": "./",
   "start_url": "./v3-connected.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f8f5",
-  "theme_color": "#087f5b",
+  "background_color": "#0b2a23",
+  "theme_color": "#0b2a23",
   "lang": "fr",
   "icons": [
     {
-      "src": "pwa-icon-192.png",
+      "src": "asset/brand/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "pwa-icon-512.png",
+      "src": "asset/brand/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "pwa-icon.svg",
+      "src": "asset/brand/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "asset/brand/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

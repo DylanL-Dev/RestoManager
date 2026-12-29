@@ -1,0 +1,24 @@
+/* LF-BRAND-01 — logo horizontal LiveFloor (kit du 29/12/2026) dans l'en-tête et la connexion.
+   Tout est limité à .lfBrand. Le fichier du kit porte sa marge : 32 unités sur 1141, reprise ici pour l'alignement.
+   Charte : 110 px de large au minimum, jamais déformé, menthe seulement sur fond sombre. */
+.lfBrand.lfBrand { display: flex; flex-direction: column; align-items: flex-start; gap: 0; --lf-w: 190px; }
+.lfBrand.lfBrand img { display: block; flex: none; width: var(--lf-w); height: auto; aspect-ratio: 1141 / 256; margin: 0 0 0 calc(var(--lf-w) * -.028); }
+/* Le nom est dessiné dans le logo : le texte reste pour les lecteurs d'écran. */
+.lfBrand.lfBrand strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lfBrand small { display: block; }
+
+/* En-tête de l'application. `body>header.top>` : à égalité avec les règles !important de la page, qui visaient l'ancienne icône. */
+body>header.top>.brand.lfBrand { --lf-w: 178px; }
+body>header.top>.brand.lfBrand img { width: var(--lf-w)!important; height: auto!important; }
+body>header.top>.brand.lfBrand small { margin-top: 4px; }
+@media (max-width: 900px) {
+  body>header.top>.brand.lfBrand { --lf-w: 148px; }
+  body>header.top>.brand.lfBrand img { flex: none; }
+}
+@media (max-width: 360px) { body>header.top>.brand.lfBrand { --lf-w: 126px; } }
+
+/* Connexion */
+.login-shell .lfBrand { --lf-w: 220px; }
+.login-shell .lfBrand small { margin-top: 6px; }
+.login-shell .mobile-brand.lfBrand { --lf-w: 200px; }
+@media (min-width: 821px) { .login-shell .mobile-brand.lfBrand { display: none; } }

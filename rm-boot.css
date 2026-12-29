@@ -1,4 +1,4 @@
-/* RestoManager · écran de démarrage LiveFloor (v2, RM-DESIGN-01)
+/* RestoManager · écran de démarrage LiveFloor (v3, RM-DESIGN-01)
    Habille #integrationLoading (déjà présent dans v3-connected.html).
    Présentation uniquement : ne change jamais le moment où l'écran disparaît. */
 
@@ -43,13 +43,10 @@ html body :is(#integrationLoading, .rm-boot-exit) .rm-boot-bar::before {
   border-radius: inherit; background: var(--b-accent);
 }
 
-/* Aide si l'attente se prolonge : après 8 s, par CSS seul. Masquée aux lecteurs d'écran jusque-là.
-   Hauteur nulle : son arrivée ne déplace rien. */
-html body #integrationLoading .rm-boot-help {
-  justify-self: center; height: 0; overflow: visible; visibility: hidden; opacity: 0;
-  animation: rm-boot-show 1ms linear 8s forwards;
-}
+/* Message d'attente, écrit par rm-boot.js au moment voulu. Hauteur nulle : son arrivée ne déplace rien. */
+html body #integrationLoading .rm-boot-help { justify-self: center; height: 0; overflow: visible; }
 html body #integrationLoading .rm-boot-slow { margin-top: 20px; font-size: 15px; }
+html body #integrationLoading .rm-boot-retry[hidden] { display: none; }
 html body #integrationLoading .rm-boot-retry {
   min-height: 44px; margin: 14px 0 0; padding: 10px 22px;
   border: 1px solid rgba(255, 255, 255, .32); border-radius: 12px;
@@ -59,11 +56,9 @@ html body #integrationLoading .rm-boot-retry {
 html body #integrationLoading .rm-boot-retry:hover { background: rgba(255, 255, 255, .1); }
 html body #integrationLoading .rm-boot-retry:focus-visible { outline: 3px solid var(--b-accent); outline-offset: 3px; }
 
-/* Hors ligne ou chargement impossible : l'activité s'arrête, l'action est proposée tout de suite */
+/* Hors ligne ou chargement impossible : la barre d'activité s'arrête */
 html body #integrationLoading:is([data-state="error"], [data-state="offline"]) p { color: var(--b-ink); }
-html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .rm-boot-bar,
-html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .rm-boot-slow { display: none; }
-html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .rm-boot-help { visibility: visible; opacity: 1; animation: none; }
+html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .rm-boot-bar { display: none; }
 
 /* Téléphone à l'horizontale */
 @media (max-height: 480px) {
@@ -90,7 +85,6 @@ html body #integrationLoading:is([data-state="error"], [data-state="offline"]) .
 @keyframes rm-boot-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes rm-boot-land { from { opacity: 0; transform: scale(.4); } }
 @keyframes rm-boot-slide { from { transform: translateX(-110%); } to { transform: translateX(275%); } }
-@keyframes rm-boot-show { to { opacity: 1; visibility: visible; } }
 
 /* ---------- Sortie : copie posée par rm-boot.js quand l'app retire l'écran. L'app est déjà utilisable dessous. ---------- */
 html body .rm-boot-exit {

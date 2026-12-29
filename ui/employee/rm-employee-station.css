@@ -78,6 +78,10 @@
 .employee-modes [aria-current="page"] { border-color: var(--rmemp-act); background: var(--rmemp-act); color: var(--rmemp-act-ink); }
 .employee-station .employee-tables { height: 100%; overflow: auto; padding: 10px 12px; }
 .employee-station .employee-tables h2, .employee-station .employee-tables h3 { margin: 6px 0; }
+.employee-station #employeeWalkin { display: grid; gap: 8px; margin-block-end: 20px; }
+.employee-station #employeeWalkin p { margin: 0; }
+.employee-station #employeeWalkin label { display: grid; gap: 4px; }
+.employee-station #employeeWalkin :is(select, input) { min-height: 44px; max-width: 100%; font: inherit; }
 .employee-table-list, .employee-notifications { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 .employee-table-list li { min-width: 120px; padding: 10px; border: 1.5px solid var(--rmemp-line); border-radius: 14px; background: var(--rmemp-panel-2); }
 .employee-table-list strong { font: 800 16px var(--rmds-font, Inter, system-ui, sans-serif); }
