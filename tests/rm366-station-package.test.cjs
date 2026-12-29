@@ -18,6 +18,10 @@ test('exclusive station package: exact origin and 28 assets, no manager login, S
   assert.match(result.assetVersion,/^[a-f0-9]{20}$/);
   assert.ok(html.includes(`&amp;station=${result.assetVersion}"`));
   assert.ok(html.includes(`href="ui/tokens.css?station=${result.assetVersion}"`));
+  const module=asset=>fs.readFileSync(path.join(out,asset),'utf8');
+  assert.match(module('ui/employee/rm-employee-station.mjs'),new RegExp(`import\\('\\./rm-employee-floor\\.mjs\\?[^']+&station=${result.assetVersion}'\\)`));
+  assert.match(module('ui/employee/rm-employee-floor.mjs'),new RegExp(`from '\\.\\./\\.\\./rm-livefloor\\.js\\?[^']+&station=${result.assetVersion}'`));
+  assert.match(module('service-v3-express.mjs'),new RegExp(`new URL\\('\\./service-v3-express\\.css\\?[^']+&station=${result.assetVersion}'`));
   assert.equal(buildStation({source:root,output:path.join(scratch,'repeat'),origin:candidate}).assetVersion,result.assetVersion);
   const copied=path.join(scratch,'source');
   for(const asset of ASSETS){
@@ -25,7 +29,7 @@ test('exclusive station package: exact origin and 28 assets, no manager login, S
    fs.mkdirSync(path.dirname(dest),{recursive:true});
    fs.copyFileSync(path.join(root,asset),dest);
   }
-  fs.appendFileSync(path.join(copied,'ui/employee/rm-employee-station.mjs'),'\n// fixture with changed module\n');
+  fs.appendFileSync(path.join(copied,'rm-livefloor.js'),'\n// fixture with changed transitive module\n');
   const updated=buildStation({source:copied,output:path.join(scratch,'updated'),origin:candidate});
   assert.notEqual(updated.assetVersion,result.assetVersion);
   assert.ok(fs.readFileSync(path.join(scratch,'updated','employee-station.html'),'utf8').includes(`&amp;station=${updated.assetVersion}"`));

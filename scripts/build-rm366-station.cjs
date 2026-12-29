@@ -51,11 +51,22 @@ function buildStation({source,output,origin,manager='https://dev.livefloor.fr'})
   if(!fs.lstatSync(filename).isFile()||fs.realpathSync(filename)!==filename)throw Error('Nonregular or linked input: '+rel);
   contents.set(rel,fs.readFileSync(filename));
  }
- const packageHash=crypto.createHash('sha256');
+ const packageHash=crypto.createHash('sha256').update('rm366-station-assets-v2\0');
  for(const [rel,content] of contents){
   packageHash.update(rel).update('\0').update(crypto.createHash('sha256').update(content).digest());
  }
  const assetVersion=packageHash.digest('hex').slice(0,20);
+ // Static imports/exports, lazy imports and stylesheet URLs used by the station.
+ // Resolve against the importing file and rewrite only packaged relative URLs.
+ const localReference=/(\b(?:from\s+|import\s*\(\s*|import\s+|new\s+URL\s*\(\s*))(['"])(\.\.?\/[\w./-]+\.(?:m?js|css))(\?[^'"#\s]*)?\2/g;
+ for(const [rel,content] of contents){
+  if(!/\.m?js$/.test(rel))continue;
+  const versioned=content.toString('utf8').replace(localReference,(match,prefix,quote,asset,query='')=>{
+   const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),asset));
+   return contents.has(target) ? `${prefix}${quote}${asset}${query}${query?'&':'?'}station=${assetVersion}${quote}` : match;
+  });
+  contents.set(rel,Buffer.from(versioned));
+ }
  let html=contents.get('employee-station.html').toString('utf8');
  const marker='<meta name="rm-manager-origin" content="https://restomanager-v3-supabase-integration.onrender.com">';
  if(html.split(marker).length!==2||html.includes('name="rm-station-origin"'))throw Error('Unexpected station entry point');

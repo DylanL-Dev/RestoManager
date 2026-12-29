@@ -1,9 +1,14 @@
 'use strict';
 // Actual station UI on a fictional local PIN backend. The durable protocol is covered separately in PostgreSQL.
-const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {chromium}=require('playwright');
-const {ASSETS}=require('../../scripts/build-rm366-station.cjs');
+const {ASSETS,buildStation}=require('../../scripts/build-rm366-station.cjs');
 const root=path.resolve(__dirname,'../..'),allow=new Set(ASSETS),endpoint='/functions/v1/rm-employee';
+const origin='https://station-livefloor-fixture.example.invalid';
+const gateway='https://lykoybacslvmhtzftqsf.supabase.co'+endpoint;
+const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'lf366-station-'));
+const output=path.join(scratch,'station');
+const {assetVersion,requiredHeaders}=buildStation({source:root,output,origin});
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
 const postA='1'.repeat(64),postB='2'.repeat(64),tokenA='3'.repeat(64);
 const employeeA={id:'00000000-0000-4000-8000-000000000011',displayName:'Agent fictif A',role:'server'};
@@ -93,17 +98,30 @@ const server=http.createServer(async(req,res)=>{
   }
   const file=decodeURIComponent(u.pathname).slice(1);
   if(req.method!=='GET'||!allow.has(file)){res.writeHead(404).end();return;}
-  res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'}).end(fs.readFileSync(path.join(root,file)));
+  if(file!=='employee-station.html')assert.equal(u.searchParams.get('station'),assetVersion,file);
+  res.writeHead(200,{...requiredHeaders,'Content-Type':types[path.extname(file)]||'application/octet-stream'}).end(fs.readFileSync(path.join(output,file)));
  }catch(e){error=e;res.writeHead(500).end();}
 });
 (async()=>{
  let browser;
  try{
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const loopback='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
   async function open(post,token,width,height,theme='light'){
    const ctx=await browser.newContext({viewport:{width,height},isMobile:width<700,hasTouch:true,serviceWorkers:'block'});
-   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+   await ctx.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.href===gateway){
+     const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'content-type, x-region'};
+     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+     assert.equal(route.request().method(),'POST');
+     const response=await route.fetch({url:loopback+endpoint});
+     return route.fulfill({response,headers:{...response.headers(),...cors}});
+    }
+    if(url.origin!==origin)return route.abort();
+    return route.fulfill({response:await route.fetch({url:loopback+url.pathname+url.search})});
+   });
    await ctx.addInitScript(({post,token,origin,theme})=>{if(location.origin===origin){localStorage.setItem('restomanager.employee.post',post);sessionStorage.setItem('restomanager.employee.session',token);localStorage.setItem('restomanager.employee.theme',theme);}},{post,token,origin,theme});
    const page=await ctx.newPage();await page.goto(origin+'/employee-station.html');await page.getByRole('button',{name:'Live Floor',exact:true}).waitFor();return page;
   }
@@ -159,6 +177,8 @@ const server=http.createServer(async(req,res)=>{
   assert.deepEqual(automatic,[]);
   const desktop=await open(postA,[...identities.keys()].at(-1),1440,950);
   const mobile=await open(postA,[...identities.keys()].at(-1),390,844,'dark');
+  await desktop.getByRole('button',{name:'Coup de feu',exact:true}).click();
+  await desktop.locator('#rmExpress').getByRole('button',{name:'Retour au poste',exact:true}).click();
   async function install(page){
    await page.getByRole('button',{name:'Passage',exact:true}).click();
    await page.locator('#employeeWalkin [name="table"]').selectOption(passageTable);
@@ -197,5 +217,9 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(Boolean(attempt.acknowledged),false);
   assert.equal(error,undefined);
   console.log('PASS LF366 Chromium desktop/tablet/mobile: certain receipts, lost replies, forged binding, lock and profile switch; mock backend only');
- }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+ }finally{
+  await browser?.close();
+  await new Promise(resolve=>server.close(resolve));
+  fs.rmSync(scratch,{recursive:true,force:true});
+ }
 })().catch(err=>{console.error(err.message);process.exitCode=1;});
