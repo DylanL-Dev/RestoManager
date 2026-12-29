@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..'),out=path.resolve('test-results/rm0171-signup/login');
 const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost'),file=url.pathname==='/__axe.js'?path.join(root,'node_modules/axe-core/axe.min.js'):path.resolve(root,'.'+url.pathname);if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end()}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end()}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.svg':'image/svg+xml','.css':'text/css'})[path.extname(file)]||'application/octet-stream');res.end(data)})});
-const sdk=`export function createClient(){return {auth:{getSession:async()=>({data:{session:null}}),signInWithPassword:async({email,password})=>{window.__attempts.push({email,password});return {error:Error('Invalid fixture credentials')}}}}}`;
+const sdk=`export function createClient(){return {auth:{getSession:async()=>({data:{session:null}}),signInWithPassword:async({email,password})=>{window.__attempts.push({email,password});await new Promise(r=>setTimeout(r,250));return {error:Error('Invalid fixture credentials')}}}}}`;
 (async()=>{let browser;try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({args:['--no-sandbox']});fs.mkdirSync(out,{recursive:true});
@@ -14,12 +14,22 @@ const sdk=`export function createClient(){return {auth:{getSession:async()=>({da
   await page.locator('#username').fill('admin-fb');await page.locator('#password').fill('fictitious-only');
   await page.locator('#togglePassword').click();assert.equal(await page.locator('#password').getAttribute('type'),'text');await page.locator('#togglePassword').click();assert.equal(await page.locator('#password').getAttribute('type'),'password');
   await page.locator('#forgot').click();assert.equal(await page.locator('#recovery').isVisible(),true);await page.locator('#forgot').click();assert.equal(await page.locator('#recovery').isVisible(),false);
-  await page.locator('#submit').click();await page.waitForFunction(()=>document.getElementById('message').dataset.kind==='error');
+  await page.locator('#submit').click();
+  // Attente réelle : bouton bloqué, étape annoncée, puis erreur lisible.
+  assert.equal(await page.locator('#submit').isDisabled(),true);assert.match(await page.locator('#message').innerText(),/Étape 1\/2/);
+  assert.notEqual(await page.locator('#submit').evaluate(e=>getComputedStyle(e,'::after').content),'none');
+  await page.waitForFunction(()=>document.getElementById('message').dataset.kind==='error');
+  const targets=await page.locator('#submit,#forgot,#togglePassword,.platformAccess a,.legal-links a').evaluateAll(l=>l.filter(e=>e.getBoundingClientRect().height<43.5).map(e=>e.textContent));assert.deepEqual(targets,[]);
+  for(const href of ['legal.html','mentions-legales.html','cgu.html','cgv.html','confidentialite.html','cookies.html','inscription.html','creator.html'])assert.equal(await page.locator('main a[href="'+href+'"]').isVisible(),true,href);
   assert.equal(await page.locator('#submit').isEnabled(),true);
   assert.equal(await page.evaluate(()=>window.__attempts.length),1);assert.equal(await page.evaluate(()=>window.__attempts[0].email),'admin-fb@accounts.restomanager.example.com');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('main').evaluate(e=>getComputedStyle(e).animationName),'none');
   await page.addScriptTag({url:origin+'/__axe.js'});const issues=await page.evaluate(async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))});
-  assert.deepEqual(issues,[]);assert.deepEqual(errors,[]);await page.screenshot({path:path.join(out,'login-'+width+'.png'),fullPage:true,animations:'disabled'});await context.close();console.log('PASS premium login '+width);
+  assert.deepEqual(issues,[]);
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});const dark=await page.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));assert.deepEqual(dark,[]);await page.screenshot({path:path.join(out,'login-'+width+'-dark.png'),fullPage:true,animations:'disabled'});await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  assert.deepEqual(errors,[]);await page.screenshot({path:path.join(out,'login-'+width+'.png'),fullPage:true,animations:'disabled'});await context.close();console.log('PASS premium login '+width);
  }
  }finally{await browser?.close();server.close()}})().catch(err=>{console.error(err);process.exitCode=1});
+// LF-BRAND-01 : logo de la connexion et de l'en-tête, dans la même étape de CI (workflows et package.json réservés).
+process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,require('node:path').join(__dirname,'lf-brand-01.cjs')],{stdio:'inherit'}).status??1;});
