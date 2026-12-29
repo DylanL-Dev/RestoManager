@@ -1,0 +1,689 @@
+{
+  "candidate": "545af92f8917a7b8476c0cbf7df0343a036b2344",
+  "files": [
+    {
+      "path": "app-release.json",
+      "sha": "fc791228301cac047be6abd55dc5779e31733555"
+    },
+    {
+      "path": "asset/img/logo.png",
+      "sha": "eb2a9523a5c47cf47912de286ee973bf5311db66"
+    },
+    {
+      "path": "asset/img/restomanager-chef-white.svg",
+      "sha": "eda20edde257b9ed3cd69b5dca148928d88b1577"
+    },
+    {
+      "path": "booking-availability.js",
+      "sha": "5405c4084e5be01ec41c581f455031a464758306"
+    },
+    {
+      "path": "booking-draft.js",
+      "sha": "fc18a8eb263e1ee69b8f16d59693d9578f2b8413"
+    },
+    {
+      "path": "index.html",
+      "sha": "7cef9a266659e9a4e71ae6ca22d587564a9c4ac7"
+    },
+    {
+      "path": "login-environment.js",
+      "sha": "b465ee8c5da3d39e2c9a8ed78e8bdc7dda28539c"
+    },
+    {
+      "path": "login-ui.js",
+      "sha": "d2a0a1867f4c0e08da9ac8416349d37cda456ab3"
+    },
+    {
+      "path": "login.html",
+      "sha": "a4d8d335ea69963dd6bcdcb9063625a4a7c12043"
+    },
+    {
+      "path": "lucide-local.js",
+      "sha": "89d275e697d1cbe6790197fc0aa923b1e811308f"
+    },
+    {
+      "path": "manifest.json",
+      "sha": "07cb8c045d375af22489de0f40086e61c0973222"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "sha": "ef32cde0c932e24336187a44c0583bdc87b2220e"
+    },
+    {
+      "path": "placement-express-adapter.mjs",
+      "sha": "f63d10396175d650473fb8fd88dfa664aea00971"
+    },
+    {
+      "path": "placement-gateway.js",
+      "sha": "5f55e98e7cde5128f27fa87aadff80156bf842c0"
+    },
+    {
+      "path": "public-restaurant-profile.mjs",
+      "sha": "9d90d558525c9d725c7980afce99e948078e4c74"
+    },
+    {
+      "path": "pwa-icon-192.png",
+      "sha": "b7f8e13e7678271ae4696b66c9c647891244794b"
+    },
+    {
+      "path": "pwa-icon-512.png",
+      "sha": "77d7348e7d13c07c8161a778d9ef0b053a739e54"
+    },
+    {
+      "path": "pwa-icon.svg",
+      "sha": "53dab29deaffccfcc66e36e1677c60b32312edbc"
+    },
+    {
+      "path": "reception-service-overview.js",
+      "sha": "404ffd4eaed60a50d321f6654411f4b09758d4a2"
+    },
+    {
+      "path": "redirect-v3-connected.js",
+      "sha": "25e92855f080e7135125c6da3c0e175bc2cd335b"
+    },
+    {
+      "path": "reservation-details.js",
+      "sha": "9e15f292bc6afcbdbd1f725d54a3dd8b72c6481b"
+    },
+    {
+      "path": "reservation-edit.js",
+      "sha": "2435a885eda8734d6699ace8a7611646009b51a6"
+    },
+    {
+      "path": "reservation-engine.js",
+      "sha": "dbb4b086c0c77d564dc8f4bbcd61dd475807a0fb"
+    },
+    {
+      "path": "resto-errors.js",
+      "sha": "ebd34c992edcb4d90e9d634fe4c9da45c7605f10"
+    },
+    {
+      "path": "restomanager-env.js",
+      "sha": "e725680e688936da7f906bbf1b682f451c575369"
+    },
+    {
+      "path": "rm-boot.css",
+      "sha": "bfb01b294e6d4d57b36099e1d6ef6bbf35f3e905"
+    },
+    {
+      "path": "rm-boot.js",
+      "sha": "58f6cd8e576c6ed2810e28dd5018911b815a60c0"
+    },
+    {
+      "path": "rm-coupdefeu.css",
+      "sha": "6d6b4a970ea51c8ccc040ffe3df3ff7eb48212fd"
+    },
+    {
+      "path": "rm-coupdefeu.js",
+      "sha": "bf0b7d9c69c4fcccfc32f5b5f5d46db3db6cd4a8"
+    },
+    {
+      "path": "rm-livefloor-connection.mjs",
+      "sha": "e877eb379b5930d6e9040af395ebe91ca0530d4f"
+    },
+    {
+      "path": "rm-livefloor-data.mjs",
+      "sha": "35708bdffc1a375fad21f306fed4975a2994bd06"
+    },
+    {
+      "path": "rm-livefloor.js",
+      "sha": "e1664c8c9fc7d0f4a0913185b1e30dcd78d18e6e"
+    },
+    {
+      "path": "rm-ux-pack.css",
+      "sha": "bb1199181cfcc2aee4f717d632ea15c951150c8d"
+    },
+    {
+      "path": "rm-ux-pack.js",
+      "sha": "94dfb59759f5a1c2a38033a706974cdf728b00ce"
+    },
+    {
+      "path": "service-rooms/employee-placement-projection.mjs",
+      "sha": "de34408a4831db420251d968b91733569f105174"
+    },
+    {
+      "path": "service-rooms/placement-projection.mjs",
+      "sha": "ce7dcf7831aceee014df67d9da38f9c29b5b0358"
+    },
+    {
+      "path": "service-rooms/placement-scope.mjs",
+      "sha": "27e277cf2698d7aaa290389bd32166a2579fae05"
+    },
+    {
+      "path": "service-snapshot.js",
+      "sha": "0fb97dc1c6808b070cd2c37900040d2fb7be2da2"
+    },
+    {
+      "path": "service-sync.js",
+      "sha": "236dab137ad179d3a0151150b38d050fd8081a3d"
+    },
+    {
+      "path": "service-v3-add-choice.js",
+      "sha": "3bd27f4431dbd2d2b8c0d9bfde549846cc6be5f4"
+    },
+    {
+      "path": "service-v3-app-release.js",
+      "sha": "217b0c60f620ddb5347978b5fe3abfbf15394aa7"
+    },
+    {
+      "path": "service-v3-arrival-preview.css",
+      "sha": "0230b845be3881c04fc467812b964037339a3c97"
+    },
+    {
+      "path": "service-v3-arrival-preview.js",
+      "sha": "2cbb3e999d275abcd3aa22d2928c19c3f38d25b2"
+    },
+    {
+      "path": "service-v3-booking-director-choices.js",
+      "sha": "230372f6e424303be8413b31cdfaaadb5c6a65aa"
+    },
+    {
+      "path": "service-v3-calendar-picker.css",
+      "sha": "34c988926161c773fa6b04e7cb2c29e56a60d49c"
+    },
+    {
+      "path": "service-v3-calendar-picker.js",
+      "sha": "56da1638b2332dfacae3bdafe723b6ef63cc2a8a"
+    },
+    {
+      "path": "service-v3-closeout-model.js",
+      "sha": "35228cddf3cdaf55f8322c9cb504537e474ce1f7"
+    },
+    {
+      "path": "service-v3-closeout.css",
+      "sha": "6700cf4d2a14ed09efbc5327798f5dbcd3404b18"
+    },
+    {
+      "path": "service-v3-closeout.js",
+      "sha": "aab8295f49d8094f7c6bc1b8e99a462e21f543d7"
+    },
+    {
+      "path": "service-v3-closure.js",
+      "sha": "1176626f8c8a12ca119287b0bc2bad5c6996926f"
+    },
+    {
+      "path": "service-v3-confirm.js",
+      "sha": "87b9f0c511615dd9d00ed7f7a6637e92557a1adc"
+    },
+    {
+      "path": "service-v3-dialogs.js",
+      "sha": "8544608c52cbd86a11dfb98396de2529e42f585c"
+    },
+    {
+      "path": "service-v3-express-data.mjs",
+      "sha": "03b6b69c81dd671ad5c9dc584765c4ab1314ac3f"
+    },
+    {
+      "path": "service-v3-express-simulation.mjs",
+      "sha": "14578c643c3101391b1605eb60ceb8ef95a62c68"
+    },
+    {
+      "path": "service-v3-express.css",
+      "sha": "8dee1a715c3759476bba21ed25a3b592194ec0d6"
+    },
+    {
+      "path": "service-v3-express.mjs",
+      "sha": "7294cb351cdd8ff3c69388784865095f332de51a"
+    },
+    {
+      "path": "service-v3-fb-alerts.js",
+      "sha": "feb8cb031861fe301139ace7da078f459ba15e1e"
+    },
+    {
+      "path": "service-v3-feedback.js",
+      "sha": "23e941a2ec86f817ff532e2371c6882cd807dbac"
+    },
+    {
+      "path": "service-v3-fusion-builder.css",
+      "sha": "d18bf7a9311d7d82e19e8126b764eacd7e27e818"
+    },
+    {
+      "path": "service-v3-fusions.js",
+      "sha": "42d47ca58669ec141bb1751daf29a454034923d7"
+    },
+    {
+      "path": "service-v3-history.js",
+      "sha": "b971d30eb016d6d55d3827b6f5b719b74c8d0732"
+    },
+    {
+      "path": "service-v3-kpi-detail.js",
+      "sha": "43a106e037441f9bf06261149c310ec099bebc17"
+    },
+    {
+      "path": "service-v3-lucide.js",
+      "sha": "d6e127016dbfeb7dff39074c56b0924ff2da3e17"
+    },
+    {
+      "path": "service-v3-management-categories.css",
+      "sha": "d0ca7c6110cd04a33d2b593554aa3448a71be3c4"
+    },
+    {
+      "path": "service-v3-motion.js",
+      "sha": "aad5d9dcf5d9ffc1c3e5803079cc9155518a8d6f"
+    },
+    {
+      "path": "service-v3-notification-model.js",
+      "sha": "fd13500b617c47cf4dc528dea03d0a0b5046a09a"
+    },
+    {
+      "path": "service-v3-notifications.css",
+      "sha": "7840bb8ea6487072a0edcdcb48d024fc1c91448f"
+    },
+    {
+      "path": "service-v3-passage-cards.css",
+      "sha": "697c457bc6edef446b0be7d0f1f2793cab199ca3"
+    },
+    {
+      "path": "service-v3-passage-cards.js",
+      "sha": "7753d8dc69c040766efd7d85f220774da8d2099d"
+    },
+    {
+      "path": "service-v3-portal-photo.js",
+      "sha": "0b8befee572386a6c72335197c46426aa503ec20"
+    },
+    {
+      "path": "service-v3-portal-profile.js",
+      "sha": "65655a9804795951a912c1cf862dbf5faaabe31d"
+    },
+    {
+      "path": "service-v3-public-booking.css",
+      "sha": "5857476edbc5f603d2ec7710d5a02f252a05a282"
+    },
+    {
+      "path": "service-v3-public-booking.js",
+      "sha": "9b3c181a4646a05de352dc3afde578ba0cd9f52f"
+    },
+    {
+      "path": "service-v3-publication-model.js",
+      "sha": "5c98b6372ae925d1845af3c6d5f7165a5304bd85"
+    },
+    {
+      "path": "service-v3-publication.js",
+      "sha": "a30fe1245ee8711cfe381842589b5ae11932bdb2"
+    },
+    {
+      "path": "service-v3-quick-release.js",
+      "sha": "035bd2153704c424b5de44991aedf0d03bbc4159"
+    },
+    {
+      "path": "service-v3-refresh.js",
+      "sha": "a2f4fa4d9fa9286e7259e5c577ee444f2ba453c9"
+    },
+    {
+      "path": "service-v3-reminders.js",
+      "sha": "1c0ecfbcd817dd2b42b955b6c967e049e77faf31"
+    },
+    {
+      "path": "service-v3-report-download.js",
+      "sha": "11ac901b167fba5e4ab86266bba8df492b30913d"
+    },
+    {
+      "path": "service-v3-report-metrics.js",
+      "sha": "a481c0dccc25cb26e03de7e9e0cec8b3a361a147"
+    },
+    {
+      "path": "service-v3-reservation-fields.css",
+      "sha": "3d344c6e23f9416b11ac20b33b89da0f253caa82"
+    },
+    {
+      "path": "service-v3-reservation-list-rm005.css",
+      "sha": "1ecfaf2e832312b2f4bb336f9ee596aa7339b896"
+    },
+    {
+      "path": "service-v3-reservations.js",
+      "sha": "34715ae40f876ecf94fd5b84d3abf4db8d24ec44"
+    },
+    {
+      "path": "service-v3-room-choices.js",
+      "sha": "9a582bf43375b5d1b3afa3c512fdb025f31c5a06"
+    },
+    {
+      "path": "service-v3-screens.js",
+      "sha": "e1282d16fb97e1fa30b305686e7838863a88447d"
+    },
+    {
+      "path": "service-v3-select-picker.js",
+      "sha": "e79db2f660d840e751824e96e1400a1671eaee0d"
+    },
+    {
+      "path": "service-v3-shared-closure.js",
+      "sha": "f21a2948a0077da66810ae7912d9bfa3334ec3c0"
+    },
+    {
+      "path": "service-v3-shifts.js",
+      "sha": "7eb1206e8a979e4a5a62abcfce924dfa3908e87c"
+    },
+    {
+      "path": "service-v3-slot-capacity.js",
+      "sha": "00809f993f9c2c95c5629014536d02d41b1c42bc"
+    },
+    {
+      "path": "service-v3-table-admin.js",
+      "sha": "8db39544c1ebd3de1399714d400064520a5aca36"
+    },
+    {
+      "path": "service-v3-table-choices.js",
+      "sha": "34236e0837fcdcb882ae544fce04ada244177ab5"
+    },
+    {
+      "path": "service-v3-table-pressure.js",
+      "sha": "d4ade2e2c8f93d3e94d35fddedce2faa1a04b228"
+    },
+    {
+      "path": "service-v3-table-store.js",
+      "sha": "b84c14a9ae40f98b3cc4d799faa4ca458cdec399"
+    },
+    {
+      "path": "service-v3-theme.js",
+      "sha": "92bb53deeb85366c806a87290a4f2b0d9587dd8e"
+    },
+    {
+      "path": "service-v3-time-picker.js",
+      "sha": "c3b661673996914eec0e5dd567f6bd2b607c1c29"
+    },
+    {
+      "path": "service-v3-tutorial-model.js",
+      "sha": "ed4637cf547544f74250ece64310727bf4c41d63"
+    },
+    {
+      "path": "service-v3-tutorial-training.js",
+      "sha": "d813d368ce472db1f8bd190152a85c6cacd7d5d2"
+    },
+    {
+      "path": "service-v3-tutorial.css",
+      "sha": "caf47d7fbc09cce54860854d2bf695cbf3a8032d"
+    },
+    {
+      "path": "service-v3-tutorial.js",
+      "sha": "f6dd1bdc07acb022e996a3bd1487f08099492560"
+    },
+    {
+      "path": "service-v3-walkin-fast.js",
+      "sha": "f99161b998a33a114c2dd78b24fa6587f8bf3c4d"
+    },
+    {
+      "path": "service-v3-weekly-schedule.css",
+      "sha": "499374c35ee78084fc96cff6f989789d7b6f5c61"
+    },
+    {
+      "path": "service-v3-weekly-schedule.js",
+      "sha": "74c95092aa607c581306909e9c7e369c5b85993a"
+    },
+    {
+      "path": "service-v3.css",
+      "sha": "0ab58c51d5ac09620a1ceb58d87bee14b5b9cb66"
+    },
+    {
+      "path": "service-v3.js",
+      "sha": "3d32feebcb86fb835a9a128f6c4582dad49f4cbb"
+    },
+    {
+      "path": "smart-placement-engine.js",
+      "sha": "0a9aa5ce93b7543e6c14b917bc053f6c17333971"
+    },
+    {
+      "path": "supabase-login.js",
+      "sha": "4ef73e29336d466d787ec635fc013a0c5135775d"
+    },
+    {
+      "path": "supabase-service-bridge.js",
+      "sha": "7dec8dcd013084116ad96fa3ef6983cdbd92846c"
+    },
+    {
+      "path": "ui/booking-slot-cards.css",
+      "sha": "efc7725d4102895e77d1fb97e5005568ad269fe0"
+    },
+    {
+      "path": "ui/employee/rm-employee-api.mjs",
+      "sha": "06d516551c7550068328e4216b3ce782e448ae3a"
+    },
+    {
+      "path": "ui/employee/rm-employee-floor.mjs",
+      "sha": "d78fa86fed08d011d7575050f99574f0f8e3384e"
+    },
+    {
+      "path": "ui/employee/rm-employee-manager.css",
+      "sha": "558594a05a006c1d254164afd446b11fb2c54d50"
+    },
+    {
+      "path": "ui/employee/rm-employee-manager.mjs",
+      "sha": "61276fb536b1ab47d11f7b0644f1adbb838d04d3"
+    },
+    {
+      "path": "ui/employee/rm-employee-navigation.mjs",
+      "sha": "d047d9d3a3722f7e5c1da3839ad1fb1eb59b7ba3"
+    },
+    {
+      "path": "ui/employee/rm-employee-session.mjs",
+      "sha": "887679d47c41624a90abf456be8be2e20e257ae9"
+    },
+    {
+      "path": "ui/employee/rm-employee-station.mjs",
+      "sha": "8dd033529c5efd897321aff9910a62c2e34edbb5"
+    },
+    {
+      "path": "ui/employee/rm-employee-ui.mjs",
+      "sha": "21212c1164c72590e86265bd7444967cdb43df0a"
+    },
+    {
+      "path": "ui/employee/rm-employee-work-policy.mjs",
+      "sha": "4040a72b312f995cc7602133befa8f5287421138"
+    },
+    {
+      "path": "ui/fullscreen-forms/rm-fullscreen-forms.css",
+      "sha": "1678334b5f2c309019468989bc5fcbb9f732c216"
+    },
+    {
+      "path": "ui/fullscreen-forms/rm-fullscreen-forms.mjs",
+      "sha": "7e6b7ece3a12d99d3430327e9c41c9c2144118ec"
+    },
+    {
+      "path": "ui/live-floor/lf-expected-panel.mjs",
+      "sha": "abfaa14fa6d1bfcb91d9eaff0e376ab60eba2660"
+    },
+    {
+      "path": "ui/live-floor/lf-final.css",
+      "sha": "b21e72bb82cb4a6cd8cbbb66f8b2353679569bf1"
+    },
+    {
+      "path": "ui/live-floor/lf-guest-mentions-ui.mjs",
+      "sha": "fc80220ca7db3cfa3b2b09087008610ecf2e1b41"
+    },
+    {
+      "path": "ui/live-floor/lf-guest-mentions.mjs",
+      "sha": "809213f57b969017afe889cb9f17ed44ac4656db"
+    },
+    {
+      "path": "ui/live-floor/lf-icons.mjs",
+      "sha": "7f6557ae8ef17af97569419a0206e2119a6ffef2"
+    },
+    {
+      "path": "ui/live-floor/lf-passage.mjs",
+      "sha": "c4cc480c52bd1e84568196ea1eb7832f5f658e9c"
+    },
+    {
+      "path": "ui/live-floor/lf-toolbar.mjs",
+      "sha": "6ecab6e9dcd4c6ca8480044a18b20e3a2c922853"
+    },
+    {
+      "path": "ui/reception/availability-panel.css",
+      "sha": "d01da4e7cebb870932110c9410a02fbf8fd79c74"
+    },
+    {
+      "path": "ui/reception/availability-panel.mjs",
+      "sha": "6907280c2a0262a1f30c4c25a75dfd88b6190f85"
+    },
+    {
+      "path": "ui/reception/booking-flow.mjs",
+      "sha": "0ce60f8abb87b8e1dce92ab2ebd0302be0795322"
+    },
+    {
+      "path": "ui/reception/capacity-gateway.mjs",
+      "sha": "b8149a0082e691184cf88c70755b08f8f033721b"
+    },
+    {
+      "path": "ui/reception/connected.mjs",
+      "sha": "aabf91c2013e61b4c676d4c74f88f57b0fac124b"
+    },
+    {
+      "path": "ui/reception/engine-adapter.mjs",
+      "sha": "94b73ce1f030f39b4102bd10abf9931f102c5a11"
+    },
+    {
+      "path": "ui/reception/mentions-gateway.mjs",
+      "sha": "f148fca46a6128ae4720abb9681e7fcc84e10d0f"
+    },
+    {
+      "path": "ui/reception/notifications.mjs",
+      "sha": "7bf5d024ec19e9f77b56a6cde68daa4b7e3857ad"
+    },
+    {
+      "path": "ui/reception/reception-space.mjs",
+      "sha": "80089c2bad78d09687fb2458a48b5db1a5052672"
+    },
+    {
+      "path": "ui/reception/reception.css",
+      "sha": "3db68e6cff223265c16583eaff7bf1b237b9f3ca"
+    },
+    {
+      "path": "ui/reception/reservations-view.mjs",
+      "sha": "eec8fdd9c289eb3f75206335ac24b680dc2672e1"
+    },
+    {
+      "path": "ui/reception/server-gateway.mjs",
+      "sha": "d9eaeaa745f53c8067a174e86baa6e77d5b737af"
+    },
+    {
+      "path": "ui/reception/service-slots.mjs",
+      "sha": "c9a0fa1f31e70e3493492a4d9ebe2ae1364693ec"
+    },
+    {
+      "path": "ui/reception/slot-board.mjs",
+      "sha": "3a584818edaec99163776baa95c10913f1460dff"
+    },
+    {
+      "path": "ui/service-rooms/arrival-basis-host.mjs",
+      "sha": "8dbae0f7812ae475319461e136c19a7f06354c7c"
+    },
+    {
+      "path": "ui/service-rooms/arrival-basis.mjs",
+      "sha": "f3ac5ebeb214f783f8385b0cb86ce90de6992b36"
+    },
+    {
+      "path": "ui/service-rooms/room-manager-host.mjs",
+      "sha": "64bf7d7e568859e6c7fd3a3429aa4b64aaabc2bd"
+    },
+    {
+      "path": "ui/service-rooms/room-manager.css",
+      "sha": "855ed8367eef2c88707287567b3942a056656e6d"
+    },
+    {
+      "path": "ui/service-rooms/room-manager.mjs",
+      "sha": "554d11d72fc345d2b67d224f462b458520541d90"
+    },
+    {
+      "path": "ui/service-rooms/rooms-board-flag.mjs",
+      "sha": "23a590daff4119d4739bed51002e9ae413290543"
+    },
+    {
+      "path": "ui/service-rooms/rooms-board-model.mjs",
+      "sha": "2a80a7e01039f9f59e3e08adaa9c0a16311ebfd9"
+    },
+    {
+      "path": "ui/service-rooms/rooms-board.css",
+      "sha": "369f84140426a1d4f597a1c2a70c8c91fad2b390"
+    },
+    {
+      "path": "ui/service-rooms/rooms-board.mjs",
+      "sha": "52847fad08b72a618144b74be598a80cfe04b97b"
+    },
+    {
+      "path": "ui/service-rooms/rooms-quick-access.mjs",
+      "sha": "b9966a781370fc35a5c0acf7d5a7251de6afa502"
+    },
+    {
+      "path": "ui/tables-v2/tables-access.mjs",
+      "sha": "96b0f587bf88d7a49969e13507353d597c50e0fb"
+    },
+    {
+      "path": "ui/tables-v2/tables-badges.mjs",
+      "sha": "14f8971c600ebf8a8e5b6cf436a16a413b1b6137"
+    },
+    {
+      "path": "ui/tables-v2/tables-connect.mjs",
+      "sha": "4255e56e7664dc629d6384fb5cb3b9f2b7cb990f"
+    },
+    {
+      "path": "ui/tables-v2/tables-entry.mjs",
+      "sha": "a4019c13f9538134abdf8cc1f2fe68ecce627f3b"
+    },
+    {
+      "path": "ui/tables-v2/tables-icons.mjs",
+      "sha": "0d5c9aa66399c1358776cf852d7b9d23e1051799"
+    },
+    {
+      "path": "ui/tables-v2/tables-model.mjs",
+      "sha": "ded648642b14bea05ba2fc0de72b5cb6ddce23e9"
+    },
+    {
+      "path": "ui/tables-v2/tables-mount.mjs",
+      "sha": "88fbc19df48f5f44df689c93619c57cc169ecf6d"
+    },
+    {
+      "path": "ui/tables-v2/tables-sources.mjs",
+      "sha": "ca0a9d130aa35b3316cd4c0293b2f65129edc696"
+    },
+    {
+      "path": "ui/tables-v2/tables-station.mjs",
+      "sha": "56fb1f83d086b4524e04ab3f6b52043bc5cca12f"
+    },
+    {
+      "path": "ui/tables-v2/tables-v2.css",
+      "sha": "66d41714e18bceca0d538957fbae2c4f4d580ca8"
+    },
+    {
+      "path": "ui/tables-v2/tables-view.mjs",
+      "sha": "53d1633f72bce68cdc5f2036f85bcd5b95e4f2a0"
+    },
+    {
+      "path": "ui/tokens.css",
+      "sha": "bd966f3fc83da775aab7660ef7f8c61f00c0220e"
+    },
+    {
+      "path": "v3-booking-type-visual.js",
+      "sha": "dd365393fa8514d7e3196ff881b1f09a756401e3"
+    },
+    {
+      "path": "v3-connected-auth.js",
+      "sha": "83700d4d4b5151270622dfea86d08d5a9b6904fc"
+    },
+    {
+      "path": "v3-connected.html",
+      "sha": "2394cb170039deeaf12b7afacf7e185ecdaf3bf7"
+    },
+    {
+      "path": "v3-quick-actions.js",
+      "sha": "9234e2c4717f14c8eaacc85b5c4cd2281993fb6c"
+    },
+    {
+      "path": "v3-supabase-booking.js",
+      "sha": "3ba9b6d2040ad7268f9dad47a4e820e832b548d3"
+    },
+    {
+      "path": "vendor/jspdf-2.5.2.umd.min.js",
+      "sha": "5793b5aa97edb350d82b60050bcbf45a88c9f61d"
+    },
+    {
+      "path": "vendor/qrcode-generator-1.4.4.js",
+      "sha": "76889b589ec831dd9b791601f6592793356ce9cd"
+    },
+    {
+      "path": "vendor/supabase-js-2.119.0.umd.js",
+      "sha": "f7b5aa6617995e6e4a9edf423f71f43624de59f4"
+    },
+    {
+      "path": "vendor/supabase-js.mjs",
+      "sha": "0902ae88255bb8fd1417a5a682fe74f389f03bcf"
+    }
+  ]
+}

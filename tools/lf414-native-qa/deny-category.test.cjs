@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {category}=require('./deny-category.cjs');
+test('Known read and mutating RPCs classified without allowing either',()=>{a.equal(category('POST','/rest/v1/rpc/rm012_services_v1'),'POST:rm012_services_v1');a.equal(category('POST','/rest/v1/rpc/booking_draft_v3'),'POST:booking_draft_v3')});
+test('Unknown path and user controlled method are never emitted',()=>{a.equal(category('leaky-do-not-print','/rest/v1/rpc/secret-person'),'OTHER:rest-other');a.equal(category('POST','/rest/v1/rpc/secret_person'),'POST:rpc-other');a.equal(category('GET','/rest/v1/secret-id'),'GET:rest-other');a.equal(category('POST','/unknown/token'),'POST:other')});

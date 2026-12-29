@@ -15,7 +15,7 @@ function assetResponse(assets,{url,method,on}){
 }
 function verifyAssets(source,manifestFile){
  const bytes=fs.readFileSync(manifestFile),sha=crypto.createHash('sha256').update(bytes).digest('hex');
- if(sha!=='bd3506e6730327e98d4c566f3cfdc083df266b903f70119535df23eebfda8f4f')throw Error('Manifest digest mismatch');
+ if(sha!=='07dc95e31442eb68a428aee734a852039acf12259b3f5c1d11017b1713605e45')throw Error('Manifest digest mismatch');
  const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==169)throw Error('Wrong candidate');
  const root=fs.realpathSync(source),out=new Map();
  for(const row of m.files){const p=row.path;if(!/^[-a-zA-Z0-9_./]+$/.test(p)||p.split('/').some(v=>!v||v.startsWith('.'))||out.has(p)||!MIME[path.extname(p)]||p==='sw.js')throw Error('Invalid asset');

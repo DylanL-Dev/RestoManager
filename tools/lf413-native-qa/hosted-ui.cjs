@@ -7,7 +7,7 @@ const {ORIGIN,assetResponse,verifyAssets}=require('./asset-policy.cjs');
 const {createRestGuard}=require('./rest-guard.cjs');
 const {createReadPolicy}=require('./read-policy.cjs');
 const {validateExpiredHolds}=require('./expired-hold.cjs');
-const fixtureIds=['e9f41af0-c44a-4179-b717-af3e03f70733','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4','e288d241-9411-477c-9c78-3693838aeafc','6879eb07-4a93-40b7-b3f8-8c513def1356','730ce21a-ef86-4324-8125-ee67337fe7d1'];
+const fixtureIds=['e9f41af0-c44a-4179-b717-af3e03f70733','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4','e288d241-9411-477c-9c78-3693838aeafc','6879eb07-4a93-40b7-b3f8-8c513def1356','730ce21a-ef86-4324-8125-ee67337fe7d1','069f71c4-a1b0-413a-a5b0-58fe9b7a5ebe','4b21e3b4-ff5f-428c-97c7-32bf16d9e9a9'];
 const NAME='RestoManager — Laboratoire QA';
 const root=path.resolve('candidate'), assets=verifyAssets(root,path.join(__dirname,'allowlist.json'));
 const check=(v,msg)=>{if(!v)throw Error(msg)};
@@ -41,7 +41,7 @@ const rpc=(s,name,body)=>call('/rest/v1/rpc/'+name,{method:'POST',session:s,body
 async function inventory(s){
  const filter={restaurant_id:'eq.'+TENANT};
  const venues=await call(route('restaurants',{select:'name',id:'eq.'+TENANT}),{session:s});check(venues.length===1&&venues[0].name===NAME,'not exact fictional laboratory');
- const r=await call(route('reservations',{select:'id,status',...filter}),{session:s});check(same(r.map(x=>x.id),fixtureIds)&&r.every(x=>['released','cancelled'].includes(x.status)),'laboratory history changed');
+ const r=await call(route('reservations',{select:'id,status',...filter}),{session:s});check(same(r.map(x=>x.id),fixtureIds)&&r.every(x=>x.status===(['e288d241-9411-477c-9c78-3693838aeafc','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4'].includes(x.id)?'cancelled':'released')),'laboratory history changed');
  const rooms=await call(route('restaurant_rooms',{select:'id',...filter}),{session:s});check(rooms.length===2&&rooms.every(x=>marker.test(x.id))&&new Set(rooms.map(x=>x.id)).size===2,'laboratory rooms changed');
  const tables=await call(route('restaurant_tables',{select:'id,room_id',...filter}),{session:s});check(tables.length===40&&tables.every(x=>marker.test(x.id)&&rooms.some(r=>r.id===x.room_id))&&new Set(tables.map(x=>x.id)).size===40,'laboratory tables changed');
  const tableIds=tables.map(x=>x.id);
@@ -64,6 +64,8 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  const role='fb_admin',g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
  let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0;
+ const denied=Object.create(null),{category}=require('./deny-category.cjs');
+ const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
  await context.addInitScript(({key,session})=>{if(location.origin==='https://dev.livefloor.fr')localStorage.setItem(key,JSON.stringify(session))},{key:'sb-lykoybacslvmhtzftqsf-auth-token',session:s});
  await context.route('**/*',async r=>{try{
   const req=r.request(),url=req.url(),u=new URL(url),method=req.method();
@@ -81,11 +83,11 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
    const name=u.pathname.split('/').pop(),body=req.postDataJSON();
    if(name==='rm015_staff_v1'&&body?.p_action==='state'&&Object.keys(body).sort().join(',')==='p_action,p_payload'&&body.p_payload&&Object.keys(body.p_payload).length===0)return r.abort();
    const verdict=readPolicy.classify({origin:BACKEND,method,rpc:name,body,authenticatedRole:role,verifiedTenant:TENANT});
-   if(verdict!=='read'){unsafe++;return r.abort()}
+   if(verdict!=='read'){unsafe++;countDeny(method,u.pathname);return r.abort()}
    const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()||!validateRead(name,await response.json(),inventory)){guardError++;return r.abort()}
    return r.fulfill({response});
   }
-  unsafe++;return r.abort();
+  unsafe++;countDeny(method,u.pathname);return r.abort();
  }catch{guardError++;await r.abort().catch(()=>{})}});
  const subscribed=new Set(['reservations','reservation_tables','restaurant_rooms','restaurant_tables','table_holds','table_fusion_links','restaurant_hours','restaurant_service_changes']);
  const topicOK=t=>typeof t==='string'&&/^realtime:restomanager-v3-shared-service-\d+$/.test(t);
@@ -99,7 +101,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  });
  const page=await context.newPage();page.setDefaultTimeout(16000);
  await page.goto(ORIGIN+'/v3-connected.html'+(legacy?'?ajout=historique':''),{waitUntil:'domcontentloaded'});
- try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));throw Error('real UI synchronization not verified')}
+ try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  await page.evaluate(()=>window.RestoScreens.show('reservationForm'));
  if(on&&!legacy){
@@ -113,7 +115,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
    catch{const state=await page.evaluate(()=>{const box=document.querySelector('[data-add-client] [data-r=slots]'),slot=box?.querySelector('.rmac-slot[data-value="19:00"]');return {mounted:!!box,busy:box?.getAttribute('aria-busy'),slotPresent:!!slot,disabled:slot?.disabled,tone:slot?.dataset.tone,slots:box?.querySelectorAll('.rmac-slot').length,service:document.querySelector('[data-add-client] [data-act=service][aria-pressed=true]')?.dataset.value}}).catch(()=>({closed:true}));console.error('UI verdict diagnostic '+JSON.stringify({state,rejected,unsafe,guardError,wsError,requests}));throw Error('real positive slot not verified');}
   }
  else {stage='legacy form visible';await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
- stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests}));
+ stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
  console.log('PASS exact authenticated '+(on&&!legacy?'new form':'legacy form')+'; no business writes; '+width+'px; optional reads blocked '+rejected);
  await context.close();

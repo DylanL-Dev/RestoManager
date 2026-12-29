@@ -1,5 +1,5 @@
 {
-  "candidate": "d4aa6e4373bce067ffa26f4eb07f727333a33237",
+  "candidate": "c1be68796680c8398a73b692a086290086d83d56",
   "files": [
     {
       "path": "app-release.json",
@@ -103,11 +103,11 @@
     },
     {
       "path": "rm-boot.css",
-      "sha": "24aa87310bda8cecedbea42f8731b92ccd09fb13"
+      "sha": "bfb01b294e6d4d57b36099e1d6ef6bbf35f3e905"
     },
     {
       "path": "rm-boot.js",
-      "sha": "115dd80a40247f4d305b3d5afd5bbde964d60f92"
+      "sha": "58f6cd8e576c6ed2810e28dd5018911b815a60c0"
     },
     {
       "path": "rm-coupdefeu.css",
@@ -651,7 +651,7 @@
     },
     {
       "path": "v3-connected.html",
-      "sha": "4552efd859e1cf6085cad9fd8b4b919baa3305b8"
+      "sha": "d3748412db1129b3981ae3a635b2313ce01ebcc1"
     },
     {
       "path": "v3-quick-actions.js",
