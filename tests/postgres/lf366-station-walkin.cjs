@@ -60,6 +60,19 @@ module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,reinforcem
  const original=await catalogue();
  await db.apply(proposal+'PROPOSAL.sql');
  const recovery=await require('./lf366-walkin-manager.cjs')(db,actors);
+ if (process.argv.includes('--manager-reactivation-only')) {
+  await db.ok(`insert into ${scope}.lf366_walkin_permissions values (${lit(venue)},${lit(pa.emp.id)},${addressSql});`);
+  const native=await postId(pa), key=841;
+  await expect(pa,25,key,200);
+  assert.equal((await recovery.resolve(native,uid(key),'prepared')).status,200);
+  await recovery.checkReactivation(native,key,recovery.managerA);
+  assert.equal((await commit(pa,25,key)).status,409);
+  assert.deepEqual(await audit(),[]);
+  await expect(pa,25,key+1,200);
+  assert.equal((await recovery.resolve(native,uid(key+1),'prepared')).status,200);
+  assert.equal((await recovery.entries()).length,2,'new entries append to the retained journal');
+  return;
+ }
  await recovery.checkBound();
  await recovery.checkNativeSerialization();
  assert.deepEqual((await catalogue()).map(x=>x.slice(0,-1)),original.map(x=>x.slice(0,-1)));
@@ -170,7 +183,8 @@ module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,reinforcem
  assert.match(wrongPhase.stderr,/PT409/);
  const blockedRole=await db.sql(`begin;set local role rm_employee_isolation_service;${ownerResolve(nativeB,820,'prepared')};commit;`);
  assert.notEqual(blockedRole.code,0);
- await recovery.resolvePriorService(nativeB,820);
+ const resolver=await recovery.resolvePriorService(nativeB,820);
+ await recovery.checkReactivation(nativeB,820,resolver);
  assert.equal((await snapshot(currentB)).rights.can.walkinExterior,true);
 
  await setRanks(true);

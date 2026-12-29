@@ -18,18 +18,66 @@ begin
  end if;
 end $preflight$;
 
-create table employee_isolation_private.lf366_walkin_manager_audit (
- restaurant_id uuid not null,
- post_id uuid not null,
- command_id uuid not null,
- actor_id uuid not null,
- observed_phase text not null check (observed_phase in ('prepared','installed','cancelled')),
- recorded_at timestamptz not null,
- primary key (restaurant_id,command_id)
-);
-alter table employee_isolation_private.lf366_walkin_manager_audit enable row level security;
-revoke all on employee_isolation_private.lf366_walkin_manager_audit
- from public,anon,authenticated,service_role,resto_service_writer,rm_employee_gateway_login,rm_employee_isolation_service;
+-- The audit survives the manager rollback. Reuse only the exact owner-only
+-- table, with its journal intact. Never repair a drifted catalogue in place.
+do $journal$
+declare
+ journal oid;
+ relation pg_class;
+ columns jsonb;
+ constraints text[];
+begin
+ if to_regclass('employee_isolation_private.lf366_walkin_manager_audit') is null then
+  create table employee_isolation_private.lf366_walkin_manager_audit (
+   restaurant_id uuid not null,
+   post_id uuid not null,
+   command_id uuid not null,
+   actor_id uuid not null,
+   observed_phase text not null check (observed_phase in ('prepared','installed','cancelled')),
+   recorded_at timestamptz not null,
+   primary key (restaurant_id,command_id)
+  );
+  alter table employee_isolation_private.lf366_walkin_manager_audit enable row level security;
+  revoke all on employee_isolation_private.lf366_walkin_manager_audit
+   from public,anon,authenticated,service_role,resto_service_writer,rm_employee_gateway_login,rm_employee_isolation_service;
+ end if;
+ journal:=to_regclass('employee_isolation_private.lf366_walkin_manager_audit');
+ if not exists(select from pg_class where oid=journal and relkind='r') then
+  raise exception 'LF366 audit Responsable : table ordinaire requise';
+ end if;
+ lock table only employee_isolation_private.lf366_walkin_manager_audit in access exclusive mode;
+ select * into relation from pg_class where oid=journal;
+ if to_regclass('employee_isolation_private.lf366_walkin_manager_audit') is distinct from journal::regclass
+  or relation.relowner is distinct from 'postgres'::regrole::oid or relation.relpersistence is distinct from 'p'
+  or not relation.relrowsecurity or relation.relforcerowsecurity or relation.relispartition
+  or exists(select from pg_inherits where inhrelid=journal or inhparent=journal)
+  or exists(select from pg_policy where polrelid=journal)
+  or exists(select from pg_trigger where tgrelid=journal)
+  or exists(select from pg_rewrite where ev_class=journal)
+  or array(select item::text from unnest(coalesce(relation.relacl,acldefault('r',relation.relowner))) item order by item::text)
+     is distinct from array(select item::text from unnest(acldefault('r','postgres'::regrole::oid)) item order by item::text)
+  or exists(select from pg_attribute where attrelid=journal and attnum>0 and attacl is not null) then
+  raise exception 'LF366 audit Responsable : propriétaire, RLS ou ACL inattendus';
+ end if;
+ select jsonb_agg(jsonb_build_array(attname,atttypid::regtype::text,
+   attnotnull and not attisdropped and not atthasdef and attidentity='' and attgenerated='' and atttypmod=-1
+   and attcollation=case when atttypid='text'::regtype then 'pg_catalog."default"'::regcollation::oid else 0 end)
+   order by attnum)
+ into columns from pg_attribute where attrelid=journal and attnum>0;
+ select array_agg(pg_get_constraintdef(oid,true) order by contype) into constraints
+ from pg_constraint where conrelid=journal and convalidated and not condeferrable and conislocal;
+ if columns is distinct from
+  '[["restaurant_id","uuid",true],["post_id","uuid",true],["command_id","uuid",true],["actor_id","uuid",true],["observed_phase","text",true],["recorded_at","timestamp with time zone",true]]'::jsonb
+  or constraints is distinct from array[
+   'CHECK (observed_phase = ANY (ARRAY[''prepared''::text, ''installed''::text, ''cancelled''::text]))',
+   'PRIMARY KEY (restaurant_id, command_id)']
+  or (select count(*) from pg_constraint where conrelid=journal)<>2
+  or (select count(*) from pg_index where indrelid=journal)<>1
+  or not exists(select from pg_index where indrelid=journal and indisprimary and indisunique
+   and indisvalid and indisready and indislive and indpred is null and indexprs is null) then
+  raise exception 'LF366 audit Responsable : structure inattendue';
+ end if;
+end $journal$;
 create index lf366_walkin_pending_for_manager
  on employee_isolation_private.lf366_walkin_attempts(restaurant_id,prepared_at,command_id) where acknowledged_at is null;
 

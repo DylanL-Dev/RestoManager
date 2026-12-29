@@ -5,6 +5,7 @@ const {uid} = require('./rm012-support.cjs');
 const scope = 'employee_isolation_private';
 const proposal = 'supabase/proposals/rm-lf366-station-walkin/manager-recovery-v1.';
 const primitive = `${scope}.lf366_walkin_manager_resolve(uuid,uuid,uuid,text)`;
+const journal = `${scope}.lf366_walkin_manager_audit`;
 const origin = 'https://manager-synthetic.example.invalid';
 const jwt = (actor,session)=>['fixture',Buffer.from(JSON.stringify({sub:actor,session_id:session})).toString('base64url'),'verified'].join('.');
 
@@ -93,6 +94,7 @@ module.exports = async function managerRecovery(db,actors) {
    [winner[0],venue,post,command,'prepared']);
   assert.ok(event.recorded_at);
   assert.deepEqual((await read()).body.attempts,[]);
+  return winner;
  }
 
  async function checkBound() {
@@ -137,5 +139,42 @@ module.exports = async function managerRecovery(db,actors) {
   assert.deepEqual(await primitiveDefinition(),before);
   assert.deepEqual(await read(),{status:503,body:{ok:false,code:'unavailable'}});
  }
- return {read,resolve,resolvePriorService,checkBound,checkNativeSerialization,rollback,conflict,transport,entries};
+
+ async function checkReactivation(post,key,winner) {
+  const command=uid(key);
+  const oid=()=>db.ok(`select ${lit(journal)}::regclass::oid`);
+  const attempt=()=>db.json(`select to_jsonb(a) from ${scope}.lf366_walkin_attempts a
+   where restaurant_id=${lit(venue)} and command_id=${lit(command)}`);
+  const tableOid=await oid(), history=await entries(), tombstone=await attempt();
+  assert.equal(tombstone.phase,'cancelled');
+  await rollback();
+  const sql=require('node:fs').readFileSync(require('node:path').join(__dirname,'../..',proposal+'PROPOSAL.sql'),'utf8');
+  const drifts=[
+   [`alter table ${journal} rename observed_phase to changed_phase`, `alter table ${journal} rename changed_phase to observed_phase`,/structure inattendue/],
+   [`alter table ${journal} owner to resto_service_writer`, `alter table ${journal} owner to postgres`,/propriétaire, RLS ou ACL inattendus/],
+   [`alter table ${journal} disable row level security`, `alter table ${journal} enable row level security`,/propriétaire, RLS ou ACL inattendus/],
+   [`create policy lf366_fixture on ${journal} using (true)`, `drop policy lf366_fixture on ${journal}`,/propriétaire, RLS ou ACL inattendus/],
+   [`grant select on ${journal} to authenticated`, `revoke select on ${journal} from authenticated`,/propriétaire, RLS ou ACL inattendus/],
+   [`grant select (actor_id) on ${journal} to authenticated`, `revoke select (actor_id) on ${journal} from authenticated`,/propriétaire, RLS ou ACL inattendus/]
+  ];
+  for(const [drift,restore,expected] of drifts){
+   await db.ok(drift);
+   try{
+    const refusal=await db.sql(sql);
+    assert.notEqual(refusal.code,0);
+    assert.match(refusal.stderr,expected);
+    assert.equal(await db.ok(`select to_regprocedure('${scope}.lf366_walkin_manager_read_v1(uuid,uuid)') is null`),'t');
+   }finally{await db.ok(restore);}
+   assert.deepEqual(await entries(),history);
+  }
+  await db.apply(proposal+'PROPOSAL.sql');
+  assert.equal(await oid(),tableOid);
+  assert.deepEqual(await primitiveDefinition(),before);
+  assert.deepEqual((await read()).body.attempts,[]);
+  assert.deepEqual(await resolve(post,command,'prepared',winner),{status:200,body:{ok:true}});
+  assert.deepEqual(await entries(),history);
+  assert.deepEqual(await attempt(),tombstone);
+  console.log('PASS LF366 manager reactivation: exact retained audit OID, unchanged rows and tombstone, owner/RLS/ACL/schema drift rejected, idempotent replay');
+ }
+ return {managerA,read,resolve,resolvePriorService,checkBound,checkNativeSerialization,checkReactivation,rollback,conflict,transport,entries};
 };
