@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rm-release-04-hosted-dev
+  group: lf413-protected-exact-d4aa6e4
   cancel-in-progress: false
 jobs:
   protected-ui:
@@ -42,8 +42,8 @@ jobs:
       - name: Install candidate-locked browser tools before secret injection
         working-directory: candidate
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
       - name: Authenticated DEV only, read-only scenario, logout
         timeout-minutes: 7
         env:
