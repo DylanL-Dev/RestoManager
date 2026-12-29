@@ -5,8 +5,8 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
-const parent='v3-supabase-booking.js?v=2027.4-minuit3-passage1-rm05c1-rm384r2-lf405-claim1-lfhold1';
-const child='booking-draft.js?v=20261117-rm016-readonly-rm05c1-lfhold1';
+const parent='v3-supabase-booking.js?v=2027.4-minuit3-passage1-rm05c1-rm384r2-lf405-claim1-lfhold1-lfconfirm1';
+const child='booking-draft.js?v=20261117-rm016-readonly-rm05c1-lfhold1-lfconfirm1';
 function worker(exactHit=false){
  const listeners={},fetched=[],stored=[],cacheNames=[],lookups=[];
  const exact={ok:true,tag:'exact'};
@@ -33,7 +33,7 @@ test('new DEV PWA shell installs both new versioned URLs and uses a unique cache
   assert.ok(w.fetched.includes('/'+resource),resource+' not fetched');
   assert.ok(w.stored.includes('/'+resource),resource+' not stored');
  }
- assert.ok(w.cacheNames.every(name=>name.endsWith('-lfhold1')));
+ assert.ok(w.cacheNames.every(name=>name.endsWith('-lfhold1-lfconfirm1')));
 });
 test('offline new booking versions cannot fall back to an older unversioned script',async()=>{
  for(const resource of [parent,child]){

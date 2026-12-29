@@ -34,14 +34,28 @@ export function setupBookingDraft(supabase, parisDateTime){
   abandon.textContent='Commencer une nouvelle réservation';setSubmit();
   window.RestoRefreshSharedService?.().catch(()=>{});
  }
- async function recover(){
-  if(!recovery||recovering||committedRecovered||!onlineReady())return;
+ // The confirmation whose answer is still expected. While it is on its way, a snapshot or a
+ // return to the foreground may still ask the server for the state of that same key, but it
+ // only ever proves a success: it never releases the table nor announces a lost answer.
+ let awaited=null;
+ let recoveryTask=null;
+ function recover(){
+  if(recoveryTask)return recoveryTask;
+  if(!recovery||committedRecovered||!onlineReady())return Promise.resolve();
+  recoveryTask=checkRecovery().finally(()=>{recoveryTask=null});
+  return recoveryTask;
+ }
+ async function checkRecovery(){
   recovering=true;setSubmit();
+  const key=recovery.key;
+  const settled=()=>recovery?.key!==key;
   try{
-   const key=recovery.key;
    const {data,error}=await supabase.rpc('booking_draft_status_v1',{p_key:key});
    if(error)throw error;
    if(!['pending','committed','expired','missing'].includes(data?.state))throw Error('Invalid recovery state');
+   // The answer arrived while the state was being read: that booking is already closed.
+   if(settled())return;
+   if(awaited?.key===key){if(data.state==='committed')awaited.proven();return}
    if(data.state==='committed'){rememberCommitted(key);return}
    if(data.state==='pending'){
     // Confirmation may win after the status read. Release decides atomically
@@ -55,7 +69,7 @@ export function setupBookingDraft(supabase, parisDateTime){
    persistRecovery(null);
    show('Aucune réservation confirmée pour cette saisie. Vérifiez les informations conservées, puis confirmez à nouveau.',true);
    redraw();
-  }catch(error){window.RestoErrors?.diagnostic('booking-recovery',error);show('La confirmation reste à vérifier. Votre saisie est conservée ; patientez avant toute nouvelle réservation.',false)}
+  }catch(error){window.RestoErrors?.diagnostic('booking-recovery',error);if(settled()||awaited?.key===key)return;show('La confirmation reste à vérifier. Votre saisie est conservée ; patientez avant toute nouvelle réservation.',false)}
   finally{recovering=false;setSubmit()}
  }
  const pendingReleases=new Set();
@@ -360,13 +374,19 @@ export function setupBookingDraft(supabase, parisDateTime){
      const notes=encodeBookingDetails(candidate);
      try{persistRecovery({key:current.key,phase:'confirming'})}catch{throw safe('La confirmation ne peut pas être sécurisée sur ce navigateur. Vérifiez le stockage de session.')}
      const promised=promiseAvailable()&&promise.checked;
-     try{await rpc(current.key,promised?'confirm_promised':'confirm',{
-      p_name:name,p_room:room,p_notes:notes,...(promised?{p_tables:fields().ids}:{})
-     })}
-     catch(error){
+     try{
+      // Same operation key either way: its answer, or the server's own record that it is committed.
+      const proof=new Promise(resolve=>{awaited={key:current.key,proven:resolve}});
+      await Promise.race([rpc(current.key,promised?'confirm_promised':'confirm',{
+       p_name:name,p_room:room,p_notes:notes,...(promised?{p_tables:fields().ids}:{})
+      }),proof]);
+      awaited=null;
+     }catch(error){
+      awaited=null;
       window.RestoErrors?.diagnostic('booking-confirm',error);
-      // Never issue a new operation key until the original result is known.
-      await recover();
+      // Never issue a new operation key until the original result is known. A state already being
+      // read may have been requested before the answer was lost: let it end, then ask again if needed.
+      await recoveryTask;await recover();
       if(!committedRecovered)throw (recovery?safe('La confirmation reste à vérifier. Votre saisie est conservée.','RESULT_UNKNOWN'):error);
      }
      persistRecovery(null);committedRecovered=false;abandon.textContent='Abandonner';
