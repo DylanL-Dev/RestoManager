@@ -129,6 +129,25 @@ function progress(data){
 const parisClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const currentMinutes=()=>{const parts=parisClock.formatToParts(new Date());const h=parts.find(p=>p.type==='hour')?.value||'0';const m=parts.find(p=>p.type==='minute')?.value||'0';return Number(h)*60+Number(m)};
 let lastRushDashboard=null;
+// Affichage stable : même contenu, mêmes éléments ; pendant la relecture de la capacité, le bloc affiché reste en place
+// au plus HOLD_MS. Uniquement visuel : evaluate() et confirm() voient toujours une capacité inconnue.
+const HOLD_MS=4000;let paintedRush=null,rushHold=0;
+function rushView(date,all){
+ const shifts=Object.entries(ReservationEngine.getShiftsForDate(date)).filter(([,s])=>s.enabled),windows=arrivalWindows(date,shifts).sort((a,b)=>a.start-b.start);
+ const now=currentMinutes();let at=windows.findIndex(w=>now>=w.start&&now<w.end);if(at<0)at=windows.findIndex(w=>w.start>=now);
+ const w=windows[at>=0?at:windows.length-1],percent=settings().percent,basis=w&&validPercent(percent)?arrivalBasis(date,clock(w.start)):null,who=window.RestoNotificationContext;
+ const key=JSON.stringify([who?.userId,who?.restaurantId,who?.role,date,w?.start,percent]);
+ return {key,pending:!!basis&&!basis.known,signature:JSON.stringify([key,basis&&[basis.known,basis.max],now,shifts,windows,rushHelpExpanded,window.RestoServiceRevision,all,TableStore.get(),window.RestoDraftHolds||[]])};
+}
+function holdRush(view){
+ const usable=paintedRush&&!paintedRush.pending&&paintedRush.key===view.key&&$('rushDashboard')?.childElementCount&&navigator.onLine!==false&&!['error','readonly'].includes(window.RestoSyncState);
+ if(!view.pending||!usable)return false;
+ paintedRush.heldAt??=Date.now();
+ if(Date.now()-paintedRush.heldAt>=HOLD_MS)return false;
+ $('rushDashboard').setAttribute('aria-busy','true');
+ if(!rushHold)rushHold=setTimeout(()=>{rushHold=0;if(lastRushDashboard)dashboard(lastRushDashboard.date,lastRushDashboard.all)},HOLD_MS);
+ return true;
+}
 let rushHelpExpanded=false;
 function arrivalWindows(date,shifts=Object.entries(ReservationEngine.getShiftsForDate(date)).filter(([,s])=>s.enabled)){
  const windows=[];
@@ -219,6 +238,11 @@ function arrivalTimeline(date,all,windows=arrivalWindows(date),limit){
 function dashboard(date,all){
  const target=$('rushDashboard');if(!target)return;
  lastRushDashboard={date,all};
+ const view=rushView(date,all);
+ if(holdRush(view))return;
+ if(paintedRush?.heldAt!==undefined){clearTimeout(rushHold);rushHold=0;target.removeAttribute('aria-busy');delete paintedRush.heldAt}
+ if(paintedRush?.signature===view.signature&&target.childElementCount)return;
+ paintedRush=view;
  // The immediate booking simulation is a Restaurant-only operational block.
  const isReception=Boolean(window.RestoReception||document.documentElement.classList.contains('reception'));
  if(isReception)$('rmImmediateAvailability')?.remove();
@@ -423,6 +447,8 @@ function dashboard(date,all){
  }update()}
 setInterval(()=>{if(lastRushDashboard&&document.visibilityState!=='hidden')dashboard(lastRushDashboard.date,lastRushDashboard.all)},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&lastRushDashboard)dashboard(lastRushDashboard.date,lastRushDashboard.all)});
+// Le lecteur de capacité oublie sa valeur sur ces deux événements, après notre rendu : redemander une fois tous les écouteurs passés.
+let rushAsk=false;for(const name of ['restomanager:supabase-snapshot','restomanager:connection-state'])window.addEventListener(name,()=>{if(rushAsk)return;rushAsk=true;queueMicrotask(()=>{rushAsk=false;if(lastRushDashboard)dashboard(lastRushDashboard.date,lastRushDashboard.all)})});
 window.addEventListener('restomanager:hours',()=>{if(lastRushDashboard)dashboard(lastRushDashboard.date,lastRushDashboard.all)});
 window.addEventListener('restomanager:arrival-basis',()=>{if(lastRushDashboard)dashboard(lastRushDashboard.date,lastRushDashboard.all)});
 function confirm(candidate,all,ignoreId){const data=evaluate(candidate,all,ignoreId);if(data.reason==='capacity_pending'){const text='Capacité ouverte en cours de vérification pour ce service. Aucune réservation n’est enregistrée : réessayez dans un instant.';if(window.RestoDialog?.alert)void window.RestoDialog.alert(text,{title:'Seuil d’arrivées indisponible'});return Promise.resolve(false);}if(data.invalid)return Promise.resolve(false);if(!data.blocked)return Promise.resolve(true);return new Promise(resolve=>{const overlay=document.createElement('div');overlay.className='rushOverlay';const card=document.createElement('section');card.className='rushModal';card.setAttribute('role','alertdialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label','Confirmation du créneau chargé');const title=document.createElement('h2');title.textContent='Forte affluence à '+candidate.time;const intro=document.createElement('p');intro.textContent='Le seuil conseillé des arrivées est dépassé sur ce créneau. Ce seuil aide à répartir l’accueil, mais ce n’est pas la capacité maximale de la salle. Proposez si possible un autre horaire ; une confirmation exceptionnelle est possible si une table compatible reste libre.';const figures=document.createElement('div');figures.className='rushFigures';const first=document.createElement('div'),second=document.createElement('div');first.innerHTML='<strong>'+data.current+'</strong><span>Couverts déjà attendus entre '+data.range+'</span>';second.innerHTML='<strong>'+data.limit+'</strong><span>Seuil conseillé d’arrivées sur une heure</span>';figures.append(first,second);const next=document.createElement('p');next.className='rushAfter';next.textContent='Avec cette réservation : '+data.after+' couverts sur cette période.';const alternatives=document.createElement('div');alternatives.className='rushAlternatives';const heading=document.createElement('strong');heading.textContent='Horaires moins chargés à proposer';alternatives.append(heading);const list=suggestions(candidate,all,ignoreId);if(list.length){for(const item of list){
@@ -506,7 +532,7 @@ function setup(){
  });
  show();box.append(header,p,label,slider,markers,hint,status);section.append(box);
 }
-window.RestoRush={evaluate,suggestions,confirm,dashboard,settings,capacity,count,windowFor,timeline:arrivalTimeline};setup();
+window.RestoRush={forget:()=>{paintedRush=null},evaluate,suggestions,confirm,dashboard,settings,capacity,count,windowFor,timeline:arrivalTimeline};setup();
 })();
 (function(){const k=document.getElementById('kpis');if(k&&!document.getElementById('rushDashboard')){const section=document.createElement('section');section.id='rushDashboard';section.className='rushDashboard';section.setAttribute('aria-label','Affluence des réservations');k.after(section)}})();
 'use strict';
@@ -664,24 +690,41 @@ function serviceDisplayReady(){
  let status=$('serviceDataStatus');
  if(!status){status=node('section','serviceDataStatus');status.id='serviceDataStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');$('tables').querySelector('.panelHead').after(status)}
  const kind=state==='readonly'?'readonly':state==='ok'?'ready':state==='error'?'error':'loading';
- status.dataset.state=kind;status.hidden=kind==='ready';status.replaceChildren();
  const text=kind==='readonly'?'Consultation disponible. Les enregistrements restent suspendus jusqu’à la mise à jour du service.':
   kind==='error'?(loaded?'Connexion interrompue. Les informations affichées peuvent être anciennes ; les modifications sont suspendues.':'Impossible de charger les tables. Vérifiez la connexion puis réessayez.'):
   loaded?'Actualisation en cours. Les informations affichées sont celles de la dernière synchronisation.':'Chargement des salles et des tables…';
+ if(status.dataset.state!==kind||status.dataset.text!==text){
+ status.dataset.state=kind;status.dataset.text=text;status.hidden=kind==='ready';status.replaceChildren();
  if(kind!=='ready')status.append(node('p','',text));
  if(kind==='error'){
   const retry=node('button','','Réessayer');retry.id='serviceDataRetry';retry.type='button';
   retry.addEventListener('click',async()=>{retry.disabled=true;try{await window.RestoRefreshSharedService?.()}catch{/* The synchronization state explains the failure. */}finally{retry.disabled=false}});status.append(retry);
  }
+ }
  $('tableGrid').setAttribute('aria-busy',String(!loaded&&kind==='loading'));
  if(loaded)return true;
+ paintedService=null;paintedRushReset();
  const placeholder=kind==='error'?'Les données ne sont pas disponibles pour le moment. Réessayez après vérification de la connexion.':'Chargement des informations du service…';
  $('tableGrid').replaceChildren(node('p','muted',text));$('upcoming').textContent=placeholder;
  if(kind==='loading'){const skeleton=node('div','rmServiceSkeleton');skeleton.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)skeleton.append(node('span',''));$('tableGrid').append(skeleton);}
  $('kpis').replaceChildren(node('p','muted',placeholder));$('currentOccupancy')?.replaceChildren(node('p','muted',placeholder));$('rushDashboard')?.replaceChildren(node('p','muted',placeholder));
  return false;
 }
-function render(){if(!serviceDisplayReady())return;const visible=plan.tables.filter(t=>t.roomId===$('roomFilter').value);const states=visible.map(t=>({t,s:state(t)}));const shown=states.filter(x=>filter==='all'||x.s.key===filter);const order={present:0,expected:1,free:2};shown.sort((a,b)=>{switch(tableSort.value){case 'number-desc':return b.t.number-a.t.number;case 'capacity-asc':return a.t.capacity-b.t.capacity||a.t.number-b.t.number;case 'capacity-desc':return b.t.capacity-a.t.capacity||a.t.number-b.t.number;case 'status':return (order[a.s.key]??9)-(order[b.s.key]??9)||a.t.number-b.t.number;default:return a.t.number-b.t.number}});const seen=new Set();const cards=[];for(const {t,s} of shown){const r=s.booking;const fused=r&&r.tables.length>1;if(fused){if(seen.has(r.id))continue;seen.add(r.id)}const numbers=fused?r.tables:[t.number];const total=fused?numbers.reduce((sum,n)=>sum+(plan.tables.find(x=>x.number===n)?.capacity||0),0):t.capacity;const b=node('button','tableCard '+s.key+(fused?' groupedFusionCard':''));b.type='button';const statusBadge=node('span','status');const statusIcon=node('i','rmTableStateIcon');statusIcon.dataset.lucide=s.key==='free'?'check-circle-2':s.key==='expected'?'calendar-clock':'armchair';statusIcon.setAttribute('aria-hidden','true');statusBadge.append(statusIcon,document.createTextNode(s.label));b.append(node('span','num',fused?'Tables '+numbers.join(' + '):'Table '+t.number),statusBadge,node('span','info',fused?r.time+' · '+r.guests+' couvert(s)':s.detail),node('span','capacity',fused?total+' places réunies':(t.capacityMin||1)+' – '+t.capacity+' places'));if(fused&&total>r.guests)b.append(node('span','fusionCoverHint','Retirer '+(total-r.guests)+' couvert(s)'));b.addEventListener('click',()=>openTable(t,s,b));cards.push(b)}$('tableGrid').replaceChildren(...cards);window.lucide?.createIcons?.({nodes:[$('tableGrid')]});if(!cards.length)$('tableGrid').append(node('p','muted',visible.length?'Aucune table pour ce filtre.':'Aucune table active dans cette salle.'));
+// Un instantané identique ne reconstruit rien. Toutes les données lues par les cartes et leurs actions sont comparées, version comprise.
+let paintedService=null;
+const paintedRushReset=()=>window.RestoRush?.forget?.();
+const FOCUS_ZONES=['tableGrid','kpis','upcoming'];
+const focusName=e=>e.dataset.rmArrivalId||e.querySelector('.num')?.textContent||e.getAttribute('aria-label')||'';
+function render(){
+ if(!serviceDisplayReady())return;
+ const signature=JSON.stringify([window.RestoServiceRevision,date,plan,bookings,filter,tableSort.value,$('roomFilter').value]);
+ if(signature===paintedService){window.RestoRush?.dashboard(date,bookings);if(selected){const t=plan.tables.find(t=>t.number===selected);if(t)detail(t,state(t))}return}
+ const held=document.activeElement,zone=FOCUS_ZONES.find(id=>$(id)?.contains(held)),name=zone&&focusName(held);
+ paint();paintedService=signature;
+ // Un vrai changement remplace les cartes : le clavier reste sur la même.
+ if(zone&&!held.isConnected)[...$(zone).querySelectorAll('button')].find(b=>focusName(b)===name)?.focus({preventScroll:true});
+}
+function paint(){const visible=plan.tables.filter(t=>t.roomId===$('roomFilter').value);const states=visible.map(t=>({t,s:state(t)}));const shown=states.filter(x=>filter==='all'||x.s.key===filter);const order={present:0,expected:1,free:2};shown.sort((a,b)=>{switch(tableSort.value){case 'number-desc':return b.t.number-a.t.number;case 'capacity-asc':return a.t.capacity-b.t.capacity||a.t.number-b.t.number;case 'capacity-desc':return b.t.capacity-a.t.capacity||a.t.number-b.t.number;case 'status':return (order[a.s.key]??9)-(order[b.s.key]??9)||a.t.number-b.t.number;default:return a.t.number-b.t.number}});const seen=new Set();const cards=[];for(const {t,s} of shown){const r=s.booking;const fused=r&&r.tables.length>1;if(fused){if(seen.has(r.id))continue;seen.add(r.id)}const numbers=fused?r.tables:[t.number];const total=fused?numbers.reduce((sum,n)=>sum+(plan.tables.find(x=>x.number===n)?.capacity||0),0):t.capacity;const b=node('button','tableCard '+s.key+(fused?' groupedFusionCard':''));b.type='button';const statusBadge=node('span','status');const statusIcon=node('i','rmTableStateIcon');statusIcon.dataset.lucide=s.key==='free'?'check-circle-2':s.key==='expected'?'calendar-clock':'armchair';statusIcon.setAttribute('aria-hidden','true');statusBadge.append(statusIcon,document.createTextNode(s.label));b.append(node('span','num',fused?'Tables '+numbers.join(' + '):'Table '+t.number),statusBadge,node('span','info',fused?r.time+' · '+r.guests+' couvert(s)':s.detail),node('span','capacity',fused?total+' places réunies':(t.capacityMin||1)+' – '+t.capacity+' places'));if(fused&&total>r.guests)b.append(node('span','fusionCoverHint','Retirer '+(total-r.guests)+' couvert(s)'));b.addEventListener('click',()=>openTable(t,s,b));cards.push(b)}$('tableGrid').replaceChildren(...cards);window.lucide?.createIcons?.({nodes:[$('tableGrid')]});if(!cards.length)$('tableGrid').append(node('p','muted',visible.length?'Aucune table pour ce filtre.':'Aucune table active dans cette salle.'));
 const all=plan.tables.map(t=>({t,s:state(t)}));const seated=bookings.filter(r=>r.status==='seated');const waiting=bookings.filter(r=>['reserved','confirmed','late','arrived'].includes(r.status));const occupiedNumbers=new Set(seated.flatMap(r=>r.tables));const free=all.filter(x=>!occupiedNumbers.has(x.t.number)).reduce((n,x)=>n+(x.t.capacity||0),0);window.RestoRush?.dashboard(date,bookings);const kpis=[['Clients installés',seated.reduce((n,r)=>n+r.guests,0),'users'],['Clients attendus',waiting.reduce((n,r)=>n+r.guests,0),'calendar-clock'],['Tables occupées',occupiedNumbers.size,'armchair'],['Places sur tables libres',free,'layout-grid']];const reservationLine=r=>(r.time||'—')+' · '+(r.client||'Client')+' · '+Number(r.guests||0)+' couvert(s)'+(!r.capacityRevisable&&r.tables?.length?' · Table '+r.tables.join(' + '):'')+(r.status==='confirmed'?' · Confirmé, non installé':'');
 const kpiLists=[
  seated.map(reservationLine),
@@ -1148,7 +1191,7 @@ $('bookingForm').addEventListener('submit',async event=>{
  bookings=visibleServiceReservations(readReservations(),date);window.dispatchEvent(new Event('restomanager:v3-change'));feedback.textContent='✓ Réservation enregistrée : '+candidate.client+' · '+candidate.time+'.';window.RestoFusionSelected=null;prepareNewReservation();render();window.RestoScreens?.markBookingSaved?.();showBookingSuccess(candidate);
  }catch(error){window.RestoErrors?.diagnostic('booking-save',error);feedback.textContent=window.RestoErrors?.message(error,'Enregistrement non confirmé. Votre saisie est conservée ; vérifiez les informations et la connexion.')||error.message}
 });
-function applyTableSnapshot(){plan=TableStore.get();syncServiceDay();bookings=visibleServiceReservations(readReservations(),date);const select=$('roomFilter'),previous=select.value;select.replaceChildren();plan.rooms.forEach(room=>{const option=document.createElement('option');option.value=room.id;option.textContent=room.id==='main'&&['Salle à configurer','Salle principale'].includes(room.name)?'Salle principale':room.name;option.title=option.textContent;select.append(option)});if(plan.rooms.some(room=>room.id===previous))select.value=previous;render();refreshAvailability()}
+function applyTableSnapshot(){plan=TableStore.get();syncServiceDay();bookings=visibleServiceReservations(readReservations(),date);const select=$('roomFilter'),previous=select.value,options=JSON.stringify(plan.rooms.map(r=>[r.id,r.name]));if(select.dataset.options!==options){select.dataset.options=options;select.replaceChildren();plan.rooms.forEach(room=>{const option=document.createElement('option');option.value=room.id;option.textContent=room.id==='main'&&['Salle à configurer','Salle principale'].includes(room.name)?'Salle principale':room.name;option.title=option.textContent;select.append(option)});if(plan.rooms.some(room=>room.id===previous))select.value=previous}render();refreshAvailability()}
 window.addEventListener('restomanager:v3-tables',applyTableSnapshot);
 let checkedBookingDefaultAfterSnapshot=false;
 window.addEventListener('restomanager:supabase-snapshot',()=>{
