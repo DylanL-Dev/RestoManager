@@ -14,6 +14,109 @@ const SHOW_SECONDS = 120;
 const HEX = /^#[0-9a-f]{6}$/i;
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 const POST_STATES = {active:['ok','Associé'],pending:['warn','En attente d’association'],expired:['err','Code expiré']};
+const walkinIdentifier = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const walkinRecoveryPhases = new Map([
+  ['prepared',{label:'Préparé',receipt:'absent',action:'Annuler avant installation',
+    confirm:'Cette demande sera annulée définitivement avant installation.'}],
+  ['installed',{label:'Installé',receipt:'confirmed',action:'Acquitter l’installation',
+    confirm:'L’installation sera acquittée. Le dossier et sa table resteront en l’état.'}],
+  ['cancelled',{label:'Annulé',receipt:'absent',action:'Acquitter l’annulation',
+    confirm:'L’annulation sera acquittée.'}]
+]);
+
+function readWalkinRecovery(value) {
+  if (value?.ok!==true || typeof value.hasMore!=='boolean' || !Array.isArray(value.attempts) || value.attempts.length>20) return null;
+  const attempts = value.attempts.map(row=>{
+    if (typeof row?.post!=='string' || !walkinIdentifier.test(row.post) || typeof row.command!=='string' ||
+        !walkinIdentifier.test(row.command) || !walkinRecoveryPhases.has(row.phase) ||
+        typeof row.postLabel!=='string' || !row.postLabel.trim() || [...row.postLabel].length>40 || walkinIdentifier.test(row.postLabel.trim()) ||
+        !['absent','confirmed','inconsistent'].includes(row.receipt)) return null;
+    return {post:row.post, postLabel:row.postLabel, command:row.command, phase:row.phase, receipt:row.receipt};
+  });
+  if (attempts.some(row=>!row) || new Set(attempts.map(row=>row.command)).size!==attempts.length) return null;
+  return {attempts,hasMore:value.hasMore};
+}
+
+function mountWalkinRecovery(host, request) {
+  const doc = host.ownerDocument;
+  const panel = doc.createElement('details');
+  panel.className = 'rmtm-section';
+  const heading = doc.createElement('summary');
+  heading.textContent = 'Passages à vérifier';
+  const status = doc.createElement('p');
+  status.className = 'rmtm-help';
+  status.setAttribute('role','status');
+  const content = doc.createElement('div');
+  panel.append(heading,status,content);
+  host.append(panel);
+  let view = null, confirmation = null, epoch = 0, busy = false;
+  const current = expected=>expected===epoch && panel.open && panel.isConnected;
+  const actionable = row=>walkinRecoveryPhases.get(row.phase).receipt===row.receipt;
+  function render(message = '') {
+    status.textContent = message;
+    const refresh = '<button class="rmemp-btn ghost" type="button" data-rmemp-action="refresh-walkins">Actualiser les passages</button>';
+    if (busy) {content.replaceChildren();return;}
+    content.innerHTML = refresh + (view ? `${view.attempts.length ? `<ul class="rmtm-list" role="list">${view.attempts.map(row=>{
+      const phase = walkinRecoveryPhases.get(row.phase);
+      const receipt = {absent:'Aucun reçu',confirmed:'Reçu confirmé',inconsistent:'Reçu incohérent'}[row.receipt];
+      return `<li class="rmtm-card"><div><strong>${esc(row.postLabel)}</strong><p>${phase.label} · ${receipt}</p></div>
+        ${actionable(row) && confirmation?.command!==row.command ? `<button class="rmemp-btn" type="button" data-rmemp-action="review-walkin" data-id="${esc(row.command)}">${phase.action}</button>` : ''}
+        ${confirmation?.command===row.command ? `<p>${phase.confirm}</p>
+        <button class="rmemp-btn p" type="button" data-rmemp-action="confirm-walkin">Confirmer</button>
+        <button class="rmemp-btn ghost" type="button" data-rmemp-action="cancel-walkin">Retour</button>` : ''}</li>`;
+      }).join('')}</ul>` : '<p>Aucun passage à vérifier.</p>'}${view.hasMore ? '<p>D’autres demandes sont en attente. Actualisez après résolution.</p>' : ''}` : '');
+  }
+  async function reloadWalkins(selected = null) {
+    if (busy) return;
+    const expected = ++epoch;
+    busy = true;
+    view = confirmation = null;
+    render('Vérification des passages…');
+    const value = readWalkinRecovery(await request('manager-walkin-read'));
+    if (!current(expected)) return;
+    busy = false;
+    view = value;
+    if (!view) {render('Vérification des passages indisponible.');return;}
+    if (selected) confirmation = view.attempts.find(row=>row.command===selected.command && row.post===selected.post &&
+      row.phase===selected.phase && row.receipt===selected.receipt && actionable(row)) ?? null;
+    render(selected && !confirmation ? 'La demande a changé. Vérifiez la liste actualisée.' : '');
+    if (confirmation) content.querySelector('[data-rmemp-action="confirm-walkin"]')?.focus();
+  }
+  panel.addEventListener('toggle',()=>{
+    if (panel.open) {void reloadWalkins();return;}
+    epoch++;
+    busy = false;
+    view = confirmation = null;
+    status.textContent = '';
+    content.replaceChildren();
+  });
+  bindEmployeeUI(content,{
+    'refresh-walkins':()=>void reloadWalkins(),
+    'review-walkin':el=>{
+      const selected = view?.attempts.find(row=>row.command===el.dataset.id && actionable(row));
+      if (selected) void reloadWalkins(selected);
+    },
+    'cancel-walkin':()=>{confirmation = null;render();},
+    'confirm-walkin':async()=>{
+      if (busy || !confirmation) return;
+      const {post,command,phase} = confirmation;
+      const expected = ++epoch;
+      busy = true;
+      view = confirmation = null;
+      render('Enregistrement…');
+      const result = await request('manager-walkin-resolve',{post,command,phase});
+      if (!current(expected)) return;
+      busy = false;
+      const recheck = reloadWalkins();
+      const recheckEpoch = epoch;
+      await recheck;
+      if (current(recheckEpoch)) status.textContent = result?.ok===true ? 'Demande résolue.'
+        : result?.code==='conflict' ? 'La demande a changé ou le reçu est incohérent. Vérifiez la liste.'
+        : 'Résultat non confirmé. Vérifiez la liste avant de réessayer.';
+    }
+  });
+  return panel;
+}
 
 export function enrollmentStatus(state) {
   const unknown = {canEnroll:false, message:'Association indisponible. Actualisez la gestion puis réessayez.'};
@@ -153,11 +256,13 @@ export async function mountEmployeeManagement(establishmentBody,supabase,userId)
   const credential = doc.createElement('div');
   details.append(summary,body);
   body.append(message,credential,data,pin);
+  const walkins = mountWalkinRecovery(body,request);
   establishmentBody.append(details);
   const establishment = establishmentBody.closest('#manageEstablishment');
   establishment?.addEventListener('toggle',()=>{
     if (!establishment.open) details.open = false;
   });
+  details.addEventListener('toggle',()=>{if (!details.open) walkins.open = false;});
   for (const style of ['ui/tokens.css','ui/employee/rm-employee-ui.css','ui/employee/rm-employee-manager.css?v=sess2']) {
     const href = new URL(style,location.href).href;
     if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link=>link.href===href)) continue;
