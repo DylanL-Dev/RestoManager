@@ -18,6 +18,24 @@ const workOperations = new Map([
 ]);
 const exactKeys=(value,keys)=>Boolean(value&&typeof value==='object'&&!Array.isArray(value)&&
  Object.keys(value).sort().join(',')===keys.slice().sort().join(','));
+const managerWalkinOperations = new Set(['manager-walkin-read','manager-walkin-resolve']);
+const managerWalkinPhases = new Set(['prepared','installed','cancelled']);
+function managerWalkinCommand(data) {
+  if (data.operation === 'manager-walkin-read') return exactKeys(data,['operation']) ? {} : null;
+  if (!exactKeys(data,['operation','post','command','phase']) ||
+      typeof data.post !== 'string' || !uuidPattern.test(data.post) ||
+      typeof data.command !== 'string' || !uuidPattern.test(data.command) || !managerWalkinPhases.has(data.phase)) return null;
+  return {post:data.post,command:data.command,phase:data.phase};
+}
+function managerWalkinList(value) {
+  if (!exactKeys(value,['ok','hasMore','attempts']) || value.ok!==true || typeof value.hasMore!=='boolean' ||
+      !Array.isArray(value.attempts) || value.attempts.length>20 || value.attempts.some(row=>
+        !exactKeys(row,['post','command','phase','receipt']) ||
+        typeof row.post!=='string' || !uuidPattern.test(row.post) || typeof row.command!=='string' ||
+        !uuidPattern.test(row.command) || !managerWalkinPhases.has(row.phase) ||
+        !['absent','confirmed','inconsistent'].includes(row.receipt))) return null;
+  return value;
+}
 function workCommand(data){
  const action=workOperations.get(data.operation);
  if(!action)return null;
@@ -151,6 +169,30 @@ export function employeeHandler({config, managerId, database}) {
     if (!data) return respond(400,denied);
     try {
       if (manager) {
+        if (managerWalkinOperations.has(data.operation)) {
+          const input = managerWalkinCommand(data);
+          if (!input) return respond(400,denied);
+          const authorization = request.headers.get('Authorization');
+          if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization??'')) return respond(403,denied);
+          const actor = await managerId(authorization);
+          if (typeof actor !== 'string' || !uuidPattern.test(actor)) return respond(403,denied);
+          const authSession = verifiedManagerSession(authorization,actor);
+          if (!authSession) return respond(403,denied);
+          try {
+            const reading = data.operation === 'manager-walkin-read';
+            const result = reading
+              ? await database.managerWalkinRead(actor,authSession)
+              : await database.managerWalkinResolve(actor,authSession,input.post,input.command,input.phase);
+            if (result?.ok!==true) return respond(403,denied);
+            const output = reading ? managerWalkinList(result) : {ok:true};
+            return output ? respond(200,output) : respond(503,{ok:false,code:'unavailable'});
+          } catch (error) {
+            if (error?.code === '42501') return respond(403,denied);
+            if (error?.code === 'PT409') return respond(409,{ok:false,code:'conflict',
+              detail:error.detail === 'RECEIPT_MISMATCH' ? 'RECEIPT_MISMATCH' : 'COMMAND_CHANGED'});
+            throw error;
+          }
+        }
         if(workOperations.has(data.operation)){
           const command=workCommand(data);
           if(!command)return respond(400,denied);

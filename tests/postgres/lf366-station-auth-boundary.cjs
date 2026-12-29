@@ -7,7 +7,7 @@ const {lit,venue} = require('./rm-employee-service-support.cjs');
 // A real GoTrue issuer and PostgREST share the database container's loopback-only
 // namespace. GoTrue owns its separate disposable database. Only its verified
 // subject and session are projected into the DEV-derived application fixture.
-module.exports = async function verifyAuthBoundary(db,expectedRevision) {
+module.exports = async function verifyAuthBoundary(db,expectedRevision,checkManager) {
  const auth = db.container+'-station-auth', rest = db.container+'-station-rest';
  const host='http://127.0.0.1';
  const authUrl=host+':38871',restUrl=host+':38872';
@@ -83,12 +83,17 @@ module.exports = async function verifyAuthBoundary(db,expectedRevision) {
   const sync=await curl(restUrl+'/rpc/service_sync_state_v1',{token,body:{}});
   assert.equal(sync.status,200);
   assert.ok(BigInt(sync.body.revision)>=BigInt(expectedRevision));
-  for(const route of ['lf366_walkin_exterior','lf366_walkin_hint','lf366_walkin_manager_resolve','act']) {
+  for(const route of ['lf366_walkin_exterior','lf366_walkin_hint','lf366_walkin_manager_resolve',
+    'lf366_walkin_manager_read_v1','lf366_walkin_manager_finish_v1','act']) {
    const unavailable=await curl(restUrl+'/rpc/'+route,{token,body:{}});
    assert.equal(unavailable.status,404);
    assert.equal(unavailable.body.code,'PGRST202');
   }
   console.log('PASS real isolated Auth + PostgREST v14.8: verified signed-in user, sync revision, no public employee write RPC');
+  if(checkManager)await checkManager({actor:claims.sub,bearer:'Bearer '+token,verify:async bearer=>{
+   const answer=await curl(authUrl+'/user',{token:bearer.slice(7)});
+   return answer.status===200 && answer.body.is_anonymous!==true ? answer.body.id : null;
+  }});
  } finally {
   await db.docker(['rm','-f',auth,rest]);
   await db.ok(previousUid);

@@ -9,7 +9,7 @@ const bytes = hex=>`decode(${lit(hex)},'hex')`;
 const sqlAct = (post,token,op,tableId,command) => `begin;set local role rm_employee_isolation_service;
   select ${scope}.act(${bytes(post)},${bytes(token)},${lit(op)},${lit(tableId)},${lit(command)});commit;`;
 
-module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,target}) {
+module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,reinforcement,target,actors}) {
  const api = db.database;
  const snapshot = p=>api.snapshot(p.credential,p.token);
  const frame=(await snapshot(pa)).service;
@@ -59,6 +59,9 @@ module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,target}) {
   from pg_proc where oid in ('${scope}.act(bytea,bytea,text,uuid,uuid)'::regprocedure,'${scope}.snapshot(bytea,bytea)'::regprocedure)`);
  const original=await catalogue();
  await db.apply(proposal+'PROPOSAL.sql');
+ const recovery=await require('./lf366-walkin-manager.cjs')(db,actors);
+ await recovery.checkBound();
+ await recovery.checkNativeSerialization();
  assert.deepEqual((await catalogue()).map(x=>x.slice(0,-1)),original.map(x=>x.slice(0,-1)));
  assert.equal(await db.ok(`select has_schema_privilege('authenticated','${scope}','USAGE')
   or has_table_privilege('rm_employee_isolation_service','${scope}.lf366_walkin_receipts','SELECT')
@@ -167,29 +170,98 @@ module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,target}) {
  assert.match(wrongPhase.stderr,/PT409/);
  const blockedRole=await db.sql(`begin;set local role rm_employee_isolation_service;${ownerResolve(nativeB,820,'prepared')};commit;`);
  assert.notEqual(blockedRole.code,0);
- await db.ok(ownerResolve(nativeB,820,'prepared'));
+ await recovery.resolvePriorService(nativeB,820);
  assert.equal((await snapshot(currentB)).rights.can.walkinExterior,true);
 
  await setRanks(true);
  await expect(currentA,24,817,403);
  await expect(currentB,23,817,403);
+ await reinforcement(currentA.emp.id,address,true);
+ assert.equal((await snapshot(currentA)).rights.rank.id,'rang-b');
+ await expect(currentA,23,826,200);
+ await reinforcement(currentA.emp.id,address,false);
+ await verify(currentA,403);
+ const nativeA = await postId(currentA);
+ assert.deepEqual((await recovery.read()).body.attempts,[{post:nativeA,command:uid(826),phase:'prepared',receipt:'absent'}]);
+ assert.equal((await recovery.resolve(nativeA,uid(826),'prepared')).status,200);
+ await expect(currentA,23,827,403);
+
+ // The manager review races a live installation on the same transaction lock.
+ await expect(currentB,25,824,200);
+ assert.deepEqual((await recovery.read()).body.attempts,[{post:nativeB,command:uid(824),phase:'prepared',receipt:'absent'}]);
+ const [decision,seating]=await Promise.all([recovery.resolve(nativeB,uid(824),'prepared'),commit(currentB,25,824)]);
+ assert.deepEqual([decision.status,seating.status].sort(),[200,409]);
+ const racedBooking=seating.status===200 ? (await audit()).find(r=>r.command_id===uid(824)).reservation_id : null;
+ if(racedBooking){
+  assert.deepEqual(decision,recovery.conflict('COMMAND_CHANGED'));
+  assert.deepEqual((await recovery.read()).body.attempts,[{post:nativeB,command:uid(824),phase:'installed',receipt:'confirmed'}]);
+  assert.equal((await recovery.resolve(nativeB,uid(824),'installed')).status,200);
+  const version=await db.ok(`select edit_version from public.reservations where id=${lit(racedBooking)}`);
+  assert.deepEqual(await api.action(currentB.credential,currentB.token,'release',racedBooking,version),{ok:true});
+ }else assert.equal((await commit(currentB,25,824)).status,409);
+
+ // A station acknowledgement can win or replay after a manager acknowledgement.
+ await expect(currentB,25,825,200);
+ assert.equal((await verify(currentB)).outcome,'cancelled');
+ const [staffAck,managerAck]=await Promise.all([send(currentB,{operation:'walkin-ack',command:uid(825)}),recovery.resolve(nativeB,uid(825),'cancelled')]);
+ assert.deepEqual(staffAck,{status:200,body:{ok:true}});
+ assert.ok([200,409].includes(managerAck.status));
+ assert.equal((await commit(currentB,25,825)).status,409);
+ assert.equal((await snapshot(currentB)).rights.can.walkinExterior,true);
+
  await expect(currentB,24,817,200);
  assert.equal((await commit(currentB,24,817)).status,200);
+ const installedReceipt=(await audit()).find(r=>r.command_id===uid(817));
+ const installedBooking=installedReceipt.reservation_id;
+ const businessState=()=>db.json(`select jsonb_build_object('record',to_jsonb(r),'assignments',
+  (select jsonb_agg(to_jsonb(a) order by a.table_id) from public.reservation_tables a where a.reservation_id=r.id))
+  from public.reservations r where r.id=${lit(installedBooking)}`);
+ const installedBefore=await businessState();
+ const revBefore=await revision();
+ const receiptWhere=`restaurant_id=${lit(venue)} and command_id=${lit(uid(817))}`;
+ await db.ok(`update ${scope}.lf366_walkin_receipts set guests=guests+1 where ${receiptWhere};`);
+ assert.deepEqual((await recovery.read()).body.attempts,[{post:nativeB,command:uid(817),phase:'installed',receipt:'inconsistent'}]);
+ assert.deepEqual(await recovery.resolve(nativeB,uid(817),'installed'),recovery.conflict('RECEIPT_MISMATCH'));
+ await db.ok(`delete from ${scope}.lf366_walkin_receipts where ${receiptWhere};`);
+ assert.deepEqual((await recovery.read()).body.attempts,[{post:nativeB,command:uid(817),phase:'installed',receipt:'absent'}]);
+ assert.deepEqual(await recovery.resolve(nativeB,uid(817),'installed'),recovery.conflict('RECEIPT_MISMATCH'));
+ await db.ok(`insert into ${scope}.lf366_walkin_receipts select * from jsonb_populate_record(
+  null::${scope}.lf366_walkin_receipts,${lit(JSON.stringify(installedReceipt))}::jsonb);`);
  await db.ok(`update ${scope}.employee_sessions set expires_at=clock_timestamp()-interval '1 second' where token_hash=${bytes(currentA.token)};
   update ${scope}.employee_sessions set revoked_at=clock_timestamp() where token_hash=${bytes(currentB.token)};`);
  assert.deepEqual(await snapshot(currentA),{ok:false,code:'denied'});
  await verify(currentA,403);
  await verify(currentB,403);
- await db.ok(ownerResolve(nativeB,817,'installed'));
+ if (process.argv.includes('--postgrest')) await require('./lf366-station-auth-boundary.cjs')(db,revBefore,async({actor,bearer,verify:verifyAuth})=>{
+  const real= recovery.transport(verifyAuth);
+  const read={operation:'manager-walkin-read'};
+  const resolve={operation:'manager-walkin-resolve',post:nativeB,command:uid(817),phase:'installed'};
+  assert.equal((await real(bearer.slice(0,bearer.lastIndexOf('.')+1)+'invalid',read)).status,403);
+  assert.deepEqual((await real(bearer,read)).body.attempts,[{post:nativeB,command:uid(817),phase:'installed',receipt:'confirmed'}]);
+  assert.deepEqual(await real(bearer,resolve),{status:200,body:{ok:true}});
+  assert.deepEqual(await real(bearer,resolve),{status:200,body:{ok:true}});
+  const related=(await recovery.entries()).filter(entry=>entry.command_id===uid(817));
+  assert.equal(related.length,1);
+  assert.equal(related[0].actor_id,actor);
+  console.log('PASS manager read and resolve through verified GoTrue bearer; lost response replay audited once');
+ });
+ else assert.equal((await recovery.resolve(nativeB,uid(817),'installed')).status,200);
+ assert.deepEqual(await businessState(),installedBefore,'manager resolution does not touch reservation or allocation');
+ assert.equal(await revision(),revBefore);
+ const restored=await openOn(currentB,currentB.emp);
+ assert.equal((await snapshot(restored)).rights.can.walkinExterior,true);
+ assert.equal(await db.ok(`select status from public.reservations where id=${lit(installedBooking)}`),'seated');
+ const installedVersion=await db.ok(`select edit_version from public.reservations where id=${lit(installedBooking)}`);
+ assert.deepEqual(await api.action(restored.credential,restored.token,'release',installedBooking,installedVersion),{ok:true});
+ assert.equal(await db.ok(`select status from public.reservations where id=${lit(installedBooking)}`),'released');
  const receipts=await audit();
- assert.equal(receipts.length,2);
- if (process.argv.includes('--postgrest')) await require('./lf366-station-auth-boundary.cjs')(db,await revision());
+ assert.equal(receipts.length,2+Number(Boolean(racedBooking)));
  const guarded=await db.sql(require('node:fs').readFileSync(require('node:path').join(__dirname,'../..',proposal+'ROLLBACK.sql'),'utf8'));
  assert.match(guarded.stderr,/désarmement et catalogue original requis/);
  await db.ok(`delete from ${scope}.lf366_walkin_permissions where restaurant_id=${lit(venue)} and (service_day,service_key)=(${addressSql});`);
+ await recovery.rollback();
  await db.apply(proposal+'ROLLBACK.sql');
  assert.deepEqual(await catalogue(),original);
  assert.deepEqual(await audit(),receipts);
- assert.equal(await db.ok(`select count(*) from ${scope}.lf366_walkin_attempts where manager_resolved`),'2');
- console.log('PASS LF366 Passage: HTTP handler with real PostgreSQL, scoped PIN OFF/ON, private ACL, two-post race, exact retry/release, service/room/capacity conflicts, audit and rollback');
+ console.log('PASS LF366 Passage: PIN OFF/ON, tenant/session/role/module gates, two managers and station races, receipt conflicts, native 40001, exact reservation and audit after recovery, real departure and rollback');
 };

@@ -33,3 +33,51 @@ test('private manager DB denial remains denied; no fallback on missing adapter',
  assert.equal((await handler(request(manager,body))).status,403);
  assert.ok(!(await employeeHandler({config,managerId:async()=>actor,database:{}})(request(manager,body))).ok);
 });
+
+test('Passage manager uses distinct strict operations and verifies the same bearer before SQL',async()=>{
+ const calls=[];
+ const read={operation:'manager-walkin-read'};
+ const resolve={operation:'manager-walkin-resolve',post:emp,command:sid,phase:'installed'};
+ const verdict={ok:true,hasMore:false,attempts:[{post:emp,command:sid,phase:'installed',receipt:'confirmed'}]};
+ const valid=jwt({sub:actor,session_id:sid});
+ const handler=employeeHandler({config,managerId:async bearer=>bearer===valid?actor:null,database:{
+  managerWalkinRead:async(...args)=>{calls.push(args);return verdict;},
+  managerWalkinResolve:async(...args)=>{calls.push(args);return {ok:true};}
+ }});
+ for (const req of [
+  request(manager,{...read,restaurantId:emp}),
+  request(manager,{...resolve,actor}),
+  request(manager,{...resolve,phase:'seated'}),
+  request(manager,{...resolve,post:1}),
+  request(manager,read,null),
+  request(manager,read,jwt({sub:actor,session_id:emp})),
+  request(station,resolve,valid)
+ ]) assert.ok(!(await handler(req)).ok);
+ assert.equal(calls.length,0);
+ assert.deepEqual(await (await handler(request(manager,read))).json(),verdict);
+ assert.equal((await handler(request(other,resolve))).status,200);
+ assert.deepEqual(calls,[[actor,sid],[actor,sid,emp,sid,'installed']]);
+});
+
+test('manager recovery suppresses sensitive or inconsistent responses and keeps native retry separate',async()=>{
+ let result={ok:true,hasMore:false,attempts:[{post:emp,command:sid,phase:'installed',receipt:'confirmed',notes:'fictitious'}]};
+ let failure;
+ let calls=0;
+ const handler=employeeHandler({config,managerId:async()=>actor,database:{
+  managerWalkinRead:async()=>result,
+  managerWalkinResolve:async()=>{calls++;throw failure;}
+ }});
+ const read=await handler(request(manager,{operation:'manager-walkin-read'}));
+ assert.equal(read.status,503);
+ assert.deepEqual(await read.json(),{ok:false,code:'unavailable'});
+ result={ok:true,hasMore:false,attempts:[]};
+ assert.equal((await handler(request(manager,{operation:'manager-walkin-read'}))).status,200);
+ const body={operation:'manager-walkin-resolve',post:emp,command:sid,phase:'prepared'};
+ failure={code:'PT409',detail:'RECEIPT_MISMATCH'};
+ const conflict=await handler(request(manager,body));
+ assert.equal(conflict.status,409);
+ assert.deepEqual(await conflict.json(),{ok:false,code:'conflict',detail:'RECEIPT_MISMATCH'});
+ failure={code:'40001'};
+ assert.equal((await handler(request(manager,body))).status,503);
+ assert.equal(calls,2);
+});

@@ -89,6 +89,14 @@ Deno.serve(employeeHandler({
       return query(tx=>tx`select employee_isolation_private.lf366_manage_work_v1(
         ${actor}::uuid,${authSession}::uuid,${action},${id}::uuid,${JSON.stringify(settings)}::text::jsonb) as result`);
     },
+    managerWalkinRead(actor:string,authSession:string) {
+      return query(tx=>tx`select employee_isolation_private.lf366_walkin_manager_read_v1(
+        ${actor}::uuid,${authSession}::uuid) as result`);
+    },
+    managerWalkinResolve(actor:string,authSession:string,post:string,command:string,phase:string) {
+      return query(tx=>tx`select employee_isolation_private.lf366_walkin_manager_finish_v1(
+        ${actor}::uuid,${authSession}::uuid,${post}::uuid,${command}::uuid,${phase}::text) as result`);
+    },
     manage(actor:string,operation:string,id:string|null,name:string|null,rank:string|null,address:string|null,proof:string|null,
       role:string|null) {
       // Requires employee-sessions-v2 (role-aware overload of the v1 contract).

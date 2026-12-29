@@ -289,9 +289,12 @@ async function optionalScenarios(db,{stationWalkin=false}={}){
  assert.deepEqual(await policy(manager,sessionA,'set-permissions',a.id,{workWithoutRank:true,allergiesAllowed:false}),ok);
  if (stationWalkin) {
   assert.deepEqual(await policy(manager,sessionA,'set-permissions',b.id,{workWithoutRank:true,allergiesAllowed:false}),ok);
-  await require('./lf366-station-walkin.cjs')(db,{pa,pb,ph,po,target,setRanks:async ranksEnabled=>{
-   assert.deepEqual(await policy(manager,sessionA,'set-ranks',null,{ranksEnabled}),ok);
-  }});
+  await require('./lf366-station-walkin.cjs')(db,{pa,pb,ph,po,target,
+   actors:{sessionA,sessionReception,sessionOther,otherManager},
+   setRanks:async ranksEnabled=>assert.deepEqual(await policy(manager,sessionA,'set-ranks',null,{ranksEnabled}),ok),
+   reinforcement:async (employee,address,enabled)=>assert.deepEqual(await policy(manager,sessionA,
+    enabled?'set-reinforcement':'clear-reinforcement',employee,enabled?{rankId:'rang-b',service:address,minutes:15}:{}),ok)
+  });
   return;
  }
  s=await snapshot(pa);assert.equal(s.rights.rank,null);assert.deepEqual(s.rights.scopes,['all']);assert.equal(s.rights.defaultScope,'all');
