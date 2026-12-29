@@ -1,4 +1,4 @@
-name: LF413 et LF414 - recettes UI DEV protégées (lecture seule)
+name: LF414 - reprise QA DEV ciblée ressources statiques (lecture seule)
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -15,10 +15,10 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF413 LF414 protected exact c1be687 545af92')
+      startsWith(github.event.head_commit.message, 'test(qa): LF414 exact 545af92 static dependency closure')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -27,47 +27,25 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: c1be68796680c8398a73b692a086290086d83d56
-          path: qa413/candidate
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
           ref: 545af92f8917a7b8476c0cbf7df0343a036b2344
-          path: qa414/candidate
+          path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Exact candidates and offline guards before secret injection
+      - name: Exact candidate, 173 assets and offline guards before secrets
         run: |
           set -euo pipefail
-          test "$(git -C qa413/candidate rev-parse HEAD)" = 'c1be68796680c8398a73b692a086290086d83d56'
-          test "$(git -C qa414/candidate rev-parse HEAD)" = '545af92f8917a7b8476c0cbf7df0343a036b2344'
-          (cd qa413 && node --check ../qa/tools/lf413-native-qa/hosted-ui.cjs && node --test ../qa/tools/lf413-native-qa/*.test.cjs && node ../qa/tools/lf413-native-qa/hosted-ui.cjs --self-test && node ../qa/tools/lf413-native-qa/slot-race-proof.mjs)
-          (cd qa414 && node --check ../qa/tools/lf414-native-qa/hosted-ui.cjs && node --test ../qa/tools/lf414-native-qa/*.test.cjs && node ../qa/tools/lf414-native-qa/hosted-ui.cjs --self-test)
+          test "$(git -C candidate rev-parse HEAD)" = '545af92f8917a7b8476c0cbf7df0343a036b2344'
+          node --check qa/tools/lf414-native-qa/hosted-ui.cjs
+          node --test qa/tools/lf414-native-qa/*.test.cjs
+          node qa/tools/lf414-native-qa/hosted-ui.cjs --self-test
       - name: Install candidate-locked browser tools before secret injection
+        working-directory: candidate
         run: |
-          set -euo pipefail
-          (cd qa413/candidate && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright install --with-deps chromium)
-          (cd qa414/candidate && npm ci --ignore-scripts --no-audit --no-fund)
-      - name: LF413 authenticated read-only diagnostic, keep all denies, sign out
-        id: lf413
-        continue-on-error: true
-        timeout-minutes: 6
-        working-directory: qa413
-        env:
-          LF413_QA_LIVE: '1'
-          LF413_SHA: c1be68796680c8398a73b692a086290086d83d56
-          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
-          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
-        run: |
-          set -euo pipefail
-          unset DEBUG PWDEBUG DEBUG_FILE
-          node ../qa/tools/lf413-native-qa/hosted-ui.cjs
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
       - name: LF414 authenticated manager read-only and fallback, sign out
-        id: lf414
-        continue-on-error: true
         timeout-minutes: 6
-        working-directory: qa414
         env:
           LF414_QA_LIVE: '1'
           LF414_SHA: 545af92f8917a7b8476c0cbf7df0343a036b2344
@@ -76,13 +54,4 @@ jobs:
         run: |
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
-          node ../qa/tools/lf414-native-qa/hosted-ui.cjs
-      - name: Both independent controlled outcomes must pass
-        if: always()
-        env:
-          RESULT413: ${{ steps.lf413.outcome }}
-          RESULT414: ${{ steps.lf414.outcome }}
-        run: |
-          set -euo pipefail
-          echo "LF413=$RESULT413; LF414=$RESULT414"
-          test "$RESULT413" = success && test "$RESULT414" = success
+          node qa/tools/lf414-native-qa/hosted-ui.cjs

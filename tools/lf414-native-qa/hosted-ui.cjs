@@ -15,7 +15,7 @@ const marker=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-if(process.argv.includes('--self-test')){console.log('PASS 171 exact assets; no network');process.exit(0)}
+if(process.argv.includes('--self-test')){console.log('PASS 173 exact assets; no network');process.exit(0)}
 check(process.env.LF414_QA_LIVE==='1'&&process.env.LF414_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
 check(day==='2026-12-29','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
@@ -63,13 +63,13 @@ function validateRead(name,data,inventory){
 async function openUI(s,inventory,on,{width,height,legacy=false,expectedOpenSeats=null}={}){
  const role='fb_admin',g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
- let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0;
+ let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,staticRejected=0;
  const denied=Object.create(null),{category}=require('./deny-category.cjs');
  const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
  await context.addInitScript(({key,session})=>{if(location.origin==='https://dev.livefloor.fr')localStorage.setItem(key,JSON.stringify(session))},{key:'sb-lykoybacslvmhtzftqsf-auth-token',session:s});
  await context.route('**/*',async r=>{try{
   const req=r.request(),url=req.url(),u=new URL(url),method=req.method();
-  if(u.origin===ORIGIN){const asset=assetResponse(assets,{url,method,on});return asset?await r.fulfill(asset):await r.abort();}
+  if(u.origin===ORIGIN){const asset=assetResponse(assets,{url,method,on});if(!asset){staticRejected++;return r.abort()}return r.fulfill(asset);}
   if(u.origin!==BACKEND||++requests>180){rejected++;return r.abort()}
   if(method==='OPTIONS'&&(/^\/(auth\/v1\/user|rest\/v1\/[a-z_]+(?:\/[a-z0-9_]+)?)$/.test(u.pathname)))return r.continue();
   if((await req.allHeaders()).authorization!=='Bearer '+s.access_token){guardError++;return r.abort()}
@@ -101,12 +101,15 @@ async function openUI(s,inventory,on,{width,height,legacy=false,expectedOpenSeat
  });
  const page=await context.newPage();page.setDefaultTimeout(16000);
  await page.goto(ORIGIN+'/v3-connected.html'+(legacy?'?tables=historique':''),{waitUntil:'domcontentloaded'});
- try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));throw Error('real UI synchronization not verified')}
+ try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({staticRejected,rejected,unsafe,guardError,wsError,requests,denied}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  await page.evaluate(()=>window.RestoScreens.show('tables'));
  if(on&&!legacy){
    stage='Tables V2 manager read-only mounted';
-   await page.locator('.rmtv-slot .rmtv-tb').first().waitFor({state:'visible'});
+   try { await page.locator('.rmtv-slot .rmtv-tb').first().waitFor({state:'visible'}); } catch {
+    const state=await page.evaluate(()=>{const v=window.RestoTablesV2;const reasons=['waiting','session','guide','sync','busy','mount','user','legacy','loading',''];return {api:!!v,mounted:v?.mounted===true,reason:reasons.includes(v?.reason)?v.reason:'other',flag:document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='on',tables:window.RestoScreens?.current?.()==='tables',guide:window.RestoTutorial?.isReading?.()===true,anchors:['#kpis','#currentOccupancy','.content'].every(s=>!!document.querySelector('.appScreen[data-screen="tables"]')?.querySelector(s))}}).catch(()=>({closed:true}));
+    console.error('Tables mount categorical diagnostic '+JSON.stringify({state,staticRejected,rejected,unsafe,guardError,wsError,requests,denied}));throw Error('Tables V2 mount not verified');
+   }
    check(!await page.locator('#tableGrid').isVisible(),'old table grid still shown');
    check(await page.locator('.rmtv [data-act="run"]').count()===0,'manager UI unexpectedly contains write actions');
    await page.waitForFunction(()=>window.RestoTablesV2?.view?.roomsUnverified===false&&Number.isInteger(window.RestoTablesV2?.view?.capacity?.openSeats),{},{timeout:15000});
@@ -117,7 +120,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false,expectedOpenSeat
    await page.getByRole('button',{name:'Agir sur une table',exact:true}).click();await page.locator('#tableGrid').waitFor({state:'visible'});check(await page.locator('.rmtv-slot').count()===0,'manager fallback failed');
    console.log('PASS manager legacy fallback, no write');
  }else{stage='Tables V2 legacy address fallback';await page.locator('#tableGrid').waitFor({state:'visible'});check(await page.locator('.rmtv-slot').count()===0,'legacy address fallback failed');console.log('PASS legacy address fallback');}
- stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied}));
+ stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({staticRejected,rejected,unsafe,guardError,wsError,requests,denied}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
  console.log('PASS exact authenticated '+(on&&!legacy?'Tables V2':'legacy Tables')+'; no business writes; '+width+'px; optional reads blocked '+rejected);
  await context.close();

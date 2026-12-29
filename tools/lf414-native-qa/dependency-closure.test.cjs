@@ -1,0 +1,2 @@
+'use strict';const {test}=require('node:test');const a=require('node:assert/strict');const m=require('./allowlist.json');
+test('Tables V2 transitive capacity imports are pinned, no broad path allowance',()=>{a.equal(m.files.length,173);const list=new Map(m.files.map(x=>[x.path,x.sha]));a.equal(list.get('service-rooms/capacity.mjs'),'d4f9865364f1d80463c41fa6b39fafc780f2df5e');a.equal(list.get('service-rooms/policy.mjs'),'a7b05b6e11385b261256e2f6b4d2802a8f3d6914');for (const p of list.keys())a.ok(!p.includes('*')&&!p.startsWith('supabase/')&&p!=='sw.js');});

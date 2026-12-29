@@ -138,6 +138,10 @@
       "sha": "94dfb59759f5a1c2a38033a706974cdf728b00ce"
     },
     {
+      "path": "service-rooms/capacity.mjs",
+      "sha": "d4f9865364f1d80463c41fa6b39fafc780f2df5e"
+    },
+    {
       "path": "service-rooms/employee-placement-projection.mjs",
       "sha": "de34408a4831db420251d968b91733569f105174"
     },
@@ -148,6 +152,10 @@
     {
       "path": "service-rooms/placement-scope.mjs",
       "sha": "27e277cf2698d7aaa290389bd32166a2579fae05"
+    },
+    {
+      "path": "service-rooms/policy.mjs",
+      "sha": "a7b05b6e11385b261256e2f6b4d2802a8f3d6914"
     },
     {
       "path": "service-snapshot.js",
