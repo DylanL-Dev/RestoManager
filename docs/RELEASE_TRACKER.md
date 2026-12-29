@@ -1,5 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-BRAND-01 — Vitrine : logo « La banquette » — CANDIDAT DEV (29/12/2026)
+
+- [#394](https://github.com/DylanL-Dev/RestoManager/issues/394), suite de [#396](https://github.com/DylanL-Dev/RestoManager/pull/396) (`0bfc05e`, incluse). Dans `site-vitrine/index.html` seulement, la toque est remplacée par le logo LiveFloor validé par le propriétaire le 29/12/2026 : en-tête, aperçu de l’application, aperçu Réception, pied de page et icône d’onglet. Courte animation de la table à l’ouverture, désactivée si « réduire les animations ». L’application elle-même garde la toque.
+
 ### RM-LF-BRAND-VITRINE — Vitrine LiveFloor : nom public, signature et métadonnées — CANDIDAT DEV (23/12/2026)
 
 - [#394](https://github.com/DylanL-Dev/RestoManager/issues/394) (LF-BRAND-01), base DEV `5df2f3a`, dossier `site-vitrine/` repris de #379 (`a488459`, branche d’origine non modifiée). Graphie LiveFloor uniformisée, signature « LiveFloor, une solution Web Labs », « Informations légales en préparation » sans lien, `noindex`, icône d’onglet ; liens Essayer/Se connecter historiques conservés. Débordement horizontal préexistant supprimé jusqu’à 1200 px (113 px tablette, 75 px téléphone). Chromium : PC/tablette/téléphone, clair/sombre, réduction d’animations, 9 sections épinglées, « Voir toutes les fonctionnalités » OK, 0 erreur. GSAP/ScrollTrigger/Lenis hébergés dans `site-vitrine/vendor/` (RM-SEC-03) ; `npm test` 645/647, 2 échecs RM015 identiques sur la base DEV. Aucun fichier applicatif, aucun déploiement. [Rapport, inventaire applicatif et limites](audits/RM-LF-BRAND-VITRINE_LIVEFLOOR_20261223.md).
