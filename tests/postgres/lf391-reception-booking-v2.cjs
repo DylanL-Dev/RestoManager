@@ -160,16 +160,16 @@ async function main(){
 
     await apply('supabase/proposals/rm-reception-391/reception-manage-exterior-v1.PROPOSAL.sql');
     const manage = (action, version=outside[0].editVersion, opts='') =>
-      'select public.reception_manage_exterior_v1('+[lit(outside[0].id),lit(version),lit(action)].join(',')+opts+');';
+      'select to_jsonb(public.reception_manage_exterior_v1('+[lit(outside[0].id),lit(version),lit(action)].join(',')+opts+'));';
     await refuse(3,manage('cancel'),'42501');
     await ok('grant execute on function public.reception_manage_exterior_v1(uuid,uuid,text,text,integer,timestamptz,text) to authenticated;');
     await refuse(1,manage('cancel'),'42501');
     await refuse(6,manage('cancel'),'P0002');
     await refuse(3,manage('edit',outside[0].editVersion,",p_name=>'Anonyme'"),'22023','NAME_REQUIRED');
-    assert.equal(await ok(ctx(3,manage('edit',outside[0].editVersion,",p_name=>'Extérieur fictif modifié'"))),'t');
+    assert.equal(await run(3,manage('edit',outside[0].editVersion,",p_name=>'Extérieur fictif modifié'")),true);
     await refuse(3,manage('cancel'),'PT409','STALE_VERSION');
     const version = await ok('select edit_version from public.reservations where id='+lit(outside[0].id));
-    assert.equal(await ok(ctx(3,manage('cancel',version))),'t');
+    assert.equal(await run(3,manage('cancel',version)),true);
     const cancelled = await json("select jsonb_build_array(status,hotel_room,guest_name) from public.reservations where id="+lit(outside[0].id));
     assert.deepEqual(cancelled,['cancelled',null,'Extérieur fictif modifié']);
     assert.deepEqual((await contents()).receipts,beforeDisarm.receipts);
