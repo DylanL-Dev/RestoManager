@@ -157,14 +157,11 @@ async function framing(browser, origin, theme) {
   await v.context.close();
 }
 
-/**
- * Focus clavier : horloge réelle, car l'horloge fictive peut inverser deux images. Position lue une fois le défilement arrêté.
- * Un contrôle plus haut que la place libre (jours à 200 % en 320) garde au moins son début visible.
- */
-async function keyboard(browser, origin, [width, height], { theme = 'light', reduced = 'no-preference', cpu = 1, zooms = [100, 130, 200] } = {}) {
+/** Même page, horloge réelle : seule la date est décalée. */
+function realClock(browser, extra = {}) {
   const context = browser.newContext.bind(browser);
-  const real = { newContext: async options => {
-    const c = await context(options), open = c.newPage.bind(c);
+  return { newContext: async options => {
+    const c = await context({ ...options, ...extra }), open = c.newPage.bind(c);
     c.newPage = async () => {
       const p = await open();
       Object.defineProperty(p, 'clock', { value: { runFor: ms => p.waitForTimeout(ms), resume: async () => {}, install: ({ time }) => p.addInitScript(start => {
@@ -175,7 +172,14 @@ async function keyboard(browser, origin, [width, height], { theme = 'light', red
     };
     return c;
   } };
-  const v = await openForm(real, origin, width, { height, colorScheme: theme }), { page, engine: e } = v, where = `${width}×${height} ${theme} ${reduced} CPU×${cpu}`;
+}
+
+/**
+ * Focus clavier : horloge réelle, car l'horloge fictive peut inverser deux images. Position lue une fois le défilement arrêté.
+ * Un contrôle plus haut que la place libre (jours à 200 % en 320) garde au moins son début visible.
+ */
+async function keyboard(browser, origin, [width, height], { theme = 'light', reduced = 'no-preference', cpu = 1, zooms = [100, 130, 200] } = {}) {
+  const v = await openForm(realClock(browser), origin, width, { height, colorScheme: theme }), { page, engine: e } = v, where = `${width}×${height} ${theme} ${reduced} CPU×${cpu}`;
   await page.emulateMedia({ reducedMotion: reduced, colorScheme: theme });
   await page.locator('.rmac input[name=room]').fill('204');
   await page.locator('.rmac-slot').nth(3).click();
@@ -234,6 +238,57 @@ async function keyboard(browser, origin, [width, height], { theme = 'light', red
   await page.waitForFunction(() => !document.querySelector('.rmac-recap'));
   await page.evaluate(() => { __moves = 0; }); await page.setViewportSize({ width, height: height - 40 });
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); assert.equal(await moves(), 0, 'écran fermé');
+  assert.deepEqual(v.errors, []);
+  await v.context.close();
+}
+
+/** Souris ou toucher réels : un champ activé au pointeur ne fait jamais défiler la page ; le clavier reprend la main au Tab suivant. */
+async function pointer(browser, origin, [width, height], touch) {
+  const v = await openForm(realClock(browser, touch ? { hasTouch: true, isMobile: true } : {}), origin, width, { height }), { page } = v, where = `${width}×${height} ${touch ? 'toucher' : 'souris'}`;
+  await page.locator('.rmac-info-toggle').click();
+  await page.evaluate(() => {
+    window.__moves = 0; const own = window.scrollBy.bind(window); window.__scroll = own; window.scrollBy = (...a) => { __moves++; own(...a); };
+    window.__rest = async () => { for (let y = -1, still = 0; still < 8;) { await new Promise(r => requestAnimationFrame(r)); if (scrollY === y) still++; else { still = 0; y = scrollY; } } };
+  });
+  const rest = () => page.evaluate(() => __rest()), moves = () => page.evaluate(() => __moves), zero = () => page.evaluate(() => { __moves = 0; }), grow = px => page.evaluate(px => { document.querySelector('.rmac-recap').style.paddingTop = px ? px + 'px' : ''; }, px);
+  const active = () => page.evaluate(() => document.activeElement.name), clear = () => page.evaluate(() => { const e = document.activeElement.getBoundingClientRect(); return e.top > -1 && e.bottom <= document.querySelector('.rmac-recap').getBoundingClientRect().top + 1; });
+  const press = async (name, spot) => {
+    // L'ouverture de « Pour le service » défile en douceur : le point visé n'est retenu qu'une fois le champ immobile dessous.
+    const at = await page.evaluate(async ([name, spot]) => {
+      document.activeElement.blur();
+      const field = document.querySelector(`.rmac [name=${name}]`), label = field.closest('label'), aim = spot === 'champ' ? field : label.querySelector('span');
+      const point = () => { const r = aim.getBoundingClientRect(); return [r.left + 20, r.top + 6]; };
+      for (const start = performance.now(); performance.now() - start < 5000;) {
+        __scroll({ top: field.getBoundingClientRect().bottom - 20 - document.querySelector('.rmac-recap').getBoundingClientRect().top, behavior: 'instant' });
+        const before = point(); await __rest(); const now = point();
+        if (Math.abs(before[1] - now[1]) < 1 && label.contains(document.elementFromPoint(...now))) return now;
+      }
+      throw new Error('champ jamais immobile : ' + name);
+    }, [name, spot]);
+    await zero();
+    await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at)); await rest();
+    assert.equal(await active(), name, where);
+  };
+  for (const name of ['room', 'allergies']) for (const spot of ['champ', 'libellé']) {
+    const what = `${where}, ${name} par le ${spot}`;
+    await press(name, spot); assert.equal(await moves(), 0, 'activation : ' + what);
+    await page.setViewportSize({ width, height: height - 260 }); await rest(); assert.equal(await moves(), 0, 'clavier logiciel : ' + what);
+    await page.setViewportSize({ width, height }); await grow(80); await rest(); assert.equal(await moves(), 0, 'alerte : ' + what);
+    await page.keyboard.type('12'); await rest(); assert.equal(await moves(), 0, 'saisie : ' + what); await grow(0); await rest();
+  }
+  // Le clavier reprend la main, puis les touches d'édition ne l'arrêtent pas ; un vrai défilement, si.
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await rest(); assert.equal(await active(), 'allergies'); assert.ok(await clear(), 'Tab après pointeur, ' + where);
+  for (const key of ['Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft']) { await page.keyboard.press(key); await grow(70); await rest(); assert.ok(await clear(), `${key} dans le champ, ${where}`); await grow(0); await rest(); }
+  await page.keyboard.press('PageDown'); await rest(); await zero(); await grow(70); await rest(); assert.equal(await moves(), 0, 'PageDown, ' + where); await grow(0);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await rest();
+  if (touch) {
+    const cdp = await page.context().newCDPSession(page), send = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === null ? [] : [{ x: 12, y }] });
+    await send('touchStart', 300); for (let y = 290; y >= 220; y -= 10) await send('touchMove', y); await send('touchEnd', null);
+  } else await page.mouse.wheel(0, 40);
+  await rest(); await zero(); await grow(70); await rest(); assert.equal(await moves(), 0, 'défilement de la personne, ' + where); await grow(0);
+  // Focus posé sans touche ni pointeur sur ce champ (aide technique) : il est montré.
+  await page.evaluate(() => { document.activeElement.blur(); const e = document.querySelector('.rmac [name=allergies]'); __scroll({ top: e.getBoundingClientRect().bottom - 20 - document.querySelector('.rmac-recap').getBoundingClientRect().top, behavior: 'instant' }); e.focus({ preventScroll: true }); });
+  await rest(); assert.ok(await clear(), 'aide technique, ' + where);
   assert.deepEqual(v.errors, []);
   await v.context.close();
 }
@@ -343,7 +398,10 @@ async function run(browser) {
   try {
     const results = await Promise.allSettled([['cadrage clair', () => framing(browser, origin, 'light')], ['cadrage sombre', () => framing(browser, origin, 'dark')], ['stabilité', () => stability(browser, origin)], ['refus et confirmation', () => truth(browser, origin)],
       ['focus clavier 320', () => keyboard(browser, origin, [320, 640], { cpu: 4 })], ['focus clavier 360 sombre', () => keyboard(browser, origin, [360, 740], { theme: 'dark', reduced: 'reduce' })],
-      ['focus clavier 390', () => keyboard(browser, origin, [390, 844], { cpu: 6, zooms: [100, 200] })], ['focus clavier paysage', () => keyboard(browser, origin, [844, 390], { zooms: [100, 130] })]]
+      ['focus clavier 390', () => keyboard(browser, origin, [390, 844], { cpu: 6, zooms: [100, 200] })], ['focus clavier paysage', () => keyboard(browser, origin, [844, 390])],
+      // Zoom réel 200 % d'un écran 1280×720 : fenêtre CSS 640×360.
+      ['focus clavier 1280×720 à 200 %', () => keyboard(browser, origin, [640, 360], { zooms: [100] })],
+      ['souris', () => pointer(browser, origin, [640, 720], false)], ['toucher', () => pointer(browser, origin, [390, 844], true)]]
       .map(async ([name, test]) => { try { await test(); console.log('PASS mobile : ' + name); } catch (error) { console.error('FAIL mobile : ' + name); throw error; } }));
     const failed = results.filter(r => r.status === 'rejected').map(r => r.reason);
     if (failed.length) throw new AggregateError(failed, failed.map(f => f.message).join('\n---\n'));

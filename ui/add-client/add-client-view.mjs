@@ -133,7 +133,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
    * remplacerait le premier. Revue quand le défilement du navigateur s'arrête et quand le récapitulatif change de taille ;
    * terminée dès que le focus part, que la personne fait défiler elle-même ou que l'écran se ferme.
    */
-  let kept = null, keptFrame = 0, tabbed = false;
+  let kept = null, keptFrame = 0, tabbed = false, aimed = null;
   const unkeep = () => { kept = null; win?.cancelAnimationFrame?.(keptFrame); };
   const uncover = () => {
     if (!kept) return;
@@ -146,10 +146,23 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   };
   const uncoverSoon = () => { if (!kept) return; win?.cancelAnimationFrame?.(keptFrame); keptFrame = win?.requestAnimationFrame?.(uncover); };
   // Champ date atteint par Maj+Tab : Chromium n'y applique pas `:focus-visible`, la dernière touche fait foi.
-  const keep = event => { unkeep(); if (tabbed || event.target.matches(':focus-visible')) { kept = event.target; uncoverSoon(); } };
+  // Champ activé au pointeur, directement ou par son libellé : il est déjà sous les yeux, même si `:focus-visible` s'y applique.
+  const keep = event => {
+    unkeep();
+    if (event.target === aimed) return;
+    aimed = null;
+    if (tabbed || event.target.matches(':focus-visible')) { kept = event.target; uncoverSoon(); }
+  };
   const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
-  const onKey = event => { tabbed = event.key === 'Tab'; if (SCROLL_KEYS.has(event.key)) unkeep(); };
-  const onMove = () => { tabbed = false; unkeep(); };
+  const TEXT = 'textarea, input:not([type="checkbox"], [type="radio"])'; // ces touches y déplacent le curseur, pas la page
+  const onKey = event => {
+    tabbed = event.key === 'Tab'; if (tabbed) aimed = null;
+    if (SCROLL_KEYS.has(event.key) && (event.key.startsWith('Page') || !event.target.matches?.(TEXT))) unkeep();
+  };
+  const onMove = event => {
+    tabbed = false; unkeep();
+    if (event.type === 'pointerdown') aimed = event.target.closest?.('label')?.control ?? event.target.closest?.('input, textarea, button') ?? null;
+  };
   form.addEventListener('focusin', keep);
   const recapSize = win?.ResizeObserver ? new win.ResizeObserver(uncoverSoon) : null;
   recapSize?.observe($('.rmac-recap'), { box: 'border-box' });

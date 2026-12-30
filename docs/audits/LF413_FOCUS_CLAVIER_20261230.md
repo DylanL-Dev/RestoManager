@@ -19,9 +19,23 @@ Dans `ui/add-client/add-client-view.mjs` :
 - une seule correction en attente, toujours pour le contrôle actif, sans animation ;
 - revue à la fin du défilement du navigateur, au redimensionnement et quand le récapitulatif change de taille ;
 - arrêt dès que le focus part, que la personne fait défiler ou clique, ou que l'écran se ferme ;
+- un champ activé à la souris ou au toucher, directement ou par son libellé, ne fait jamais défiler la page ; le suivi clavier reprend au Tab suivant ;
+- dans un champ, Début, Fin et les flèches déplacent le curseur sans arrêter le suivi ; Page haut et Page bas l'arrêtent ;
 - un contrôle plus grand que la place libre garde son début visible.
 
 Le focus n'est jamais déplacé. `scroll-padding` n'a pas été ajouté : il agirait sur toute la page. La hauteur de la barre basse reste à 72 px dans tous les formats mesurés, son calcul n'a pas été touché.
+
+## Relecture : souris et toucher
+
+Risque signalé par Emma, **reproduit sur `cae6c202`** : `:focus-visible` s'applique aussi à un champ texte cliqué ou touché. Mesuré en souris (640×720) et en toucher émulé (390×844), sur le champ et sur son libellé :
+
+| Champ en partie caché | Activation | Fenêtre réduite (clavier logiciel) | Récapitulatif agrandi |
+|---|---|---|---|
+| Allergies (zone de texte), avant | saut de 32 px | — | 70 px de plus |
+| Chambre, avant | aucun | 115 px en souris, 20 px au toucher | aucun |
+| Les deux, après | 0 | 0 | 0 |
+
+Un focus posé sans pointeur ni touche (aide technique) reste montré. Contrepartie voulue : un champ touché en partie caché n'est plus ramené par l'écran ; seul le navigateur peut le faire.
 
 ## Preuves
 
@@ -30,12 +44,13 @@ Données fictives, Chromium local.
 | Contrôle | DEV `8859ece` | Candidat |
 |---|---|---|
 | Assertion existante, CPU×6, 10 essais | 9 échecs | 0 échec |
-| Quatre nouveaux cas clavier | 4 en échec | 4 réussis |
+| Quatre premiers cas clavier | 4 en échec | 4 réussis |
+| Souris et toucher (témoin : `cae6c202`) | 2 en échec | 2 réussis |
 | `npm test` | — | 1016 réussis, 0 échec, 2 ignorés, puis 18/18 |
 | Chaîne « Ajouter un client », mission3, reprise d'accompagnement | — | 6 suites réussies |
 | Assemblage à blanc avec #456 | — | `npm test` 1019 réussis, 0 échec ; 3 suites navigateur réussies |
 
-`rm-add-client-mobile.cjs` : assertion existante et seuil d'un pixel inchangés. Quatre cas ajoutés, en horloge réelle : 320 (CPU×4), 360 sombre à mouvement réduit, 390 (CPU×6) et 844×390. Texte à 100, 130 et 200 % (paysage : 100 et 130 % ; 390 : 100 et 200 %), Tab, Maj+Tab, rafales, récapitulatif agrandi, maintien resynchronisé, alerte hors connexion, défilement de la personne, clic et fermeture.
+`rm-add-client-mobile.cjs` : assertion existante et seuil d'un pixel inchangés. Sept cas ajoutés, en horloge réelle : clavier à 320 (CPU×4), 360 sombre à mouvement réduit, 390 (CPU×6), 844×390 et 640×360 (écran 1280×720 zoomé à 200 %), puis souris et toucher. Texte à 100, 130 et 200 % (390 : 100 et 200 % ; 640×360 : 100 %), Tab, Maj+Tab, rafales, récapitulatif agrandi, maintien resynchronisé, alerte hors connexion, défilement de la personne, clic et fermeture.
 
 ## Versions et raccord
 
@@ -48,7 +63,9 @@ Les fichiers du module s'importent par version exacte : `rmac4` devient `rmac5` 
 
 - Aucun essai sur appareil réel, Safari, Firefox ou environnement hébergé. Sans l'événement `scrollend`, un navigateur ancien ne fait pas la revue de fin de défilement.
 - 320×640 à 200 % : les boutons de jour sont plus hauts que la place libre ; leur début est visible, pas leur bas.
-- Paysage à 200 % non couvert : le récapitulatif y occupe presque tout l'écran.
+- Paysage à texte 200 % : le récapitulatif occupe presque tout l'écran, seul le début du contrôle est garanti.
+- Zoom 400 % (320×256) non couvert : le récapitulatif recouvre les créneaux, déjà sur DEV.
+- Clavier logiciel émulé par réduction de la fenêtre, pas essayé sur un vrai téléphone.
 - Le contour de focus du champ date dépend de `:focus-visible` et peut manquer en Maj+Tab. Déjà vrai sur DEV, non modifié.
 
 Retour arrière : annuler la fusion. Aucune donnée à reprendre.
