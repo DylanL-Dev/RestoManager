@@ -16,7 +16,7 @@
 //   blocked?()                     -> '' ou le motif qui interdit l'enregistrement
 //   mentions?                      -> { available: boolean|null, reason: string }
 //   submit(request)                -> Promise<{ ok: true, notice? } | { ok: false, message, suggestedTime? }>
-import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac4';
+import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac5';
 import { bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc, lfxIcon } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 
@@ -129,17 +129,39 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   /**
    * Un contrôle atteint au clavier reste au-dessus du récapitulatif collé en bas. Calculé sur le recouvrement réel :
    * selon sa version, Chromium ignore `scroll-margin` quand le contrôle est déjà dans la fenêtre.
+   * Une seule correction en attente, toujours pour le contrôle actif, et sans animation : un second défilement doux
+   * remplacerait le premier. Revue quand le défilement du navigateur s'arrête et quand le récapitulatif change de taille ;
+   * terminée dès que le focus part, que la personne fait défiler elle-même ou que l'écran se ferme.
    */
-  const uncover = event => {
-    const node = event.target.closest('.rmac-cal') ?? event.target;
-    if (!event.target.matches(':focus-visible')) return;
-    win?.requestAnimationFrame?.(() => {
-      if (destroyed) return;
-      const a = node.getBoundingClientRect(), b = $('.rmac-recap').getBoundingClientRect(), over = a.bottom + 12 - b.top;
-      if (over > 0 && a.top < b.bottom && a.left < b.right && a.right > b.left) win.scrollBy({ top: over, behavior: reduceMotion(win) ? 'auto' : 'smooth' });
-    });
+  let kept = null, keptFrame = 0, tabbed = false;
+  const unkeep = () => { kept = null; win?.cancelAnimationFrame?.(keptFrame); };
+  const uncover = () => {
+    if (!kept) return;
+    if (destroyed || doc.activeElement !== kept) return unkeep();
+    const a = (kept.closest('.rmac-cal') ?? kept).getBoundingClientRect(), b = $('.rmac-recap').getBoundingClientRect();
+    if (a.top >= b.bottom || a.left >= b.right || a.right <= b.left) return;
+    // Trop grand pour la place libre : son début reste visible. Coupé en haut : il redescend, sans passer dessous.
+    const over = a.bottom + 12 - b.top, by = over > 0 ? Math.min(over, a.top) : a.top < 0 ? Math.max(a.top - 12, over) : 0;
+    if (Math.abs(by) >= 1) win.scrollBy({ top: by, behavior: 'instant' });
   };
-  form.addEventListener('focusin', uncover);
+  const uncoverSoon = () => { if (!kept) return; win?.cancelAnimationFrame?.(keptFrame); keptFrame = win?.requestAnimationFrame?.(uncover); };
+  // Champ date atteint par Maj+Tab : Chromium n'y applique pas `:focus-visible`, la dernière touche fait foi.
+  const keep = event => { unkeep(); if (tabbed || event.target.matches(':focus-visible')) { kept = event.target; uncoverSoon(); } };
+  const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
+  const onKey = event => { tabbed = event.key === 'Tab'; if (SCROLL_KEYS.has(event.key)) unkeep(); };
+  const onMove = () => { tabbed = false; unkeep(); };
+  form.addEventListener('focusin', keep);
+  const recapSize = win?.ResizeObserver ? new win.ResizeObserver(uncoverSoon) : null;
+  recapSize?.observe($('.rmac-recap'), { box: 'border-box' });
+  win?.addEventListener?.('resize', uncoverSoon);
+  doc.addEventListener('scrollend', uncoverSoon);
+  for (const name of ['pointerdown', 'wheel', 'touchmove']) doc.addEventListener(name, onMove, { capture: true, passive: true });
+  doc.addEventListener('keydown', onKey, true);
+  const stopKeeping = () => {
+    unkeep(); recapSize?.disconnect(); win?.removeEventListener?.('resize', uncoverSoon); doc.removeEventListener('scrollend', uncoverSoon);
+    for (const name of ['pointerdown', 'wheel', 'touchmove']) doc.removeEventListener(name, onMove, true);
+    doc.removeEventListener('keydown', onKey, true);
+  };
 
   /** N'écrit que ce qui change : un même contenu n'est ni reconstruit, ni annoncé de nouveau. */
   const written = new Map();
@@ -524,7 +546,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     destroy() {
       if (destroyed) return;
       clearInterval(heldTimer); clearTimeout(roomTimer); clearTimeout(unsureTimer);
-      request?.abort(); if (!busy) dropTable(); destroyed = true; wake(); unbindMentions();
+      request?.abort(); if (!busy) dropTable(); destroyed = true; stopKeeping(); wake(); unbindMentions();
       root.removeEventListener('click', onClick); root.removeEventListener('click', onPicker); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange);
       form.removeEventListener('submit', onSubmit); media?.removeEventListener?.('change', onResize);
       root.innerHTML = ''; root.classList.remove('rmac', 'rmac-info-open');

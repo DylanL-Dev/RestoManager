@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF413-FOCUS-01 — « Ajouter un client » : focus clavier visible — CANDIDAT DEV (30/12/2026)
+
+- Ticket #457, base DEV exacte `8859ece`. Un contrôle atteint au clavier pouvait rester caché sous le récapitulatif : deux défilements doux se remplaçaient. Une seule correction, sans animation, revue quand le récapitulatif change de taille. Moteur, maintien et réseau inchangés.
+- Local, données fictives : assertion existante en CPU×6, 9 échecs sur 10 sur DEV, 0 sur 10 ici ; `npm test` 1016 réussis, 0 échec, 2 ignorés. Versions `rmac5`, à aligner avec #456. Aucun appareil réel ni Safari. [Rapport](audits/LF413_FOCUS_CLAVIER_20261230.md).
+
 ### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 
 - Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.

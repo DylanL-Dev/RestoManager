@@ -19,13 +19,13 @@ test('RM-ADD-CLIENT raccord: shipped ON, DEV channel only, no URL activation', a
 
 test('RM-ADD-CLIENT raccord: one version everywhere, all of it cached by the DEV worker', () => {
   const html = read('v3-connected.html'), worker = read('sw.js');
-  assert.match(html, /<script type="module" src="ui\/add-client\/add-client-entry\.mjs\?v=rmac4"><\/script>/);
+  assert.match(html, /<script type="module" src="ui\/add-client\/add-client-entry\.mjs\?v=rmac5"><\/script>/);
   for (const file of files) {
-    assert.ok(worker.includes(`"ui/add-client/${file}?v=rmac4"`), file);
+    assert.ok(worker.includes(`"ui/add-client/${file}?v=rmac5"`), file);
     if (file.endsWith('.css')) continue;
-    for (const [, name, version] of read('ui/add-client/' + file).matchAll(/'\.\/([\w-]+\.(?:mjs|css))(\?v=[\w-]+)?'/g)) { assert.ok(files.includes(name), name); assert.equal(version, '?v=rmac4', file + ' → ' + name); }
+    for (const [, name, version] of read('ui/add-client/' + file).matchAll(/'\.\/([\w-]+\.(?:mjs|css))(\?v=[\w-]+)?'/g)) { assert.ok(files.includes(name), name); assert.equal(version, '?v=rmac5', file + ' → ' + name); }
   }
-  assert.match(worker, /const CACHE='restomanager-shell-[^']*-rmac4-/, 'nouveau cache : aucune version mélangée');
+  assert.match(worker, /const CACHE='restomanager-shell-[^']*-rmac5-/, 'nouveau cache : aucune version mélangée');
 });
 
 test('RM-ADD-CLIENT raccord: the guard wraps the very client used by booking-draft.js', () => {

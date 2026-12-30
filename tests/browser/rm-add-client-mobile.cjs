@@ -157,6 +157,87 @@ async function framing(browser, origin, theme) {
   await v.context.close();
 }
 
+/**
+ * Focus clavier : horloge réelle, car l'horloge fictive peut inverser deux images. Position lue une fois le défilement arrêté.
+ * Un contrôle plus haut que la place libre (jours à 200 % en 320) garde au moins son début visible.
+ */
+async function keyboard(browser, origin, [width, height], { theme = 'light', reduced = 'no-preference', cpu = 1, zooms = [100, 130, 200] } = {}) {
+  const context = browser.newContext.bind(browser);
+  const real = { newContext: async options => {
+    const c = await context(options), open = c.newPage.bind(c);
+    c.newPage = async () => {
+      const p = await open();
+      Object.defineProperty(p, 'clock', { value: { runFor: ms => p.waitForTimeout(ms), resume: async () => {}, install: ({ time }) => p.addInitScript(start => {
+        const D = Date, shift = start - D.now();
+        window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + shift); } static now() { return D.now() + shift; } };
+      }, +time) } });
+      return p;
+    };
+    return c;
+  } };
+  const v = await openForm(real, origin, width, { height, colorScheme: theme }), { page, engine: e } = v, where = `${width}×${height} ${theme} ${reduced} CPU×${cpu}`;
+  await page.emulateMedia({ reducedMotion: reduced, colorScheme: theme });
+  await page.locator('.rmac input[name=room]').fill('204');
+  await page.locator('.rmac-slot').nth(3).click();
+  await page.getByText('Table maintenue pour vous').waitFor();
+  await page.evaluate(() => {
+    document.head.insertAdjacentHTML('beforeend', '<style id="zoom"></style>');
+    window.__rest = async () => {
+      for (let y = -1, still = 0; still < 8;) { await new Promise(r => requestAnimationFrame(r)); if (scrollY === y) still++; else { still = 0; y = scrollY; } }
+      const el = document.activeElement, box = (el.closest('.rmac-cal') || el).getBoundingClientRect(), recap = document.querySelector('.rmac-recap').getBoundingClientRect();
+      const beside = box.left >= recap.right || box.right <= recap.left, over = beside ? 0 : box.bottom - recap.top;
+      return { form: Boolean(el.closest('.rmac-form')), y: scrollY, over: Math.round(over), top: Math.round(box.top), clear: box.top > -1 && (over <= 1 || box.top <= 1 && box.height + 12 > recap.top), name: (el.innerText || el.name || '').replace(/\s+/g, ' ') };
+    };
+  });
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+  const rest = () => page.evaluate(() => __rest()), bad = [], check = (at, step) => { if (at.form && !at.clear) bad.push(`${step} : ${at.name} recouvert ${at.over}, haut ${at.top}`); };
+  const top = () => page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('.rmac-seg button').focus(); });
+  const holds = e.holds;
+  for (const zoom of zooms) {
+    await page.evaluate(z => { document.getElementById('zoom').textContent = `html{font-size:${z}%}`; }, zoom);
+    await top();
+    for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); const at = await rest(); if (!at.form) break; check(at, zoom + ' % Tab'); }
+    for (let i = 0; i < 40; i++) { await page.keyboard.press('Shift+Tab'); const at = await rest(); if (!at.form) break; check(at, zoom + ' % Maj+Tab'); }
+    for (const count of [6, 13, 21]) { await top(); await Promise.all(Array.from({ length: count }, () => page.keyboard.press('Tab'))); check(await rest(), `${zoom} % rafale de ${count}`); }
+  }
+  assert.deepEqual(bad, [], 'focus clavier ' + where);
+  assert.equal(e.holds, holds, 'le clavier ne maintient aucune table');
+
+  // Ensuite, ce sont les défilements demandés par l'écran qui sont comptés : la page peut aussi raccourcir d'elle-même.
+  await page.evaluate(() => { document.getElementById('zoom').textContent = ''; window.__moves = 0; const own = window.scrollBy.bind(window); window.__scroll = own; window.scrollBy = (...a) => { __moves++; own(...a); }; });
+  const moves = () => page.evaluate(() => __moves), grow = px => page.evaluate(px => { document.querySelector('.rmac-recap').style.paddingTop = px ? px + 'px' : ''; }, px);
+  const edge = async () => {
+    await top(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await rest();
+    await page.evaluate(() => __scroll({ top: document.activeElement.getBoundingClientRect().bottom + 2 - document.querySelector('.rmac-recap').getBoundingClientRect().top, behavior: 'instant' }));
+    const at = await rest(); await page.evaluate(() => { __moves = 0; }); return at;
+  };
+  // Un défilement demandé par la personne n'est jamais annulé.
+  for (const act of [() => page.keyboard.press('PageDown'), () => page.mouse.wheel(0, 60)]) {
+    await edge(); await act(); await rest(); await page.evaluate(() => { __moves = 0; }); await grow(70); await rest(); assert.equal(await moves(), 0, 'défilement de la personne respecté, ' + where); await grow(0); await rest();
+  }
+  // Aucun saut au clic, même sur un bouton en partie caché.
+  await page.evaluate(() => { const b = document.querySelector('.rmac-guests button'); __scroll({ top: b.getBoundingClientRect().top + 14 - document.querySelector('.rmac-recap').getBoundingClientRect().top, behavior: 'instant' }); __moves = 0; });
+  await rest();
+  await page.mouse.click(...await page.evaluate(() => { const r = document.querySelector('.rmac-guests button').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 7]; }));
+  await grow(70); await rest();
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'g-1'); assert.equal(await moves(), 0, 'aucun saut au clic, ' + where); await grow(0);
+  // Maintien renouvelé après une saisie au clavier, puis alerte réelle : le champ actif reste visible, le focus ne bouge pas.
+  const before = await edge();
+  await push(page); await grow(40); const renewed = await rest();
+  assert.equal(renewed.name, before.name); assert.ok(renewed.clear, `récapitulatif agrandi : ${renewed.name} recouvert de ${renewed.over} px, ${where}`); await grow(0);
+  await edge(); await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); dispatchEvent(new Event('offline')); });
+  await page.waitForFunction(() => document.querySelector('[data-r=alert]').innerText.trim());
+  const after = await rest();
+  assert.equal(after.name, before.name); assert.ok(after.clear, `alerte : ${after.name} recouvert de ${after.over} px, ${where}`);
+  // Écran quitté : plus aucun défilement de sa part.
+  await edge(); await page.evaluate(() => RestoAddClient.fallback());
+  await page.waitForFunction(() => !document.querySelector('.rmac-recap'));
+  await page.evaluate(() => { __moves = 0; }); await page.setViewportSize({ width, height: height - 40 });
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); assert.equal(await moves(), 0, 'écran fermé');
+  assert.deepEqual(v.errors, []);
+  await v.context.close();
+}
+
 async function stability(browser, origin) {
   const v = await openForm(browser, origin, 390, { height: 844 }), { page, engine: e } = v;
   await page.locator('.rmac input[name=room]').fill('204');
@@ -260,7 +341,9 @@ async function run(browser) {
   if (own) await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port;
   try {
-    const results = await Promise.allSettled([['cadrage clair', () => framing(browser, origin, 'light')], ['cadrage sombre', () => framing(browser, origin, 'dark')], ['stabilité', () => stability(browser, origin)], ['refus et confirmation', () => truth(browser, origin)]]
+    const results = await Promise.allSettled([['cadrage clair', () => framing(browser, origin, 'light')], ['cadrage sombre', () => framing(browser, origin, 'dark')], ['stabilité', () => stability(browser, origin)], ['refus et confirmation', () => truth(browser, origin)],
+      ['focus clavier 320', () => keyboard(browser, origin, [320, 640], { cpu: 4 })], ['focus clavier 360 sombre', () => keyboard(browser, origin, [360, 740], { theme: 'dark', reduced: 'reduce' })],
+      ['focus clavier 390', () => keyboard(browser, origin, [390, 844], { cpu: 6, zooms: [100, 200] })], ['focus clavier paysage', () => keyboard(browser, origin, [844, 390], { zooms: [100, 130] })]]
       .map(async ([name, test]) => { try { await test(); console.log('PASS mobile : ' + name); } catch (error) { console.error('FAIL mobile : ' + name); throw error; } }));
     const failed = results.filter(r => r.status === 'rejected').map(r => r.reason);
     if (failed.length) throw new AggregateError(failed, failed.map(f => f.message).join('\n---\n'));
