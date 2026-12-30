@@ -99,6 +99,8 @@ const scenarios = {
   },
   async 'agir puis revenir'(b, o) {
     const { page, done } = await open(b, o); await ready(page);
+    await page.clock.runFor(1200); assert.equal(await page.locator('.rmtv-slot').count(),1,'une seule vue après initialisation');
+    assert.equal(await page.getByRole('button',{name:'Agir sur une table',exact:true}).count(),1,'pas de double contrôleur');
     assert.ok(await page.evaluate(() => document.querySelector('.rmtv-slot').firstElementChild.matches('.rmtv-act')), 'accès aux actions en haut');
     await page.getByRole('button', { name: 'Agir sur une table' }).click(); await legacy(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'roomFilter');

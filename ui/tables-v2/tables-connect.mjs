@@ -4,8 +4,8 @@
 // revenir. « Agir sur une table » rend l'ancien écran et ses actions jusqu'à la prochaine visite.
 // Aucune RPC ni écriture ici : les données sont celles que la page a déjà reçues pour CE compte.
 import { managerAccess } from './tables-access.mjs?v=rmtv1';
-import { loadTablesStyles } from './tables-entry.mjs?v=rmtv1';
-import { mountManagerTables } from './tables-mount.mjs?v=rmtv1';
+import { loadTablesStyles } from './tables-entry.mjs?v=rmtv1-lfreturn2';
+import { mountManagerTables } from './tables-mount.mjs?v=rmtv1-lfreturn2';
 
 const SCREEN = 'tables', REPLACED = ['#kpis', '#currentOccupancy', '.content'];
 
