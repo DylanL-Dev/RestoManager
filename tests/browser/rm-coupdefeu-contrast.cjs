@@ -70,6 +70,9 @@ const delays=page=>page.evaluate(()=>{
   return {tone:e.closest('.rmExpressArrival').dataset.rmTone||'',text:e.dataset.eta,shown:style.content.includes(e.dataset.eta),opacity,animated:moving.length,ratio:+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2),ink:style.color};
  })});
 (async()=>{let browser;const {server}=fixture;try{
+ // Machine figée quelques secondes : l'échéance d'inactivité fermait une connexion dont la demande n'était pas encore lue (ECONNRESET).
+ // Connexions gardées jusqu'à la fermeture du serveur, plus bas.
+ server.keepAliveTimeout=0;
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const jobs=[[1440,900],[834,1112],[390,844]].flatMap(([width,height])=>['light','dark'].flatMap(theme=>[false,true].map(reduced=>async()=>{
