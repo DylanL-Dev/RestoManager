@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const {slotView}=await import(pathToFileURL(resolve('candidate/ui/add-client/add-client-model.mjs')).href);
+const source=await readFile(resolve('candidate/ui/add-client/add-client-view.mjs'),'utf8');
+// Verify the real view creates pending slots and paints them BEFORE await evaluateSlots.
+const begin=source.indexOf("slotsStatus = 'loading'; evaluation = null;");
+const pending=source.indexOf("slots = times.map(time => ({ time, state: 'pending' }))",begin);
+const render=source.indexOf('renderSlots(); renderRecap();',pending);
+const awaited=source.indexOf('await adapter.evaluateSlots',render);
+assert(begin>=0&&pending>begin&&render>pending&&awaited>render);
+assert(source.includes("${v.pickable ? '' : ' disabled'}"));
+assert(source.includes("R('slots').setAttribute('aria-busy', String(slotsStatus === 'loading'))"));
+const placeholder=['19:00','19:15'].map(time=>slotView({time,state:'pending'}));
+assert.equal(placeholder.length,2);assert.equal(placeholder.filter(v=>v.pickable).length,0);
+const result=['19:00','19:15'].map(time=>slotView({time,state:'available'}));assert.equal(result.filter(v=>v.pickable).length,2);
+assert.equal(slotView({time:'19:00',state:'stale'}).pickable,true);
+assert.equal(slotView({time:'19:00',state:'stale'}).tone,'unknown');
+console.log('PASS exact source: pending rendered before await; prior visible-first-slot predicate can fail with 0 enabled; stale is pickable but not affirmative. Correct test must wait aria-busy=false and exact confirmed positive tone. This is a local model/source proof, not hosted UI replay.');
