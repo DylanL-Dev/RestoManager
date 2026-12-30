@@ -63,7 +63,7 @@ function menuRender() {
     ${rankScope ? menuItem('ranks', MI.ranks, 'Rangs du service') : ''}${REAL && resp && window.RestoRoomsQuickAccess?.available?.() ? menuItem('rooms', MI.rooms, 'Salles du service') : ''}
     ${canEdit() && resp && mode === 'serve' && !planFull && !wideNav.matches ? menuItem('edit', MI.edit, 'Disposition du plan') : ''}
     ${bridge.go && resp && (planFull || !wideNav.matches) ? menuItem('manage', MI.gear, 'Gestion du restaurant', 'Vous retrouverez cette vue au retour') : ''}
-    ${bridge.notifications && planFull ? menuItem('bell', MI.bell, 'Notifications') : ''}${themeRow}`;
+    ${bellAllowed() && planFull ? menuItem('bell', MI.bell, 'Notifications') : ''}${themeRow}`;
 }
 function fitMenu() {
   const menu=$('#menu');
@@ -112,7 +112,7 @@ $('#menu').addEventListener('click', e => {
       return;
     }
     if (sp.dataset.sp === 'manage') return leaveTo(GO.administration, () => bridge.go?.('administration'), $('#meBtn'));
-    if (sp.dataset.sp === 'bell') return void bridge.notifications?.();
+    if (sp.dataset.sp === 'bell') return openBell();
     if (sp.dataset.sp === 'theme') { theme(isDark() ? 'light' : 'dark'); render(); return $('#meBtn').focus({preventScroll:true}); }
     if (sp.dataset.sp === 'quit') return void bridge.exit(false);
     if (sp.dataset.sp === 'edit') setMode('edit');

@@ -31,6 +31,7 @@ La recherche est dépliable sur téléphone et se replie après usage. Le dernie
 | Gestion visible dans la vue d'un serveur | Rail et menu ne lisaient pas la vue choisie | Masquée dans cette vue ; droits du compte inchangés |
 | Salle coupée à 834, nom long, salle fermée | Largeur fixe de 150 px | Jusqu'à 260 px ; l'état passe en premier (« Fermée · … ») et le nom entier est en infobulle. Un nom très long reste abrégé |
 | Compteur de la cloche en retard | Relu seulement à la synchronisation | Suit la cloche de l'application dès la lecture |
+| Cloche réelle accessible en simulation (relecture du 30/12) | Bouton et menu ne lisaient pas la source affichée | Masquée en simulation, et refusée à l'ouverture ; aucun appel ni lecture modifiée à 390 et 1440 |
 
 Retour vérifié à 390, 834 et 1440 : planning, rang, table choisie, repères et identité.
 

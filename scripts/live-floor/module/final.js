@@ -246,7 +246,7 @@ root.addEventListener('click',async e => {
     if (!searchExpanded) { q.value = ''; searchHits.clear(); sres.hidden = true; render(); }
     updateServiceToolbar(); (searchExpanded ? q : button).focus({preventScroll:true});
   }
-  if (button.matches('#bellBtn')) bridge.notifications?.();
+  if (button.matches('#bellBtn')) openBell();
 });
 // Téléphone : la recherche se replie dès qu'une table est trouvée ou que le champ est quitté vide.
 q.addEventListener('blur', event => {

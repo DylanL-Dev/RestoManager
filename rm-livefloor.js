@@ -1723,7 +1723,7 @@ function menuRender() {
     ${rankScope ? menuItem('ranks', MI.ranks, 'Rangs du service') : ''}${REAL && resp && window.RestoRoomsQuickAccess?.available?.() ? menuItem('rooms', MI.rooms, 'Salles du service') : ''}
     ${canEdit() && resp && mode === 'serve' && !planFull && !wideNav.matches ? menuItem('edit', MI.edit, 'Disposition du plan') : ''}
     ${bridge.go && resp && (planFull || !wideNav.matches) ? menuItem('manage', MI.gear, 'Gestion du restaurant', 'Vous retrouverez cette vue au retour') : ''}
-    ${bridge.notifications && planFull ? menuItem('bell', MI.bell, 'Notifications') : ''}${themeRow}`;
+    ${bellAllowed() && planFull ? menuItem('bell', MI.bell, 'Notifications') : ''}${themeRow}`;
 }
 function fitMenu() {
   const menu=$('#menu');
@@ -1772,7 +1772,7 @@ $('#menu').addEventListener('click', e => {
       return;
     }
     if (sp.dataset.sp === 'manage') return leaveTo(GO.administration, () => bridge.go?.('administration'), $('#meBtn'));
-    if (sp.dataset.sp === 'bell') return void bridge.notifications?.();
+    if (sp.dataset.sp === 'bell') return openBell();
     if (sp.dataset.sp === 'theme') { theme(isDark() ? 'light' : 'dark'); render(); return $('#meBtn').focus({preventScroll:true}); }
     if (sp.dataset.sp === 'quit') return void bridge.exit(false);
     if (sp.dataset.sp === 'edit') setMode('edit');
@@ -1924,7 +1924,7 @@ function layoutUI() {
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
-  $('#bellBtn').hidden = !bridge.notifications || !bridge.restaurant();
+  $('#bellBtn').hidden = !bellAllowed();
   updateServiceToolbar();
 }
 function setDrawer(open, focus = true) {
@@ -2437,7 +2437,7 @@ root.addEventListener('click',async e => {
     if (!searchExpanded) { q.value = ''; searchHits.clear(); sres.hidden = true; render(); }
     updateServiceToolbar(); (searchExpanded ? q : button).focus({preventScroll:true});
   }
-  if (button.matches('#bellBtn')) bridge.notifications?.();
+  if (button.matches('#bellBtn')) openBell();
 });
 // Téléphone : la recherche se replie dès qu'une table est trouvée ou que le champ est quitté vide.
 q.addEventListener('blur', event => {
@@ -2475,8 +2475,11 @@ function srcUI() {
   $('#navEdit').hidden = !canEdit();
   bellUI();
 }
+/* La cloche agit sur les vraies notifications : elle n'existe pas dans la simulation. */
+const bellAllowed = () => Boolean(REAL && bridge.notifications && bridge.restaurant());
+function openBell() { if (bellAllowed()) bridge.notifications(); }
 function bellUI() {
-  const unread = bridge.unread?.() ?? '', count = $('#bellN');
+  const unread = bellAllowed() && bridge.unread?.() || '', count = $('#bellN');
   count.hidden = !unread; count.textContent = unread;
   $('#bellBtn').setAttribute('aria-label', unread ? `Notifications, ${unread} non lues` : 'Notifications');
 }

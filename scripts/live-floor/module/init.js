@@ -28,8 +28,11 @@ function srcUI() {
   $('#navEdit').hidden = !canEdit();
   bellUI();
 }
+/* La cloche agit sur les vraies notifications : elle n'existe pas dans la simulation. */
+const bellAllowed = () => Boolean(REAL && bridge.notifications && bridge.restaurant());
+function openBell() { if (bellAllowed()) bridge.notifications(); }
 function bellUI() {
-  const unread = bridge.unread?.() ?? '', count = $('#bellN');
+  const unread = bellAllowed() && bridge.unread?.() || '', count = $('#bellN');
   count.hidden = !unread; count.textContent = unread;
   $('#bellBtn').setAttribute('aria-label', unread ? `Notifications, ${unread} non lues` : 'Notifications');
 }

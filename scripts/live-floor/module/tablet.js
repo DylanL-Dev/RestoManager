@@ -88,7 +88,7 @@ function layoutUI() {
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
-  $('#bellBtn').hidden = !bridge.notifications || !bridge.restaurant();
+  $('#bellBtn').hidden = !bellAllowed();
   updateServiceToolbar();
 }
 function setDrawer(open, focus = true) {

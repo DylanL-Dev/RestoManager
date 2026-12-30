@@ -212,6 +212,27 @@ const special = {
       await check(floor, FULL, `${width} nom long`); await app.close();
     }
   },
+  // Cloche : elle agit sur les vraies notifications, donc rien ne l'ouvre depuis la simulation.
+  async 'Cloche en simulation'(browser, local) {
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      const V = deskService(), app = await openPage(browser, local, V, { width, height }), { page } = app, floor = await openFloor(page), bell = floor.locator('#bellBtn'), menu = floor.locator('#menu');
+      const panel = page.locator('#serviceReminderPanel'), stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key.startsWith('restomanager:notifications'))));
+      await page.evaluate(() => { const own = window.RestoNotifications; window.__bell = 0; window.RestoNotifications = { ...own, open: (...args) => { window.__bell++; return own.open(...args); } }; });
+      const opened = () => page.evaluate(() => window.__bell), force = () => floor.evaluate(host => host.shadowRoot.querySelector('#bellBtn').click());
+      const source = async () => { await floor.locator('#meBtn').click(); await menu.locator('[data-sp=source]').click(); };
+      assert.ok(await bell.isVisible()); await source(); const before = await stored();
+      assert.equal(await bell.isVisible(), false, width + ' cloche masquée'); await force();
+      await floor.locator('#zfull').click(); await floor.locator('#fullExit').waitFor(); await floor.locator('#meBtn').click();
+      assert.equal(await menu.locator('[data-sp=bell]').count(), 0, width + ' entrée du menu absente');
+      // Une entrée restée ouverte pendant le changement de source est refusée aussi.
+      await menu.evaluate(node => { const late = document.createElement('button'); late.dataset.sp = 'bell'; node.append(late); late.click(); });
+      assert.equal(await opened(), 0, width + ' aucune notification réelle ouverte'); assert.equal(await panel.isVisible(), false); assert.equal(await stored(), before);
+      await source(); await floor.locator('#meBtn').click(); await menu.locator('[data-sp=bell]').click(); await panel.waitFor(); assert.equal(await opened(), 1, width + ' cloche réelle conservée');
+      await page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' }); await floor.locator('#fullExit').click(); await bell.click(); await panel.waitFor(); assert.equal(await opened(), 2);
+      assert.equal(V.writes().length, 0); assert.deepEqual(app.errors, []); await app.close();
+    }
+  },
+
   // Notifications en plein écran : la fenêtre s'utilise, puis le plan redevient seul actif.
   async 'Notifications en plein écran'(browser, local) {
     {
