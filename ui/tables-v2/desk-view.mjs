@@ -5,7 +5,7 @@
 // lorsque le service renvoie un nouvel instantané. Un départ demande toujours deux gestes humains.
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 import { badgesHTML } from './tables-badges.mjs?v=rmtv1';
-import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk4';
+import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk5';
 import { buildTablesView, durationLabel, SORTS } from './tables-model.mjs?v=rmtv1';
 
 const ROOM_STATE = { reserve: 'En réserve', closed: 'Fermée', unknown: 'À vérifier' };

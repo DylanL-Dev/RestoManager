@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
   if (file === 'supabase-service-bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
   fs.readFile(path.join(root, file), (error, data) => (error ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(data)));
 });
-const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk4"></script>';
+const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk5"></script>';
 
 async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1, wide = false, timeout = 9000 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });

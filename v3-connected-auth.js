@@ -282,7 +282,7 @@ try{
   logoutDialog.className='restoLogoutDialog';
   logoutDialog.setAttribute('aria-labelledby','restoLogoutTitle');
   logoutDialog.setAttribute('aria-describedby','restoLogoutDescription');
-  logoutDialog.innerHTML='<div class="restoLogoutIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><h2 id="restoLogoutTitle">Se déconnecter ?</h2><p id="restoLogoutDescription">Vous allez quitter votre espace RestoManager. Vous pourrez vous reconnecter à tout moment.</p><div class="restoLogoutActions"><button type="button" class="restoLogoutCancel">Rester connecté</button><button type="button" class="restoLogoutConfirm">Se déconnecter</button></div>';
+  logoutDialog.innerHTML='<div class="restoLogoutIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><h2 id="restoLogoutTitle">Se déconnecter ?</h2><p id="restoLogoutDescription">Vous allez quitter votre espace LiveFloor. Vous pourrez vous reconnecter à tout moment.</p><div class="restoLogoutActions"><button type="button" class="restoLogoutCancel">Rester connecté</button><button type="button" class="restoLogoutConfirm">Se déconnecter</button></div>';
   document.body.append(logoutDialog);
   logoutDialog.querySelector('.restoLogoutCancel').addEventListener('click',()=>logoutDialog.close());
   logoutDialog.querySelector('.restoLogoutConfirm').addEventListener('click',()=>{

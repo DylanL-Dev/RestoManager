@@ -1,0 +1,44 @@
+'use strict';
+// LF454 — chaque référence versionnée du lot est exacte : écrite telle quelle dans le précache, servie hors ligne
+// depuis un cache neuf, et jamais remplacée par une version plus ancienne. Aucune liste recopiée : tout est relevé dans les sources.
+const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1$|(?:^|-)lf414desk5$/;
+function graph(entry){
+ const refs=new Set(),seen=new Set(),queue=[entry];
+ while(queue.length){
+  const file=queue.pop();if(seen.has(file))continue;seen.add(file);
+  for(const [,ref] of read(file).matchAll(/["'`(]((?:\.{0,2}\/)?(?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)(?:\?v=[\w.-]+)?)["'`)]/g)){
+   const [name,query]=ref.split('?'),base=/^\.{1,2}\//.test(name)?path.posix.dirname(file):'.';
+   const target=[path.posix.join(base,name),path.posix.join(path.posix.dirname(file),name)].find(item=>!item.startsWith('..')&&fs.existsSync(path.join(root,item)));
+   if(!target)continue;if(query&&LOT.test(query.slice(2)))refs.add(target+'?'+query);
+   if(target!=='sw.js')queue.push(target);
+  }
+ }
+ return [...refs].sort();
+}
+const refs=graph('v3-connected.html');
+test('LF454 : les scripts de page corrigés portent la version du lot',()=>{
+ for(const name of ['fusions','report-download','portal-photo','theme','app-release','public-booking','screens'])assert.equal(refs.filter(ref=>ref.startsWith(`service-v3-${name}.js?`)).length,1,name);
+ for(const file of new Set(refs.map(ref=>ref.split('?')[0]))){
+  // Une seule URL par fichier depuis la page : deux versions chargeraient deux fois le même module.
+  const urls=[...read('v3-connected.html').matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]).filter(url=>url.split('?')[0]===file);assert.ok(urls.length<=1,file);
+ }
+});
+for(const scope of ['/','/RestoManager/'])test('LF454 : cache neuf, hors ligne et sans repli ancien sous '+scope,async()=>{
+ const origin='http://localhost',listeners=new Map(),stores=new Map();let offline=false,pending;
+ const key=item=>new URL(typeof item==='string'?item:item.url,origin).href;
+ const open=async name=>{if(!stores.has(name))stores.set(name,new Map());const store=stores.get(name);return {put:async(k,v)=>void store.set(key(k),v)}};
+ const match=async(k,o)=>{for(const [name,store] of stores)if((!o?.cacheName||o.cacheName===name)&&store.has(key(k)))return store.get(key(k))};
+ vm.runInNewContext(read('sw.js'),{URL,Response,caches:{open,match},self:{location:new URL(origin),registration:{scope:origin+scope},addEventListener:(n,f)=>listeners.set(n,f)},
+  fetch:async item=>{if(offline)throw Error('offline');const url=new URL(key(item));assert.ok(fs.existsSync(path.join(root,url.pathname.slice(scope.length))),url.pathname);return {ok:true,source:url.href,clone(){return this}}}});
+ listeners.get('install')({waitUntil:p=>{pending=p}});await pending;assert.equal(stores.size,1,'un seul cache neuf');offline=true;
+ const current=[...stores.values()][0];
+ const get=async url=>{listeners.get('fetch')({request:{url,method:'GET',mode:'cors'},respondWith:p=>{pending=p},waitUntil(){}});return pending};
+ assert.ok(refs.length>=12,'relevé des sources');
+ for(const ref of refs){
+  const url=origin+scope+ref;assert.equal((await get(url)).source,url,ref+' absente du précache');
+  // Version exacte retirée, ancienne version présente dans un autre cache et sous l'URL nue : refus, jamais l'ancienne.
+  const kept=current.get(url),bare=url.split('?')[0],old=new Map([[bare,{old:true}]]);current.delete(url);stores.set('restomanager-shell-ancien',old);
+  assert.equal((await get(url)).type,'error',ref+' servie depuis une ancienne version');current.set(url,kept);stores.delete('restomanager-shell-ancien');
+ }
+});
