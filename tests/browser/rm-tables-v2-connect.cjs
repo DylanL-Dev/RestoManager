@@ -33,9 +33,9 @@ async function open(browser, base, { width = 1440, height = 900, theme = 'light'
     if (broken && url.pathname.endsWith(broken)) return route.fulfill({ status: 404 });
     const response = await route.fetch({ url: local + url.pathname + url.search });
     if (url.pathname !== '/v3-connected.html') return route.fulfill({ response });
-    const body = await response.text(), off = 'name="restomanager-tables-v2" content="off"';
-    assert.ok(body.includes(off), 'livré OFF');
-    return route.fulfill({ response, body: body.replace(off, off.replace('off"', flag + '"')) });
+    const body = await response.text(), shipped = 'name="restomanager-tables-v2" content="on"';
+    assert.equal(body.split(shipped).length,2,'Responsable livré ON');
+    return route.fulfill({ response, body: body.replace(shipped, shipped.replace('on"', flag + '"')) });
   });
   await page.clock.install({ time: new Date(ops05.clock) });
   await page.exposeFunction('__snapshot', () => ops05.connectedSnapshot(state, b.tenant, ++seq));
