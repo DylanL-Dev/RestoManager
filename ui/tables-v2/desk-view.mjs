@@ -5,7 +5,7 @@
 // lorsque le service renvoie un nouvel instantané. Un départ demande toujours deux gestes humains.
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 import { badgesHTML } from './tables-badges.mjs?v=rmtv1';
-import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk1';
+import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk2';
 import { buildTablesView, durationLabel, SORTS } from './tables-model.mjs?v=rmtv1';
 
 const ROOM_STATE = { reserve: 'En réserve', closed: 'Fermée', unknown: 'À vérifier' };
@@ -24,7 +24,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   let view = null, snapshot = null, access = null, visible = false, running = false, destroyed = false, states = new Map(), opener = null, toast = null, toastTimer = null, settleTimer = null, scroll = 0, cached = null, unsettled = null, charge = '', native = false;
 
   slot.innerHTML = `<div class="rmdk">
-   <header class="rmdk-top"><p class="rmdk-logo"><img src="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg" width="1141" height="256" alt="LiveFloor"></p>
+   <header class="rmdk-top"><a class="rmdk-logo" href="v3-connected.html#tables" aria-label="LiveFloor"><img src="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg" width="1141" height="256" alt=""></a>
     <label class="rmdk-find">${icon('search')}<span class="rmdk-sr">Rechercher un client, une chambre ou une table</span><input type="search" name="desk-query" placeholder="Client, chambre, table" autocomplete="off"></label>
     <div class="rmdk-modes" data-r="modes" role="group" aria-label="Affichage du service"></div>
     <p class="rmdk-clock" data-r="clock"></p><p class="rmdk-sync" data-r="sync" role="status"></p><div class="rmdk-tools" data-r="tools"></div></header>
@@ -66,7 +66,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   function menuHTML() {
     const [, label] = syncLabel(), item = (act, ic, title, note = '') => `<button type="button" data-act="${act}" data-key="${act}">${icon(ic)}<span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
     return `<p><b>${esc(host.venue() || 'Service partagé')}</b><small>Compte Responsable partagé</small></p>` + item('refresh', 'refresh-cw', 'Actualiser les données', `${label}${view.updatedAt ? ', ' + hour(view.updatedAt) : ''}`)
-      + item('theme', host.dark() ? 'sun' : 'moon', host.dark() ? 'Thème clair' : 'Thème sombre') + item('help', 'help', 'Aide et entraînement') + item('legacy', 'arrow-left', 'Écran précédent', 'Revient à la prochaine visite') + item('logout', 'log-out', 'Se déconnecter');
+      + (host.canArrivalSettings() ? item('arrival-settings', 'settings', 'Régler la limite des arrivées') : '') + item('theme', host.dark() ? 'sun' : 'moon', host.dark() ? 'Thème clair' : 'Thème sombre') + item('help', 'help', 'Aide et entraînement') + item('legacy', 'arrow-left', 'Écran précédent', 'Revient à la prochaine visite') + item('logout', 'log-out', 'Se déconnecter');
   }
   function chrome() {
     const [state, label] = syncLabel(), unread = host.unread();
@@ -74,7 +74,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     paint(R('clock'), view.clock ? `<span class="rmdk-sr">Heure du service </span>${esc(view.clock)}` : '');
     paint(R('sync'), `<i data-on="${state === 'on'}"></i><span>${label}</span>`);
     paint(R('tools'), tool('find', 'search', 'Rechercher', ` aria-expanded="${ui.find}"`) + tool('full', ui.full ? 'minimize' : 'maximize', ui.full ? 'Quitter le plein écran' : 'Plein écran', ` aria-pressed="${ui.full}"`)
-      + (host.canHelp() ? tool('help', 'help', 'Aide') : '') + tool('bell', 'bell', unread ? `Notifications, ${unread} non lues` : 'Notifications', ' aria-haspopup="dialog"', unread ? `<b aria-hidden="true">${esc(unread)}</b>` : '')
+      + (host.canHelp() ? tool('help', 'help', 'Aide') : '') + tool('bell', 'bell', unread ? `Notifications, ${unread} non lues` : 'Notifications', ` aria-haspopup="dialog" aria-controls="serviceReminderPanel" aria-expanded="${host.notificationsOpen()}"`, unread ? `<b aria-hidden="true">${esc(unread)}</b>` : '')
       + `<button type="button" class="rmdk-who" data-act="menu" data-key="menu" aria-expanded="${ui.menu}" aria-controls="rmdk-menu" aria-label="Compte : Service partagé, Responsable"><i aria-hidden="true">RS</i><span><b>Service partagé</b><small>Responsable</small></span></button>`);
     paint(R('menu'), ui.menu ? menuHTML() : ''); R('menu').hidden = !ui.menu;
     root.toggleAttribute('data-full', ui.full); root.toggleAttribute('data-find', ui.find);
@@ -307,7 +307,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   const click = {
     go: v => { if (v === 'tables') { R('scroll').scrollTo({ top: 0 }); return; } closeSheet({ focus: false }); host.go(v); },
     floor: () => host.floor(), rush: () => host.rush(), help: () => { ui.menu = false; draw(); host.help(); }, bell: () => host.notifications(),
-    menu: () => { ui.menu = !ui.menu; draw(); if (ui.menu) R('menu').querySelector('button').focus(); }, theme: () => { host.theme(); draw(); }, legacy: () => host.legacy(), logout: () => host.logout(),
+    menu: () => { ui.menu = !ui.menu; draw(); if (ui.menu) R('menu').querySelector('button').focus(); }, theme: () => { host.theme(); draw(); }, legacy: () => host.legacy(), 'arrival-settings': () => { ui.menu = false; draw(); host.arrivalSettings(); }, logout: () => host.logout(),
     refresh: async () => { ui.menu = false; draw(); try { await host.refresh(); draw(); } catch { say('Actualisation impossible. Vérifiez la connexion.'); } },
     reports: () => { host.go('administration'); win.RestoManagementCategories?.open('manageReports'); },
     find: () => { ui.find = !ui.find; draw(); if (ui.find) input.focus(); else if (input.value) { input.value = options.query = ''; draw(); } },

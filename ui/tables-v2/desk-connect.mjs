@@ -6,9 +6,9 @@
 // tout de suite (salle, filtre et position), y compris si la synchronisation est encore en cours.
 import { managerAccess } from './tables-access.mjs?v=rmtv1';
 import { managerSnapshot } from './tables-sources.mjs?v=rmtv1';
-import { createDeskActions } from './desk-actions.mjs?v=lf414desk1';
-import { createDeskRanks } from './desk-ranks.mjs?v=lf414desk1';
-import { mountDesk } from './desk-view.mjs?v=lf414desk1';
+import { createDeskActions } from './desk-actions.mjs?v=lf414desk2';
+import { createDeskRanks } from './desk-ranks.mjs?v=lf414desk2';
+import { mountDesk } from './desk-view.mjs?v=lf414desk2';
 
 const SCREEN = 'tables', ON = 'rmdk-on';
 const REFRESH = ['restomanager:supabase-snapshot', 'restomanager:connection-state', 'restomanager:escort-claims', 'restomanager:arrival-basis', 'restomanager:room-state-changed', 'restomanager:room-state-projection', 'restomanager:placement-ready', 'restomanager:express-ready', 'restomanager:fb-alerts', 'online', 'offline'];
@@ -29,7 +29,17 @@ function pageHost(source, leave) {
     canFloor: () => source.RestoLiveFloor?.access() === true, floor: () => void source.RestoLiveFloor.open(),
     canRush: () => Boolean(launch()), rush: () => launch()?.click(),
     canHelp: () => typeof source.RestoTutorial?.open === 'function', help: () => source.RestoTutorial.open(),
-    notifications: () => source.RestoNotifications?.open(),
+    notifications: () => {
+      const panel = $('#serviceReminderPanel');
+      source.RestoNotifications?.open();
+      if (panel?.open) panel.addEventListener('close', () => source.requestAnimationFrame(() => {
+        const bell = $('.rmdk [data-act="bell"]');
+        if (bell?.getClientRects().length && (!doc.activeElement?.getClientRects().length || doc.activeElement === doc.body)) bell.focus({preventScroll:true});
+      }), {once: true});
+    },
+    notificationsOpen: () => $('#serviceReminderPanel')?.open === true,
+    canArrivalSettings: () => !!$('.rushSettingsShortcut'),
+    arrivalSettings: () => $('.rushSettingsShortcut')?.click(),
     unread: () => { const badge = $('#serviceBell .serviceBellCount'); return badge && !badge.hidden ? badge.textContent.trim() : ''; },
     waiting: () => $('.sidebar > a[href="#reservations"]')?.dataset.rmBadge ?? '',
     venue: () => text('#sidebarVenue'),
@@ -45,7 +55,7 @@ function pageHost(source, leave) {
 export async function connectDesk(source, { plan } = {}) {
   const doc = source.document, root = doc.documentElement, section = doc.querySelector(`.appScreen[data-screen="${SCREEN}"]`);
   if (!section || !source.RestoScreens) throw new Error('tables-desk: écran absent');
-  await styles(doc, './tables-v2.css?v=rmtv1'); await styles(doc, './desk.css?v=lf414desk1'); // sans styles, l'écran historique reste
+  await styles(doc, './tables-v2.css?v=rmtv1'); await styles(doc, './desk.css?v=lf414desk2'); // sans styles, l'écran historique reste
 
   let desk = null, slot = null, owner = null, actions = null, ranks = null, chosen = false, broken = false;
   const onScreen = () => source.RestoScreens.current() === SCREEN;
@@ -80,12 +90,13 @@ export async function connectDesk(source, { plan } = {}) {
   section.prepend(back);
 
   source.addEventListener('restomanager:screen', event => { if (event.detail !== SCREEN) chosen = false; sync(); });
+  source.addEventListener('restomanager:learning-reading', sync);
   source.addEventListener('restomanager:notification-context', () => { sync(); desk?.refresh(); });
   for (const name of REFRESH) source.addEventListener(name, () => { sync(); desk?.refresh(); });
   // Compte retiré ou guide ouvert sans événement : l'écran s'efface de lui-même.
   source.setInterval(() => { const why = refusal(); if (Boolean(desk) === Boolean(why) || (desk && managerAccess(source).key !== owner)) sync(); }, 500);
   const bell = doc.querySelector('#serviceBell');
-  if (bell) new source.MutationObserver(() => desk?.refresh()).observe(bell, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  if (bell) new source.MutationObserver(() => desk?.refresh()).observe(bell, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'aria-expanded', 'aria-label'] });
   sync();
   return Object.freeze({ get mounted() { return desk !== null; }, get visible() { return root.classList.contains(ON); }, get reason() { return refusal(); }, get view() { return desk?.view ?? null; }, legacy: () => { chosen = true; sync(); } });
 }

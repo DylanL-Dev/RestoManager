@@ -28,7 +28,7 @@ html:not(.rmdk-on) .rmdk-slot { display: none; }
 
 /* Bandeau */
 .rmdk-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); padding-top: calc(8px + env(safe-area-inset-top)); background: var(--head); color: #fff; }
-.rmdk-logo { flex: none; } .rmdk-logo img { display: block; width: auto; height: 27px; }
+.rmdk-logo { flex: none; display:flex; align-items:center; min-height:44px; } .rmdk-logo img { display: block; width: auto; height: 27px; }
 .rmdk.rmdk.rmdk .rmdk-find { display: none; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 0 14px; border-radius: 14px; background: var(--rmds-surface, #fff); color: var(--rmds-text-muted, #496658); }
 .rmdk.rmdk.rmdk .rmdk-find input { flex: 1; width: 100%; min-height: 44px; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; outline: none; font: inherit; font-size: 16px; color: var(--rmds-text, #173c30); }
 .rmdk.rmdk.rmdk .rmdk-find:focus-within { outline: 3px solid var(--mint); outline-offset: 2px; }

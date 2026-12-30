@@ -13,7 +13,7 @@ function load({cached={},online=false}={}){
    let result;listeners.fetch({request:{url:new URL(path,origin).href,method,mode},waitUntil(){},respondWith(p){result=p}});return result;
  }};
 }
-for (const [module,version] of [['/ui/tables-v2/tables-entry.mjs','rmtv1'],['/ui/tables-v2/tables-entry.mjs','rmtv1-lfreturn2'],['/ui/tables-v2/tables-connect.mjs','rmtv1-lfreturn2'],['/ui/tables-v2/tables-mount.mjs','rmtv1-lfreturn2'],['/ui/tables-v2/desk-entry.mjs','lf414desk1']]){
+for (const [module,version] of [['/ui/tables-v2/tables-entry.mjs','rmtv1'],['/ui/tables-v2/tables-entry.mjs','rmtv1-lfreturn2'],['/ui/tables-v2/tables-connect.mjs','rmtv1-lfreturn2'],['/ui/tables-v2/tables-mount.mjs','rmtv1-lfreturn2'],['/ui/tables-v2/desk-entry.mjs','lf414desk2']]){
  test(version+' missing exact URL fails closed despite cached bare path',async()=>{
    let e=load({cached:{[module]:{kind:'old'}}});assert.equal((await e.fetch(module+'?v='+version)).kind,'error');assert(!e.log.includes(module));
  });

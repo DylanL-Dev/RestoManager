@@ -63,7 +63,7 @@ async function open(browser,origin,role,viewport={width:390,height:844},timezone
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.clock.install({time:new Date(clock)});
- await page.goto(origin+'/v3-connected.html',checkPendingAuth?{waitUntil:'commit'}:undefined);
+ await page.goto(origin+'/v3-connected.html?tables=historique',checkPendingAuth?{waitUntil:'commit'}:undefined);
  if(checkPendingAuth){try{await checkPendingAuth(page)}finally{releaseAuth()}}
  await page.waitForFunction(()=>window.RestoSupabaseReady===true);
  // The tutorial is part of the real first-visit UI. Close it through its
