@@ -58,3 +58,5 @@ jobs:
           node qa/tools/lf442-native-qa/hosted-ui.cjs
 
 # QA retry: numeric day attribute selector quoted; no product or ACL change.
+
+# QA retry: validate exact hosted capacity schema including unavailable with null counts.

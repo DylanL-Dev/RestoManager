@@ -7,6 +7,7 @@ const {ORIGIN,assetResponse,verifyAssets}=require('./asset-policy.cjs');
 const {createRestGuard}=require('./rest-guard.cjs');
 const {createReadPolicy}=require('./read-policy.cjs');
 const {validateExpiredHolds}=require('./expired-hold.cjs');
+const {validateCapacityProjection}=require('./capacity-projection.cjs');
 const fixtureIds=['e9f41af0-c44a-4179-b717-af3e03f70733','fdeff2a4-31a1-49ac-9dd0-c9c74bcea2a4','e288d241-9411-477c-9c78-3693838aeafc','6879eb07-4a93-40b7-b3f8-8c513def1356','730ce21a-ef86-4324-8125-ee67337fe7d1','069f71c4-a1b0-413a-a5b0-58fe9b7a5ebe','4b21e3b4-ff5f-428c-97c7-32bf16d9e9a9','f5d13221-f11a-4710-80ad-1de1174b3e78'];
 const NAME='RestoManager — Laboratoire QA';
 const root=path.resolve('candidate'), assets=verifyAssets(root,path.join(__dirname,'allowlist.json'));
@@ -50,14 +51,14 @@ async function inventory(s){
 }
 const readPolicy=createReadPolicy({serviceDays:[day,tomorrow],slotWindows:[{from:day+'T00:00:00+01:00',to:tomorrow+'T00:00:00+01:00'},{from:tomorrow+'T00:00:00+01:00',to:new Date(Date.parse(tomorrow+'T00:00:00Z')+86400000).toISOString().slice(0,10)+'T00:00:00+01:00'}],reservationIds:fixtureIds});
 async function capacity(s){const starts=[tomorrow+'T19:00:00+01:00'];const r=await rpc(s,'rm384_reception_slot_capacity_v1',{p_starts:starts});check(Array.isArray(r)&&r.length===1&&r[0].status==='known'&&Date.parse(r[0].start)===Date.parse(starts[0])&&Number.isInteger(r[0].openSeats)&&Number.isInteger(r[0].freeSeats)&&r[0].freeSeats>=0&&r[0].freeSeats<=r[0].openSeats,'capacity unknown');return r[0]}
-function validateRead(name,data,inventory){
+function validateRead(name,data,inventory,body){
  if(name==='service_sync_state_v1')return typeof data?.revision==='string'&&!!data.server_time&&data.capabilities&&[data.revisable_reservations,data.promised_reservations].every(v=>v==null||Array.isArray(v)&&v.every(id=>fixtureIds.includes(typeof id==='string'?id:id?.id)));
  if(name==='rm384_room_states_v1')return data&&Array.isArray(data.rooms)&&data.rooms.every(r=>inventory.roomIds.includes(r.room_id));
  if(name==='reception_reservations_v1')return Array.isArray(data)&&data.length<=fixtureIds.length&&new Set(data.map(r=>r.id)).size===data.length&&data.every(r=>fixtureIds.includes(r.id));
  if(name==='reception_notifications_v1')return Array.isArray(data)&&data.length<=100&&data.every(r=>marker.test(r.id)&&fixtureIds.includes(r.reservationId));
  if(name==='guest_mentions_read_v1')return Array.isArray(data)&&data.every(r=>fixtureIds.includes(r.id));
  if(name==='express_claims_v2')return data&&Array.isArray(data.claims)&&data.claims.length===0;
- if(name==='rm384_reception_slot_capacity_v1')return Array.isArray(data)&&data.length<=8&&data.every(r=>['known','unknown'].includes(r.status));
+ if(name==='rm384_reception_slot_capacity_v1')return validateCapacityProjection(data,body?.p_starts);
  return false;
 }
 // Chromium uses authentic QA session and exact candidate assets, no live origin proxy.
@@ -97,7 +98,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    if(name==='rm015_staff_v1'&&body?.p_action==='state'&&Object.keys(body).sort().join(',')==='p_action,p_payload'&&body.p_payload&&Object.keys(body.p_payload).length===0)return r.abort();
    const verdict=readPolicy.classify({origin:BACKEND,method,rpc:name,body,authenticatedRole:role,verifiedTenant:TENANT});
    if(verdict!=='read'){unsafe++;countDeny(method,u.pathname);return r.abort()}
-   const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){failRead('rpc-http',method,u.pathname,response.status());return r.abort()}const data=await response.json();if(!validateRead(name,data,inventory)){failRead('rpc-projection',method,u.pathname);return r.abort()}
+   const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){failRead('rpc-http',method,u.pathname,response.status());return r.abort()}const data=await response.json();if(!validateRead(name,data,inventory,body)){failRead('rpc-projection',method,u.pathname);return r.abort()}
    if(name==='reception_notifications_v1'){
     observedUnread.clear(); historyCount=0; const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});const known=new Set(['created','cancelled','time_changed','arrived','service_full']);
     for(const n of data){if(!known.has(n.kind)||!Number.isFinite(Date.parse(n.createdAt))||Date.now()-Date.parse(n.createdAt)>7*86400000)continue;if(!n.readAt)observedUnread.add(n.id);else if(fmt.format(new Date(n.createdAt))!==day&&fmt.format(new Date(n.readAt))!==day)historyCount++;}
