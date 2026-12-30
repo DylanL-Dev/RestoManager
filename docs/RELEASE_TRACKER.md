@@ -5,9 +5,9 @@
 - Base #447 `a4265490` réalignée sur DEV `8859eceb`. Proposition SQL et Edge additive : créer, modifier et annuler une réservation Hôtel avec les preuves salarié et poste, droits personnels, audit et rejeu dans la même transaction. Aucune fonction partagée remplacée, aucun compte emprunté. Écran existant inchangé, consultation seule tant que le serveur n’autorise pas l’écriture.
 - Révision après relecture : contrôle du catalogue avant armement, audit sans donnée client, repli d’un seul établissement, dossiers Hôtel/Extérieur contradictoires refusés, issue vérifiée après réponse perdue ou rechargement.
 - Seconde relecture : clé datée délivrée par le serveur, issue réservée à son auteur, ancienne clé refusée après purge, onglets coordonnés, tests navigateur sans route orpheline.
-- Troisième relecture : garde et base de test alignés sur la migration #416 ; preuve disparue = écritures bloquées jusqu’à l’acquittement du même salarié. À relever sur DEV : `rm_reception_notes_v1`.
-- Quatrième relecture : replis du suivi et de l’identité (#447) limités à un seul établissement, droits partagés intacts ; lecture stable du journal local entre profils.
-- Local : PostgreSQL 24 groupes, GoTrue réel, Chromium 390/1280, `npm test` 1023/1025 (2 ignorés). Aucune application hébergée, activation ni fusion. Dépend de #447, #372 et RM384. [Rapport](audits/LF366_PIN_RECEPTION_RESERVATIONS_20261230.md).
+- Troisième relecture : garde et base de test alignés sur la migration #416 ; preuve disparue = écritures bloquées jusqu’à l’acquittement du même salarié. Empreintes du garde mesurées conformes sur DEV (11/11, lecture seule).
+- Quatrième relecture : replis du suivi et de l’identité (#447) limités à un seul établissement, droits partagés intacts ; lecture stable du journal local entre profils. Déclencheur d’activation vérifié avant tout repli.
+- Local : PostgreSQL 25 groupes, GoTrue réel, Chromium 390/1280, `npm test` 1023/1025 (2 ignorés). Aucune application hébergée, activation ni fusion. Dépend de #447, #372 et RM384. [Rapport](audits/LF366_PIN_RECEPTION_RESERVATIONS_20261230.md).
 
 ### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 

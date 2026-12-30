@@ -188,6 +188,7 @@ async function main(){
     const carol=(await valid(manage('create-profile',{label:'Réception Gamma',pin:oldPin}))).id, postA=await newPost('Poste fictif C');
     const tokenA=(await valid(open(postA,carol))).token, tokenB=(await valid(open(postB,bob,newPin))).token;
     const reading2=(post,token)=>call('desk_read_v1',[hash('post',post),hash('session',token),lit('context')]);
+    assert.equal(await ok("select to_regclass('hotel_reception_private.booking_venues') is null"),'t','sans module de réservation');
     await rollback('desk',rid(1));
     assert.deepEqual([await flags('venues'),await flags('desk_venues'),await acl()],['true,true','false,true',acls]);
     assert.equal((await reading2(postA,tokenA)).ok,false); assert.equal((await reading2(postB,tokenB)).ok,true);

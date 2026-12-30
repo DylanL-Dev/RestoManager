@@ -693,12 +693,56 @@ async function main() {
     // Opérateur soumis à la RLS : refus, jamais un repli partiel silencieux.
     await ok(`create role lf366_limited nologin; grant usage on schema hotel_reception_private to lf366_limited; grant select,update on all tables in schema hotel_reception_private to lf366_limited;`);
     const limited = await sql(at2('pin', venue).replace('begin;', 'begin;set local role lf366_limited;'));
-    assert.ok(limited.code !== 0 && /catalogue inattendu/.test(limited.stderr), limited.stderr);
+    assert.ok(limited.code !== 0 && /activation des réservations inattendue, rien n’est changé : table/.test(limited.stderr), limited.stderr);
     await ok('drop owned by lf366_limited; drop role lf366_limited');
     await unchanged('catalogue');
     assert.equal(await rights(), grants);
 
     pass(`replis #447 : UUID, état et ${swaps.length} dérives du catalogue refusés sans effet`);
+
+    // Déclencheur d'activation : il s'exécute pendant le repli. Chaque dérive est réellement installée, puis réparée.
+    const fn = `${H}booking_activation_v1`, onVenues = `on ${H}booking_venues for each row execute function`, kinds = ['booking', 'desk', 'pin'];
+    assert.equal(await ok(`select md5(prosrc) from pg_proc where oid='${fn}()'::regprocedure`), 'dfd128408f661611d9a373b5b8ff1456', 'corps mesuré par PostgreSQL');
+    const original = await ok(`select pg_get_functiondef('${fn}()'::regprocedure)`), owner = await ok(`select proowner::regrole from pg_proc where oid='${fn}()'::regprocedure`);
+    const rebuild = `drop trigger if exists booking_activation_v1 on ${H}booking_venues;create trigger booking_activation_v1 before insert or update ${onVenues} ${fn}();`;
+    // Corps piégé : au désarmement de A, il éteint aussi B. Preuve d'abord qu'il agirait vraiment.
+    const trap = `create or replace function ${fn}() returns trigger language plpgsql security invoker set search_path='' as $f$begin
+      if not new.enabled then update ${H}desk_venues set enabled=false where restaurant_id<>new.restaurant_id; end if; return new; end $f$;`;
+    assert.equal((await ok(`begin;${trap}update ${H}booking_venues set enabled=false where restaurant_id=${lit(venue)};select enabled::text from ${H}desk_venues where restaurant_id=${lit(otherVenue)};rollback;`)).split('\n').at(-1), 'false', 'piège efficace sans contrôle');
+    const elsewhere = `create function ${H}zz_other() returns trigger language plpgsql set search_path='' as $f$begin return new; end $f$;drop trigger booking_activation_v1 on ${H}booking_venues;`;
+    const noOther = `${rebuild}drop function ${H}zz_other();`, retrigger = sqlText => `drop trigger booking_activation_v1 on ${H}booking_venues;create trigger booking_activation_v1 ${sqlText}`;
+    const hooks = [
+      ['corps remplacé', 'fonction', trap, original + ';'],
+      ['autre fonction', 'déclencheur', `${elsewhere}create trigger booking_activation_v1 before insert or update ${onVenues} ${H}zz_other();`, noOther],
+      ['absent', 'nombre', `drop trigger booking_activation_v1 on ${H}booking_venues;`, rebuild],
+      ['désactivé', 'déclencheur', `alter table ${H}booking_venues disable trigger booking_activation_v1;`, rebuild],
+      ['replica', 'déclencheur', `alter table ${H}booking_venues enable replica trigger booking_activation_v1;`, rebuild],
+      ['always', 'déclencheur', `alter table ${H}booking_venues enable always trigger booking_activation_v1;`, rebuild],
+      ['update seul', 'déclencheur', retrigger(`before update ${onVenues} ${fn}();`), rebuild],
+      ['attribut', 'déclencheur', retrigger(`before insert or update of enabled ${onVenues} ${fn}();`), rebuild],
+      ['condition', 'déclencheur', retrigger(`before insert or update on ${H}booking_venues for each row when (new.enabled) execute function ${fn}();`), rebuild],
+      ['argument', 'déclencheur', retrigger(`before insert or update ${onVenues} ${fn}('x');`), rebuild],
+      ['second déclencheur', 'nombre', `create trigger zz_extra before update ${onVenues} ${fn}();`, `drop trigger zz_extra on ${H}booking_venues;`],
+      ['droit externe', 'fonction', `grant execute on function ${fn}() to authenticated;`, `revoke execute on function ${fn}() from authenticated;`],
+      ['droit public', 'fonction', `grant execute on function ${fn}() to public;`, `revoke execute on function ${fn}() from public;`],
+      ['security definer', 'fonction', `alter function ${fn}() security definer;`, `alter function ${fn}() security invoker;`],
+      ['search_path', 'fonction', `alter function ${fn}() set search_path=public;`, `alter function ${fn}() set search_path='';`],
+      ['propriétaire', 'fonction', `alter function ${fn}() owner to rm_hotel_reception_writer;`, `alter function ${fn}() owner to ${owner};`],
+      ['RLS', 'table', `alter table ${H}booking_venues disable row level security;`, `alter table ${H}booking_venues enable row level security;`],
+    ];
+    for (const [label, reason, drift, repair] of hooks) {
+      await ok(drift);
+      const drifted = await rights();
+      for (const run of await Promise.all(kinds.map(kind => undo(kind, venue)))) assert.ok(run.code !== 0 && run.stderr.includes('activation des réservations inattendue, rien n’est changé : ' + reason), label + ' ' + run.stderr);
+      await unchanged(label);
+      assert.equal(await rights(), drifted, label);
+      await ok(repair);
+    }
+    assert.equal(await rights(), grants, 'catalogue rétabli');
+    const nothing = await sql(`begin;drop table ${H}booking_venues cascade;` + at2('booking', venue).replace('begin;', ''));
+    assert.ok(nothing.code !== 0 && /module de réservation absent/.test(nothing.stderr), nothing.stderr);
+    await unchanged('module absent');
+    pass(`replis : ${hooks.length} dérives du déclencheur d’activation refusées par les trois scripts, avant toute écriture`);
 
     // Effet exact du repli du suivi : deux interrupteurs de A, rien d'autre.
     const only = (before, after, changes) => { const expected = structuredClone(before); for (const [name, apply] of changes) expected[name] = expected[name].map(apply); assert.deepEqual(after, expected); };

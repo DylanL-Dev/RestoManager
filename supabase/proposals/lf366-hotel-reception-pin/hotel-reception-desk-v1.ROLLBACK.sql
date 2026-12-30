@@ -13,11 +13,37 @@ set local search_path=pg_catalog;
 do $rollback$
 declare
   venue uuid := nullif(current_setting('lf366.rollback_venue',true),'')::uuid;
-  issues text; changed integer;
+  activation text; issues text; changed integer;
 begin
   if venue is null then raise exception 'LF366: établissement à désarmer non précisé'; end if;
   -- Même verrou que l'association, l'ouverture, le suivi et l'écriture : attend la fin de l'opération en cours.
   perform pg_advisory_xact_lock(hashtextextended('hotel-reception-pin-v1:'||venue::text,0));
+
+  -- Seul déclencheur admis sur booking_venues, vérifié jusqu'au corps de sa fonction : il s'exécute pendant
+  -- ce repli et pourrait sinon écrire ailleurs. Même contrôle dans les trois scripts de repli.
+  if to_regclass('hotel_reception_private.booking_venues') is not null then
+    select case
+      when not exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where c.oid=to_regclass('hotel_reception_private.booking_venues') and c.relkind='r' and c.relowner=n.nspowner
+          and c.relrowsecurity and not c.relhasrules and not row_security_active(c.oid)) then 'table'
+      when (select count(*) from pg_trigger t
+        where t.tgrelid=to_regclass('hotel_reception_private.booking_venues') and not t.tgisinternal)<>1 then 'nombre de déclencheurs'
+      when not exists (select 1 from pg_trigger t
+        where t.tgrelid=to_regclass('hotel_reception_private.booking_venues') and not t.tgisinternal
+          and t.tgname='booking_activation_v1' and t.tgfoid=to_regprocedure('hotel_reception_private.booking_activation_v1()')
+          and t.tgtype=23 and t.tgenabled='O' and t.tgnargs=0 and t.tgqual is null and t.tgattr=''::int2vector
+          and t.tgoldtable is null and t.tgnewtable is null and t.tgconstraint=0 and t.tgparentid=0) then 'déclencheur'
+      when not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace join pg_language l on l.oid=p.prolang
+        where p.oid=to_regprocedure('hotel_reception_private.booking_activation_v1()')
+          and md5(replace(p.prosrc,E'\r',''))='dfd128408f661611d9a373b5b8ff1456'
+          and p.prokind='f' and l.lanname='plpgsql' and p.prorettype='trigger'::regtype and not p.prosecdef
+          and p.proowner=n.nspowner and p.proconfig=array['search_path=""'] and p.proacl is not null
+          and not exists (select 1 from aclexplode(p.proacl) a where a.grantee<>p.proowner)) then 'fonction'
+      end into activation;
+    if activation is not null then
+      raise exception 'LF366: activation des réservations inattendue, rien n’est changé : %',activation;
+    end if;
+  end if;
 
   -- Catalogue attendu. Le port du suivi peut manquer s'il n'a jamais été installé.
   with port(signature,body) as (values

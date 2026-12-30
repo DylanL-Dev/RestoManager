@@ -1,6 +1,6 @@
 # LF366 — Réserver, modifier et annuler avec le PIN Réception Hôtel
 
-Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2`, `5b6c6f02`, `16b74c7c` et `ab50720c`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
+Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2`, `5b6c6f02`, `16b74c7c`, `ab50720c` et `5fca8f2d`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
 
 ## Pourquoi le moteur actuel refuse le PIN
 
@@ -54,7 +54,7 @@ Les empreintes viennent du dépôt, migration #416 comprise (`20261228140000_lfo
 | `private.rm_reception_state_v1` (contrôlée) | `ced02694dd8a491ab20ec68545f93270` |
 | `public.booking_draft_v3` (parcours Restaurant, non utilisée par le PIN) | `67be78a8589afe3230d910d9740541e1` |
 
-État des 11 empreintes contrôlées, selon la relecture de Victor : 9 conformes sur DEV, 1 alignée ici sur #416, et **1 non mesurée sur DEV : `private.rm_reception_notes_v1`**. Sa valeur attendue (`e66e582a…`) vient du dépôt et reste à relever avant activation. Je n’ai pas consulté la base DEV : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction.
+Les 11 empreintes contrôlées, `private.rm_reception_notes_v1` comprise (`e66e582aa7d680f2a40c1450635fb459`), sont conformes sur DEV selon la mesure en lecture seule d’Alfred du 30/12/2026 ([commentaire](https://github.com/DylanL-Dev/RestoManager/pull/455#issuecomment-8236120248)). Le contrôle des droits transitifs reste distinct. Je n’ai pas consulté la base DEV : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction.
 
 **Reste à vérifier séparément sur DEV, avant activation.** Le contrôle ne calcule pas les droits effectifs de toute la base :
 
@@ -93,7 +93,7 @@ Le navigateur garde seulement, par opération, une clé aléatoire et un repère
 
 | Suite | Résultat |
 |---|---|
-| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 24 groupes réussis |
+| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 25 groupes réussis |
 | `tests/supabase/lf366-hotel-pin-real-auth.cjs` : GoTrue réel, deux responsables, deux postes, deux salariés | Réussi |
 | `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, replis du suivi et de l’identité, changement de salarié | 4 parcours réussis, y compris avec un serveur simulé ralenti jusqu’à 400 ms |
 | `lf366-hotel-reception-pin`, `lf366-optional-ranks`, `rm-reception-370` (PostgreSQL) | 4, 12 et 9 groupes réussis |
@@ -137,6 +137,7 @@ Un seul établissement à la fois : `set lf366.rollback_venue = '<uuid>';`, puis
 - **Conservé dans tous les cas :** profils, postes et leurs preuves, réservations, reçus, audit, droits personnels et droits SQL partagés. Aucun `REVOKE`.
 - **Réactivation :** réarmer l’identité ou le suivi ne rallume jamais les modules qui en dépendent.
 - **Refus sans effet :** établissement absent, invalide, inconnu ou déjà désarmé (une seconde exécution est donc refusée), plus de 5 s d’attente. Les scripts suivi et identité refusent aussi un catalogue inattendu : fonction, propriétaire, droit, RLS, déclencheur ou module inconnu.
+- **Déclencheur d’activation :** les trois scripts exigent le seul déclencheur attendu sur `booking_venues`, sa fonction exacte (`dfd128408f661611d9a373b5b8ff1456`, mesurée par PostgreSQL), son mode, son propriétaire et ses droits. Il s’exécute pendant le repli : modifié, il pourrait écrire chez un autre établissement. 17 dérives refusées avant toute écriture. Sans module de réservation, les replis du suivi et de l’identité restent possibles.
 - **Concurrence :** même verrou que l’association, l’ouverture, le suivi et l’écriture. Une écriture commencée aboutit ; une demande arrivée ensuite est refusée.
 - **Coupure générale :** décision distincte, par les interrupteurs de l’Edge (`bookingEnabled`, `deskEnabled`, `enabled`).
 
