@@ -289,3 +289,10 @@ html.rmReceptionConnected :is(.rmLiveFloorLaunch, .rmExpressLaunch) { display: n
 @media (prefers-reduced-motion: reduce) {
   .rmReceptionMeterFill, .rmReceptionSlots.is-filling .rmReceptionMeterFill { animation: none; transition: none; }
 }
+
+/* LF Réception: les notifications lues anciennes restent accessibles sans encombrer le service. */
+.rmReceptionNotificationsHeading { margin: 0 0 .65rem; font-size: 15px; }
+.rmReceptionNotificationHistory { margin-top: 1rem; border-top: 1px solid var(--rmrc-line); padding-top: .75rem; }
+.rmReceptionNotificationHistory summary { cursor: pointer; min-height: 44px; display: list-item; padding: 10px 0; font-weight: 700; }
+.rmReceptionNotificationHistory[hidden] { display: none; }
+.rmReceptionNotificationHistory[open] summary { margin-bottom: .5rem; }

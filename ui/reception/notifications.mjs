@@ -14,6 +14,8 @@ const WEEK = 7 * 86400000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const short = date => date.split('-').reverse().slice(0, 2).join('/');
+const parisDay = new Intl.DateTimeFormat('sv-SE', {year:'numeric', month:'2-digit', day:'2-digit', timeZone:'Europe/Paris'});
+const sameDay = (at, now) => Number.isFinite(at) && parisDay.format(at) === parisDay.format(now);
 
 function body(kind, r) {
   if (kind === 'service_full') return 'Plus de places' + (DAY.test(r.date ?? '') ? ' le ' + short(r.date) : '') + (r.service ? ' · ' + r.service : '') + '. Proposez un autre créneau.';
@@ -40,29 +42,39 @@ export function receptionNotifications(rows, { now = Date.now() } = {}) {
       body: body(row.kind, row.reservation ?? row),
       createdAt,
       read: Boolean(row.readAt),
+      readAt: Date.parse(row.readAt),
     };
     const previous = seen.get(item.id);
     if (!previous || previous.createdAt < createdAt) seen.set(item.id, item);
   }
   const items = [...seen.values()].sort((a, b) => Number(a.read) - Number(b.read) || b.createdAt - a.createdAt || a.id.localeCompare(b.id));
-  return { items, unread: items.filter(item => !item.read).length };
+  // Keep old unread and newly acknowledged today visible: entering the pane marks read.
+  const current = items.filter(item => !item.read || sameDay(item.createdAt, now) || sameDay(item.readAt, now));
+  const history = items.filter(item => !current.includes(item));
+  return { items, current, history, unread: items.filter(item => !item.read).length };
 }
 
+const dateLabel = new Intl.DateTimeFormat('fr-FR', {day:'2-digit', month:'2-digit', timeZone:'Europe/Paris'});
 const clock = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
 export function createReceptionNotificationList(root, { onOpen } = {}) {
   const doc = root.ownerDocument;
   const list = doc.createElement('ul');
   list.className = 'rmReceptionNotifications';
-  list.setAttribute('aria-label', 'Notifications Réception');
+  list.setAttribute('aria-label', 'Notifications du jour ou à traiter');
+  const label = doc.createElement('h3'); label.className = 'rmReceptionNotificationsHeading'; label.textContent = 'Aujourd’hui et à traiter';
+  const archive = doc.createElement('details'); archive.className = 'rmReceptionNotificationHistory';
+  const summary = doc.createElement('summary');
+  const oldList = doc.createElement('ul'); oldList.className = 'rmReceptionNotifications'; oldList.setAttribute('aria-label','Historique des notifications lues');
+  archive.append(summary, oldList);
   const empty = doc.createElement('p');
   empty.className = 'rmReceptionEmpty';
-  empty.textContent = 'Aucune notification.';
-  root.replaceChildren(list, empty);
+  empty.textContent = 'Aucune notification du jour ou à traiter.';
+  root.replaceChildren(label, list, empty, archive);
   return {
     render(rows, options) {
       const view = receptionNotifications(rows, options);
-      list.replaceChildren(...view.items.map(item => {
+      const card = item => {
         const li = doc.createElement('li');
         li.className = 'rmReceptionNotification' + (item.read ? '' : ' rmReceptionNotification--unread');
         li.dataset.kind = item.kind;
@@ -73,7 +85,7 @@ export function createReceptionNotificationList(root, { onOpen } = {}) {
         text.textContent = item.body;
         const time = doc.createElement('time');
         time.dateTime = new Date(item.createdAt).toISOString();
-        time.textContent = clock.format(item.createdAt);
+        time.textContent = dateLabel.format(item.createdAt) + ' · ' + clock.format(item.createdAt) + (item.read ? ' · Lue' : ' · Non lue');
         li.append(title, text, time);
         if (item.reservationId && onOpen) {
           const open = doc.createElement('button');
@@ -84,8 +96,12 @@ export function createReceptionNotificationList(root, { onOpen } = {}) {
           li.append(open);
         }
         return li;
-      }));
-      empty.hidden = view.items.length > 0;
+      };
+      list.replaceChildren(...view.current.map(card));
+      oldList.replaceChildren(...view.history.map(card));
+      summary.textContent = `Historique (${view.history.length})`;
+      archive.hidden = view.history.length === 0;
+      empty.hidden = view.current.length > 0;
       return view;
     },
   };
