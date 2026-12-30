@@ -178,6 +178,11 @@ async function main(){
     assert.deepEqual(cancelled,['cancelled',null,'Extérieur fictif modifié']);
     assert.deepEqual((await contents()).receipts,beforeDisarm.receipts);
     console.log('PASS optional exterior management only via its explicit fixture grant');
+
+    // Additive fixture-only wrapper regression, after every existing #445 assertion.
+    // End the earlier explicit management test grant before arming read-only wrappers.
+    await ok('revoke execute on function public.reception_manage_exterior_v1(uuid,uuid,text,text,integer,timestamptz,text) from authenticated;');
+    await require('./lf445-readonly-qa.cjs').runReadonlyQa(db,[hotel.reservation.id,first.reservation.id]);
   } finally {
     await db.stop();
   }
