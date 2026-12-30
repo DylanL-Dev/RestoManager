@@ -1,0 +1,283 @@
+'use strict';
+
+// Manual QA for #447. Only local Docker, ephemeral accounts and loopback Auth.
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const { createHmac, randomBytes } = require('node:crypto');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join, resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const postgresImage = 'postgres:17-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994';
+const authImage = 'docker.io/supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b';
+const root = resolve(__dirname, '../..');
+const proposal = join(root, 'supabase/proposals/lf366-hotel-reception-pin');
+const name = 'lf366-auth-' + randomBytes(6).toString('hex');
+const network = name + '-net';
+const db = name + '-db';
+const auth = name + '-auth';
+const password = randomBytes(24).toString('hex');
+const secret = randomBytes(40).toString('hex');
+const managerOrigin = 'https://dev.livefloor.fr';
+const stationOrigin = 'https://hotel-pin-fixture.example.invalid';
+const restaurantOrigin = 'https://livefloor-employee-dev.onrender.com';
+const edgeProject = 'https://lykoybacslvmhtzftqsf.supabase.co';
+const gatewayRole = 'rm_hotel_reception_gateway';
+const tenants = ['10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'];
+let stage = 'preflight';
+let files;
+const created = [];
+
+function docker(args, input) {
+  const env = { ...process.env };
+  for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']) delete env[key];
+  return spawnSync('docker', ['--host=unix:///var/run/docker.sock', ...args], {
+    input, env, encoding: 'utf8', timeout: 40000, maxBuffer: 4 * 1024 * 1024,
+  });
+}
+function checked(args, input) {
+  const out = docker(args, input);
+  assert(out.status === 0, 'Docker ' + args[0] + ': ' + (out.error?.code ?? out.status));
+  return out.stdout.trim();
+}
+function sql(statement) {
+  const out = docker(['exec', '-i', db, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1',
+    '-v', 'VERBOSITY=verbose', '-U', 'postgres', '-d', 'postgres'], statement);
+  if (out.status !== 0) {
+    const code = out.stderr?.match(/^ERROR:\s+([A-Z0-9]{5}):/m)?.[1];
+    throw Error('PostgreSQL ' + (code ?? 'process failure'));
+  }
+  return out.stdout.trim();
+}
+function container(id, image, config, options = []) {
+  const file = join(files, id + '.env');
+  writeFileSync(file, Object.entries(config).map(([key, value]) => key + '=' + value).join('\n'), { mode: 0o600 });
+  checked(['run', '--pull=never', '-d', '--name', id, '--label', 'restomanager.qa=lf366-hotel-auth',
+    '--network', network, '--env-file', file, ...options, image]);
+  created.push(['rm', '-f', '-v', id]);
+}
+async function ready(unit, check) {
+  for (let n = 0; n < 180; n++) {
+    if (await check().catch(() => false)) return;
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+  throw Error(unit + ' timeout');
+}
+function localKey(role) {
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const unsigned = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({
+    iss: 'supabase-demo', role, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600,
+  });
+  return unsigned + '.' + createHmac('sha256', secret).update(unsigned).digest('base64url');
+}
+const literal = value => value == null ? 'null' : "'" + value.replaceAll("'", "''") + "'";
+const hex = value => 'decode(' + literal(value) + ",'hex')";
+function call(name, args) {
+  return JSON.parse(sql('begin;set local role ' + gatewayRole + ';select hotel_reception_private.' +
+    name + '(' + args.join(',') + ');commit;').split('\n').at(-1));
+}
+
+async function main() {
+  assert(Number(process.versions.node.split('.')[0]) >= 22, 'Node 22+ required');
+  assert.notEqual(process.env.NODE_USE_ENV_PROXY, '1', 'disable Node environment proxy');
+  checked(['image', 'inspect', '--format', '{{.Id}}', postgresImage, authImage]);
+  files = mkdtempSync(join(tmpdir(), name + '-'));
+  checked(['network', 'create', '-o', 'com.docker.network.bridge.host_binding_ipv4=127.0.0.1', network]);
+  created.push(['network', 'rm', network]);
+
+  stage = 'real GoTrue and PostgreSQL bootstrap';
+  container(db, postgresImage, { POSTGRES_PASSWORD: password }, ['--tmpfs', '/var/lib/postgresql/data:rw']);
+  await ready('PostgreSQL', async () => {
+    const result = docker(['logs', db]);
+    return (result.stdout + result.stderr).includes('PostgreSQL init process complete; ready for start up.') &&
+      docker(['exec', db, 'pg_isready', '-U', 'postgres']).status === 0;
+  });
+  sql("create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;" +
+    "create role supabase_auth_admin login noinherit createrole password '" + password + "';" +
+    "alter role supabase_auth_admin set search_path=auth,public,extensions;" +
+    "create schema auth authorization supabase_auth_admin;create schema extensions;" +
+    "create extension pgcrypto with schema extensions;grant all on schema public to supabase_auth_admin;");
+  container(auth, authImage, {
+    GOTRUE_API_HOST: '0.0.0.0', GOTRUE_API_PORT: 9999, API_EXTERNAL_URL: 'http://127.0.0.1',
+    GOTRUE_SITE_URL: 'http://127.0.0.1', GOTRUE_DB_DRIVER: 'postgres',
+    GOTRUE_DB_DATABASE_URL: 'postgres://supabase_auth_admin:' + password + '@' + db + ':5432/postgres',
+    GOTRUE_JWT_SECRET: secret, GOTRUE_JWT_ADMIN_ROLES: 'service_role', GOTRUE_JWT_AUD: 'authenticated',
+    GOTRUE_JWT_DEFAULT_GROUP_NAME: 'authenticated', GOTRUE_JWT_EXP: 3600,
+    GOTRUE_EXTERNAL_EMAIL_ENABLED: true, GOTRUE_MAILER_AUTOCONFIRM: true,
+    GOTRUE_DISABLE_SIGNUP: true, GOTRUE_SMTP_HOST: '127.0.0.1', GOTRUE_SMTP_PORT: 1025,
+  }, ['-p', '127.0.0.1::9999']);
+  const binding = checked(['port', auth, '9999/tcp']);
+  assert(/^127\.0\.0\.1:[1-9]\d{0,4}$/.test(binding), 'GoTrue binding must be loopback');
+  const local = 'http://' + binding;
+  const loopback = (endpoint, options) => fetch(local + endpoint, {
+    signal: AbortSignal.timeout(5000), ...options, redirect: 'error',
+  });
+  await ready('GoTrue', async () => (await loopback('/health')).ok);
+
+  sql("create or replace function auth.uid() returns uuid language sql stable as $$select coalesce(" +
+    "nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb ->> 'sub'))::uuid$$;" +
+    "grant execute on function auth.uid() to public;");
+  const fixture = readFileSync(join(root, 'tests/postgres/fixture.sql'), 'utf8')
+    .replace('create role anon nologin;create role authenticated nologin;create role resto_service_writer nologin nobypassrls;', 'create role resto_service_writer nologin nobypassrls;')
+    .replace('create schema auth;create schema private;', 'create schema private;')
+    .replace('create table auth.users(id uuid primary key);', '')
+    .replace(/create function auth\.uid\(\) returns uuid language sql stable as \$\$[\s\S]*?\$\$;/, '');
+  sql(fixture);
+  sql('insert into public.restaurants(id,name) values (' + literal(tenants[0]) + ",'Fictif A'),(" + literal(tenants[1]) + ",'Fictif B');");
+  sql(readFileSync(join(proposal, 'hotel-reception-pin-v1.PROPOSAL.sql'), 'utf8'));
+
+  stage = 'GoTrue sign-in for fictional users';
+  const adminKey = localKey('service_role');
+  const publishableKey = localKey('anon');
+  async function account(label, role, tenant) {
+    const email = label + '@hotel-pin.example.invalid';
+    const userPassword = randomBytes(24).toString('hex');
+    const createdUser = await loopback('/admin/users', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + adminKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: userPassword, email_confirm: true }),
+    });
+    assert([200, 201].includes(createdUser.status), 'GoTrue local user creation');
+    const { id } = await createdUser.json();
+    assert.match(id, /^[a-f0-9-]{36}$/);
+    sql('insert into public.staff_profiles(user_id,role,display_name,restaurant_id,active) values (' +
+      [id, role, label, tenant].map(literal).join(',') + ',true);');
+    const login = await loopback('/token?grant_type=password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: userPassword }),
+    });
+    assert.equal(login.status, 200, 'GoTrue local password grant');
+    const session = await login.json();
+    assert.equal(session.user.id === id, true);
+    assert.ok(session.access_token);
+    return { id, bearer: 'Bearer ' + session.access_token };
+  }
+  const [managerA, managerB, reception] = [
+    await account('manager-a', 'fb_admin', tenants[0]),
+    await account('manager-b', 'fb_admin', tenants[1]),
+    await account('reception-a', 'reception', tenants[0]),
+  ];
+
+  const { hotelReceptionVerifyManager, hotelReceptionHandler } = await import(pathToFileURL(join(proposal, 'edge.mjs')).href);
+  const verifyManager = hotelReceptionVerifyManager({ project: edgeProject, publishableKey, fetcher: (url, options) => {
+    assert.equal(url, edgeProject + '/auth/v1/user');
+    return loopback('/user', options);
+  } });
+  const data = {
+    manage: (actor, session, op, id, label, proof) => call('manage', [actor, session, op, id, label].map(literal).concat(hex(proof))),
+    pair: hash => call('pair', [hex(hash)]),
+    open: (post, employee, proof) => call('open_session', [hex(post), literal(employee), hex(proof)]),
+    session: (post, token) => call('session_state', [hex(post), hex(token)]),
+    close: (post, token) => call('close_session', [hex(post), hex(token)]),
+  };
+  const handler = hotelReceptionHandler({
+    enabled: true, managerOrigin, stationOrigin, pepper: randomBytes(32).toString('hex'), verifyManager, db: data,
+  });
+  async function invoke(origin, operation, values, bearer, status) {
+    const request = new Request('http://127.0.0.1/rm-hotel-reception', {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...(bearer ? { Authorization: bearer } : {}) },
+      body: JSON.stringify({ operation, ...values }),
+    });
+    const result = await handler(request);
+    assert.equal(result.status, status, operation + ' HTTP status');
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+    const body = await result.json();
+    assert.equal(body.ok, status === 200, operation + ' verdict');
+    return body;
+  }
+  const manage = (user, op, values = {}, status = 200) => invoke(managerOrigin, op, values, user?.bearer, status);
+  const station = (op, values, status = 200) => invoke(stationOrigin, op, values, null, status);
+
+  stage = 'manager, role and SQL privilege boundaries';
+  await manage(managerA, 'list', {}, 403);
+  sql('insert into hotel_reception_private.venues values (' + literal(tenants[0]) + ',true),(' + literal(tenants[1]) + ',true);');
+  await manage(null, 'list', {}, 403);
+  await manage({ bearer: 'Bearer ' + randomBytes(32).toString('hex') }, 'list', {}, 403);
+  await manage(reception, 'create-profile', { label: 'Refus', pin: '3621' }, 403);
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    assert.equal(sql("select has_schema_privilege('" + role + "','hotel_reception_private','USAGE')"), 'f');
+    assert.equal(sql("select has_function_privilege('" + role +
+      "','hotel_reception_private.manage(uuid,uuid,text,uuid,text,bytea)','EXECUTE')"), 'f');
+  }
+  assert.equal(sql("select has_table_privilege('" + gatewayRole + "','hotel_reception_private.sessions','SELECT')"), 'f');
+  assert.equal(sql("select has_table_privilege('" + gatewayRole + "','public.reservations','SELECT')"), 'f');
+  const first = await manage(managerA, 'create-profile', { label: 'Réception A', pin: '3468' });
+  const second = await manage(managerB, 'create-profile', { label: 'Réception B', pin: '8726' });
+  assert.equal((await manage(managerA, 'list')).profiles.map(p => p.id).join() === first.id, true);
+  assert.equal((await manage(managerB, 'list')).profiles.map(p => p.id).join() === second.id, true);
+  await manage(managerA, 'revoke-profile', { id: second.id }, 403);
+  await manage(managerB, 'rotate-pin', { id: first.id, pin: '8395' }, 403);
+  await manage(managerA, 'list', { tenant: tenants[1] }, 400);
+  console.log('PASS Auth réelle, Responsable actif, Réception refusée, ACL et profils bornés');
+
+  stage = 'two isolated hotel devices';
+  const revokedCode = (await manage(managerA, 'issue-post', { label: 'Poste révoqué' })).pairCode;
+  const revokedPost = (await manage(managerA, 'list')).posts.find(post => post.label === 'Poste révoqué');
+  await manage(managerA, 'revoke-post', { id: revokedPost.id });
+  await station('pair', { code: revokedCode }, 403);
+  const codeA = (await manage(managerA, 'issue-post', { label: 'Poste A' })).pairCode;
+  const codeB = (await manage(managerB, 'issue-post', { label: 'Poste B' })).pairCode;
+  await invoke(restaurantOrigin, 'pair', { code: codeA }, null, 404);
+  await invoke(stationOrigin, 'pair', { code: codeA }, managerA.bearer, 403);
+  const postA = (await station('pair', { code: codeA })).credential;
+  await station('pair', { code: codeA }, 403);
+  const postB = (await station('pair', { code: codeB })).credential;
+  assert.notEqual(postA === postB, true);
+  await station('open', { post: postA, employee: second.id, pin: '8726' }, 403);
+  await station('open', { post: postB, employee: first.id, pin: '3468' }, 403);
+  await station('open', { post: postA, employee: first.id, pin: '0000' }, 403);
+  const [tokenA, tokenB] = await Promise.all([
+    station('open', { post: postA, employee: first.id, pin: '3468' }),
+    station('open', { post: postB, employee: second.id, pin: '8726' }),
+  ]);
+  const own = await station('session', { post: postA, token: tokenA.token });
+  assert.equal(own.scope, 'hotel_reception');
+  assert.equal(own.employee.id === first.id, true);
+  assert.deepEqual(own.rights, { session:true, booking:false, placement:false, tables:false, install:false,
+    release:false, admin:false, rank:false, notifications:false });
+  await station('session', { post: postB, token: tokenB.token });
+  await station('session', { post: postB, token: tokenA.token }, 403);
+  await station('session', { post: postA, token: tokenB.token }, 403);
+  for (const operation of ['book', 'place', 'tables', 'install', 'release', 'rank', 'admin', 'notifications']) {
+    await station(operation, { post: postA, token: tokenA.token }, 400);
+  }
+  assert.equal(sql('select count(*) from public.reservations'), '0');
+  console.log('PASS deux postes, association unique, preuves non interchangeables et identité seule');
+
+  stage = 'live account and post revocation';
+  sql('update auth.sessions set not_after=clock_timestamp()-interval \'1 second\' where user_id=' + literal(managerA.id) + ';');
+  await manage(managerA, 'list', {}, 403);
+  await manage(managerB, 'list');
+  sql('update public.staff_profiles set active=false where user_id=' + literal(managerB.id) + ';');
+  await manage(managerB, 'list', {}, 403);
+  await station('session', { post: postB, token: tokenB.token });
+  const replacement = await station('open', { post: postA, employee: first.id, pin: '3468' });
+  await station('close', { post: postA, token: tokenA.token });
+  await station('session', { post: postA, token: replacement.token });
+  await station('close', { post: postA, token: replacement.token });
+  await station('session', { post: postA, token: replacement.token }, 403);
+  sql(readFileSync(join(proposal, 'hotel-reception-pin-v1.ROLLBACK.sql'), 'utf8'));
+  await station('session', { post: postB, token: tokenB.token }, 503);
+  assert.equal(sql('select count(*) from hotel_reception_private.profiles'), '2');
+  assert.equal(sql("select count(*) from hotel_reception_private.sessions where expires_at>clock_timestamp()"), '0');
+  console.log('PASS session Auth expirée, rôle retiré, fermeture isolée et repli');
+}
+
+main().catch(error => {
+  // Never print assertions containing request values, response bodies or container arguments.
+  console.error('FAIL LF366 Hotel PIN at ' + stage + ' (' + error.name + ')');
+  if (error.code === 'ERR_ASSERTION' && typeof error.actual === 'number' && typeof error.expected === 'number') {
+    console.error('Numeric assertion actual=' + error.actual + ' expected=' + error.expected);
+  } else if (/^(Docker [a-z]+: [\w-]+|PostgreSQL [A-Z0-9]{5})$/.test(error.message)) {
+    console.error(error.message);
+  }
+  process.exitCode = 1;
+}).finally(() => {
+  for (const args of created.reverse()) {
+    if (docker(args).status !== 0) {
+      console.error('Cleanup incomplete: Docker resource ' + args.at(-1));
+      process.exitCode = 1;
+    }
+  }
+  if (files) rmSync(files, { recursive: true, force: true });
+});
