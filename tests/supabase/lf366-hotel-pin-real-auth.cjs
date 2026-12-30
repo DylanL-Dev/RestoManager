@@ -142,15 +142,18 @@ async function main() {
     assert.match(id, /^[a-f0-9-]{36}$/);
     sql('insert into public.staff_profiles(user_id,role,display_name,restaurant_id,active) values (' +
       [id, role, label, tenant].map(literal).join(',') + ',true);');
-    const login = await loopback('/token?grant_type=password', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: userPassword }),
-    });
-    assert.equal(login.status, 200, 'GoTrue local password grant');
-    const session = await login.json();
-    assert.equal(session.user.id === id, true);
-    assert.ok(session.access_token);
-    return { id, bearer: 'Bearer ' + session.access_token };
+    async function signIn() {
+      const login = await loopback('/token?grant_type=password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: userPassword }),
+      });
+      assert.equal(login.status, 200, 'GoTrue local password grant');
+      const session = await login.json();
+      assert.equal(session.user.id === id, true);
+      assert.ok(session.access_token);
+      return { id, bearer: 'Bearer ' + session.access_token };
+    }
+    return { ...await signIn(), signIn };
   }
   const [managerA, managerB, reception] = [
     await account('manager-a', 'fb_admin', tenants[0]),
@@ -248,8 +251,19 @@ async function main() {
   sql('update auth.sessions set not_after=clock_timestamp()-interval \'1 second\' where user_id=' + literal(managerA.id) + ';');
   await manage(managerA, 'list', {}, 403);
   await manage(managerB, 'list');
+  const toRevoke = (await manage(managerB, 'issue-post', { label: 'Poste émetteur révoqué' })).pairCode;
   sql('update public.staff_profiles set active=false where user_id=' + literal(managerB.id) + ';');
   await manage(managerB, 'list', {}, 403);
+  await station('pair', { code: toRevoke }, 403);
+  stage = 'logout of a real GoTrue session';
+  const freshManager = await managerA.signIn();
+  await manage(freshManager, 'list');
+  const signout = await loopback('/logout?scope=local', {
+    method: 'POST', headers: { Authorization: freshManager.bearer },
+  });
+  assert.equal(signout.status, 204, 'GoTrue real sign-out');
+  await manage(freshManager, 'list', {}, 403);
+  stage = 'device close and rollback';
   await station('session', { post: postB, token: tokenB.token });
   const replacement = await station('open', { post: postA, employee: first.id, pin: '3468' });
   await station('close', { post: postA, token: tokenA.token });
@@ -260,7 +274,7 @@ async function main() {
   await station('session', { post: postB, token: tokenB.token }, 503);
   assert.equal(sql('select count(*) from hotel_reception_private.profiles'), '2');
   assert.equal(sql("select count(*) from hotel_reception_private.sessions where expires_at>clock_timestamp()"), '0');
-  console.log('PASS session Auth expirée, rôle retiré, fermeture isolée et repli');
+  console.log('PASS session Auth expirée, logout réel, rôle retiré, fermeture isolée et repli');
 }
 
 main().catch(error => {
