@@ -42,7 +42,10 @@ const ASSETS=Object.freeze([
   "ui/tables-v2/tables-view.mjs",
   "ui/tables-v2/tables-badges.mjs",
   "ui/tables-v2/tables-icons.mjs",
-  "ui/tables-v2/tables-v2.css"
+  "ui/tables-v2/tables-v2.css",
+  "ui/employee-v2/station-v2.mjs",
+  "ui/employee-v2/station-plan.mjs",
+  "ui/employee-v2/station-v2.css"
 ]);
 const MANAGERS=new Set(['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com']);
 function stationOrigin(raw){
@@ -51,7 +54,10 @@ function stationOrigin(raw){
     url.hostname==='restomanager-employee-qa-dev.onrender.com'||url.hostname==='localhost'||url.hostname==='127.0.0.1')throw Error('Use an exact separate HTTPS DEV station origin; never a manager or laboratory origin.');
  return url.origin;
 }
-function buildStation({source,output,origin,manager='https://dev.livefloor.fr'}){
+// LF366 : la présentation V2 n'entre dans un paquet que sur demande explicite ; sans option, l'interface actuelle.
+const UI_MARKER='<meta name="rm-employee-ui" content="classic">';
+function buildStation({source,output,origin,manager='https://dev.livefloor.fr',ui='classic'}){
+ if(!['classic','v2'].includes(ui))throw Error('Unknown station interface; use classic or v2.');
  const boundOrigin=stationOrigin(origin);
  if(!MANAGERS.has(manager))throw Error('Unapproved manager DEV origin');
  const root=fs.realpathSync(source),out=path.resolve(output);
@@ -82,6 +88,8 @@ function buildStation({source,output,origin,manager='https://dev.livefloor.fr'})
  let html=contents.get('employee-station.html').toString('utf8');
  const marker='<meta name="rm-manager-origin" content="https://restomanager-v3-supabase-integration.onrender.com">';
  if(html.split(marker).length!==2||html.includes('name="rm-station-origin"'))throw Error('Unexpected station entry point');
+ if(html.split(UI_MARKER).length!==2)throw Error('Unexpected station interface marker');
+ html=html.replace(UI_MARKER,'<meta name="rm-employee-ui" content="'+ui+'">');
  html=html.replace(marker,'<meta name="rm-manager-origin" content="'+manager+'">\n  <meta name="rm-station-origin" content="'+boundOrigin+'">');
  html=html.replace(/\b(src|href)="([^"?#]+)(\?[^"#]*)?"/g,(match,attribute,asset,query='')=>
   contents.has(asset) ? `${attribute}="${asset}${query}${query?'&amp;':'?'}station=${assetVersion}"` : match);
@@ -100,11 +108,11 @@ function buildStation({source,output,origin,manager='https://dev.livefloor.fr'})
   manifest.push({path:rel,sha256:crypto.createHash('sha256').update(content).digest('hex')});
  }
  // Deployment must separately enforce headers, exact origin, and 404 for every excluded path.
- return {origin:boundOrigin,manager,assetVersion,files:manifest,requiredHeaders:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"frame-ancestors 'none'"}};
+ return {origin:boundOrigin,manager,ui,assetVersion,files:manifest,requiredHeaders:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"frame-ancestors 'none'"}};
 }
 if(require.main===module){
  const opts=Object.fromEntries(process.argv.slice(2).map(x=>{const i=x.indexOf('=');if(i<1)throw Error('Use --origin=https://… --output=/fresh/path');return [x.slice(2,i),x.slice(i+1)];}));
  if(!opts.origin||!opts.output)throw Error('Use --origin and --output; no default station deployment origin.');
- console.log(JSON.stringify(buildStation({source:path.resolve(__dirname,'..'),output:opts.output,origin:opts.origin,manager:opts.manager}),null,2));
+ console.log(JSON.stringify(buildStation({source:path.resolve(__dirname,'..'),output:opts.output,origin:opts.origin,manager:opts.manager,ui:opts.ui}),null,2));
 }
 module.exports={ASSETS,stationOrigin,buildStation};
