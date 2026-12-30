@@ -119,6 +119,22 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
    const tomorrowButton=page.locator('[data-add-client] [data-act=date][data-value="'+tomorrow+'"]');
    check(await tomorrowButton.count()===1,'tomorrow not unique');await tomorrowButton.click();
    check(await tomorrowButton.getAttribute('aria-pressed')==='true','wrong service day');
+   if(width===390){
+     stage='mobile expand real slot list without choosing time';
+     const grid=page.locator('[data-add-client] [data-r=slots][aria-busy=false]');
+     await grid.locator('.rmac-slot').first().waitFor({state:'visible',timeout:15000});
+     const firstCount=await grid.locator('.rmac-slot').count();
+     const more=page.locator('[data-add-client] [data-act=more][data-r=more]');
+     if(await more.isVisible()){
+       const label=(await more.textContent())?.trim()||'';
+       const match=/^Voir ([1-9]\d*) autres horaires$/.exec(label);
+       check(firstCount===9&&!!match,'mobile limited list label mismatch');
+       await more.click();
+       check((await more.textContent())?.trim()==='Moins d’horaires','mobile expansion did not toggle');
+       check(await grid.locator('.rmac-slot').count()===firstCount+Number(match[1]),'mobile expansion lost slots');
+       console.log('PASS mobile real slot list expanded without selecting a time');
+     }
+   }
    stage='new form settled tomorrow 19h real verdict';
    const positive=page.locator('[data-add-client] [data-r=slots][aria-busy=false] .rmac-slot[data-value="19:00"]:is([data-tone=ok],[data-tone=few],[data-tone=rush]):not([disabled])');
    try{await positive.waitFor({state:'visible',timeout:15000});check(await positive.count()===1,'ambiguous settled slot');}
