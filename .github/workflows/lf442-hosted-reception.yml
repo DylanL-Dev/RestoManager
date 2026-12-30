@@ -56,3 +56,5 @@ jobs:
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
           node qa/tools/lf442-native-qa/hosted-ui.cjs
+
+# QA retry: numeric day attribute selector quoted; no product or ACL change.
