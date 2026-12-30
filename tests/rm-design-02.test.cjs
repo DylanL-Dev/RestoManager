@@ -13,7 +13,7 @@ const layer=pack.slice(pack.lastIndexOf('/*',pack.indexOf('RM-DESIGN-02 — Lot 
 test('RM-DESIGN-02: liens versionnés dans l’ordre et jetons préchargés hors ligne',()=>{
  const html=read('v3-connected.html'),worker=read('sw.js');
  const tokenLink=html.indexOf('href="ui/tokens.css?v=rmdesign02l2"');
- const packLink=html.indexOf('href="rm-ux-pack.css?v=rmdesign02l2"');
+ const packLink=html.indexOf('href="rm-ux-pack.css?v=rmdesign02l2-lfmobile1"');
  assert.ok(tokenLink>=0 && packLink>tokenLink,'les jetons doivent précéder le pack');
  assert.match(worker,/const SHELL=\[.*"ui\/tokens\.css"/);
  assert.doesNotMatch(pack,/@import/);

@@ -6,14 +6,14 @@
 // Même instance du client que v3-supabase-booking.js, donc que booking-draft.js : la version de l'import
 // doit rester identique (vérifiée par tests/rm-add-client-raccord.test.cjs).
 import { supabase } from '../../supabase-service-bridge.js?v=20261109-twins1-rm05c1-mentions2-lf405-claim1';
-import { LOST_NOTICE, ORPHAN_NOTICE } from './add-client-entry.mjs?v=rmac3';
-import { accountScope, installBookingAccountGuard } from './booking-account-guard.mjs?v=rmac3';
-import { mountAddClientScreen, promiseInactive, restaurantAccess } from './add-client-mount.mjs?v=rmac3';
+import { LOST_NOTICE, ORPHAN_NOTICE } from './add-client-entry.mjs?v=rmac4';
+import { accountScope, installBookingAccountGuard } from './booking-account-guard.mjs?v=rmac4';
+import { mountAddClientScreen, promiseInactive, restaurantAccess } from './add-client-mount.mjs?v=rmac4';
 
 const SCREEN = 'reservationForm';
 
 function loadStyles(doc) {
-  const href = new URL('./add-client.css?v=rmac3', import.meta.url).href;
+  const href = new URL('./add-client.css?v=rmac4', import.meta.url).href;
   return new Promise((resolve, reject) => {
     const link = Object.assign(doc.createElement('link'), { rel: 'stylesheet', href, onload: resolve, onerror: () => reject(new Error('add-client.css')) });
     doc.head.append(link);

@@ -172,7 +172,7 @@ export function recap(state, { tableLabel = '', tableHeld = false } = {}) {
   const main = [day, state.time ?? 'Heure à choisir', guestsLabel(state.guests)].join(' · ');
   const mentions = mentionsSummary(state.mentions);
   const sub = [state.kind === 'hotel' ? 'Client hôtel' + (state.room.trim() ? ' · chambre ' + state.room.trim() : '') : 'Client extérieur',
-    tableLabel ? tableLabel + (tableHeld ? ' maintenue pour vous' : ' proposée') : '', mentions].filter(Boolean).join(' · ');
+    tableLabel ? tableLabel + (tableHeld ? ' maintenue' : ' proposée') : '', mentions].filter(Boolean).join(' · ');
   const rows = [
     { k: 'Client', v: state.kind === 'hotel' ? 'Hôtel' : 'Extérieur' },
     { k: 'Date', v: state.date ? longDayLabel(state.date) : 'À choisir' },

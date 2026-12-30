@@ -136,7 +136,7 @@ test('RM-ADD-CLIENT-UX: recap and quick days read in French', async () => {
   assert.match(recap(s, { tableLabel: 'Table 6' }).sub, /Table 6 proposée/, 'sans preuve, la table n’est pas dite gardée');
   const r = recap(s, { tableLabel: 'Table 6', tableHeld: true });
   assert.equal(r.main, 'mer. 23 · 20:45 · 4 couverts');
-  assert.equal(r.sub, 'Client hôtel · Table 6 maintenue pour vous · VIP · Anniversaire de mariage');
+  assert.equal(r.sub, 'Client hôtel · Table 6 maintenue · VIP · Anniversaire de mariage');
   assert.equal(r.rows.find(x => x.k === 'Mentions').v, 'VIP · Anniversaire de mariage');
   assert.equal(infoSummary(createState({ today: '2026-12-23' })), 'Allergies, demandes, VIP, occasion');
 });
