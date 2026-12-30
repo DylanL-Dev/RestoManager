@@ -99,23 +99,27 @@ async function execute(){
  }finally{pending--;}
  }catch(error){noteFault(error?.message);await r.abort().catch(()=>{});}});
  const page=await ctx.newPage();page.setDefaultTimeout(20000);
- await page.goto(station+'/employee-station.html#pair='+pairCode,{waitUntil:'domcontentloaded'});
+ stage='native pair and profile list';await page.goto(station+'/employee-station.html#pair='+pairCode,{waitUntil:'domcontentloaded'});
  await page.locator('.stn2-who-tile').filter({hasText:profileName}).click();
- await page.locator('#employeePin [data-rmemp-action=pin-digit]').first().waitFor();
+ stage='actual PIN and scoped snapshot';await page.locator('#employeePin [data-rmemp-action=pin-digit]').first().waitFor();
  for(const ch of pin)await page.locator('#employeePin [data-rmemp-action=pin-digit][data-digit="'+ch+'"]').click();
  await page.locator('.stn2 [data-mode=floor]').waitFor();
  check(session&&counters.pair===1&&counters.open===1&&counters.snapshot>=1,'real authenticated service not reached');
- for(const size of [{width:1280,height:900},{width:834,height:1112},{width:390,height:844}]){
+ stage='actual PC tablet mobile geometry';for(const size of [{width:1280,height:900},{width:834,height:1112},{width:390,height:844}]){
   await page.setViewportSize(size);await page.locator('.stn2 [data-mode=floor]').waitFor();
   const g=await page.evaluate(()=>({overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),nav:document.querySelector('.stn2 [data-mode=floor]')?.getClientRects().length}));
   check(g.overflow<=1&&g.nav>0,'responsive layout');
  }
- await page.goto(station+'/employee-station.html?poste=classique',{waitUntil:'domcontentloaded'});
+ stage='classic repli with existing session';await page.goto(station+'/employee-station.html?poste=classique',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Changer d’utilisateur · '+profileName,exact:true}).waitFor();
  check(await page.locator('.stn2').count()===0,'fallback failed');
+ stage='await actual close response and restored profile chooser';
+ const closeReply=page.waitForResponse(res=>{try{return res.url()===backend+edge&&res.request().method()==='POST'&&res.request().postDataJSON().operation==='close'}catch{return false;}},{timeout:20000});
  await page.getByRole('button',{name:'Changer d’utilisateur · '+profileName,exact:true}).click();
- await page.waitForFunction(()=>!document.querySelector('[aria-label^="Changer d’utilisateur ·"]'));
- check(counters.close>=1&&!session,'native session not closed');
+ check((await closeReply).ok(),'native close HTTP response');
+ await page.locator('[data-rmemp-action=pick-profile]').filter({hasText:profileName}).waitFor({state:'visible'});
+ const deadline=Date.now()+5000;while(pending&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
+ check(counters.close===1&&!session,'native session not closed');
  check(!guardError&&!unsafe&&!pending,'strict browser guard');
  console.log('PASS native association, PIN, exact V2 real session, PC/tablet/mobile, classic repli and close; zero business writes');
 }
