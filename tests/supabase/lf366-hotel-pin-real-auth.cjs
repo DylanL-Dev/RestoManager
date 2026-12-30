@@ -162,20 +162,32 @@ async function main() {
   ];
 
   const { hotelReceptionVerifyManager, hotelReceptionHandler } = await import(pathToFileURL(join(proposal, 'edge.mjs')).href);
-  const verifyManager = hotelReceptionVerifyManager({ project: edgeProject, publishableKey, fetcher: (url, options) => {
+  const fetchAuth = (url, options) => {
     assert.equal(url, edgeProject + '/auth/v1/user');
     return loopback('/user', options);
-  } });
+  };
+  const verifyManager = hotelReceptionVerifyManager({ project: edgeProject, publishableKey, fetcher: fetchAuth });
+  const strictManager = hotelReceptionVerifyManager({ project: edgeProject, publishableKey, fetcher: fetchAuth, requireAal2: true });
+  assert.ok(await verifyManager(managerA.bearer));
+  assert.equal(await strictManager(managerA.bearer),null);
+  console.log('PASS AAL2 option rejects a verified password-only GoTrue session');
+  const journal = readFileSync(join(root,'supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql'),'utf8')
+    .match(/create table private\.rm_reception_events_v1\([\s\S]+?revoke all on table private\.rm_reception_events_v1 from public,anon,authenticated;/)?.[0];
+  assert.ok(journal, 'historical Reception event schema');
+  sql(journal);
+  sql(readFileSync(join(proposal,'hotel-reception-desk-v1.PROPOSAL.sql'),'utf8'));
+  assert.equal(sql("select has_function_privilege('rm_hotel_reception_gateway','hotel_reception_private.desk_read_v1(bytea,bytea,text)','EXECUTE')"),'f');
+  sql(readFileSync(join(proposal,'hotel-reception-desk-v1.ARM.PROPOSAL.sql'),'utf8'));
   const data = {
     manage: (actor, session, op, id, label, proof) => call('manage', [actor, session, op, id, label].map(literal).concat(hex(proof))),
     pair: hash => call('pair', [hex(hash)]),
     open: (post, employee, proof) => call('open_session', [hex(post), literal(employee), hex(proof)]),
     session: (post, token) => call('session_state', [hex(post), hex(token)]),
+    desk: (post, token, action) => call('desk_read_v1', [hex(post),hex(token),literal(action)]),
     close: (post, token) => call('close_session', [hex(post), hex(token)]),
   };
-  const handler = hotelReceptionHandler({
-    enabled: true, managerOrigin, stationOrigin, pepper: randomBytes(32).toString('hex'), verifyManager, db: data,
-  });
+  const config = { enabled:true, managerOrigin, stationOrigin, pepper:randomBytes(32).toString('hex'), verifyManager, db:data };
+  const handler = hotelReceptionHandler({ ...config, deskEnabled:true });
   async function invoke(origin, operation, values, bearer, status) {
     const request = new Request('http://127.0.0.1/rm-hotel-reception', {
       method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...(bearer ? { Authorization: bearer } : {}) },
@@ -247,6 +259,40 @@ async function main() {
   assert.equal(sql('select count(*) from public.reservations'), '0');
   console.log('PASS deux postes, association unique, preuves non interchangeables et identité seule');
 
+  stage = 'dedicated Reception desk read boundary';
+  await station('desk',{post:postA,token:tokenA.token,action:'reservations'},403);
+  const disabledHandler = hotelReceptionHandler(config);
+  const disabledResponse = await disabledHandler(new Request('http://127.0.0.1/rm-hotel-reception',{
+    method:'POST',headers:{ Origin:stationOrigin,'Content-Type':'application/json' },
+    body:JSON.stringify({operation:'desk',post:postA,token:tokenA.token,action:'context'}),
+  }));
+  assert.equal(disabledResponse.status,404);
+  sql('insert into hotel_reception_private.desk_venues select restaurant_id,true from hotel_reception_private.venues;');
+  for (const [index,label] of ['Fictif alpha Hôtel','Fictif bravo Hôtel'].entries()) {
+    const booking = sql("insert into public.reservations(restaurant_id,guest_name,hotel_room,party_size,starts_at,ends_at,status,notes) values ("+
+      [literal(tenants[index]),literal(label),literal(String(221+index)),2,
+        "now()+interval '1 day'","now()+interval '1 day 90 min'","'confirmed'","'[RESTOMANAGER:HOTEL]'"].join(',')+
+      ") returning id;");
+    sql("insert into private.rm_reception_events_v1(restaurant_id,reservation_id,kind) values ("+
+      [literal(tenants[index]),literal(booking),"'created'"].join(',')+');');
+  }
+  const inputsA = { post:postA,token:tokenA.token };
+  const inputsB = { post:postB,token:tokenB.token };
+  const read = (inputs,action,status=200) => station('desk',{...inputs,action},status);
+  const [left,right,notes] = await Promise.all([read(inputsA,'reservations'),read(inputsB,'reservations'),read(inputsB,'notifications')]);
+  assert.deepEqual(left.data.map(x=>x.client),['Fictif alpha Hôtel']);
+  assert.deepEqual(right.data.map(x=>x.client),['Fictif bravo Hôtel']);
+  assert.deepEqual(notes.data.map(x=>x.reservation.client),['Fictif bravo Hôtel']);
+  assert.equal(left.data.some(x=>['restaurant_id','tableIds','editVersion'].some(k=>k in x)),false);
+  assert.equal((await read(inputsA,'context')).data.booking,false);
+  await read({post:postA,token:tokenB.token},'reservations',403);
+  await read(inputsA,'confirm',400);
+  await read(inputsA,'placement',400);
+  await read(inputsA,'markRead',400);
+  await station('desk',{...inputsA,action:'reservations',tenant:tenants[1]},400);
+  assert.equal(sql('select count(*) from public.reservations'),'2');
+  assert.equal(sql('select count(*) from private.rm_reception_events_v1 where read_at is not null'),'0');
+  console.log('PASS Reception desk PostgreSQL projection, two tenants and mutation refusal');
   stage = 'identity-only Hotel UI transport';
   const { createHotelPinStation } = await import(pathToFileURL(join(root,'ui/reception-hotel/hotel-pin-station.mjs')).href);
   const fetcher = (url, options) => {
@@ -270,6 +316,8 @@ async function main() {
   assert.equal(await stationUiA.close(), true);
   assert.equal(stationUiA.identity, null);
   assert.equal((await stationUiB.check())?.id === second.id, true);
+  assert.deepEqual((await stationUiB.deskRead('reservations')).data.map(x=>x.client),['Fictif bravo Hôtel']);
+  assert.equal((await stationUiA.deskRead('reservations')).ok,false);
   assert.equal(await stationUiB.close(), true);
   console.log('PASS transport identité Hôtel, deux postes GoTrue et verrouillage indépendant');
 
@@ -296,6 +344,13 @@ async function main() {
   await station('session', { post: postA, token: replacement.token });
   await station('close', { post: postA, token: replacement.token });
   await station('session', { post: postA, token: replacement.token }, 403);
+  await read(inputsA,'reservations',403);
+  await read(inputsB,'reservations');
+  sql(readFileSync(join(proposal,'hotel-reception-desk-v1.ROLLBACK.sql'),'utf8'));
+  assert.equal(sql("select has_function_privilege('rm_hotel_reception_gateway','hotel_reception_private.desk_read_v1(bytea,bytea,text)','EXECUTE')"),'f');
+  await station('session', { post: postB, token: tokenB.token });
+  assert.equal(sql('select count(*) from public.reservations'),'2');
+  console.log('PASS desk lock and independent rollback preserve the active PIN and source bookings');
   sql(readFileSync(join(proposal, 'hotel-reception-pin-v1.ROLLBACK.sql'), 'utf8'));
   await station('session', { post: postB, token: tokenB.token }, 503);
   assert.equal(sql('select count(*) from hotel_reception_private.profiles'), '2');

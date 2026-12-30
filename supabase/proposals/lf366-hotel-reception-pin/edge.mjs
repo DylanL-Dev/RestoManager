@@ -13,8 +13,9 @@ const managerFields=new Map([
   ['list',[]],['create-profile',['label','pin']],['rotate-pin',['id','pin']],
   ['revoke-profile',['id']],['issue-post',['label']],['revoke-post',['id']]
 ]);
+const deskReads=new Set(['context','reservations','notifications']);
 const stationFields=new Map([
-  ['pair',['code']],['open',['post','employee','pin']],['session',['post','token']],['close',['post','token']]
+  ['pair',['code']],['open',['post','employee','pin']],['session',['post','token']],['close',['post','token']],['desk',['post','token','action']]
 ]);
 function exactOrigin(value){
   try{
@@ -31,6 +32,7 @@ function shape(input,operations){
     if(typeof value!=='string')return false;
     if(field==='label')return value.trim().length>=1 && [...value.trim()].length<=40 && !/[\x00-\x1f\x7f]/.test(value);
     if(field==='pin')return pin.test(value);
+    if(field==='action')return deskReads.has(value);
     if(field==='id'||field==='employee')return uuid.test(value);
     return key.test(value);
   });
@@ -49,7 +51,7 @@ async function body(request){
   }
 }
 
-export function hotelReceptionVerifyManager({project,publishableKey,fetcher=fetch}){
+export function hotelReceptionVerifyManager({project,publishableKey,requireAal2=false,fetcher=fetch}){
   return async authorization=>{
     if(project!==developmentProject || !publishableKey || !/^Bearer [A-Za-z0-9_.-]{40,4096}$/.test(authorization??''))return null;
     try{
@@ -62,14 +64,14 @@ export function hotelReceptionVerifyManager({project,publishableKey,fetcher=fetc
       // Decode only the same bearer after GoTrue has authenticated it.
       const segment=authorization.slice(7).split('.')[1];
       const claims=JSON.parse(atob(segment.replace(/-/g,'+').replace(/_/g,'/')));
-      if(user?.is_anonymous===true || typeof user?.id!=='string' || !uuid.test(user.id)
+      if((requireAal2 && claims.aal!=='aal2') || user?.is_anonymous===true || typeof user?.id!=='string' || !uuid.test(user.id)
          || claims.sub!==user.id || typeof claims.session_id!=='string' || !uuid.test(claims.session_id))return null;
       return {actor:user.id,session:claims.session_id};
     }catch{return null;}
   };
 }
 
-export function hotelReceptionHandler({enabled,managerOrigin,stationOrigin,pepper,verifyManager,db}){
+export function hotelReceptionHandler({enabled,deskEnabled=false,managerOrigin,stationOrigin,pepper,verifyManager,db}){
   const configured=enabled===true && managerOrigins.has(managerOrigin) && exactOrigin(stationOrigin) &&
     !managerOrigins.has(stationOrigin) && !restaurantStationOrigins.has(stationOrigin) &&
     !stationOrigin.endsWith('.supabase.co') && key.test(pepper??'');
@@ -113,8 +115,10 @@ export function hotelReceptionHandler({enabled,managerOrigin,stationOrigin,peppe
         delete input.pin;
         result=await db.open(await digest('post',input.post),input.employee,proof);
       }else{
+        if(input.operation==='desk'&&(deskEnabled!==true||typeof db.desk!=='function'))return respond(404,denied);
         const post=await digest('post',input.post),token=await digest('session',input.token);
-        result=await (input.operation==='session'?db.session(post,token):db.close(post,token));
+        if(input.operation==='desk')result=await db.desk(post,token,input.action);
+        else result=await (input.operation==='session'?db.session(post,token):db.close(post,token));
       }
       return result?.ok===true?respond(200,result):respond(403,denied);
     }catch{return respond(503,unavailable);}
@@ -141,6 +145,8 @@ export function hotelReceptionDb(sql){
       [post,employee,proof]),
     session:(post,token)=>query(
       "select hotel_reception_private.session_state(decode($1,'hex'),decode($2,'hex')) as result",[post,token]),
+    desk:(post,token,action)=>query(
+      "select hotel_reception_private.desk_read_v1(decode($1,'hex'),decode($2,'hex'),$3::text) as result",[post,token,action]),
     close:(post,token)=>query(
       "select hotel_reception_private.close_session(decode($1,'hex'),decode($2,'hex')) as result",[post,token])
   };

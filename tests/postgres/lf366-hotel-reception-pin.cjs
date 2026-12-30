@@ -150,7 +150,39 @@ async function main(){
 
     const btoken=(await valid(open(postB,bob,newPin))).token;
     await valid(snapshot(postB,btoken));
+    const journal=readFileSync(resolve(root,'supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql'),'utf8')
+      .match(/create table private\.rm_reception_events_v1\([\s\S]+?revoke all on table private\.rm_reception_events_v1 from public,anon,authenticated;/)?.[0];
+    assert.ok(journal);
+    await ok(journal);
+    await apply('hotel-reception-desk-v1.PROPOSAL.sql');
+    await apply('hotel-reception-desk-v1.ARM.PROPOSAL.sql');
+    await ok('insert into hotel_reception_private.desk_venues values('+lit(rid(2))+',true);');
+    const hash=(kind,proof)=>"sha256(convert_to("+lit('lf366-hotel-'+kind+'-v1:'+proof)+",'UTF8'))";
+    const paired=hash('post',postB), proof=hash('session',btoken);
+    let locked;
+    const lockObserved=new Promise(resolve=>{ locked=resolve; });
+    const reading=sql('begin;set local role '+role+";select hotel_reception_private.desk_read_v1("+
+      paired+','+proof+",'context');select 'HOTEL_DESK_LOCKED';select pg_sleep(5);commit;", output=>{
+      if(output.includes('HOTEL_DESK_LOCKED'))locked();
+    });
+    const early=await Promise.race([lockObserved.then(()=>null),reading]);
+    assert.equal(early,null,'desk query obtained its row lock before close began');
+    const closing=sql("set application_name='lf366_desk_close_fixture';begin;set local role "+role+
+      ';select hotel_reception_private.close_session('+paired+','+proof+');commit;');
+    let waited=false;
+    for(let n=0;n<18&&!waited;n++){
+      waited=await ok("select exists(select from pg_stat_activity where application_name='lf366_desk_close_fixture' and wait_event_type='Lock')")==='t';
+      if(!waited)await new Promise(resolve=>setTimeout(resolve,60));
+    }
+    const [readResult,closeResult]=await Promise.all([reading,closing]);
+    assert.equal(readResult.code,0);
+    assert.equal(closeResult.code,0);
+    assert.equal(waited,true,'close waits for the scoped desk read to complete');
+    assert.equal(JSON.parse(readResult.stdout.split('\n')[0]).data.booking,false);
+    assert.equal((await call('desk_read_v1',[paired,proof,lit('context')])).ok,false);
+    await apply('hotel-reception-desk-v1.ROLLBACK.sql');
     const profiles=await ok('select count(*) from hotel_reception_private.profiles');
+    console.log('PASS concurrent desk read and close preserve session order');
     await apply('hotel-reception-pin-v1.ROLLBACK.sql');
     assert.equal(await ok("select has_function_privilege('rm_hotel_reception_gateway','hotel_reception_private.session_state(bytea,bytea)','EXECUTE')"),'f');
     assert.equal(await ok('select count(*) from hotel_reception_private.profiles'),profiles);

@@ -2,6 +2,7 @@
 const endpoint = 'https://lykoybacslvmhtzftqsf.supabase.co/functions/v1/rm-hotel-reception';
 const opaque = /^[a-f0-9]{64}$/;
 const employeeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const deskActions = new Set(['context','reservations','notifications']);
 const denied = () => ({ ok:false });
 
 export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now } = {}) {
@@ -75,6 +76,14 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
         if (attempt === generation) identity = publicIdentity(snapshot);
       } catch { if (attempt === generation) identity = null; }
       return identity;
+    },
+    async deskRead(action) {
+      if (!deskActions.has(action) || !identity || !post || !token || Date.parse(identity.expiresAt) <= now()) return denied();
+      const attempt = generation;
+      let result;
+      try { result = await request('desk', { post, token, action }); } catch { return denied(); }
+      // A response from an earlier session cannot repopulate the desk after a lock.
+      return attempt === generation && identity && result.ok ? { ok:true, data:result.data } : denied();
     },
     async close() {
       ++generation;
