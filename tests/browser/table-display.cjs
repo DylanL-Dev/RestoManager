@@ -34,7 +34,8 @@ async function open(browser,origin,{revision='current',mode='ready',width=390,ro
  await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();if(u.pathname.endsWith('/supabase-service-bridge.js'))return route.fulfill({contentType:'text/javascript',body:bridge});
   if(fault&&u.pathname.endsWith('/booking-availability.js'))return route.fulfill({contentType:'text/javascript',body:'window.RestoAvailability={evaluate(){throw Error("Injected availability failure")},allowedAlternative(){return true}};'});
   return route.continue();});await context.routeWebSocket('**/*',ws=>ws.close());
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(day+'T11:00:00Z')});await page.goto(origin+'/'+revision+'/v3-connected.html');
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date(day+'T11:00:00Z')});// This suite asserts historical DOM and motion; the full desk is exercised by rm-tables-desk.cjs.
+ await page.goto(origin+'/'+revision+'/v3-connected.html?tables=historique');
  await page.waitForFunction(()=>document.getElementById('manageNetwork'));return {context,page,errors};
 }
 const results=[];function pass(name){results.push({name,status:'passed'});console.log('PASS '+name)}

@@ -39,7 +39,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
   const room = venue === 'A' ? '214' : '815';
   const rows = [instantiate(room, 'version-1')];
   const events = [{ id: 'arrival', kind: 'arrived', reservationId: rows[0].id,
-    createdAt: day + 'T09:30:00Z', reservation: { ...rows[0] } }];
+    createdAt: day + 'T09:30:00Z', reservation: { ...rows[0] } }, {id:'old-read',kind:'created',reservationId:rows[0].id,createdAt:'2032-11-06T09:30:00Z',readAt:'2032-11-06T09:40:00Z',reservation:{...rows[0]}}];
   let lostResponse = true;
   let key;
   let denied = false;
@@ -47,7 +47,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
   const calls = [];
   const mentionRows = new Map();
 
-  const { page, context, errors } = await open(browser, origin, width, 'reception', {
+  const { page, context, errors } = await open(browser, origin, width, 'reception', { search:'?reception=historique',
     height, colorScheme: theme, isMobile: touch && width < 900, hasTouch: touch,
     restaurantId: venue, rpcNames, virtualDevOrigin: true,
     snapshot: () => { throw new Error('Restaurant snapshot requested from Reception'); },
@@ -141,6 +141,9 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
     await tap(nav.getByRole('button', { name: 'Nouvelle réservation' }));
     const form = root.locator('[data-pane="book"]');
     assert.equal(await form.locator('input[type=time]').count(), 0, 'Plus de champ horaire brut');
+    await form.getByText('Renseignez le numéro de chambre pour vérifier les créneaux.', {exact:false}).first().waitFor();
+    assert.ok(await form.locator('[data-state=room_required]').count());
+    assert.equal(await form.locator('[data-state=available]').count(),0);
     await form.getByLabel('Chambre').fill('307');
     await form.getByLabel('Nom du client').fill('Arrivée fictive');
     await tap(form.locator('.rmReceptionPill', { hasText: 'Dîner' }));
@@ -214,6 +217,13 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
     await card.getByText('Annulée', { exact: true }).waitFor();
     await tap(nav.getByRole('button', { name: /^Notifications/ }));
     await page.waitForFunction(() => document.querySelectorAll('.rmReceptionNotification--unread').length === 0);
+    const history = root.locator('.rmReceptionNotificationHistory');
+    assert.equal(await history.locator('summary').innerText(),'Historique (1)');
+    assert.equal(await history.locator('.rmReceptionNotification').first().isVisible(),false);
+    await tap(history.locator('summary'));
+    await history.getByText('06/11 · 10:30 · Lue').waitFor();
+    assert.ok(await history.locator('.rmReceptionNotification').first().isVisible());
+    await tap(history.locator('summary'));
     await shot('07-notifications');
     await nav.getByRole('button', { name: 'Notifications' }).waitFor();
     assert.equal(await root.evaluate(node => node.scrollWidth <= node.clientWidth + 1), true);

@@ -35,9 +35,17 @@ module.exports=async function verify(context,waitFor){
  await require('./browser-tests.cjs')({...context,webSync:async({open,passed})=>{
   const [a,b,c]=await Promise.all([open(accounts[0],false,834),open(accounts[1],false,390),open(accounts[3],false,1440)]);
   for(const {page} of [a,b,c]){
-   const toggle=page.locator('#mobileAccountToggle');
-   const mobile=await toggle.isVisible();if(mobile)await toggle.click();
-   await page.locator(mobile?'#mobileAccountMenu':'.sidebar').getByRole('button',{name:'Mode Coup de feu',exact:true}).press('Enter');
+   const deskEnabled=await page.locator('meta[name="restomanager-tables-v2"]').getAttribute('content')==='desk';
+   if(deskEnabled){
+    // Exercise the new visible entrance with the genuine authenticated backend.
+    // It must be mounted, not merely present as an inactive legacy button.
+    await page.waitForFunction(()=>window.RestoTablesDesk?.visible===true);
+    await page.locator('.rmdk-modes:visible [data-act="rush"]').click();
+   }else{
+    const toggle=page.locator('#mobileAccountToggle');
+    const mobile=await toggle.isVisible();if(mobile)await toggle.click();
+    await page.locator(mobile?'#mobileAccountMenu':'.sidebar').getByRole('button',{name:'Mode Coup de feu',exact:true}).press('Enter');
+   }
    await express(page).waitFor();
   }
   await waitFor(()=>[a,b,c].every(device=>device.realtimeSubscriptions.length>0),'Realtime abonnements Restaurant B3');

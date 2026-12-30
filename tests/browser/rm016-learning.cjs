@@ -8,7 +8,16 @@ const reservationId='00000000-0000-4000-8000-000000000901';
 const learningKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('restomanager:learning:v1:')&&!k.endsWith(':invitation'));
 function pass(name){results.push(name);console.log('PASS '+name)}
 async function screen(page){return page.evaluate(()=>window.RestoScreens.current())}
-async function openHelp(page){await page.locator('#rmLearningHelp').click();await page.locator('#rmLearningCenter').waitFor({state:'visible'})}
+async function openHelp(page){
+ // Do not race the legacy shell against the asynchronous desk mount after reload.
+ await page.waitForFunction(()=>{const requested=document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'&&document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='desk'&&new URL(location.href).searchParams.get('tables')!=='historique';return !requested||!!window.RestoTablesDesk});
+ await page.waitForFunction(()=>!window.RestoTablesDesk||window.RestoScreens.current()!=='tables'||window.RestoTablesDesk.visible||!!window.RestoTablesDesk.reason);
+ const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
+ const menu=page.locator('.rmdk [data-act="menu"]:visible');
+ await direct.or(menu).first().waitFor({state:'visible'});
+ if(await direct.isVisible())await direct.click();else {await menu.click();await page.locator('.rmdk-menu [data-act="help"]:visible').click()}
+ await page.locator('#rmLearningCenter').waitFor({state:'visible'})
+}
 async function start(page,id,options={}){await page.evaluate(async({id,options})=>window.RestoTutorial.startCourse(id,options),{id,options});await page.locator('#rmLearningCoach').waitFor({state:'visible'})}
 async function guideStep(page,action,direction=1){
  const count=page.locator('#rmGuideCount');
@@ -116,7 +125,7 @@ async function extraExercises(page,role,width){
 (async()=>{let browser;try{
  fs.mkdirSync(out,{recursive:true});await new Promise(resolve=>fixture.server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+fixture.server.address().port;browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  for(const width of widths)for(const role of ['fb_admin','reception']){
-  const v=await fixture.open(browser,origin,width,role,{serviceWorkers:'allow',configure:seedReservation});const {page}=v;
+  const v=await fixture.open(browser,origin,width,role,{serviceWorkers:'allow',configure:seedReservation,search:role==='reception'?'?reception=historique':''});const {page}=v;
   assert.ok(await page.evaluate(id=>window.RestoSharedReservations.some(row=>row.id===id),reservationId),'The first snapshot contains the fictional reservation');
   if(width===1440&&role==='fb_admin')await controlledRefresh(page);
   const documentRequests=[];

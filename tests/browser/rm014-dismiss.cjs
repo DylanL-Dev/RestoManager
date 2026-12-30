@@ -6,6 +6,14 @@ const out=process.env.BROWSER_ARTIFACTS||path.resolve('test-results/rm014-dismis
 const raw=JSON.parse(fs.readFileSync('app-release.json','utf8'));
 const card=(page,id)=>page.locator('[data-notification-id="'+id+'"]');
 const close=page=>page.getByRole('button',{name:'Fermer les notifications',exact:true}).click();
+// The desk mounts asynchronously on startup and hides the legacy bell. Select the expected
+// product control instead of locking a click onto a legacy element just before it disappears.
+async function openBell(page){
+ const desk=await page.evaluate(()=>document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='desk'&&window.RestoNotificationContext?.role==='fb_admin'&&window.RestoScreens.current()==='tables'&&new URL(location.href).searchParams.get('tables')!=='historique');
+ await page.locator(desk?'.rmdk [data-act="bell"]:visible':'.serviceBell:visible').click();
+ await page.locator('#serviceReminderPanel[open]').waitFor();
+}
+
 const refresh=page=>page.evaluate(async()=>{await window.RestoRefreshSharedService();await window.RestoRefreshFbAlerts?.();window.RestoNotifications.refresh()});
 async function capture(page,name){await page.screenshot({path:path.join(out,name+'.png'),animations:'disabled'})}
 async function drag(page,target,{dx=-135,dy=0,cancel=false,preview,kind='touch'}={}){
@@ -28,7 +36,7 @@ async function setup(page){
   s.bookingAlerts=[{id:'swipe-created',restaurant_id:'fictional-venue',reservation_id:'swipe-booking',guest_name:'204',hotel_room:'204',party_size:2,starts_at:'2032-11-08T09:30:00Z',created_at:'2032-11-08T09:59:00Z',read_at:null}];s.changeAlerts=[];
  });
  await page.context().route('**/app-release.json?*',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({...raw,releases:raw.releases.map((r,i)=>i?r:{...r,date:'2032-11-08'})})}));
- await refresh(page);await page.evaluate(()=>window.RestoAppRelease.check());await page.evaluate(()=>window.RestoScreens.show('tables'));await page.locator('.serviceBell').click();
+ await refresh(page);await page.evaluate(()=>window.RestoAppRelease.check());await page.evaluate(()=>window.RestoScreens.show('tables'));await openBell(page);
 }
 async function exercise(page,role,width){
  const targetId=role==='fb_admin'?'event:swipe-booking':'release:'+raw.currentVersion,target=card(page,targetId),touch=width<=1024,kind=touch?'touch':'mouse';
@@ -43,8 +51,8 @@ async function exercise(page,role,width){
  if([390,768,1440].includes(width))await capture(page,'removed-'+role+'-'+width);
  await page.getByRole('button',{name:'Annuler le retrait',exact:true}).click();assert.equal(await target.count(),1);assert.equal(Number(await page.locator('.serviceBellCount').textContent()),countBefore);
  await drag(page,target,{dx:135,kind});assert.equal(await target.count(),0,'Right swipe also removes');
- await close(page);await page.locator('.serviceBell').click();assert.equal(await target.count(),0,'Dismissal survives closing/reopening');
- await page.reload();await page.waitForFunction(()=>window.RestoSupabaseReady===true);await page.evaluate(()=>window.RestoAppRelease.check());await page.locator('.serviceBell').click();assert.equal(await target.count(),0,'Dismissal survives reload');
+ await close(page);await openBell(page);assert.equal(await target.count(),0,'Dismissal survives closing/reopening');
+ await page.reload();await page.waitForFunction(()=>window.RestoSupabaseReady===true);await page.evaluate(()=>window.RestoAppRelease.check());await openBell(page);assert.equal(await target.count(),0,'Dismissal survives reload');
  // The public release history stays available even after hiding its announcement.
  await page.getByRole('button',{name:'Quoi de neuf ?',exact:true}).click();assert.ok(await page.locator('.rmNcHistoryEntry').count()>=2);assert.match(await page.locator('.rmNcHistoryEntry').first().innerText(),new RegExp(raw.releases[0].title));await page.getByRole('button',{name:'Retour aux notifications',exact:true}).click();
  if(role==='fb_admin'){
@@ -69,10 +77,10 @@ async function exercise(page,role,width){
  assert.equal(await page.locator('#serviceReminderPanel [data-lucide]').count(),0,'Dismiss icon is in local Lucide library');
  await close(page);await page.evaluate(()=>{window.RestoSyncState='ok';dispatchEvent(new Event('restomanager:connection-state'))});
  await page.evaluate(()=>{window.__unregisterError=window.RestoNotifications.registerSource('error-fixture',{roles:['fb_admin','reception'],collect(){throw Error('Fixture unavailable')}})});
- await page.locator('.serviceBell').click();assert.equal(await card(page,'error-fixture:unavailable').count(),1);assert.equal(await card(page,'error-fixture:unavailable').locator('.rmNcDismiss').count(),0,'An unavailable source cannot be hidden');await close(page);await page.evaluate(()=>window.__unregisterError());
+ await openBell(page);assert.equal(await card(page,'error-fixture:unavailable').count(),1);assert.equal(await card(page,'error-fixture:unavailable').locator('.rmNcDismiss').count(),0,'An unavailable source cannot be hidden');await close(page);await page.evaluate(()=>window.__unregisterError());
  if(touch){
   await page.evaluate(()=>{window.__unregisterSwipe=window.RestoNotifications.registerSource('scroll-fixture',{roles:['fb_admin','reception'],collect:({context})=>Array.from({length:12},(_,i)=>({id:String(i),restaurantId:context.restaurantId,title:'Information fictive '+i,body:'Défilement vertical sans retrait.',createdAt:100+i,priority:'normal'}))})});
-  await page.locator('.serviceBell').click();await page.locator('.rmNcScroll').evaluate(el=>el.scrollTop=0);
+  await openBell(page);await page.locator('.rmNcScroll').evaluate(el=>el.scrollTop=0);
   const first=page.locator('.rmNcCard').first(),all=await page.locator('.rmNcCard').count();await drag(page,first,{dx:5,dy:-130});assert.equal(await page.locator('.rmNcCard').count(),all,'Vertical scrolling never dismisses');assert.ok(await page.locator('.rmNcScroll').evaluate(el=>el.scrollTop>10),'Native touch scroll still works');await close(page);await page.evaluate(()=>window.__unregisterSwipe());
  }
  assert.ok(!getCalls().some(c=>c.table||c.name&&c.name!=='booking_draft_v3'),'All dismissal tests preserve shared data and reading state');
@@ -81,13 +89,13 @@ async function storageIsolation(page,origin){
  const targetId='event:swipe-booking',target=card(page,targetId),second=await page.context().newPage();
  await second.clock.install({time:new Date('2032-11-08T10:00:00Z')});await second.goto(origin+'/v3-connected.html');await second.waitForFunction(()=>window.RestoSupabaseReady===true);
  const welcome=second.locator('#restoTourWelcome');if(await welcome.isVisible())await second.getByRole('button',{name:'Plus tard',exact:true}).click();
- await second.evaluate(()=>window.RestoAppRelease.check());await page.locator('.serviceBell').click();await second.locator('.serviceBell').click();assert.equal(await card(second,targetId).count(),1);
+ await second.evaluate(()=>window.RestoAppRelease.check());await openBell(page);await openBell(second);assert.equal(await card(second,targetId).count(),1);
  await target.getByRole('button',{name:/^Retirer la notification :/}).click();await card(second,targetId).waitFor({state:'detached'});
  await page.getByRole('button',{name:'Annuler le retrait',exact:true}).click();await card(second,targetId).waitFor({state:'visible'});
  await target.getByRole('button',{name:/^Retirer la notification :/}).click();await card(second,targetId).waitFor({state:'detached'});
  const before=await page.evaluate(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('restomanager:notifications:v1:'));return {key,value:localStorage.getItem(key)}});
  await page.evaluate(()=>{window.RestoNotificationContext={...window.RestoNotificationContext,userId:'other-user'};dispatchEvent(new Event('restomanager:notification-context'))});await page.waitForFunction(()=>window.RestoNotificationContext===null);
- assert.equal(await page.locator('.serviceBell').isVisible(),false);assert.equal(await page.locator('.rmNcUndo').isVisible(),false);assert.equal(await page.evaluate(key=>localStorage.getItem(key),before.key),before.value,'Changing identity never rewrites another account’s preferences');
+ assert.equal(await page.locator('.rmdk [data-act="bell"]:visible, .serviceBell:visible').isVisible(),false);assert.equal(await page.locator('.rmNcUndo').isVisible(),false);assert.equal(await page.evaluate(key=>localStorage.getItem(key),before.key),before.value,'Changing identity never rewrites another account’s preferences');
  await second.close();
 }
 (async()=>{let browser;try{

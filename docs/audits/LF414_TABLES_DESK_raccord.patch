@@ -1,0 +1,104 @@
+diff --git a/sw.js b/sw.js
+index 3b97adb..612842c 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,5 +1,5 @@
+ /* RM-014: shell only; never cache Auth/REST, release checks, or a candidate update as published. */
+-const CACHE='restomanager-shell-20261126-rmsec0304b-rmac3-rmac3on1-rmac4-lfmobile1-rmtv1-lftableson1-lf411-lfredirect1-lfdash1-lfcontrast1-rmuxpack11fix2-startup1-lfboot3-lfbrand1-coupdefeu2027-4-devonly1-safety1-service1-roomguard1-b3-ops04-arrivals-sheet1-feedback1-ops051-firstseat1-minuit3-livefloor-lf19-design02l2-passage3-menu1-arr1-rm-release-05-cache1-cfux1-gestiondark1-employee2-dev-region1-sess2-recux2-rm05bff1-menualias1-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1';
++const CACHE='restomanager-shell-20261126-rmsec0304b-rmac3-rmac3on1-rmac4-lfmobile1-rmtv1-lf414desk1-lftableson1-lf411-lfredirect1-lfdash1-lfcontrast1-rmuxpack11fix2-startup1-lfboot3-lfbrand1-coupdefeu2027-4-devonly1-safety1-service1-roomguard1-b3-ops04-arrivals-sheet1-feedback1-ops051-firstseat1-minuit3-livefloor-lf19-design02l2-passage3-menu1-arr1-rm-release-05-cache1-cfux1-gestiondark1-employee2-dev-region1-sess2-recux2-rm05bff1-menualias1-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1';
+ const ROOT=new URL('./',self.registration.scope).pathname;
+ const SHELL=["rm-boot.css", "rm-boot.js", "ui/brand/livefloor-brand.css", "asset/brand/livefloor-horizontal-couleur-fond-sombre.svg", "asset/brand/favicon.svg", "asset/brand/favicon-32.png", "asset/brand/apple-touch-icon.png", "asset/brand/icon-192.png", "asset/brand/icon-512.png", "asset/brand/maskable-512.png", "rm-ux-pack.css", "rm-ux-pack.js", "rm-coupdefeu.css", "rm-coupdefeu.js", "asset/img/logo.png", "asset/img/restomanager-chef-white.svg", "booking-availability.js", "booking-draft.js", "index.html", "lucide-local.js", "manifest.json", "placement-express-adapter.mjs", "placement-gateway.js", "pwa-icon.svg", "reception-service-overview.js", "reservation-details.js", "reservation-edit.js", "reservation-engine.js", "resto-errors.js", "restomanager-env.js", "service-snapshot.js", "service-sync.js", "service-v3-add-choice.js", "service-v3-app-release.js", "service-v3-arrival-preview.css", "service-v3-arrival-preview.js", "service-v3-booking-director-choices.js", "service-v3-calendar-picker.css", "service-v3-calendar-picker.js", "service-v3-closure.js", "service-v3-closeout.css", "service-v3-closeout-model.js", "service-v3-closeout.js", "service-v3-confirm.js", "service-v3-dialogs.js", "service-v3-express-data.mjs", "service-rooms/placement-scope.mjs", "service-v3-express.css", "service-v3-express.mjs", "service-v3-fb-alerts.js", "service-v3-feedback.js", "service-v3-fusion-builder.css", "service-v3-fusions.js", "service-v3-history.js", "service-v3-kpi-detail.js", "service-v3-lucide.js", "service-v3-motion.js", "service-v3-management-categories.css", "service-v3-notification-model.js", "service-v3-notifications.css", "service-v3-passage-cards.css", "service-v3-passage-cards.js", "vendor/qrcode-generator-1.4.4.js", "service-v3-publication-model.js", "service-v3-publication.js", "service-v3-public-booking.js", "service-v3-portal-photo.js", "service-v3-portal-profile.js", "public-restaurant-profile.mjs", "service-v3-public-booking.css", "service-v3-quick-release.js", "service-v3-refresh.js", "service-v3-reminders.js", "service-v3-report-download.js", "service-v3-report-metrics.js", "service-v3-reservation-fields.css", "service-v3-reservation-list-rm005.css", "service-v3-reservations.js", "service-v3-room-choices.js", "service-v3-screens.js", "service-v3-select-picker.js", "service-v3-shared-closure.js", "service-v3-shifts.js", "service-v3-slot-capacity.js", "service-v3-table-admin.js", "service-v3-table-choices.js", "service-v3-table-pressure.js", "service-v3-table-store.js", "service-v3-theme.js", "service-v3-time-picker.js", "service-v3-tutorial.css", "service-v3-tutorial.js", "service-v3-tutorial-model.js", "service-v3-tutorial-training.js", "service-v3-walkin-fast.js", "service-v3-weekly-schedule.css", "service-v3-weekly-schedule.js", "service-v3.css", "service-v3.html", "service-v3.js", "smart-placement-engine.js", "supabase-service-bridge.js", "ui/booking-slot-cards.css", "ui/tokens.css", "v3-connected-auth.js", "v3-connected.html", "v3-supabase-booking.js", "vendor/supabase-js.mjs", "vendor/supabase-js-2.119.0.umd.js", "v3-quick-actions.js", "v3-booking-type-visual.js", "redirect-v3-connected.js"].map(path=>ROOT+path);
+ // The production package uses a -main cache version, including when served on loopback for review.
+@@ -94,6 +94,13 @@ const DEV_RELEASE_IMPORTS=[
+  "ui/tables-v2/tables-badges.mjs?v=rmtv1",
+  "ui/tables-v2/tables-icons.mjs?v=rmtv1",
+  "ui/tables-v2/tables-v2.css?v=rmtv1",
++ "ui/tables-v2/desk-entry.mjs?v=lf414desk1",
++ "ui/tables-v2/desk-connect.mjs?v=lf414desk1",
++ "ui/tables-v2/desk-view.mjs?v=lf414desk1",
++ "ui/tables-v2/desk-actions.mjs?v=lf414desk1",
++ "ui/tables-v2/desk-ranks.mjs?v=lf414desk1",
++ "ui/tables-v2/desk-icons.mjs?v=lf414desk1",
++ "ui/tables-v2/desk.css?v=lf414desk1",
+  "supabase-login.js?v=20261128-rmb4-staff-email-rm366-nav1",
+  "v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1",
+  "service-v3-shifts.js?v=20261112-weekly1-hours-save1",
+@@ -282,7 +289,7 @@ self.addEventListener('fetch',event=>{
+  }).catch(async()=>{
+   const shell={cacheName:CACHE};
+   const exact=await caches.match(request,shell)||await caches.match(request);
+-  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|-rm406rec1|^rm-design-01-raccord2-rec1|^rm-design-01-raccord[12]|-rm366-(?:nav1|return1|lock1)|^rm366-nav1|^sess2-rm366|-hours-save1|(?:^|-)lf405-claim1|(?:^|-)lf366-policy1|-lot0fix1|-lfdash1|-lfcontrast1|-lfhold1|-lfconfirm1|^rmac3|^rmac4|-lfmobile1|^rmtv1|-lf411)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
++  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|-rm406rec1|^rm-design-01-raccord2-rec1|^rm-design-01-raccord[12]|-rm366-(?:nav1|return1|lock1)|^rm366-nav1|^sess2-rm366|-hours-save1|(?:^|-)lf405-claim1|(?:^|-)lf366-policy1|-lot0fix1|(?:^|-)lf414desk1|-lfdash1|-lfcontrast1|-lfhold1|-lfconfirm1|^rmac3|^rmac4|-lfmobile1|^rmtv1|-lf411)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
+   return exact||await caches.match(url.pathname,shell)||await caches.match(url.pathname)
+    ||(request.mode==='navigate'?await caches.match(ROOT+'v3-connected.html',shell)||await caches.match(ROOT+'v3-connected.html'):null)
+    ||Response.error();
+diff --git a/tests/browser/rm-tables-v2-connect.cjs b/tests/browser/rm-tables-v2-connect.cjs
+index e6d9b63..da24019 100644
+--- a/tests/browser/rm-tables-v2-connect.cjs
++++ b/tests/browser/rm-tables-v2-connect.cjs
+@@ -59,7 +59,7 @@ const show = (page, id = 'tables') => page.evaluate(x => window.RestoScreens.sho
+ const scenarios = {
+   async 'drapeau OFF'(b, o) {
+     const { page, files, done } = await open(b, o, { flag: 'off' }); await legacy(page);
+-    assert.deepEqual(files.filter(f => f.includes('tables-v2')), ['/ui/tables-v2/tables-entry.mjs']); assert.equal(await page.evaluate(() => typeof window.RestoTablesV2), 'undefined');
++    assert.deepEqual(files.filter(f => f.includes('tables-v2/tables-')), ['/ui/tables-v2/tables-entry.mjs']); assert.equal(await page.evaluate(() => typeof window.RestoTablesV2), 'undefined');
+     await page.locator('#tableGrid .tableCard').first().click(); await done();
+   },
+   async 'même service que l’ancien écran'(b, o) {
+@@ -131,7 +131,7 @@ const scenarios = {
+     await page.evaluate(() => { window.RestoTutorial.isReading = window.__real; }); await page.clock.runFor(1100); await ready(page);
+     await done();
+   },
+-  async 'repli par adresse'(b, o) { const { page, files, done } = await open(b, o, { query: '?tables=historique' }); await legacy(page); assert.equal(files.filter(f => f.includes('tables-v2')).length, 1); await done(); },
++  async 'repli par adresse'(b, o) { const { page, files, done } = await open(b, o, { query: '?tables=historique' }); await legacy(page); assert.equal(files.filter(f => f.includes('tables-v2/tables-')).length, 1); await done(); },
+ };
+ for (const broken of ['tables-connect.mjs', 'tables-view.mjs', 'tables-v2.css']) scenarios['fichier illisible ' + broken] = async (b, o) => { const { page, done } = await open(b, o, { broken }); await page.waitForTimeout(500); await legacy(page); await done(); };
+ for (const [name, width, height] of [['telephone', 390, 844], ['telephone-paysage', 844, 390], ['tablette', 820, 1180], ['pc', 1440, 900]]) for (const theme of ['light', 'dark']) scenarios[`format ${name} ${theme}`] = async (b, o) => {
+diff --git a/tests/rm-tables-v2-cache.test.cjs b/tests/rm-tables-v2-cache.test.cjs
+index 6dcd965..9e62c9e 100644
+--- a/tests/rm-tables-v2-cache.test.cjs
++++ b/tests/rm-tables-v2-cache.test.cjs
+@@ -13,7 +13,7 @@ function load({cached={},online=false}={}){
+    let result;listeners.fetch({request:{url:new URL(path,origin).href,method,mode},waitUntil(){},respondWith(p){result=p}});return result;
+  }};
+ }
+-for (const [module,version] of [['/ui/tables-v2/tables-entry.mjs','rmtv1']]){
++for (const [module,version] of [['/ui/tables-v2/tables-entry.mjs','rmtv1'],['/ui/tables-v2/desk-entry.mjs','lf414desk1']]){
+  test(version+' missing exact URL fails closed despite cached bare path',async()=>{
+    let e=load({cached:{[module]:{kind:'old'}}});assert.equal((await e.fetch(module+'?v='+version)).kind,'error');assert(!e.log.includes(module));
+  });
+diff --git a/tests/rm-tables-v2.test.cjs b/tests/rm-tables-v2.test.cjs
+index d01cc61..a642a1d 100644
+--- a/tests/rm-tables-v2.test.cjs
++++ b/tests/rm-tables-v2.test.cjs
+@@ -257,7 +257,7 @@ test('RM-TABLES-V2: flag off by default and the Reception is never mounted', asy
+ test('RM-TABLES-V2 raccord: manager ships ON and station stays OFF, exact versions are cached, the employee post stays self-contained', () => {
+   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('v3-connected.html'), station = read('employee-station.html'), worker = read('sw.js');
+   assert.match(html, /<meta name="restomanager-tables-v2" content="on">/); assert.match(station, /<meta name="rm-employee-tables-v2" content="off">/);
+-  assert.equal(html.split('ui/tables-v2/').length, 2, 'un seul point d’entrée'); assert.match(worker, /-rmsec0304b-[\w-]*rmtv1-/);
++  assert.equal(html.split('ui/tables-v2/').length, 3, 'deux points d’entrée, un seul actif selon la balise'); assert.match(worker, /-rmsec0304b-[\w-]*rmtv1-/);
+   const { ASSETS } = require('../scripts/build-rm366-station.cjs'), seen = new Set();
+   const walk = (file, ref, keep) => {
+     if (seen.has(ref + keep)) return; seen.add(ref + keep);
+@@ -270,6 +270,8 @@ test('RM-TABLES-V2 raccord: manager ships ON and station stays OFF, exact versio
+     }
+   };
+   walk('ui/tables-v2/tables-entry.mjs', html.match(/ui\/tables-v2\/tables-entry\.mjs\?v=[\w-]+/)[0], 'sw');
++  walk('ui/tables-v2/desk-entry.mjs', html.match(/ui\/tables-v2\/desk-entry\.mjs\?v=[\w-]+/)[0], 'sw');
++  assert.ok(worker.includes('"ui/tables-v2/desk.css?v=lf414desk1"'));
+   walk('ui/tables-v2/tables-station.mjs', 'ui/tables-v2/tables-station.mjs?v=rmtv1', 'poste');
+   assert.ok(seen.size > 20);
+   // Le poste ne transmet jamais son jeton à l'écran, et le détruit avant de vider sa racine.
+diff --git a/v3-connected.html b/v3-connected.html
+index 186a45a..df48f80 100644
+--- a/v3-connected.html
++++ b/v3-connected.html
+@@ -1061,6 +1061,7 @@ html.reception #bookingForm label:has(#bookingTable) .tableChoice {
+ <script src="rm-ux-pack.js?v=11.1-hotfix1" defer></script>
+ <script src="rm-coupdefeu.js?v=2027.4-ops04-1-sheet" defer></script>
+ <script type="module" src="ui/tables-v2/tables-entry.mjs?v=rmtv1"></script>
++<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk1"></script>
+ <script type="module" src="rm-livefloor-connection.mjs?v=2027.5-lf19-passage1-rm05c1-rm05b1-occ1-focus1-menualias1-lf382-rm384r2-roomsraccord2-lf405-claim1-lf366-policy1"></script>
+ <script type="module" src="ui/fullscreen-forms/rm-fullscreen-forms.mjs?v=rm05bff1"></script>
+ </body></html>
+\ No newline at end of file

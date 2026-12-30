@@ -6,7 +6,16 @@ const out = path.resolve(process.env.BROWSER_ARTIFACTS || 'test-results/rm016-on
 const pass = text => console.log('PASS ' + text);
 const center = '#rmLearningCenter', by = (page, name, exact = true) => page.locator(center).getByRole('button', { name, exact });
 const plus = page => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('restomanager:learning:v1:') && !k.endsWith(':invitation')).map(([k, v]) => [k, JSON.parse(v).plus]));
-async function help(page) { await page.locator('#rmLearningHelp').click(); await page.locator('.rmHub').waitFor(); }
+async function openHelpControl(page) {
+ // Do not race the legacy shell against the asynchronous desk mount after reload.
+ await page.waitForFunction(()=>{const requested=document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'&&document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='desk'&&new URL(location.href).searchParams.get('tables')!=='historique';return !requested||!!window.RestoTablesDesk});
+ await page.waitForFunction(()=>!window.RestoTablesDesk||window.RestoScreens.current()!=='tables'||window.RestoTablesDesk.visible||!!window.RestoTablesDesk.reason);
+ const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
+ const menu=page.locator('.rmdk [data-act="menu"]:visible');
+ await direct.or(menu).first().waitFor({state:'visible'});
+ if(await direct.isVisible())await direct.click();else {await menu.click();await page.locator('.rmdk-menu [data-act="help"]:visible').click()}
+}
+async function help(page) { await openHelpControl(page); await page.locator('.rmHub').waitFor(); }
 /** Écoute les requêtes : l'aide ouverte ne doit rien demander, ni au service, ni ailleurs. */
 function quiet(page) { const seen = [], on = r => seen.push(r.url()), calls = fixture.getCalls().length; page.on('request', on); return name => { page.off('request', on); assert.deepEqual(seen, [], name + ' : aucune requête'); assert.equal(fixture.getCalls().length, calls, name + ' : aucun appel métier'); }; }
 async function fits(page, name) {
@@ -28,7 +37,7 @@ async function shot(page, name) { await page.screenshot({ path: path.join(out, n
 
 async function demo(browser, origin, width, theme) {
   const v = await fixture.open(browser, origin, width, 'fb_admin'), { page } = v, id = `${width} ${theme}`; page.setDefaultTimeout(8000);
-  await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await page.locator('#rmLearningHelp').click(); await page.locator('.rmHub').waitFor();
+  await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await help(page);
   const done = quiet(page); await fits(page, 'accueil ' + id); await contrast(page, 'accueil ' + id); await shot(page, `accueil-${width}-${theme}`);
   // 360 px : texte élargi, comme avec une police de secours. Le pied grandit sans cacher le geste suivant.
   if (width === 360) await page.addStyleTag({ content: '#rmLearningCenter .rmDemoHost *, #rmLearningCenter .rmDemoFoot * { letter-spacing: 1.6px !important }' });
@@ -95,11 +104,11 @@ async function tips(browser, origin, width) {
 }
 
 async function reception(browser, origin) {
-  const v = await fixture.open(browser, origin, 834, 'reception'), { page } = v; page.setDefaultTimeout(8000); await help(page);
+  const v = await fixture.open(browser, origin, 834, 'reception',{search:'?reception=historique'}), { page } = v; page.setDefaultTimeout(8000); await help(page);
   assert.deepEqual(await page.locator('[data-job]').evaluateAll(n => n.map(b => b.dataset.job)), ['reception']); assert.equal(await page.locator('.rmHubDemo').count(), 0);
   await page.locator('[data-job=reception]').click(); assert.doesNotMatch(await page.locator('.rmLearnContent').innerText(), /Coup de feu|Équipe et accès|Rangs/); await v.context.close();
   // Fichiers absents (déploiement partiel, cache ancien) : l'aide RM-016 reste complète.
-  const w = await fixture.open(browser, origin, 834, 'fb_admin'); await w.page.route('**/ui/learning/**', r => r.abort()); await w.page.reload(); await w.page.waitForFunction(() => window.RestoSupabaseReady === true); await w.page.locator('#rmLearningHelp').click();
+  const w = await fixture.open(browser, origin, 834, 'fb_admin'); await w.page.route('**/ui/learning/**', r => r.abort()); await w.page.reload(); await w.page.waitForFunction(() => window.RestoSupabaseReady === true); await openHelpControl(w.page);
   assert.ok(await by(w.page, 'M’entraîner').isVisible()); assert.equal(await w.page.locator('.rmHub').count(), 0); assert.deepEqual(w.errors, []); await w.context.close(); pass('Réception : son seul métier ; aide intacte si les nouveaux fichiers manquent');
 }
 
@@ -107,7 +116,7 @@ async function receptionSpace(browser, origin) {
   const day = '2032-11-08', calls = [], capabilities = { reservation_edits: 4, booking_recovery: 1, snapshot: 1 };
   const rpcNames = ['service_sync_state_v1', 'reception_reservations_v1', 'reception_notifications_v1', 'reception_availability_v1', 'reception_confirm_booking_v1', 'reception_manage_booking_v1', 'reception_mark_notifications_read_v1', 'guest_mentions_read_v1', 'guest_mentions_write_v1', 'rm384_reception_slot_capacity_v1'];
   const row = { id: 'b-1', type: 'hotel', client: 'Client fictif', hotelRoom: '214', date: day, time: '12:30', guests: 2, status: 'reserved', editVersion: 'v1', details: '[RESTOMANAGER:HOTEL]' };
-  const v = await fixture.open(browser, origin, 390, 'reception', { virtualDevOrigin: true, restaurantId: 'A', rpcNames, snapshot: () => { throw new Error('Instantané Restaurant demandé'); }, rpc(name, args) {
+  const v = await fixture.open(browser, origin, 390, 'reception', { search:'?reception=historique', virtualDevOrigin: true, restaurantId: 'A', rpcNames, snapshot: () => { throw new Error('Instantané Restaurant demandé'); }, rpc(name, args) {
     calls.push(name); return { service_sync_state_v1: { data: { revision: '1', server_time: day + 'T09:00:00Z', capabilities } }, reception_reservations_v1: { data: [row] }, reception_notifications_v1: { data: [{ id: 'n1', kind: 'arrived', reservationId: 'b-1', createdAt: day + 'T09:30:00Z', reservation: row }] },
       reception_availability_v1: { data: (args?.p_starts ?? []).map(start => ({ start, state: 'available' })) } }[name] ?? { error: { code: 'PGRST202' } }; } });
   const { page } = v; page.setDefaultTimeout(8000); await page.evaluate(() => window.RestoScreens.show('tables')); await page.locator('#rmConnectedReception nav').waitFor(); await help(page);

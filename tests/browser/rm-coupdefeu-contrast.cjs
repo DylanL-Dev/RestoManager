@@ -10,7 +10,7 @@ async function open(browser,origin,width,height,theme,reduced){
  if(reduced){await page.emulateMedia({reducedMotion:'reduce',colorScheme:theme});await page.reload();await page.waitForFunction(()=>window.RestoSupabaseReady===true);}
  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.RestoScreens.show('tables')},theme);
  const account=page.locator('#mobileAccountToggle');if(await account.isVisible())await account.click();
- await page.locator('button:visible').filter({hasText:/^\s*Mode Coup de feu/}).first().click();
+ const deskRush=page.locator('.rmdk-modes:visible [data-act="rush"]');if(await deskRush.isVisible())await deskRush.click();else await page.locator('button:visible').filter({hasText:/^\s*Mode Coup de feu/}).first().click();
  const view=page.locator('#rmExpress');await view.getByRole('button',{name:'Simuler un service'}).click();await view.getByText('Simulation · données fictives').waitFor();
  return {...v,view};
 }

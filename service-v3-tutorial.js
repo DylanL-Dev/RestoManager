@@ -123,7 +123,7 @@ export function installTutorial({user, profile, management}) {
   function findTarget(step) { return step.target.flatMap(selector => [...document.querySelectorAll(selector)]).find(visible) || null; }
   function clearTarget() { if (!target) return; target.classList.remove('rmLearnTarget'); const ids = (target.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== 'rmGuideDescription'); if (ids.length) target.setAttribute('aria-describedby', ids.join(' ')); else target.removeAttribute('aria-describedby'); target = null; }
   function closeGuide({restore = true} = {}) {
-    operation++; record(); clearTarget(); for (const [form, inert] of protectedForms) form.inert = inert; protectedForms.clear(); const source = session?.source; session = null; coach?.remove(); coach = null; changing = false;
+    operation++; record(); clearTarget(); for (const [form, inert] of protectedForms) form.inert = inert; protectedForms.clear(); const source = session?.source; session = null; coach?.remove(); coach = null; changing = false; window.dispatchEvent(new Event('restomanager:learning-reading'));
     if (restore) (source?.isConnected && visible(source) ? source : helpButton).focus({preventScroll: true});
   }
   function makeCoach() {
@@ -203,7 +203,7 @@ export function installTutorial({user, profile, management}) {
         document.body.append(coach); window.RestoNotifications?.close?.();
       }
       // Reading tabs of the Reception space. Its Notifications tab marks items as read: guides never open it.
-      if (['follow', 'book', 'availability'].includes(step.pane)) { openingPane = true; try { document.querySelector('#rmConnectedReception button[data-pane="' + step.pane + '"]')?.click(); } finally { openingPane = false; } }
+      if (['follow', 'book', 'availability'].includes(step.pane)) { openingPane = true; try { (document.querySelector('#rmConnectedReception .rmrd-nav [data-act="pane"][data-v="' + step.pane + '"]') || document.querySelector('#rmConnectedReception button[data-pane="' + step.pane + '"]'))?.click(); } finally { openingPane = false; } }
       if (step.category) window.RestoManagementCategories?.open(step.category);
       if (step.screen === 'reservationForm') { const section = $('#reservationForm'); if (section?.tagName === 'DETAILS') section.open = true; }
       if (step.screen === 'passages' && role === 'restaurant') { const section = $('#passages'); if (section?.tagName === 'DETAILS') section.open = true; }
@@ -240,7 +240,7 @@ export function installTutorial({user, profile, management}) {
     const steps = model.stepsFor(course, settings.level), state = progress(course);
     if (restart || state.complete) { settings.progress[model.progressKey(course, settings.level)] = {index: 0, complete: false}; save(); }
     for (const form of document.querySelectorAll('form')) { protectedForms.set(form, form.inert); form.inert = true; }
-    session = {course, steps, level: settings.level, index: restart || state.complete ? 0 : state.index, ready: false, source}; coach = makeCoach(); coach.hidden = true;
+    session = {course, steps, level: settings.level, index: restart || state.complete ? 0 : state.index, ready: false, source}; coach = makeCoach(); coach.hidden = true; window.dispatchEvent(new Event('restomanager:learning-reading'));
     return present(session.index);
   }
   async function move(delta) {

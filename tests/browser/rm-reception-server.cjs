@@ -193,7 +193,7 @@ async function main() {
       await book.locator('[name=room]').fill('305');
       await book.locator('[name=name]').fill('Paul Fictif');
       await book.locator('[name=name]').dispatchEvent('change');
-      await book.getByText(/Dîner · 19:00–21:30 — État général : 9 créneaux disponibles/).waitFor();
+      await book.getByText(/Dîner · 19:00–21:30 — Vérification pour la chambre : 9 créneaux disponibles/).waitFor();
       await book.getByText('Pour 2 couverts, chambre 305 : 9 créneaux compatibles.').waitFor();
       assert.equal(await book.locator('input[type=time]').count(), 0, 'Plus de champ horaire brut');
       await tap(book.locator('[data-time="20:30"]'));

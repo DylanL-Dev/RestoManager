@@ -37,10 +37,10 @@ async function staffBookingEdit(args,user){
 // Exercise the preserved operational table screen using its visible fallback.
 async function showLegacyTables(page){
  await page.evaluate(()=>RestoScreens.show('tables'));
- const fallback=page.getByRole('button',{name:'Agir sur une table',exact:true});
- await fallback.waitFor({state:'visible'});await fallback.click();
+ const menu=page.locator('.rmdk [data-act=menu]');
+ await menu.waitFor({state:'visible'});await menu.click();await page.locator('.rmdk-menu [data-act=legacy]').click();
  await page.locator('#tableGrid').waitFor({state:'visible'});
- assert.equal(await page.locator('.rmtv-slot').count(),0);
+ assert.equal(await page.locator('.rmtv-slot,.rmdk-slot').count(),0);
 }
 async function staffApp(width,role='fb_admin',time=new Date().toISOString()){
  const user=role==='reception'?3:1;const value=await staff.open(browser,origin,width,role,{time,userId:uid(user),restaurantId:rid(1),snapshot:()=>track(()=>db.snapshot(user)),rpcNames:['update_reservation_v4'],storage:(action,value)=>track(async()=>{if(action==='upload'){if(failPhotoUpload){failPhotoUpload=false;return {data:null,error:{message:'Isolated upload failure'}};}const result=await db.sql(db.ctx(user,`insert into storage.objects(bucket_id,name,metadata) values(${db.lit(value.bucket)},${db.lit(value.name)},${db.lit(JSON.stringify({mimetype:value.options.contentType,size:value.bytes.length}))}::jsonb)`));if(result.code)return {data:null,error:{message:result.stderr}};images.set(value.name,Buffer.from(value.bytes));return {data:{path:value.name},error:null};}if(action==='remove'){for(const name of value.names){const result=await db.ok(db.ctx(user,`with removed as (delete from storage.objects where bucket_id=${db.lit(value.bucket)} and name=${db.lit(name)} returning name) select count(*) from removed`));if(result.split('\n').at(-1)==='1')images.delete(name);}return {data:[],error:null};}throw Error('Unexpected isolated Storage operation');}),query:(spec,fallback)=>spec.table==='restaurants'?{data:spec.single?{id:rid(1),name:'Restaurant fictif — recette isolée'}:[],error:null}:fallback(spec),rpc:(name,args)=>track(()=>failWebRead&&name==='rm015_staff_v1'&&args.p_action==='state'?{data:null,error:{code:'NETWORK',message:'Isolated network failure'}}:name.startsWith('rm015_')?db.rpc(name,args.p_action,args.p_payload,user):name==='update_reservation_v4'?staffBookingEdit(args,user):db.closeoutRpc(name,args,user))});

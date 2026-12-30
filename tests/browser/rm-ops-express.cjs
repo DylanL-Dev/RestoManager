@@ -234,7 +234,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
  // without letting page loads alter the time used by the placement engine.
  if(['ops05','ops051'].includes(change))await page.clock.setFixedTime(new Date(ops05State.clock));
  else await page.clock.install({time:fixedTime});
- await page.goto(site+'/v3-connected.html'+hash);
+ await page.goto(site+'/v3-connected.html?tables=historique'+hash);
  await page.waitForFunction(()=>window.RestoSharedDataLoaded===true&&!!window.RestoPlacement);
  const welcome=page.locator('#restoTourWelcome');if(await welcome.isVisible()&&await welcome.getAttribute('inert')===null)await page.getByRole('button',{name:'Plus tard',exact:true}).click();
  return page;
