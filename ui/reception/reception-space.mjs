@@ -8,11 +8,11 @@
 // vérifiées et fraîches (`capacity`, capacity-gateway.mjs) ; sans contrat actif, aucune jauge.
 import { createReceptionAvailabilityPanel } from './availability-panel.mjs';
 import { createReceptionBookingFlow, isForbidden, MAX_RECEPTION_GUESTS, receptionBookingRequest } from './booking-flow.mjs';
-import { createReceptionNotificationList, receptionNotifications } from './notifications.mjs';
+import { createReceptionNotificationList, receptionNotifications } from './notifications.mjs?v=lfrecfix1';
 import { addDays, createReceptionReservationList, formatDay } from './reservations-view.mjs';
 import { createReceptionServerAdapter } from './server-gateway.mjs';
 import { defaultServiceKey, serviceOf, servicesForDate, serviceSlots } from './service-slots.mjs';
-import { createSlotEvaluator, createSlotGrid, serviceSummary } from './slot-board.mjs';
+import { createSlotEvaluator, createSlotGrid, serviceSummary, bookingRoomSummary } from './slot-board.mjs?v=lfrecfix1';
 import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
@@ -266,7 +266,7 @@ export function mountReceptionSpace(root, {
     void flow.choose(slot).then(() => paintBookingSlots());
   });
   let currentService = null;
-  let bookingBoard = { key: null, result: null, general: null };
+  let bookingBoard = { key: null, result: null };
   let bookingRevision = 0;
   const slotGrid = createSlotGrid(slotsRoot, {
     label: 'Créneaux du service',
@@ -326,21 +326,23 @@ export function mountReceptionSpace(root, {
 
   function paintBookingSlots() {
     const times = bookingTimes();
+    const room = String(read().room ?? '').trim();
     const stale = evaluator.isStale(bookingBoard.result);
-    const pending = !bookingBoard.result && online() && available;
-    slotGrid.render({ times, result: bookingBoard.result, stale, selected: timeInput.value || null, pending });
+    const group = bookingRoomSummary({room, result:bookingBoard.result, stale, online:online()});
+    const waiting = group.state === 'room_required';
+    const waitingSlots = waiting ? {slots:times.map(time=>({time,state:'room_required'}))} : null;
+    const pending = !waiting && !bookingBoard.result && online() && available;
+    slotGrid.render({ times, result: waitingSlots ?? bookingBoard.result, stale: !waiting && stale, selected: timeInput.value || null, pending });
     const service = servicesForDate(dateInput.value, engine).find(s => s.key === currentService);
-    const general = serviceSummary(bookingBoard.general?.slots ?? [], { stale: evaluator.isStale(bookingBoard.general) });
-    generalState.dataset.state = !service?.enabled ? 'closed' : general.state;
+    generalState.dataset.state = !service?.enabled ? 'closed' : group.state;
     generalState.textContent = !service?.enabled
       ? 'Service fermé ce jour.'
       : !times.length ? service.label + ' · ' + service.start + '–' + service.end + ' — plus aucun créneau à venir.'
-      : service.label + ' · ' + service.start + '–' + service.end + ' — État général : ' + (bookingBoard.general ? general.label : online() ? 'vérification…' : 'à revérifier hors connexion.')
-        + (bookingBoard.general && !evaluator.isStale(bookingBoard.general) ? ' Vérifié à ' + clock.format(bookingBoard.general.at) + '.' : '');
+      : service.label + ' · ' + service.start + '–' + service.end + ' — ' + (waiting ? group.label : 'Vérification pour la chambre : ' + group.label)
+        + (!waiting && bookingBoard.result && !stale ? ' Vérifié à ' + clock.format(bookingBoard.result.at) + '.' : '');
     const guests = Number(guestsInput.value);
-    const group = serviceSummary(bookingBoard.result?.slots ?? [], { stale });
-    groupState.textContent = !times.length ? '' : !bookingBoard.result
-      ? (online() ? 'Vérification des créneaux pour ' + (guests || '?') + ' couvert' + (guests > 1 ? 's' : '') + '…' : 'Hors connexion : créneaux à revérifier.')
+    groupState.textContent = !times.length || waiting ? '' : !bookingBoard.result
+      ? group.label
       : 'Pour ' + guests + ' couvert' + (guests > 1 ? 's' : '') + (bookingBoard.result.room ? ', chambre ' + bookingBoard.result.room : '') + ' : '
         + (group.state === 'open' ? group.available + ' créneau' + (group.available > 1 ? 'x compatibles' : ' compatible') + '.' : group.label);
   }
@@ -357,22 +359,20 @@ export function mountReceptionSpace(root, {
     const guests = Number(values.guests);
     const room = String(values.room ?? '').trim();
     const key = JSON.stringify([dateInput.value, currentService, guests, room]);
-    const generalKey = JSON.stringify([dateInput.value, currentService]);
     const sameKey = bookingBoard.key === key;
-    if (!sameKey) bookingBoard = { key, result: null, general: bookingBoard.generalKey === generalKey ? bookingBoard.general : null, generalKey };
+    if (!sameKey) { ++bookingRevision; bookingBoard = {key,result:null}; }
     paintBookingSlots();
-    if (!times.length || !online() || !available) return;
-    const fresh = !evaluator.isStale(bookingBoard.result) && !evaluator.isStale(bookingBoard.general);
+    // The existing hotel RPC confirms a synthetic hold in a rolled-back transaction. An empty
+    // room always fails ROOM_REQUIRED: don't make a second, misleading general probe.
+    if (!room || !times.length || !online() || !available) return;
+    const fresh = !evaluator.isStale(bookingBoard.result);
     if (sameKey && fresh && !force) return;
     const version = ++bookingRevision;
     try {
       const validGuests = Number.isInteger(guests) && guests >= 1 && guests <= MAX_RECEPTION_GUESTS;
-      const [general, group] = await Promise.all([
-        evaluator.evaluate({ date: dateInput.value, times, guests: 1, room: '' }),
-        validGuests ? evaluator.evaluate({ date: dateInput.value, times, guests, room }) : null,
-      ]);
+      const group = validGuests ? await evaluator.evaluate({ date: dateInput.value, times, guests, room }) : null;
       if (stopped || version !== bookingRevision) return;
-      bookingBoard = { key, generalKey, general, result: group };
+      bookingBoard = {key,result:group};
     } catch (error) {
       if (stopped || version !== bookingRevision) return;
       if (isForbidden(error)) { fail(error); return; }

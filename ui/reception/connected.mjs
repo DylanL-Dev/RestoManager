@@ -1,6 +1,6 @@
 import { RM384_ROOM_STATE_RACCORD, RM393_MENTIONS_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 import { createReceptionServerGateway } from './server-gateway.mjs';
-import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1';
+import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1-lfrecfix1';
 import { createMentionsGateway } from './mentions-gateway.mjs';
 import { createCapacityGateway } from './capacity-gateway.mjs';
 import { publishReceptionArrival, clearReceptionArrival } from '../service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2-rec1';
@@ -71,7 +71,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
 
   // Live Floor et Coup de feu ne sont pas des espaces Réception : lanceurs masqués par reception.css,
   // l'accès reste refusé par RestoScreens et par le serveur (aucun droit modifié).
-  for (const file of ['availability-panel.css', 'reception.css']) {
+  for (const file of ['availability-panel.css', 'reception.css?v=lfrecfix1']) {
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
     sheet.href = new URL(file, import.meta.url);
