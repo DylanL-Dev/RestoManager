@@ -1,6 +1,6 @@
 # LF366 — Identité personnelle et PIN Réception Hôtel
 
-Base de départ `8282829b5b4964ccab9da25b57c918d5d1b66a42`. Proposition inerte hors des migrations et des entrées Edge actives. Le module Restaurant actuel limite ses profils `server` et `host` au service. `host` possède la portée de tout l'établissement sur les actions Restaurant. L'onglet Hôtel/Réception renvoie encore vers Supabase Auth. Le nouveau module a une audience, un schéma privé, un rôle SQL, une origine poste et des preuves distincts. [Contrat Restaurant existant](RM-RELEASE-05-SESSIONS_20261219.md)
+Base réconciliée avec DEV publié `73e38ea3c206df3a6f4b6e27d033e3c1bde3b79a`. Proposition inerte hors des migrations et des entrées Edge actives. Le module Restaurant actuel limite ses profils `server` et `host` au service. `host` possède la portée de tout l'établissement sur les actions Restaurant. L'onglet Hôtel/Réception renvoie encore vers Supabase Auth. Le nouveau module a une audience, un schéma privé, un rôle SQL, une origine poste et des preuves distincts. [Contrat Restaurant existant](RM-RELEASE-05-SESSIONS_20261219.md)
 
 ## Accès et parcours
 
@@ -27,3 +27,13 @@ Avant activation séparée, vérifier le catalogue de `staff_profiles`, `auth.se
 
 - Notifications personnelles : stocker lecture, archivage et masquage par établissement, employé et événement. Le statut partagé antérieur ne fixe pas les compteurs personnels. Conserver l'événement d'origine et la réservation.
 - « 15 min de plus » Manager : chantier séparé. Revalider la capacité et la version au moment de l'action explicite. Ne jamais déplacer ni libérer automatiquement un client installé.
+
+## Compatibilité du parcours DEV publié
+
+L’association accepte le collage direct du code opaque et temporaire émis par le Responsable. Le code se consomme une fois. Le parcours backend ne requiert aucun scan QR. Ajouter un bouton de collage ou une saisie manuelle dans une recette à deux postes, avec anonymisation de toute capture. Le personnel utilise ensuite sa référence de profil et son PIN.
+
+Le composant DEV `ui/reception-desk/desk-profiles.mjs` attend un port avec `profiles/open/close` et un véritable gateway métier par profil. L’hôte ne branche actuellement aucun port. Le backend proposé donne une identité de session et ne publie pas d’annuaire au poste. Le raccord doit traiter ce décalage explicitement. Le chemin minimal garde une référence de profil distribuée par le Responsable. Brancher l’annuaire ou les opérations LF391 exige une autorisation et une recette propres à ce périmètre. Les rôles Serveur, Accueil Restaurant, responsable métier et compte partagé restent séparés.
+
+**Choix recommandé avant ouverture du volet Responsable** : exiger une assurance MFA `aal2` attestée côté serveur pour la gestion des identifiants Hôtel. Le prototype vérifie déjà l’identité GoTrue, la session et le rôle tenant. Il accepte actuellement un Responsable avec une session authentifiée sans contrainte AAL. Tester qu’une session AAL1 est refusée et qu’une session AAL2 active de l’établissement autorisé réussit. Le PIN personnel du poste conserve son audience et son cycle distincts.
+
+La [recette PostgreSQL/GoTrue jetable](https://github.com/DylanL-Dev/RestoManager/blob/eb3b924bf3983cb296d06f569eb29cc978cd62f8/docs/audits/LF366_PIN_HOTEL_RECETTE_GOTRUE.md) s’applique aux mêmes blobs SQL/Edge. Elle devra vérifier le refus du bearer Responsable après logout GoTrue réel, l’isolation et la révocation sur deux postes. Le shell Cloud est bloqué par manque de place. Le scénario exécuté par Mission 3 s’appuie sur PostgreSQL réel et simule GoTrue.
