@@ -28,7 +28,9 @@ export function mailContent(job,token,publicBase){
 // `prepare` vérifie les réglages avant de réserver un message ; `render` produit son contenu.
 // Contrat de la file (proposition lf-email-02-reminder). Une base plus ancienne est refusée avant toute lecture de la file.
 export const MAIL_PROTOCOL=2;
-export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,enabled=false,reminders=()=>false,prepare=()=>publicBase,render=mailContent,allowRecipient=()=>true}){
+/** @param {string} _recipient */
+const allowAllRecipients=(_recipient)=>true;
+export function createMailWorker({rpc,keys,workerSecret,publicBase,sendMessage,enabled=false,reminders=()=>false,prepare=()=>publicBase,render=mailContent,allowRecipient=allowAllRecipients}){
  const remindersOn=()=>reminders()===true;
  return async request=>{
   const reply=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});

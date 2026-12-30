@@ -5,7 +5,7 @@ export const O2SWITCH_DEV_SENDER='reservation@livefloor.fr';
 const idPattern=/^rm015-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const emailPattern=/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 const encoder=new TextEncoder(), bytes=x=>encoder.encode(x).length;
-const header=(v,max)=>typeof v==='string'&&v.trim()&&bytes(v)<=max&&!/[\x00-\x1f\x7f]/.test(v);
+const header=(v,max)=>typeof v==='string'&&Boolean(v.trim())&&bytes(v)<=max&&!/[\x00-\x1f\x7f]/.test(v);
 const content=(v,max)=>typeof v==='string'&&v.length>0&&bytes(v)<=max&&!v.includes('\0');
 const email=v=>header(v,254)&&emailPattern.test(v)&&!v.startsWith('.')&&!v.includes('..')&&!v.includes('@-');
 const providerError=(permanent=false,deliveryUncertain=false)=>Object.assign(Error('o2switch mail relay request not accepted'),{permanent,deliveryUncertain});
