@@ -66,15 +66,16 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  const g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
  let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0,suppressedEmployeeList=0;
- const denied=Object.create(null),{category}=require('./deny-category.cjs');
+ const denied=Object.create(null),guardReasons=Object.create(null),{category}=require('./deny-category.cjs');
  const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
+ const failRead=(kind,method,pathname,status)=>{guardError++;const k=kind+':'+category(method,pathname)+(Number.isInteger(status)?':'+status:'');guardReasons[k]=(guardReasons[k]||0)+1;};
  await context.addInitScript(({key,session})=>{if(location.origin==='https://dev.livefloor.fr')localStorage.setItem(key,JSON.stringify(session))},{key:'sb-lykoybacslvmhtzftqsf-auth-token',session:s});
  await context.route('**/*',async r=>{try{
   const req=r.request(),url=req.url(),u=new URL(url),method=req.method();
   if(u.origin===ORIGIN){const asset=assetResponse(assets,{url,method,on});return asset?await r.fulfill(asset):await r.abort();}
   if(u.origin!==BACKEND||++requests>180){rejected++;return r.abort()}
   if(method==='OPTIONS'&&(/^\/(auth\/v1\/user|rest\/v1\/[a-z_]+(?:\/[a-z0-9_]+)?)$/.test(u.pathname)))return r.continue();
-  if((await req.allHeaders()).authorization!=='Bearer '+s.access_token){guardError++;return r.abort()}
+  if((await req.allHeaders()).authorization!=='Bearer '+s.access_token){failRead('auth-header',method,u.pathname);return r.abort()}
   if(method==='POST'&&u.pathname==='/functions/v1/rm-employee'&&!u.search){
    const body=req.postDataJSON();
    if(require('./employee-list-suppress.cjs').isOptionalEmployeeList({origin:u.origin,method,path:u.pathname,body,role,verified:g.verified})&&suppressedEmployeeList<2){suppressedEmployeeList++;return r.abort()}
@@ -82,8 +83,8 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
   }
   if(method==='GET'){
    const d=g.classify({url,method,authUserId:s.user.id,role});if(!d){rejected++;return r.abort()}
-   const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){guardError++;return r.abort()}
-   const data=await response.json(),range=response.headers()['content-range']||'',total=/\/(\d+)$/.exec(range);if(!g.validateResponse(d,data,{count:total?Number(total[1]):null})||(d.name==='table_holds'&&!validateExpiredHolds(data,{actor:s.user.id,tableIds:inventory.tableIds}))){guardError++;return r.abort()}
+   const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){failRead('http',method,u.pathname,response.status());return r.abort()}
+   const data=await response.json(),range=response.headers()['content-range']||'',total=/\/(\d+)$/.exec(range);if(!g.validateResponse(d,data,{count:total?Number(total[1]):null})||(d.name==='table_holds'&&!validateExpiredHolds(data,{actor:s.user.id,tableIds:inventory.tableIds}))){failRead('projection',method,u.pathname);return r.abort()}
    return r.fulfill({response});
   }
   if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')&&!u.search&&g.verified){
@@ -92,11 +93,11 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    if(name==='rm015_staff_v1'&&body?.p_action==='state'&&Object.keys(body).sort().join(',')==='p_action,p_payload'&&body.p_payload&&Object.keys(body.p_payload).length===0)return r.abort();
    const verdict=readPolicy.classify({origin:BACKEND,method,rpc:name,body,authenticatedRole:role,verifiedTenant:TENANT});
    if(verdict!=='read'){unsafe++;countDeny(method,u.pathname);return r.abort()}
-   const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()||!validateRead(name,await response.json(),inventory)){guardError++;return r.abort()}
+   const response=await r.fetch({maxRedirects:0,timeout:8000});if(!response.ok()){failRead('rpc-http',method,u.pathname,response.status());return r.abort()}if(!validateRead(name,await response.json(),inventory)){failRead('rpc-projection',method,u.pathname);return r.abort()}
    return r.fulfill({response});
   }
   unsafe++;countDeny(method,u.pathname);return r.abort();
- }catch{guardError++;await r.abort().catch(()=>{})}});
+ }catch{failRead('exception',r.request().method(),new URL(r.request().url()).pathname);await r.abort().catch(()=>{})}});
  const subscribed=new Set(['reservations','reservation_tables','restaurant_rooms','restaurant_tables','table_holds','table_fusion_links','restaurant_hours','restaurant_service_changes']);
  const topicOK=t=>typeof t==='string'&&/^realtime:restomanager-v3-shared-service-\d+$/.test(t);
  const parse=m=>{const x=JSON.parse(typeof m==='string'?m:Buffer.from(m).toString('utf8'));return Array.isArray(x)?{topic:x[2],event:x[3],payload:x[4]}:x};
@@ -109,7 +110,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  });
  const page=await context.newPage();page.setDefaultTimeout(16000);
  await page.goto(ORIGIN+'/v3-connected.html',{waitUntil:'domcontentloaded'});
- try{await page.waitForFunction(r=>window.RestoNotificationContext?.role===r&&['ok','readonly'].includes(window.RestoSyncState)&&(r==='reception'?!!window.RestoReceptionSpace:window.RestoSharedDataLoaded===true),role,{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));throw Error('real UI synchronization not verified')}
+ try{await page.waitForFunction(r=>window.RestoNotificationContext?.role===r&&['ok','readonly'].includes(window.RestoSyncState)&&(r==='reception'?!!window.RestoReceptionSpace:window.RestoSharedDataLoaded===true),role,{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,guardReasons,suppressedCloseout,suppressedEmployeeList}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  stage='open genuine application help '+role;
  await page.locator('#rmLearningHelp').click();
@@ -134,7 +135,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  await page.keyboard.press('Escape');
  check(await page.locator('#rmLearningCenter[open]').count()===0,'help did not close');
  console.log('PASS actual '+role+' help, role-specific pathways, fictional reservation and arrival, Escape, '+width+'px');
- stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));
+ stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,guardReasons,suppressedCloseout,suppressedEmployeeList}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
  console.log('PASS exact authenticated '+('learning '+role)+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout+'; optional employee list blocked '+suppressedEmployeeList);
  await context.close();
@@ -145,10 +146,10 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  stage='real capacity and write capability preflight';const caps=await rpc(manager,'service_sync_state_v1',{});check(validateRead('service_sync_state_v1',caps,inv)&&caps.capabilities.booking_recovery===1&&caps.capabilities.reservation_edits===4&&caps.capabilities.snapshot===1&&caps.capabilities.rm_release05_first_install===undefined,'feature incompatible with current server capability');
  const a=await capacity(manager),b=await capacity(reception);check(a.openSeats===b.openSeats&&a.freeSeats===b.freeSeats&&a.openSeats>0&&a.freeSeats>=2,'actual capacity inconsistent');console.log('PASS actual DEV capacity agrees for Restaurant and Reception');
  stage='exact Chromium manager learning';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();
- await openUI(manager,inv,true,{width:1280,height:900});
- await openUI(manager,inv,true,{width:390,height:844});
  await openUI(reception,inv,true,{width:390,height:844,role:'reception'});
  await openUI(reception,inv,true,{width:1280,height:900,role:'reception'});
+ await openUI(manager,inv,true,{width:1280,height:900});
+ await openUI(manager,inv,true,{width:390,height:844});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;
  }catch{console.error('FAIL controlled step: '+stage);process.exitCode=1;}
  finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});for(const s of sessions){try{await call('/auth/v1/logout?scope=local',{method:'POST',session:s,body:{}})}catch{console.error('FAIL local QA session signout');passed=false;}}if(!passed)process.exitCode=1;}})().catch(()=>{console.error('FAIL controlled recipe');process.exitCode=1});
