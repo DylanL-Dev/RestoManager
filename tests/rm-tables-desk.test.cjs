@@ -11,8 +11,8 @@ test('un seul écran : « desk » sur DEV, jamais par l’adresse, repli histori
   assert.deepEqual([page('dev', 'desk'), page('dev', 'on'), page('dev', 'off'), page('dev', null), page('main', 'desk'), page('dev', 'on', '?tables=desk'), page('dev', 'desk', '?tables=historique')].map(deskRequested), [true, false, false, false, false, false, false]);
   assert.equal(approvedByPage(page('dev', 'desk').document), false, 'la V2 de consultation ne se monte pas en même temps');
 });
-test('le dépôt livre l’écran éteint tant que le raccord n’est pas appliqué', () => {
-  const html = read('v3-connected.html'); assert.doesNotMatch(html, /name="restomanager-tables-v2" content="desk"/);
+test('le dépôt DEV livre le dashboard complet avec raccord explicite', () => {
+  const html = read('v3-connected.html'); assert.match(html, /name="restomanager-tables-v2" content="desk"/);
 });
 test('rangs : seule une attribution lisible est affichée', async () => {
   const { ranksByTable } = await load('ui/tables-v2/desk-ranks.mjs');

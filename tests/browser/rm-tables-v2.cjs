@@ -249,6 +249,12 @@ async function connected(browser, base, [name, width, height, theme]) {
   let seq = 0; const state = ops05.service();
   await page.exposeFunction('__snapshot', () => ops05.connectedSnapshot(state, 'fixture-ops-a', ++seq));
   await page.addInitScript(t => { try { localStorage.setItem('restomanager-theme', t); } catch { /* stockage refusé */ } }, theme);
+  await page.route('**/v3-connected.html', async route => {
+    const response = await route.fetch({url: local + '/v3-connected.html'});
+    const body = await response.text(), flag = 'name="restomanager-tables-v2" content="desk"';
+    assert.equal(body.split(flag).length,2);
+    return route.fulfill({ response, body: body.replace(flag, flag.replace('desk','on')) });
+  });
   await page.goto(base + '/v3-connected.html');
   await page.waitForFunction(() => window.RestoSharedDataLoaded === true && window.RestoSyncState === 'ok');
   await page.locator('#restoTourWelcome .restoTourLater').click({ timeout: 2500 }).catch(() => {});

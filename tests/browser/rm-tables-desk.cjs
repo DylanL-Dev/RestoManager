@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
   if (file === 'supabase-service-bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
   fs.readFile(path.join(root, file), (error, data) => (error ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(data)));
 });
-const SHIPPED = 'name="restomanager-tables-v2" content="on"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk1"></script>';
+const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk1"></script>';
 
 async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1, wide = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });
@@ -35,8 +35,8 @@ async function open(browser, V, { width = 1440, height = 900, theme = 'light', f
     if (broken && url.pathname.endsWith(broken)) return route.fulfill({ status: 404 });
     const response = await route.fetch({ url: local + url.pathname + url.search });
     if (url.pathname !== '/v3-connected.html') return route.fulfill({ response });
-    const body = await response.text(); assert.equal(body.split(SHIPPED).length, 2);
-    return route.fulfill({ response, body: body.replace(SHIPPED, SHIPPED.replace('"on"', `"${flag}"`)).replace(/<\/body>|$/, TAG + '$&') });
+    const body = await response.text(); assert.equal(body.split(SHIPPED).length, 2); assert.equal(body.split(TAG).length, 2,'desk entry wired once');
+    return route.fulfill({ response, body: body.replace(SHIPPED, SHIPPED.replace('"desk"', `"${flag}"`)) });
   });
   await page.exposeFunction('__snapshot', () => V.snapshot()); await page.exposeFunction('__rpc', V.rpc);
   await page.exposeFunction('__ranks', async () => { V.rankReads = (V.rankReads ?? 0) + 1; return V.ranks === 'error' ? { data: null, error: { code: '42501' } } : { data: V.ranks, error: null }; });

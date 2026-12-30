@@ -254,10 +254,10 @@ test('RM-TABLES-V2: flag off by default and the Reception is never mounted', asy
   }
 });
 
-test('RM-TABLES-V2 raccord: manager ships ON and station stays OFF, exact versions are cached, the employee post stays self-contained', () => {
+test('RM-TABLES-V2 raccord: manager ships DESK and station stays OFF, exact versions are cached, the employee post stays self-contained', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), html = read('v3-connected.html'), station = read('employee-station.html'), worker = read('sw.js');
-  assert.match(html, /<meta name="restomanager-tables-v2" content="on">/); assert.match(station, /<meta name="rm-employee-tables-v2" content="off">/);
-  assert.equal(html.split('ui/tables-v2/').length, 2, 'un seul point d’entrée'); assert.match(worker, /-rmsec0304b-[\w-]*rmtv1-/);
+  assert.match(html, /<meta name="restomanager-tables-v2" content="desk">/); assert.match(station, /<meta name="rm-employee-tables-v2" content="off">/);
+  assert.equal(html.split('ui/tables-v2/').length, 3, 'deux points d’entrée, un seul actif selon la balise'); assert.match(worker, /-rmsec0304b-[\w-]*rmtv1-/);
   const { ASSETS } = require('../scripts/build-rm366-station.cjs'), seen = new Set();
   const walk = (file, ref, keep) => {
     if (seen.has(ref + keep)) return; seen.add(ref + keep);
@@ -270,6 +270,8 @@ test('RM-TABLES-V2 raccord: manager ships ON and station stays OFF, exact versio
     }
   };
   walk('ui/tables-v2/tables-entry.mjs', html.match(/ui\/tables-v2\/tables-entry\.mjs\?v=[\w-]+/)[0], 'sw');
+  walk('ui/tables-v2/desk-entry.mjs', html.match(/ui\/tables-v2\/desk-entry\.mjs\?v=[\w-]+/)[0], 'sw');
+  assert.ok(worker.includes('"ui/tables-v2/desk.css?v=lf414desk1"'));
   walk('ui/tables-v2/tables-station.mjs', 'ui/tables-v2/tables-station.mjs?v=rmtv1', 'poste');
   assert.ok(seen.size > 20);
   // Le poste ne transmet jamais son jeton à l'écran, et le détruit avant de vider sa racine.
