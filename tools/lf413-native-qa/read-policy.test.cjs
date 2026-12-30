@@ -24,6 +24,9 @@ test('reception listing and notification reads only; unknown mention receipt for
  const p=createReadPolicy(config);
  assert.equal(p.classify(request('reception_reservations_v1',{p_from:'2026-12-28',p_days:62},recep)),'read');
  assert.equal(p.classify(request('reception_reservations_v1',{p_from:'2026-12-28',p_days:63},recep)),'deny');
+ assert.equal(p.classify(request('reception_reservations_v1',{p_from:null,p_days:62},recep)),'read');
+ assert.equal(p.classify(request('reception_reservations_v1',{p_from:null,p_days:61},recep)),'deny');
+ assert.equal(p.classify(request('reception_reservations_v1',{p_from:null,p_days:62})),'deny');
  assert.equal(p.classify(request('reception_notifications_v1',{},recep)),'read');
  assert.equal(p.classify(request('reception_notifications_v1')),'deny');
  assert.equal(p.classify(request('guest_mentions_read_v1',{p_ids:[id]})),'read');

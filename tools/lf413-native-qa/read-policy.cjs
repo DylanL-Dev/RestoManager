@@ -24,7 +24,7 @@ function createReadPolicy({serviceDays,slotWindows,reservationIds=[],allowRecept
   if(rpc==='rm384_room_states_v1')return role==='fb_admin'&&keys(body,['p_day','p_key'])&&days.has(body.p_day)&&['lunch','dinner'].includes(body.p_key)?'read':'deny';
   if(rpc==='rm384_reception_slot_capacity_v1')return keys(body,['p_starts'])&&slots(body.p_starts)?'read':'deny';
   if(rpc==='reception_notifications_v1')return role==='reception'&&keys(body,[])?'read':'deny';
-  if(rpc==='reception_reservations_v1')return role==='reception'&&keys(body,['p_from','p_days'])&&days.has(body.p_from)&&Number.isInteger(body.p_days)&&body.p_days>=1&&body.p_days<=62?'read':'deny';
+  if(rpc==='reception_reservations_v1')return role==='reception'&&keys(body,['p_from','p_days'])&&((days.has(body.p_from)&&Number.isInteger(body.p_days)&&body.p_days>=1&&body.p_days<=62)||(body.p_from===null&&body.p_days===62))?'read':'deny';
   if(rpc==='guest_mentions_read_v1')return keys(body,['p_ids'])&&knownIds(body.p_ids)?'read':'deny';
   if(rpc==='express_claims_v2')return role==='fb_admin'&&keys(body,['p_revision'])&&typeof body.p_revision==='string'&&body.p_revision.length>=1&&body.p_revision.length<=80?'read':'deny';
   // Unlike reads this function runs hold+confirm in rollback-only subtransactions;

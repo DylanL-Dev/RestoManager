@@ -1,5 +1,5 @@
 {
-  "candidate": "4ce68505cda4b398a465ea38393ea3dc5b743035",
+  "candidate": "d98857574663c42807d220a43a6af93923a915c9",
   "files": [
     {
       "path": "app-release.json",
@@ -411,7 +411,7 @@
     },
     {
       "path": "service-v3-tutorial-model.js",
-      "sha": "ed4637cf547544f74250ece64310727bf4c41d63"
+      "sha": "bd09574a2197f33b6d4f94b1154446aa5736ddc8"
     },
     {
       "path": "service-v3-tutorial-training.js",
@@ -423,7 +423,7 @@
     },
     {
       "path": "service-v3-tutorial.js",
-      "sha": "f6dd1bdc07acb022e996a3bd1487f08099492560"
+      "sha": "e0ceb5c517f69d8e4e60a2c00d05d4070b70f821"
     },
     {
       "path": "service-v3-walkin-fast.js",
@@ -544,6 +544,30 @@
     {
       "path": "ui/fullscreen-forms/rm-fullscreen-forms.mjs",
       "sha": "7e6b7ece3a12d99d3430327e9c41c9c2144118ec"
+    },
+    {
+      "path": "ui/learning/learning-content.mjs",
+      "sha": "08de9ccf8b71601881376a251d21053a53512a2d"
+    },
+    {
+      "path": "ui/learning/learning-hub.mjs",
+      "sha": "76db914db6511a416bcc43c329116a61b5c77213"
+    },
+    {
+      "path": "ui/learning/learning.css",
+      "sha": "57b0356c80d7318e2794af4fa46572c3c21a01ca"
+    },
+    {
+      "path": "ui/learning/milestones.mjs",
+      "sha": "5c6b927a59d0edcd631114e58ccb6930852c6161"
+    },
+    {
+      "path": "ui/learning/practice-engine.mjs",
+      "sha": "7b0d61e1bbe5f363e4c0b4622b1838bf34d0d028"
+    },
+    {
+      "path": "ui/learning/tips.mjs",
+      "sha": "f12931540e1ba85c3c5ae772c8579796cfd42885"
     },
     {
       "path": "ui/live-floor/lf-expected-panel.mjs",
@@ -723,11 +747,11 @@
     },
     {
       "path": "v3-connected-auth.js",
-      "sha": "83700d4d4b5151270622dfea86d08d5a9b6904fc"
+      "sha": "9bc84a926cc4bfb833261bf4dbefbbc309298c92"
     },
     {
       "path": "v3-connected.html",
-      "sha": "313a31871503b120fd8eec0277d09bc04925cd1e"
+      "sha": "186a45ad7f4d336a18b0c3719bb2a1e59f72c92b"
     },
     {
       "path": "v3-quick-actions.js",

@@ -17,8 +17,8 @@ function assetResponse(assets,{url,method,on}){
 }
 function verifyAssets(source,manifestFile){
  const bytes=fs.readFileSync(manifestFile),sha=crypto.createHash('sha256').update(bytes).digest('hex');
- if(sha!=='25ea1818b6b1868e81e5ab26c5aff199d6cc13c7b6689e879454b1f3f594a8cb')throw Error('Manifest digest mismatch');
- const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==188)throw Error('Wrong candidate');
+ if(sha!=='bafbcbe1d7d4f1462fe651e93dc67256b7bb7194dc5ae52f04f60fed8f5591c5')throw Error('Manifest digest mismatch');
+ const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==194)throw Error('Wrong candidate');
  const root=fs.realpathSync(source),out=new Map();
  for(const row of m.files){const p=row.path;if(!/^[-a-zA-Z0-9_./]+$/.test(p)||p.split('/').some(v=>!v||v.startsWith('.'))||out.has(p)||!MIME[path.extname(p)]||p==='sw.js')throw Error('Invalid asset');
  const f=path.resolve(root,p);if(!f.startsWith(root+path.sep)||fs.realpathSync(f)!==f||!fs.lstatSync(f).isFile())throw Error('Invalid file');

@@ -15,8 +15,8 @@ const marker=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-if(process.argv.includes('--self-test')){console.log('PASS 188 exact manager ON assets; no network');process.exit(0)}
-check(process.env.LF441_QA_LIVE==='1'&&process.env.LF441_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
+if(process.argv.includes('--self-test')){console.log('PASS 194 exact integrated help assets; no network');process.exit(0)}
+check(process.env.LF418_QA_LIVE==='1'&&process.env.LF418_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
 check(day==='2026-12-30','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
 check(secrets.every(x=>typeof x==='string'&&x.length>0),'QA credentials unavailable');
@@ -53,6 +53,8 @@ async function capacity(s){const starts=[tomorrow+'T19:00:00+01:00'];const r=awa
 function validateRead(name,data,inventory){
  if(name==='service_sync_state_v1')return typeof data?.revision==='string'&&!!data.server_time&&data.capabilities&&[data.revisable_reservations,data.promised_reservations].every(v=>v==null||Array.isArray(v)&&v.every(id=>fixtureIds.includes(typeof id==='string'?id:id?.id)));
  if(name==='rm384_room_states_v1')return data&&Array.isArray(data.rooms)&&data.rooms.every(r=>inventory.roomIds.includes(r.room_id));
+ if(name==='reception_reservations_v1')return Array.isArray(data)&&data.length<=fixtureIds.length&&new Set(data.map(r=>r.id)).size===data.length&&data.every(r=>fixtureIds.includes(r.id));
+ if(name==='reception_notifications_v1')return Array.isArray(data)&&data.length<=100&&data.every(r=>marker.test(r.id)&&fixtureIds.includes(r.reservationId));
  if(name==='guest_mentions_read_v1')return Array.isArray(data)&&data.every(r=>fixtureIds.includes(r.id));
  if(name==='express_claims_v2')return data&&Array.isArray(data.claims)&&data.claims.length===0;
  if(name==='rm384_reception_slot_capacity_v1')return Array.isArray(data)&&data.length<=8&&data.every(r=>['known','unknown'].includes(r.status));
@@ -60,8 +62,8 @@ function validateRead(name,data,inventory){
 }
 // Chromium uses authentic QA session and exact candidate assets, no live origin proxy.
 // Route only independently scoped reads. Any writes attempted by the page fail closed.
-async function openUI(s,inventory,on,{width,height,legacy=false}={}){
- const role='fb_admin',g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
+async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
+ const g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
  const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
  let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0,suppressedEmployeeList=0;
  const denied=Object.create(null),{category}=require('./deny-category.cjs');
@@ -106,51 +108,35 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
   server.onMessage(msg=>{try{const {event,topic}=parse(msg);if((topicOK(topic)||topic==='phoenix')&&['phx_reply','system','presence_state','presence_diff','phx_close','phx_error'].includes(event))ws.send(msg);else{wsError++;ws.close();server.close();}}catch{wsError++;ws.close();server.close()}});
  });
  const page=await context.newPage();page.setDefaultTimeout(16000);
- await page.goto(ORIGIN+'/v3-connected.html'+(legacy?'?tables=historique':''),{waitUntil:'domcontentloaded'});
- try{await page.waitForFunction(()=>window.RestoNotificationContext?.role==='fb_admin'&&window.RestoSyncState==='ok'&&window.RestoSharedDataLoaded===true,{},{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));throw Error('real UI synchronization not verified')}
+ await page.goto(ORIGIN+'/v3-connected.html',{waitUntil:'domcontentloaded'});
+ try{await page.waitForFunction(r=>window.RestoNotificationContext?.role===r&&['ok','readonly'].includes(window.RestoSyncState)&&(r==='reception'?!!window.RestoReceptionSpace:window.RestoSharedDataLoaded===true),role,{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
- await page.evaluate(()=>window.RestoScreens.show('tables'));
- if(on&&!legacy){
-   stage='manager Tables V2 mounted on real snapshot (immutable exact ON flag)';
-   await page.locator('.rmtv-slot .rmtv-tb').first().waitFor({state:'visible',timeout:15000});
-   await page.waitForFunction(()=>window.RestoTablesV2?.view?.status==='ready'&&window.RestoTablesV2.view.fresh===true,{},{timeout:15000});
-   const projection=await page.evaluate(()=>{
-     const v=window.RestoTablesV2.view, states=new Map(v.rooms.map(r=>[r.id,r.state]));
-     return {tables:v.allCards.flatMap(c=>c.numbers).length,unique:new Set(v.allCards.flatMap(c=>c.numbers)).size,
-       plan:TableStore.get().tables.filter(t=>t.active!==false).length,
-       impossibleFree:v.allCards.filter(c=>c.state==='free'&&states.get(c.roomId)!=='open').length,
-       cap:v.capacity&&[v.capacity.physicalSeats,v.capacity.openSeats,v.capacity.freeSeats,v.capacity.bookableSeats],
-       ready:v.fresh,unverified:v.roomsUnverified};
-   });
-   check(projection.ready&&projection.tables===inventory.tableIds.length&&projection.unique===projection.tables&&projection.plan===projection.tables&&projection.impossibleFree===0,'real scope / impossible free');
-   if(projection.cap){
-     const [physical,open,free,bookable]=projection.cap;
-     check(projection.cap.every(n=>n===null||Number.isSafeInteger(n)&&n>=0),'invalid capacity');
-     check((physical===null||open===null||open<=physical)&&(open===null||free===null||free<=open)&&(free===null||bookable===null||bookable<=free),'capacity contradiction');
-   }
-   check(await page.locator('.rmtv [data-act="run"]').count()===0,'manager read-only violated');
-   console.log('PASS actual manager table scope and no free card in non-open room; capacity consistency');
-   stage='presentation controls only'; 
-   await page.locator('.rmtv-open').first().click();await page.locator('.rmtv-sheet[open]').waitFor();await page.keyboard.press('Escape');
-   check(await page.locator('.rmtv-sheet[open]').count()===0,'table detail did not close');
-   const full=page.locator('.rmtv [data-act=full]');await full.click();await page.locator('.rmtv [data-act=full][aria-pressed=true]').waitFor();await full.click();await page.locator('.rmtv [data-act=full][aria-pressed=false]').waitFor();
-   const layout=await page.evaluate(()=>({overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),small:[...document.querySelectorAll('.rmtv-slot button:not(.rmtv-open)')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().height<43.5).length}));
-   check(layout.overflow<=1&&layout.small===0,'responsive control geometry');
-   stage='manager action fallback';await page.getByRole('button',{name:'Agir sur une table'}).click();
-   await page.locator('#tableGrid').waitFor({state:'visible'});
-   check(await page.locator('.rmtv-slot').count()===0&&await page.locator('#kpis').isVisible(),'legacy fallback not operational');
-   // No clicks on legacy business actions.
-   await page.evaluate(()=>window.RestoScreens.show('reservations'));await page.evaluate(()=>window.RestoScreens.show('tables'));
-   await page.locator('.rmtv-slot .rmtv-tb').first().waitFor({state:'visible'});
-   console.log('PASS manager read-only presentation, detail, fullscreen, geometry, fallback and return');
- }else{
-   stage='exact legacy Tables visible';
-   await page.locator('#tableGrid').waitFor({state:'visible'});
-   check(await page.locator('.rmtv-slot').count()===0&&await page.locator('#kpis').isVisible(),'legacy URL or OFF fallback failed');
- }
+ stage='open genuine application help '+role;
+ await page.locator('#rmLearningHelp').click();
+ await page.locator('#rmLearningCenter[open] .rmHub').waitFor();
+ check((await page.locator('#rmLearningTitle').textContent()).trim()==='Apprendre LiveFloor','new integrated hub absent');
+ const expected=role==='reception'?['reception']:['responsable','accueil','serveur','reception'];
+ const jobs=await page.locator('#rmLearningCenter .rmHubJob').evaluateAll(nodes=>nodes.map(el=>el.dataset.job));
+ check(same(jobs,expected),'role-specific jobs incorrect');
+ check(await page.locator('#rmLearningCenter .rmHubDemo').count()===(role==='reception'?0:1),'direction demo role gate incorrect');
+ stage='role practice '+role;
+ await page.locator('#rmLearningCenter [data-job=reception]').click();
+ await page.locator('#rmLearningCenter [data-item=reception]').click();
+ await page.locator('#rmLearningCenter .rmHubFake').waitFor();
+ check((await page.locator('#rmLearningCenter .rmHubFake').innerText()).includes('fictifs'),'practice not labelled fictional');
+ check(await page.locator('#rmLearningCenter [data-act=confirm]').isDisabled(),'unselected slot allowed');
+ await page.locator('#rmLearningCenter [data-act="slot-19:30"]').click();
+ await page.locator('#rmLearningCenter [data-act=confirm]').click();
+ await page.locator('#rmLearningCenter [data-act=arrive]').click();
+ await page.getByText('Rien n’a été modifié dans le service réel.',{exact:true}).waitFor();
+ const geometry=await page.evaluate(()=>{const d=document.querySelector('#rmLearningCenter');return {overflow:Math.max(0,d.scrollWidth-d.clientWidth),page:Math.max(0,document.documentElement.scrollWidth-innerWidth)}});
+ check(geometry.overflow<=1&&geometry.page<=1,'learning layout overflow');
+ await page.keyboard.press('Escape');
+ check(await page.locator('#rmLearningCenter[open]').count()===0,'help did not close');
+ console.log('PASS actual '+role+' help, role-specific pathways, fictional reservation and arrival, Escape, '+width+'px');
  stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
- console.log('PASS exact authenticated '+(on&&!legacy?'Tables V2 exact ON':'legacy Tables')+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout+'; optional employee list blocked '+suppressedEmployeeList);
+ console.log('PASS exact authenticated '+('learning '+role)+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout+'; optional employee list blocked '+suppressedEmployeeList);
  await context.close();
 }
 (async()=>{try{
@@ -158,10 +144,11 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  stage='fictional inventory only';const inv=await inventory(manager);console.log('PASS exact fictional lab and distinct authorized accounts');
  stage='real capacity and write capability preflight';const caps=await rpc(manager,'service_sync_state_v1',{});check(validateRead('service_sync_state_v1',caps,inv)&&caps.capabilities.booking_recovery===1&&caps.capabilities.reservation_edits===4&&caps.capabilities.snapshot===1&&caps.capabilities.rm_release05_first_install===undefined,'feature incompatible with current server capability');
  const a=await capacity(manager),b=await capacity(reception);check(a.openSeats===b.openSeats&&a.freeSeats===b.freeSeats&&a.openSeats>0&&a.freeSeats>=2,'actual capacity inconsistent');console.log('PASS actual DEV capacity agrees for Restaurant and Reception');
- stage='exact Chromium manager Tables V2 exact ON';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();await openUI(manager,inv,true,{width:1280,height:900});
- stage='exact Chromium mobile Tables V2 exact ON';await openUI(manager,inv,true,{width:390,height:844});
- stage='exact Chromium tablet Tables V2 exact ON';await openUI(manager,inv,true,{width:834,height:1112});
- stage='exact Chromium mobile legacy URL fallback';await openUI(manager,inv,true,{width:390,height:844,legacy:true});
+ stage='exact Chromium manager learning';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();
+ await openUI(manager,inv,true,{width:1280,height:900});
+ await openUI(manager,inv,true,{width:390,height:844});
+ await openUI(reception,inv,true,{width:390,height:844,role:'reception'});
+ await openUI(reception,inv,true,{width:1280,height:900,role:'reception'});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;
  }catch{console.error('FAIL controlled step: '+stage);process.exitCode=1;}
  finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});for(const s of sessions){try{await call('/auth/v1/logout?scope=local',{method:'POST',session:s,body:{}})}catch{console.error('FAIL local QA session signout');passed=false;}}if(!passed)process.exitCode=1;}})().catch(()=>{console.error('FAIL controlled recipe');process.exitCode=1});

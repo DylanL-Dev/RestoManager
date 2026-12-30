@@ -1,4 +1,4 @@
-name: LF441 - recette activation exacte Tables V2 Responsable DEV
+name: LF418 - recette didacticiel intégré DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF441 exact 4ce68505 manager ON read only')
+      startsWith(github.event.head_commit.message, 'test(qa): LF418 exact d9885757 help read only')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -27,15 +27,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 4ce68505cda4b398a465ea38393ea3dc5b743035
+          ref: d98857574663c42807d220a43a6af93923a915c9
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Exact candidate, 188 assets and offline guards before secrets
+      - name: Exact candidate, 194 assets and offline guards before secrets
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = '4ce68505cda4b398a465ea38393ea3dc5b743035'
+          test "$(git -C candidate rev-parse HEAD)" = 'd98857574663c42807d220a43a6af93923a915c9'
           node --check qa/tools/lf413-native-qa/hosted-ui.cjs
           node --test qa/tools/lf413-native-qa/*.test.cjs
           node qa/tools/lf413-native-qa/hosted-ui.cjs --self-test
@@ -45,11 +45,11 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install chromium
           node -e 'const {chromium}=require("playwright"); (async()=>{const browser=await chromium.launch();try{const p=await browser.newPage();await p.setContent("<p>QA</p>");if(await p.locator("p").textContent()!=="QA")throw Error("smoke")}finally{await browser.close()}})().catch(()=>process.exit(1))'
-      - name: LF441 manager exact ON read-only diagnostic, sign out
+      - name: LF418 per-role exact integrated learning read-only, sign out
         timeout-minutes: 6
         env:
-          LF441_QA_LIVE: '1'
-          LF441_SHA: 4ce68505cda4b398a465ea38393ea3dc5b743035
+          LF418_QA_LIVE: '1'
+          LF418_SHA: d98857574663c42807d220a43a6af93923a915c9
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
