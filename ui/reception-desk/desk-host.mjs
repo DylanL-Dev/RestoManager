@@ -2,8 +2,8 @@
 //
 // <meta name="restomanager-reception-desk" content="on"> sur le canal DEV choisit cette présentation. Absente ou autre
 // valeur, `?reception=historique`, fichier manquant ou erreur : mountReceptionSpace() reste en place, avec les mêmes options.
-import { createTypedGateway } from './desk-booking.mjs?v=lf391desk1';
-import { mountReceptionDesk } from './reception-desk.mjs?v=lf391desk1';
+import { createTypedGateway } from './desk-booking.mjs?v=lf391desk2';
+import { mountReceptionDesk } from './reception-desk.mjs?v=lf391desk2';
 
 const ON = 'rmrd-on', SCREEN = 'tables';
 export function receptionDeskRequested(source) {
@@ -31,7 +31,7 @@ function pageHost(source) {
 export async function openReceptionDesk(source, root, options, contract = null) {
   const doc = source.document;
   await new Promise((resolve, reject) => {
-    const link = Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: new URL('./reception-desk.css?v=lf391desk1', import.meta.url).href, onload: resolve, onerror: () => { link.remove(); reject(new Error('reception-desk.css')); } });
+    const link = Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: new URL('./reception-desk.css?v=lf391desk2', import.meta.url).href, onload: resolve, onerror: () => { link.remove(); reject(new Error('reception-desk.css')); } });
     doc.head.append(link);
   });
   let space;

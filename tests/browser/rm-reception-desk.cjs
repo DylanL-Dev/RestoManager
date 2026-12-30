@@ -22,9 +22,9 @@ const server = http.createServer((req, res) => {
 });
 let local = '';
 
-async function open(browser, V, { width = 1440, height = 900, theme = 'light', desk = true, meta = 'on', broken = null, query = '', text = 1, wide = false, profiles = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: 'reduce', timezoneId: 'Europe/Paris' });
-  const page = await context.newPage(), errors = [], files = []; page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(e.message));
+async function open(browser, V, { width = 1440, height = 900, theme = 'light', desk = true, meta = 'on', broken = null, query = '', text = 1, wide = false, profiles = null, motion = 'reduce', timeout = 9000 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });
+  const page = await context.newPage(), errors = [], files = []; page.setDefaultTimeout(timeout); page.on('pageerror', e => errors.push(e.message));
   await context.route('**/*', async route => {
     const url = new URL(route.request().url()), file = url.pathname.slice(1);
     if (url.origin !== ORIGIN) return route.abort();
@@ -65,6 +65,20 @@ async function book(page, { room, name, guests, time, allergies }) {
 const confirm = page => page.locator('.rmrd-go');
 
 const scenarios = {
+  async 'plein cadre animations normales'(b) {
+    for (const [width,height] of [[1280,900],[390,844],[834,1112]]) {
+      const V=receptionService(),{page,done}=await open(b,V,{width,height,motion:'no-preference',timeout:30000});
+      await page.waitForFunction(cls=>!!document.querySelector('.'+cls),'rmrd');
+      await page.waitForTimeout(500); // la transition historique est finie (230 ms)
+      const size=await page.locator('#rmConnectedReception > .rmrd:not([data-r=gate])').evaluate(el=>{const r=el.getBoundingClientRect();return {width:Math.round(r.width),height:Math.round(r.height),x:Math.round(r.x),y:Math.round(r.y)}});
+      assert.deepEqual(size,{width,height,x:0,y:0},'écran plein cadre avec animations normales '+width+'×'+height);
+      await page.locator('#rmConnectedReception > .rmrd:not([data-r=gate])').waitFor({state:'visible'});
+      await pane(page,'book');await page.locator('.rmrd-book').waitFor({state:'visible'});
+      await pane(page,'follow');await page.locator('[data-pane="follow"]').waitFor({state:'visible'});
+      const restored=await page.locator('#rmConnectedReception > .rmrd:not([data-r=gate])').boundingBox();assert.deepEqual(restored,{x:0,y:0,width,height});
+      await done();
+    }
+  },
   async 'un seul espace, repli sans changement'(br) {
     for (const o of [{ desk: false }, { meta: 'off' }, { query: '?reception=historique' }, ...['desk-host.mjs', 'reception-desk.mjs', 'desk-booking.mjs', 'reception-desk.css'].map(broken => ({ broken }))]) {
       const V = receptionService(), { page, files, done } = await open(br, V, o); await page.getByRole('heading', { name: 'Réservations de l’hôtel' }).waitFor();
@@ -179,7 +193,7 @@ const scenarios = {
   async 'futur accès par profil : invisible sans droit serveur, isolé avec'(br) {
     const V = receptionService(), { page: p, done } = await open(br, V); await ready(p);
     const seen = await p.evaluate(async () => {
-      const { mountReceptionDesk } = await import('/ui/reception-desk/reception-desk.mjs?v=lf391desk1'), box = document.createElement('div'); document.body.append(box); window.__box = box; window.__log = [];
+      const { mountReceptionDesk } = await import('/ui/reception-desk/reception-desk.mjs?v=lf391desk2'), box = document.createElement('div'); document.body.append(box); window.__box = box; window.__log = [];
       const session = name => ({ gateway: { canNotify: true, reservations: async () => [{ id: 'x-' + name, type: 'hotel', client: 'Client de ' + name, hotelRoom: '9', date: '2032-11-08', time: '20:00', guests: 2, status: 'reserved', editVersion: 'v' }], notifications: async () => [] } });
       const port = { capability: 1, profiles: async () => [{ id: 'a', displayName: 'Réception Une' }, { id: 'b', displayName: 'Réception Deux', locked: true }], open: async (id, pin) => { window.__log.push('open'); return pin === '2468' ? { ok: true, profile: { id, displayName: 'Réception Une' }, session: session('Une') } : { ok: false }; }, close: async () => window.__log.push('close') };
       const base = { gateway: null, availability: window.RestoAvailability, engine: window.ReservationEngine, today: () => '2032-11-08', now: () => '18:10', details: null, refreshMs: 0 };

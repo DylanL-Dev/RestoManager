@@ -3,6 +3,9 @@
  * `html.rmrd-on` masque sans les retirer l'en-tête et les menus de la page. Classes répétées : la page porte des
  * règles larges sur les boutons et les champs. */
 html.rmrd-on { overflow: hidden; }
+/* L'animation historique avec fill-mode both crée un bloc contenant pour les descendants fixes,
+ * même après la transition. Le desk plein écran doit rester ancré au viewport, pas à ce conteneur vide. */
+html.rmrd-on .appScreen[data-screen="tables"].appScreenActive { animation: none; transform: none; }
 html.rmrd-on :is(body > .top, .sidebar, .mobileBottomNav, .navBackToolbar, .rm-palette-hint) { display: none !important; }
 .rmrd {
   --head: #0d3b45; --head-2: #17525e; --rec: #0b6e7e; --rec-soft: #e2f2f4; --hero: linear-gradient(120deg, #0f6271, #0a3d48); --mint: #9fe3ec; --warn: #c27a08;

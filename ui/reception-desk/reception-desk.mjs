@@ -16,7 +16,7 @@ import { createSlotEvaluator } from '../reception/slot-board.mjs';
 import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
-import { createDeskConfirmation, deskRequest, isForbidden, manageFailure, MAX_RECEPTION_GUESTS, missingForSlots, TYPES } from './desk-booking.mjs?v=lf391desk1';
+import { createDeskConfirmation, deskRequest, isForbidden, manageFailure, MAX_RECEPTION_GUESTS, missingForSlots, TYPES } from './desk-booking.mjs?v=lf391desk2';
 
 const PANES = [['follow', 'clipboard-list', 'Suivi', 'Suivi'], ['book', 'calendar-plus', 'Nouvelle réservation', 'Réserver'], ['availability', 'calendar-days', 'Disponibilités', 'Places'], ['notifications', 'bell', 'Notifications', 'Alertes']];
 const FILTERS = [['today', 'Aujourd’hui'], ['tomorrow', 'Demain'], ['upcoming', 'À venir'], ['all', 'Tout']];
@@ -388,7 +388,7 @@ export function mountReceptionDesk(root, {
   /* ---------- Futur accès par profil : inactif sans port serveur ---------- */
   function purge() { closeEdit(); rows = []; kinds = new Map(); feed = []; draft = blank(); done = null; wish = ''; query = search.value = ''; lastSync = null; available = false; board = { key: null, result: null }; seats = { date: null, result: null }; verdicts = { key: null, map: new Map() }; boardRun++; seatsRun++; verdictsRun++; flow.reset(); for (const node of shell.querySelectorAll('[data-r]')) if (!['main', 'booking'].includes(node.dataset.r) && !node.matches('[role="alert"], [role="status"]')) { painted.delete(node); node.replaceChildren(); } }
   async function openGate() {
-    const { mountReceptionProfiles } = await import('./desk-profiles.mjs?v=lf391desk1');
+    const { mountReceptionProfiles } = await import('./desk-profiles.mjs?v=lf391desk2');
     if (stopped) return;
     purge(); profile = null; gateway = typed = mentions = capacity = null; shell.hidden = true; gateBox.hidden = false;
     gate = mountReceptionProfiles(gateBox, { port: profiles, icon, onOpen: ({ profile: who, session }) => { gate.destroy(); gate = null; ({ gateway, typed = null, mentions = null, capacity = null } = session); profile = who; gateBox.hidden = true; shell.hidden = false; show('follow'); void refresh(); } });

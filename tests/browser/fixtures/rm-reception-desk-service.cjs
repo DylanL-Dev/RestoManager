@@ -89,7 +89,7 @@ function raccord(file, text) {
   // Nouvelle présentation, sur décision explicite. Tout échec laisse l'espace actuel en place, avec les mêmes options.
   let space = null;
   if (document.querySelector('meta[name="restomanager-reception-desk"]')?.content === 'on') try {
-    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk1');
+    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk2');
     if (desk.receptionDeskRequested(window)) space = await desk.openReceptionDesk(window, root, options, contract);
   } catch (error) { window.RestoErrors?.diagnostic('reception-desk', error); }
   if (!ownContext()) { space?.destroy(); return null; }

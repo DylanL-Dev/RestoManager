@@ -13,8 +13,8 @@ test('choix de l’écran : balise DEV seulement, repli par adresse, dépôt DEV
   // Sans raccord : aucune trace. Avec : balise éteinte, repli présent, versions exactes en cache et refus d'une version absente.
   const [html, host, worker] = ['v3-connected.html', 'ui/reception/connected.mjs', 'sw.js'].map(read), on = /reception-desk/.test(host);
   assert.equal(/reception-desk/.test(html), on); assert.equal(/reception-desk/.test(worker), on); if (!on) return;
-  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk1|') && worker.includes('|(?:^|-)lfrecdoc1)$'));
-  for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk1"`), file);
+  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk2|') && worker.includes('|(?:^|-)lfrecdoc1)$'));
+  for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk2"`), file);
 });
 test('demandes : chambre pour l’hôtel, nom pour un extérieur, jamais les deux', async () => {
   const { deskRequest, missingForSlots } = await load('ui/reception-desk/desk-booking.mjs');
@@ -48,5 +48,5 @@ test('accès par profil : jamais ouvert sans droit annoncé', async () => {
 });
 test('aucun stockage, aucune table, aucune commande Restaurant', () => {
   for (const file of FILES.filter(f => f.endsWith('.mjs'))) { const code = bare(read('ui/reception-desk/' + file)); assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|fetch\(|p_tables?\b|table_id|RestoPlacement|RestoQuickRelease|RestoExpress|express_/, file); }
-  for (const file of FILES) for (const [, name, v] of read('ui/reception-desk/' + file).matchAll(/(desk-[a-z]+\.mjs|reception-desk\.(?:mjs|css))\?v=([\w.-]+)/g)) assert.equal(v, 'lf391desk1', file + name);
+  for (const file of FILES) for (const [, name, v] of read('ui/reception-desk/' + file).matchAll(/(desk-[a-z]+\.mjs|reception-desk\.(?:mjs|css))\?v=([\w.-]+)/g)) assert.equal(v, 'lf391desk2', file + name);
 });
