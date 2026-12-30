@@ -133,7 +133,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
    * remplacerait le premier. Revue quand le défilement du navigateur s'arrête et quand le récapitulatif change de taille ;
    * terminée dès que le focus part, que la personne fait défiler elle-même ou que l'écran se ferme.
    */
-  let kept = null, keptFrame = 0, tabbed = false, aimed = null;
+  let kept = null, keptFrame = 0, tabbed = false, aimed = null, pressing = false, pressTimer = null;
   const unkeep = () => { kept = null; win?.cancelAnimationFrame?.(keptFrame); };
   const uncover = () => {
     if (!kept) return;
@@ -150,20 +150,31 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   const keep = event => {
     unkeep();
     if (event.target === aimed) return;
-    aimed = null;
+    aimed = null; pressing = false;
     if (tabbed || event.target.matches(':focus-visible')) { kept = event.target; uncoverSoon(); }
   };
   const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
   const TEXT = 'textarea, input:not([type="checkbox"], [type="radio"])'; // ces touches y déplacent le curseur, pas la page
   const onKey = event => {
-    tabbed = event.key === 'Tab'; if (tabbed) aimed = null;
+    tabbed = event.key === 'Tab'; if (tabbed) { aimed = null; pressing = false; }
     if (SCROLL_KEYS.has(event.key) && (event.key.startsWith('Page') || !event.target.matches?.(TEXT))) unkeep();
   };
   const onMove = event => {
     tabbed = false; unkeep();
-    if (event.type === 'pointerdown') aimed = event.target.closest?.('label')?.control ?? event.target.closest?.('input, textarea, button') ?? null;
+    if (event.type !== 'pointerdown') return;
+    clearTimeout(pressTimer); pressing = true;
+    aimed = event.target.closest?.('label')?.control ?? event.target.closest?.('input, textarea, button') ?? null;
   };
+  // Le marqueur ne dure que le geste, puis tant que le champ reste actif. Un libellé rend le focus juste après `click` ; sans `click` (appui long), délai court.
+  const onRelease = event => {
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { pressing = false; if (doc.activeElement !== aimed) aimed = null; }, event.type === 'pointerup' ? 500 : 0);
+  };
+  // Fenêtre quittée : le champ reste l'élément actif, le marqueur aussi.
+  const onLeave = event => { if (event.target === aimed && !pressing && doc.activeElement !== aimed) aimed = null; };
   form.addEventListener('focusin', keep);
+  form.addEventListener('focusout', onLeave);
+  for (const name of ['pointerup', 'pointercancel', 'click']) doc.addEventListener(name, onRelease, true);
   const recapSize = win?.ResizeObserver ? new win.ResizeObserver(uncoverSoon) : null;
   recapSize?.observe($('.rmac-recap'), { box: 'border-box' });
   win?.addEventListener?.('resize', uncoverSoon);
@@ -171,8 +182,9 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   for (const name of ['pointerdown', 'wheel', 'touchmove']) doc.addEventListener(name, onMove, { capture: true, passive: true });
   doc.addEventListener('keydown', onKey, true);
   const stopKeeping = () => {
-    unkeep(); recapSize?.disconnect(); win?.removeEventListener?.('resize', uncoverSoon); doc.removeEventListener('scrollend', uncoverSoon);
+    unkeep(); clearTimeout(pressTimer); recapSize?.disconnect(); win?.removeEventListener?.('resize', uncoverSoon); doc.removeEventListener('scrollend', uncoverSoon);
     for (const name of ['pointerdown', 'wheel', 'touchmove']) doc.removeEventListener(name, onMove, true);
+    for (const name of ['pointerup', 'pointercancel', 'click']) doc.removeEventListener(name, onRelease, true);
     doc.removeEventListener('keydown', onKey, true);
   };
 

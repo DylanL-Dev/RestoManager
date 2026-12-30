@@ -35,7 +35,7 @@ Risque signalé par Emma, **reproduit sur `cae6c202`** : `:focus-visible` s'appl
 | Chambre, avant | aucun | 115 px en souris, 20 px au toucher | aucun |
 | Les deux, après | 0 | 0 | 0 |
 
-Un focus posé sans pointeur ni touche (aide technique) reste montré. Contrepartie voulue : un champ touché en partie caché n'est plus ramené par l'écran ; seul le navigateur peut le faire.
+Un focus posé sans pointeur ni touche (aide technique) reste montré. Seconde réserve d'Emma, reproduite sur `0c71df5` : après un clic, le champ quitté puis repris par une aide technique n'était plus montré. Le marquage ne dure maintenant que le geste, puis tant que le champ reste actif. Testé par le champ et par son libellé, focus perdu ou passé à un autre champ, et après un second appui. Reprendre par programme un champ **déjà** actif n'émet aucun événement de focus : l'écran ne peut pas le voir. Contrepartie voulue : un champ touché en partie caché n'est plus ramené par l'écran ; seul le navigateur peut le faire.
 
 ## Preuves
 
@@ -64,6 +64,7 @@ Les fichiers du module s'importent par version exacte : `rmac4` devient `rmac5` 
 - Aucun essai sur appareil réel, Safari, Firefox ou environnement hébergé. Sans l'événement `scrollend`, un navigateur ancien ne fait pas la revue de fin de défilement.
 - 320×640 à 200 % : les boutons de jour sont plus hauts que la place libre ; leur début est visible, pas leur bas.
 - Paysage à texte 200 % : le récapitulatif occupe presque tout l'écran, seul le début du contrôle est garanti.
+- Zoom 200 % : fenêtre CSS équivalente (640×360), pas la commande de zoom du navigateur.
 - Zoom 400 % (320×256) non couvert : le récapitulatif recouvre les créneaux, déjà sur DEV.
 - Clavier logiciel émulé par réduction de la fenêtre, pas essayé sur un vrai téléphone.
 - Le contour de focus du champ date dépend de `:focus-visible` et peut manquer en Maj+Tab. Déjà vrai sur DEV, non modifié.

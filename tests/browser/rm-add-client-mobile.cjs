@@ -276,6 +276,22 @@ async function pointer(browser, origin, [width, height], touch) {
     await page.setViewportSize({ width, height }); await grow(80); await rest(); assert.equal(await moves(), 0, 'alerte : ' + what);
     await page.keyboard.type('12'); await rest(); assert.equal(await moves(), 0, 'saisie : ' + what); await grow(0); await rest();
   }
+  // Le pointeur ne marque un champ que pour son propre geste : quitté puis repris sans touche ni pointeur (aide technique), il est montré.
+  const leave = { 'focus perdu': () => document.activeElement.blur(), 'autre champ': () => document.querySelector('.rmac [name=room]').focus({ preventScroll: true }) };
+  const assist = async what => {
+    await page.evaluate(() => { const e = document.querySelector('.rmac [name=allergies]'); __scroll({ top: e.getBoundingClientRect().bottom - 20 - document.querySelector('.rmac-recap').getBoundingClientRect().top, behavior: 'instant' }); e.focus({ preventScroll: true }); });
+    await rest(); assert.equal(await active(), 'allergies'); assert.ok(await clear(), `${what}, ${where}`);
+  };
+  const tap = async spot => { const at = await page.evaluate(spot => { const e = document.querySelector('.rmac [name=allergies]'), r = (spot === 'champ' ? e : e.closest('label').querySelector('span')).getBoundingClientRect(); return [r.left + 20, r.top + 6]; }, spot); await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at)); await rest(); };
+  for (const spot of ['champ', 'libellé']) for (const [how, out] of Object.entries(leave)) {
+    await press('allergies', spot); await page.evaluate(out); await assist(`aide technique après ${spot}, ${how}`);
+    // Second appui sur le champ déjà actif : aucun saut, et le marqueur ne survit pas non plus. Au toucher, Chromium retire de lui-même le focus au second appui sur un libellé.
+    await press('allergies', spot); await tap(spot); assert.equal(await moves(), 0, `second appui sur le ${spot}, ${where}`);
+    await page.evaluate(out); await assist(`aide technique après second appui, ${spot}, ${how}`);
+  }
+  // Fenêtre quittée puis reprise : le champ reste actif, l'écran ne bouge pas.
+  await press('allergies', 'champ'); await page.evaluate(() => { for (const type of ['focusout', 'focusin']) document.activeElement.dispatchEvent(new FocusEvent(type, { bubbles: true })); });
+  await grow(70); await rest(); assert.equal(await moves(), 0, 'retour dans la fenêtre, ' + where); await grow(0); await rest();
   // Le clavier reprend la main, puis les touches d'édition ne l'arrêtent pas ; un vrai défilement, si.
   await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await rest(); assert.equal(await active(), 'allergies'); assert.ok(await clear(), 'Tab après pointeur, ' + where);
   for (const key of ['Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft']) { await page.keyboard.press(key); await grow(70); await rest(); assert.ok(await clear(), `${key} dans le champ, ${where}`); await grow(0); await rest(); }
