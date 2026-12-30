@@ -1,0 +1,58 @@
+name: LF442 - recette notifications et chambre Réception DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/lf442-hosted-reception.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf-ui-protected-exact-20261230
+  cancel-in-progress: false
+jobs:
+  protected-ui:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      startsWith(github.event.head_commit.message, 'test(qa): LF442 exact 19b4dee6 reception read only')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 19b4dee611b151036a165ce849e0214e5126cf1a
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate, 194 assets and offline guards before secrets
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = '19b4dee611b151036a165ce849e0214e5126cf1a'
+          node --check qa/tools/lf442-native-qa/hosted-ui.cjs
+          node --test qa/tools/lf442-native-qa/*.test.cjs
+          node qa/tools/lf442-native-qa/hosted-ui.cjs --self-test
+      - name: Install candidate-locked browser tools before secret injection
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install chromium
+          node -e 'const {chromium}=require("playwright"); (async()=>{const browser=await chromium.launch();try{const p=await browser.newPage();await p.setContent("<p>QA</p>");if(await p.locator("p").textContent()!=="QA")throw Error("smoke")}finally{await browser.close()}})().catch(()=>process.exit(1))'
+      - name: LF442 exact reception notification history and room gate read-only, sign out
+        timeout-minutes: 6
+        env:
+          LF442_QA_LIVE: '1'
+          LF442_SHA: 19b4dee611b151036a165ce849e0214e5126cf1a
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node qa/tools/lf442-native-qa/hosted-ui.cjs
