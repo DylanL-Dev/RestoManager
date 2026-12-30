@@ -386,8 +386,9 @@ async function main() {
     const digestOf = value => require('node:crypto').createHash('sha256').update(value).digest('hex');
     const webHold = (time, ip) => { const k = randomUUID(); const payload = { restaurant: slug, key: k, proof_hash: digestOf('p' + k), token_hash: digestOf('t' + k), token_cipher: 'v1.fictional.cipher', ip_hash: digestOf(ip), draft: { party: 2, date: day, service: 'lunch', time } };
       return { payload, run: () => rpcAs(null, 'rm015_gateway_v1', 'hold', payload) }; };
+    // Un client distinct par demande : le portail limite à deux dossiers par adresse et par jour.
     const webSubmit = (h, held) => rpcAs(null, 'rm015_gateway_v1', 'submit', { restaurant: slug, key: h.payload.key, proof_hash: h.payload.proof_hash, draft: h.payload.draft, operation: randomUUID(), version: held.data.version,
-      contact: { firstName: 'Camille', lastName: 'Fictif', email: 'camille@example.test', phone: '', notes: '', accepted: true } });
+      contact: { firstName: 'Camille', lastName: 'Fictif', email: `client-${h.payload.key}@example.test`, phone: '', notes: '', accepted: true } });
     // Le client Web tient la seule table ouverte : le PIN est refusé, puis le Web confirme.
     const first = webHold('06:00', 'ip1');
     await ok(`delete from public.reservation_tables where reservation_id in (select id from public.reservations where hotel_room='403');update public.reservations set status='cancelled' where hotel_room='403'`);
