@@ -16,7 +16,7 @@ const marker=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-if(process.argv.includes('--self-test')){console.log('PASS 201 exact integrated dashboard assets; no network');process.exit(0)}
+if(process.argv.includes('--self-test')){console.log('PASS 206 exact integrated dashboard assets; no network');process.exit(0)}
 check(process.env.LF448_QA_LIVE==='1'&&process.env.LF448_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
 check(day==='2026-12-30','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
@@ -127,9 +127,15 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    const desk=page.locator('.rmdk');await desk.waitFor({state:'visible'});
    const box=await desk.boundingBox();check(!!box&&box.width>width*0.8&&box.height>height*0.5,'actual rmdk viewport box in normal motion');
    check(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches),'normal motion');console.log('PASS actual connected rmdk viewport box, normal motion '+width+'px');
+   stage='actual ready service cards '+width+'px'; await desk.locator('.rmtv-tb').first().waitFor({state:'visible'});
+   check(await page.locator('.rmrd').count()===0,'Reception must not mount for manager');
+   stage='actual horizontal navigation count '+width+'px';
    check(await desk.locator('.rmdk-modes:visible button').count()===3,'horizontal navigation');
+   stage='actual horizontal labels '+width+'px';
    check((await desk.locator('.rmdk-modes:visible button').allInnerTexts()).join('|')==='Tables|Live Floor|Coup de feu','horizontal labels');
+   stage='actual legacy visibility '+width+'px';
    check(!await page.locator('#tables .tableGrid').isVisible(),'legacy hidden');
+   stage='actual real service cards count '+width+'px';
    check(await page.locator('.rmdk .rmtv-tb').count()>0,'real service cards');
    stage='actual desk account menu '+width+'px';await desk.locator('[data-act="menu"]').click();
    stage='actual desk arrival settings shortcut '+width+'px';await desk.locator('.rmdk-menu [data-act="arrival-settings"]').click();
@@ -139,9 +145,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    stage='actual desk close notifications '+width+'px';await desk.locator('[data-act="bell"][aria-expanded="false"]').waitFor();stage='actual desk open learning '+width+'px';const help=desk.locator('.rmdk-tools [data-act="help"]:visible');
    if(await help.isVisible())await help.click();else{await desk.locator('[data-act="menu"]').click();await desk.locator('.rmdk-menu [data-act="help"]').click()}
  }else{
-   stage='actual Reception unchanged';check(await page.locator('#rmConnectedReception').isVisible(),'Reception absent');
-   check(await page.locator('.rmdk').count()===0,'desk mounted for reception');
-   await page.locator('#rmLearningHelp').click();
+   throw Error('manager-only recipe');
  }
  stage='preserve new learning hub '+role;
  await page.locator('#rmLearningCenter[open] .rmHub').waitFor();
@@ -154,7 +158,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
   await page.getByRole('button',{name:'Revenir au nouvel écran Tables',exact:true}).click();await page.locator('.rmdk').waitFor({state:'visible'});
  }
  }catch(e){
-  const state=await page.evaluate(()=>({deskVisible:!!document.querySelector('.rmdk')?.getClientRects().length,legacyVisible:!!document.querySelector('#tableGrid')?.getClientRects().length,menuVisible:!!document.querySelector('.rmdk-menu')?.getClientRects().length,welcomeVisible:!!document.querySelector('#restoTourWelcome')?.getClientRects().length,panelOpen:!!document.querySelector('#serviceReminderPanel[open]'),arrivalVisible:!!document.querySelector('#rushArrivalPercent')?.getClientRects().length,helpOpen:!!document.querySelector('#rmLearningCenter[open]'),backVisible:!!document.querySelector('#navBackBtn')?.getClientRects().length})).catch(()=>null);
+  const state=await page.evaluate(()=>({deskVisible:!!document.querySelector('.rmdk')?.getClientRects().length,deskStatus:document.querySelector('.rmdk')?.dataset.status,cardCount:document.querySelectorAll('.rmdk .rmtv-tb').length,legacyVisible:!!document.querySelector('#tableGrid')?.getClientRects().length,menuVisible:!!document.querySelector('.rmdk-menu')?.getClientRects().length,welcomeVisible:!!document.querySelector('#restoTourWelcome')?.getClientRects().length,panelOpen:!!document.querySelector('#serviceReminderPanel[open]'),arrivalVisible:!!document.querySelector('#rushArrivalPercent')?.getClientRects().length,helpOpen:!!document.querySelector('#rmLearningCenter[open]'),backVisible:!!document.querySelector('#navBackBtn')?.getClientRects().length})).catch(()=>null);
   console.error('UI controlled context '+JSON.stringify({role,width,state,guardError,unsafe,wsError,requests,rejected,denied,guardReasons}));throw e;
  }
  console.log('PASS exact desk or Reception navigation, authentic roles and retained learning '+role+' '+width+'px');
@@ -169,8 +173,6 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  stage='real capacity and write capability preflight';const caps=await rpc(manager,'service_sync_state_v1',{});check(validateRead('service_sync_state_v1',caps,inv)&&caps.capabilities.booking_recovery===1&&caps.capabilities.reservation_edits===4&&caps.capabilities.snapshot===1&&caps.capabilities.rm_release05_first_install===undefined,'feature incompatible with current server capability');
  const a=await capacity(manager),b=await capacity(reception);check(a.openSeats===b.openSeats&&a.freeSeats===b.freeSeats&&a.openSeats>0&&a.freeSeats>=2,'actual capacity inconsistent');console.log('PASS actual DEV capacity agrees for Restaurant and Reception');
  stage='exact Chromium dashboard and Reception';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();
- await openUI(reception,inv,true,{width:390,height:844,role:'reception'});
- await openUI(reception,inv,true,{width:1280,height:900,role:'reception'});
  await openUI(manager,inv,true,{width:1280,height:900});
  await openUI(manager,inv,true,{width:390,height:844});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;

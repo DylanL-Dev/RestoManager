@@ -1,5 +1,5 @@
 {
-  "candidate": "9cb9421108b7b1e8badf6624883265c0f3aec126",
+  "candidate": "9e22cc87cd44d669cd93d2a10f7861b3b3cd7630",
   "files": [
     {
       "path": "app-release.json",
@@ -423,7 +423,7 @@
     },
     {
       "path": "service-v3-tutorial.js",
-      "sha": "e175ef4c2cee41d86bb10bb4f412189a13034faf"
+      "sha": "36b30724b28d649421fd5259a304f80c10d30782"
     },
     {
       "path": "service-v3-walkin-fast.js",
@@ -714,6 +714,34 @@
       "sha": "b9966a781370fc35a5c0acf7d5a7251de6afa502"
     },
     {
+      "path": "ui/tables-v2/desk-actions.mjs",
+      "sha": "1b6a408c628bf7ff03dc7bcb255857dfd11509de"
+    },
+    {
+      "path": "ui/tables-v2/desk-connect.mjs",
+      "sha": "cde19c7a008d4e79059e57be3d5f1cf4a4f76e53"
+    },
+    {
+      "path": "ui/tables-v2/desk-entry.mjs",
+      "sha": "72be26ffc1a823c236513967082d449c3b8b9866"
+    },
+    {
+      "path": "ui/tables-v2/desk-icons.mjs",
+      "sha": "51c1ef9a7c09ffce6e83d47e973e59373511e9b6"
+    },
+    {
+      "path": "ui/tables-v2/desk-ranks.mjs",
+      "sha": "8f024643d4db98e47aba2a6886a77daf5a702d87"
+    },
+    {
+      "path": "ui/tables-v2/desk-view.mjs",
+      "sha": "3e9512c582781fd47f78c671ba0b0854fca2c52d"
+    },
+    {
+      "path": "ui/tables-v2/desk.css",
+      "sha": "6569c52aeb90e520664d7b638d7809ede653c393"
+    },
+    {
       "path": "ui/tables-v2/tables-access.mjs",
       "sha": "96b0f587bf88d7a49969e13507353d597c50e0fb"
     },
@@ -723,11 +751,11 @@
     },
     {
       "path": "ui/tables-v2/tables-connect.mjs",
-      "sha": "4255e56e7664dc629d6384fb5cb3b9f2b7cb990f"
+      "sha": "b3451442a0933ae8bbbcb5841495e558d9ede140"
     },
     {
       "path": "ui/tables-v2/tables-entry.mjs",
-      "sha": "a4019c13f9538134abdf8cc1f2fe68ecce627f3b"
+      "sha": "f445a1286e66ad4805014333fc8be3016cbf0d5b"
     },
     {
       "path": "ui/tables-v2/tables-icons.mjs",
@@ -739,7 +767,7 @@
     },
     {
       "path": "ui/tables-v2/tables-mount.mjs",
-      "sha": "88fbc19df48f5f44df689c93619c57cc169ecf6d"
+      "sha": "b03896e72501a5e742763ffc8a90d0f0a4d19cab"
     },
     {
       "path": "ui/tables-v2/tables-sources.mjs",
@@ -767,11 +795,11 @@
     },
     {
       "path": "v3-connected-auth.js",
-      "sha": "b0400c6f60d24e85a42c9d4ba55c110b51a12438"
+      "sha": "72f5e3cdd59c54a9803fc5f5b99a9537c3f5826f"
     },
     {
       "path": "v3-connected.html",
-      "sha": "f5a5fdfeea8539cbcb06ad58b6d49cfd2b7beaf1"
+      "sha": "3a90b394ddd7bd03c68c1ceba0a583016d139ee1"
     },
     {
       "path": "v3-quick-actions.js",

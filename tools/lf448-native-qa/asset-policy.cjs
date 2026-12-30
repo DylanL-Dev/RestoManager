@@ -3,8 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {CANDIDATE}=require('./guard.cjs');
 const ORIGIN='https://dev.livefloor.fr';
 const OFF='<meta name="restomanager-tables-v2" content="off">',ON=OFF.replace('off','desk');
+const REC_ON='<meta name="restomanager-reception-desk" content="on">';
 const ADD_ON='<meta name="restomanager-add-client" content="on">';
-function checkOriginal(s){if(s.includes(OFF)||s.split(ON).length!==2||s.split(ADD_ON).length!==2)throw Error('Feature flag mismatch');}
+function checkOriginal(s){if(s.includes(OFF)||s.split(ON).length!==2||s.split(ADD_ON).length!==2||s.split(REC_ON).length!==2)throw Error('Feature flag mismatch');}
 const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.woff':'font/woff','.woff2':'font/woff2'};
 function assetResponse(assets,{url,method,on}){
  let u;try{u=new URL(url)}catch{return null}
@@ -17,8 +18,8 @@ function assetResponse(assets,{url,method,on}){
 }
 function verifyAssets(source,manifestFile){
  const bytes=fs.readFileSync(manifestFile),sha=crypto.createHash('sha256').update(bytes).digest('hex');
- if(sha!=='45445752dc8de4b0c8f79a7cd51fa0d4c04852d6f7ee478f30ec0d190ec2b085')throw Error('Manifest digest mismatch');
- const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==201)throw Error('Wrong candidate');
+ if(sha!=='d3b2a6d0ce3e5e66e02232a559e5b4084038ecdf650bc7f13a7ec50435bdcd9b')throw Error('Manifest digest mismatch');
+ const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==206)throw Error('Wrong candidate');
  const root=fs.realpathSync(source),out=new Map();
  for(const row of m.files){const p=row.path;if(!/^[-a-zA-Z0-9_./]+$/.test(p)||p.split('/').some(v=>!v||v.startsWith('.'))||out.has(p)||!MIME[path.extname(p)]||p==='sw.js')throw Error('Invalid asset');
  const f=path.resolve(root,p);if(!f.startsWith(root+path.sep)||fs.realpathSync(f)!==f||!fs.lstatSync(f).isFile())throw Error('Invalid file');

@@ -1,0 +1,78 @@
+name: LF448 et LF450 - interfaces combinées sur DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/lf448-450-protected-ui-combined.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf-ui-protected-exact-20261230
+  cancel-in-progress: false
+jobs:
+  protected-ui:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      startsWith(github.event.head_commit.message, 'test(qa): LF448 LF450 protected UI combined')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 9e22cc87cd44d669cd93d2a10f7861b3b3cd7630
+          path: qa-run448/candidate
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 9e22cc87cd44d669cd93d2a10f7861b3b3cd7630
+          path: qa-run450/candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate assets and guards before any secret
+        id: preflight
+        run: |
+          set -euo pipefail
+          test "$(git -C qa-run448/candidate rev-parse HEAD)" = '9e22cc87cd44d669cd93d2a10f7861b3b3cd7630'
+          test "$(git -C qa-run450/candidate rev-parse HEAD)" = '9e22cc87cd44d669cd93d2a10f7861b3b3cd7630'
+          for lot in 448 450; do
+            node --check qa/tools/lf${lot}-native-qa/hosted-ui.cjs
+            node --test qa/tools/lf${lot}-native-qa/*.test.cjs
+            (cd qa-run${lot} && node ../qa/tools/lf${lot}-native-qa/hosted-ui.cjs --self-test)
+            (cd qa-run${lot}/candidate && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright install chromium)
+          done
+      - name: LF448 exact dashboard with isolated authentic manager role, read-only
+        id: dashboard
+        working-directory: qa-run448
+        timeout-minutes: 6
+        env:
+          LF448_QA_LIVE: '1'
+          LF448_SHA: 9e22cc87cd44d669cd93d2a10f7861b3b3cd7630
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node ../qa/tools/lf448-native-qa/hosted-ui.cjs
+      - name: LF450 exact Reception preserving protected role, read-only
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
+        id: reception
+        working-directory: qa-run450
+        timeout-minutes: 6
+        env:
+          LF450_QA_LIVE: '1'
+          LF450_SHA: 9e22cc87cd44d669cd93d2a10f7861b3b3cd7630
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node ../qa/tools/lf450-native-qa/hosted-ui.cjs

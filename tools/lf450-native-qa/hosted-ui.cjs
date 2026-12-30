@@ -16,7 +16,7 @@ const marker=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-if(process.argv.includes('--self-test')){console.log('PASS 199 exact integrated reception assets; no network');process.exit(0)}
+if(process.argv.includes('--self-test')){console.log('PASS 206 exact integrated reception assets; no network');process.exit(0)}
 check(process.env.LF450_QA_LIVE==='1'&&process.env.LF450_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
 check(day==='2026-12-30','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
@@ -145,8 +145,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    await desk.locator('[data-pane="notifications"]').getByRole('heading',{name:'Notifications'}).waitFor();
    await desk.locator('[data-act="help"]').click();
  }else{
-   stage='manager unchanged';check(await page.locator('.rmrd').count()===0,'reception desk visible to manager');
-   await page.locator('#rmLearningHelp').click();
+   throw Error('reception-only recipe');
  }
  stage='preserve new learning hub '+role;
  await page.locator('#rmLearningCenter[open] .rmHub').waitFor();
@@ -181,8 +180,6 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  stage='exact Chromium new Reception and manager';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();
  await openUI(reception,inv,true,{width:390,height:844,role:'reception'});
  await openUI(reception,inv,true,{width:1280,height:900,role:'reception'});
- await openUI(manager,inv,true,{width:1280,height:900});
- await openUI(manager,inv,true,{width:390,height:844});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;
  }catch(e){const kind=e?.name==='TimeoutError'?'timeout':String(e?.message||'').includes('strict mode violation')?'ambiguous locator':['dinner disabled','blank room slot gate','blank room cannot confirm','historical records projection','history collapsed by default','history expansion','empty history should remain hidden','learning regression','role-specific help regression'].includes(e?.message)?e.message:'other controlled assertion';console.error('FAIL controlled step: '+stage+'; '+kind);process.exitCode=1;}
  finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});for(const s of sessions){try{await call('/auth/v1/logout?scope=local',{method:'POST',session:s,body:{}})}catch{console.error('FAIL local QA session signout');passed=false;}}if(!passed)process.exitCode=1;}})().catch(()=>{console.error('FAIL controlled recipe');process.exitCode=1});

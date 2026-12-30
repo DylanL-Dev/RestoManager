@@ -1,5 +1,5 @@
 {
-  "candidate": "e7c478ced1fd0f050b7291dfdd7131582a7f2d2f",
+  "candidate": "9e22cc87cd44d669cd93d2a10f7861b3b3cd7630",
   "files": [
     {
       "path": "app-release.json",
@@ -411,7 +411,7 @@
     },
     {
       "path": "service-v3-tutorial-model.js",
-      "sha": "bd09574a2197f33b6d4f94b1154446aa5736ddc8"
+      "sha": "debc33d5e5303bb0d222745d9db01172a7f8ef46"
     },
     {
       "path": "service-v3-tutorial-training.js",
@@ -423,7 +423,7 @@
     },
     {
       "path": "service-v3-tutorial.js",
-      "sha": "11ee224fdabbfe63516aaf4b43539d106d4d2a3d"
+      "sha": "36b30724b28d649421fd5259a304f80c10d30782"
     },
     {
       "path": "service-v3-walkin-fast.js",
@@ -598,6 +598,26 @@
       "sha": "6ecab6e9dcd4c6ca8480044a18b20e3a2c922853"
     },
     {
+      "path": "ui/reception-desk/desk-booking.mjs",
+      "sha": "6c6dfd9f0042328346bfe29a5aef9ea745eeeaf7"
+    },
+    {
+      "path": "ui/reception-desk/desk-host.mjs",
+      "sha": "49e1f3c6f8ba41d97ee1ac073366aecbb4b7511d"
+    },
+    {
+      "path": "ui/reception-desk/desk-profiles.mjs",
+      "sha": "d65e3e93d8e191f63d2486bfc78e092271d697b3"
+    },
+    {
+      "path": "ui/reception-desk/reception-desk.css",
+      "sha": "54d93c79b63a99e5bb1fac4af1be10494f2b977b"
+    },
+    {
+      "path": "ui/reception-desk/reception-desk.mjs",
+      "sha": "9c3704d7de962caf0cce014f71fe37b9c70daa4e"
+    },
+    {
       "path": "ui/reception/availability-panel.css",
       "sha": "d01da4e7cebb870932110c9410a02fbf8fd79c74"
     },
@@ -615,7 +635,7 @@
     },
     {
       "path": "ui/reception/connected.mjs",
-      "sha": "74671b62ccdb2db65e7e08cfff4f0cf84e7c7165"
+      "sha": "054a3b96c1d04b884ad24c94054c3588bb3d47a3"
     },
     {
       "path": "ui/reception/engine-adapter.mjs",
@@ -775,11 +795,11 @@
     },
     {
       "path": "v3-connected-auth.js",
-      "sha": "62b5817e82959c48d90c6ef1da4f99349f72e94a"
+      "sha": "72f5e3cdd59c54a9803fc5f5b99a9537c3f5826f"
     },
     {
       "path": "v3-connected.html",
-      "sha": "50a29eae60ec8c23436554defecc768ec5f66e7a"
+      "sha": "3a90b394ddd7bd03c68c1ceba0a583016d139ee1"
     },
     {
       "path": "v3-quick-actions.js",

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {CANDIDATE}=require('./guard.cjs');
 const ORIGIN='https://dev.livefloor.fr';
-const OFF='<meta name="restomanager-tables-v2" content="off">',ON=OFF.replace('off','on');
+const OFF='<meta name="restomanager-tables-v2" content="off">',ON=OFF.replace('off','desk');
 const REC_ON='<meta name="restomanager-reception-desk" content="on">';
 const ADD_ON='<meta name="restomanager-add-client" content="on">';
 function checkOriginal(s){if(s.includes(OFF)||s.split(ON).length!==2||s.split(ADD_ON).length!==2||s.split(REC_ON).length!==2)throw Error('Feature flag mismatch');}
@@ -18,8 +18,8 @@ function assetResponse(assets,{url,method,on}){
 }
 function verifyAssets(source,manifestFile){
  const bytes=fs.readFileSync(manifestFile),sha=crypto.createHash('sha256').update(bytes).digest('hex');
- if(sha!=='899b7b2c81406e84902d6ae287b6c3b8265bdff76cf70a9de4c17249c9684fb5')throw Error('Manifest digest mismatch');
- const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==199)throw Error('Wrong candidate');
+ if(sha!=='d3b2a6d0ce3e5e66e02232a559e5b4084038ecdf650bc7f13a7ec50435bdcd9b')throw Error('Manifest digest mismatch');
+ const m=JSON.parse(bytes);if(m.candidate!==CANDIDATE||m.files.length!==206)throw Error('Wrong candidate');
  const root=fs.realpathSync(source),out=new Map();
  for(const row of m.files){const p=row.path;if(!/^[-a-zA-Z0-9_./]+$/.test(p)||p.split('/').some(v=>!v||v.startsWith('.'))||out.has(p)||!MIME[path.extname(p)]||p==='sw.js')throw Error('Invalid asset');
  const f=path.resolve(root,p);if(!f.startsWith(root+path.sep)||fs.realpathSync(f)!==f||!fs.lstatSync(f).isFile())throw Error('Invalid file');

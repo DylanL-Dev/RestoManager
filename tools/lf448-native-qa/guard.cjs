@@ -1,6 +1,6 @@
 'use strict';
 // Local draft for an independently approved synthetic QA run. No network or credentials.
-const CANDIDATE='e7c478ced1fd0f050b7291dfdd7131582a7f2d2f';
+const CANDIDATE='9e22cc87cd44d669cd93d2a10f7861b3b3cd7630';
 const TENANT='6a750000-0000-4000-8000-000000000001';
 const BACKEND='https://lykoybacslvmhtzftqsf.supabase.co';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
