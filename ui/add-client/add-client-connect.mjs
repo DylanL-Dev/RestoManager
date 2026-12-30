@@ -11,6 +11,7 @@ import { accountScope, installBookingAccountGuard } from './booking-account-guar
 import { mountAddClientScreen, promiseInactive, restaurantAccess } from './add-client-mount.mjs?v=rmac5';
 
 import { createBookingMentionsPort } from './booking-mentions-port.mjs?v=rmac5';
+import { RM393_MENTIONS_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 
 const SCREEN = 'reservationForm';
 
@@ -47,7 +48,7 @@ export async function connectAddClient(source, { plan, client = supabase, orphan
     // Données arrivées après l'ouverture : ne jamais remplacer un formulaire déjà commencé à la main.
     if (touched) { reason = 'started'; return; }
     const owner=guard.scope;
-    const mentions=createBookingMentionsPort({rpc:(name,args)=>guard.mentionsRpc(name,args),ownerValid:()=>guard.valid&&guard.scope===owner});
+    const mentions=RM393_MENTIONS_RACCORD?createBookingMentionsPort({rpc:(name,args)=>guard.mentionsRpc(name,args),ownerValid:()=>guard.valid&&guard.scope===owner}):null;
     screen = mountAddClientScreen(source, {
       enabled: true, body: doc.querySelector('#' + SCREEN + ' .actionPanelBody'), plan, mentions, rpc: (name, args) => client.rpc(name, args),
       ownerValid: () => guard.valid, suspended: () => (['guide', 'recovery'].includes(refusal()) ? refusal() : ''), ...(roomsEnabled === undefined ? {} : { roomsEnabled }),
@@ -55,7 +56,7 @@ export async function connectAddClient(source, { plan, client = supabase, orphan
       onFallback: why => { screen = null; closed = true; reason = why; }, // jusqu'à la prochaine ouverture
     });
     const mounted=screen;
-    if(mounted)void mentions.probe().then(()=>{if(screen===mounted&&guard.valid&&guard.scope===owner)mounted.view.refreshMentions();});
+    if(mounted&&mentions)void mentions.probe().then(()=>{if(screen===mounted&&guard.valid&&guard.scope===owner)mounted.view.refreshMentions();});
   }
   async function reviewList() {
     if (asking) return;

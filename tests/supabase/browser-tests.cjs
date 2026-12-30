@@ -49,6 +49,15 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
     // engine/regression fixtures continue verifying OFF without rewriting feature code.
     if(!addClientQA)data=Buffer.from(text.replace(flag,flag.replace('"on"','"off"')));
    }
+   // The real product keeps its exact approved-DEV origin allowlist. Only this
+   // isolated loopback browser journey explicitly enables the existing mentions
+   // projection contract; room flags and all authorization/network guards stay unchanged.
+   if(addClientQA&&pathname==='/service-rooms/placement-scope.mjs'){
+    assert.equal(new URL(appUrl).hostname,'127.0.0.1');
+    const exact='export const RM393_MENTIONS_RACCORD=activateDevRelease(true);',text=data.toString();
+    assert.equal(text.split(exact).length,2);
+    data=Buffer.from(text.replace(exact,'export const RM393_MENTIONS_RACCORD=globalThis.location?.origin==='+JSON.stringify(new URL(appUrl).origin)+';'));
+   }
    if(['supabase-service-bridge.js','supabase-login.js'].includes(path.basename(file))){
     data=Buffer.from(data.toString().replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^']+/,appUrl+'/__sdk.mjs').replaceAll('https://tnsrkargogckgtsxipwd.supabase.co',url).replace(/sb_publishable_[A-Za-z0-9_-]+/g,anonKey));
    }
@@ -187,6 +196,10 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
    }while(Date.now()<mentionDeadline);
    assert.ifError(mentionProbe.error);assert.deepEqual(mentionProbe.data,[]);
    addClientQA=true;
+   // The Reception context was loaded before the explicit fixture variant.
+   // Reload its real authenticated page so it receives the exact same scoped projection.
+   await b.page.reload();
+   await b.page.waitForFunction(()=>window.RestoSupabaseReady===true,null,{timeout:45000});
    const candidate=await open(accounts[0],true,1280);
    const p=candidate.page,room='981';
    // Record only operation names, HTTP status, and safe verdict codes from the isolated fixture.

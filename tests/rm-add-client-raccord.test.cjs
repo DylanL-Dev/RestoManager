@@ -206,3 +206,13 @@ test('private mentions receipt from a revoked account is discarded',async()=>{
  answer({data:{revision:1},error:null});
  const r=await pending;assert.equal(r.data,null);assert.equal(r.error.code,'42501');
 });
+
+test('private initial mentions reuse existing DEV-only flag; browser fixture stays loopback-only',()=>{
+ const connect=read('ui/add-client/add-client-connect.mjs');
+ assert.match(connect,/RM393_MENTIONS_RACCORD\?createBookingMentionsPort/);
+ assert.match(connect,/if\(mounted&&mentions\)void mentions\.probe/);
+ const fixture=read('tests/supabase/browser-tests.cjs');
+ assert.match(fixture,/if\(addClientQA&&pathname==='\/service-rooms\/placement-scope\.mjs'\)/);
+ assert.match(fixture,/assert\.equal\(new URL\(appUrl\)\.hostname,'127\.0\.0\.1'\)/);
+ assert.match(fixture,/const exact='export const RM393_MENTIONS_RACCORD=activateDevRelease\(true\);'/);
+});
