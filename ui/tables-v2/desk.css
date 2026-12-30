@@ -3,6 +3,9 @@
  * `html.rmdk-on` masque, sans les retirer, l'en-tête, les menus et les blocs historiques. Coup de feu garde la main
  * quand il est ouvert. Répétitions de classe : la page porte des règles larges sur les boutons. */
 html.rmdk-on:not(.rmExpressActive) { overflow: hidden; }
+/* L'animation historique avec fill-mode both crée un bloc contenant pour les descendants fixes,
+ * même après la transition. Le desk plein écran doit rester ancré au viewport, pas à ce conteneur vide. */
+html.rmdk-on .appScreen[data-screen="tables"].appScreenActive { animation: none; transform: none; }
 html.rmdk-on:not(.rmExpressActive) :is(body > .top, .sidebar, .mobileBottomNav, .navBackToolbar, .rm-palette-hint) { display: none !important; }
 html.rmdk-on .appScreen[data-screen="tables"] > :not(.rmdk-slot) { display: none !important; }
 html:not(.rmdk-on) .rmdk-slot { display: none; }

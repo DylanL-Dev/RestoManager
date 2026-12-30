@@ -22,12 +22,12 @@ const server = http.createServer((req, res) => {
   if (file === 'supabase-service-bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
   fs.readFile(path.join(root, file), (error, data) => (error ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(data)));
 });
-const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk3"></script>';
+const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk4"></script>';
 
-async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1, wide = false } = {}) {
+async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1, wide = false, timeout = 9000 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });
   const page = await context.newPage(), errors = [], files = [];
-  page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(timeout); page.on('pageerror', e => errors.push(e.message));
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
@@ -66,6 +66,22 @@ const toast = (page, text) => page.locator('.rmdk-toast').getByText(text).waitFo
 const show = (page, id) => page.evaluate(x => window.RestoScreens.show(x), id);
 
 const scenarios = {
+  async 'plein cadre animations normales'(b) {
+    for (const [width,height] of [[1280,900],[390,844],[834,1112]]) {
+      const V=deskService(),{page,done}=await open(b,V,{width,height,motion:'no-preference',timeout:30000});
+      await page.waitForFunction(cls=>!!document.querySelector('.'+cls),'rmdk');
+      await page.waitForTimeout(500); // la transition historique est finie (230 ms)
+      const size=await page.locator('.rmdk').evaluate(el=>{const r=el.getBoundingClientRect();return {width:Math.round(r.width),height:Math.round(r.height),x:Math.round(r.x),y:Math.round(r.y)}});
+      assert.deepEqual(size,{width,height,x:0,y:0},'écran plein cadre avec animations normales '+width+'×'+height);
+      await page.locator('.rmdk').waitFor({state:'visible'});
+      await page.locator('.rmdk [data-act="menu"]').click();
+      await page.locator('.rmdk-menu [data-act="arrival-settings"]').click();
+      await page.locator('#rushArrivalPercent').waitFor({state:'visible'});
+      await page.locator('#navBackBtn').click(); await ready(page);
+      const restored=await page.locator('.rmdk').boundingBox();assert.deepEqual(restored,{x:0,y:0,width,height});
+      assert.deepEqual(V.writes(),[]); await done();
+    }
+  },
   async 'un seul écran selon la balise'(b) {
     for (const [flag, query, old, desked] of [['off', '', 0, 0], ['on', '', 1, 0], ['desk', '', 0, 1], ['desk', '?tables=historique', 0, 0]]) {
       const V = deskService(), { page, files, done } = await open(b, V, { flag, query });

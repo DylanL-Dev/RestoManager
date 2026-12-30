@@ -30,5 +30,5 @@ test('aucune commande serveur propre à l’écran, aucune prolongation, aucun s
 test('une seule version par fichier, celle de la page pour les modules partagés', () => {
   const seen = new Map(), pin = /([\w.-]+\.(?:mjs|js|css))\?v=([\w.-]+)/g;
   for (const file of ['ui/tables-v2/tables-sources.mjs', 'ui/tables-v2/tables-view.mjs', 'ui/tables-v2/tables-mount.mjs', 'service-v3-express.mjs', 'rm-livefloor-connection.mjs']) for (const [, name, v] of read(file).matchAll(pin)) seen.set(name, new Set([...(seen.get(name) ?? []), v]));
-  for (const file of FILES) for (const [, name, v] of read('ui/tables-v2/' + file).matchAll(pin)) { if (name.startsWith('desk')) assert.equal(v, 'lf414desk3', file); else assert.ok(!seen.has(name) || seen.get(name).has(v), `${file} : ${name}?v=${v}`); }
+  for (const file of FILES) for (const [, name, v] of read('ui/tables-v2/' + file).matchAll(pin)) { if (name.startsWith('desk')) assert.equal(v, 'lf414desk4', file); else assert.ok(!seen.has(name) || seen.get(name).has(v), `${file} : ${name}?v=${v}`); }
 });

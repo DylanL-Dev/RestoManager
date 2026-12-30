@@ -6,9 +6,9 @@
 // tout de suite (salle, filtre et position), y compris si la synchronisation est encore en cours.
 import { managerAccess } from './tables-access.mjs?v=rmtv1';
 import { managerSnapshot } from './tables-sources.mjs?v=rmtv1';
-import { createDeskActions } from './desk-actions.mjs?v=lf414desk3';
-import { createDeskRanks } from './desk-ranks.mjs?v=lf414desk3';
-import { mountDesk } from './desk-view.mjs?v=lf414desk3';
+import { createDeskActions } from './desk-actions.mjs?v=lf414desk4';
+import { createDeskRanks } from './desk-ranks.mjs?v=lf414desk4';
+import { mountDesk } from './desk-view.mjs?v=lf414desk4';
 
 const SCREEN = 'tables', ON = 'rmdk-on';
 const REFRESH = ['restomanager:supabase-snapshot', 'restomanager:connection-state', 'restomanager:escort-claims', 'restomanager:arrival-basis', 'restomanager:room-state-changed', 'restomanager:room-state-projection', 'restomanager:placement-ready', 'restomanager:express-ready', 'restomanager:fb-alerts', 'online', 'offline'];
@@ -55,7 +55,7 @@ function pageHost(source, leave) {
 export async function connectDesk(source, { plan } = {}) {
   const doc = source.document, root = doc.documentElement, section = doc.querySelector(`.appScreen[data-screen="${SCREEN}"]`);
   if (!section || !source.RestoScreens) throw new Error('tables-desk: écran absent');
-  await styles(doc, './tables-v2.css?v=rmtv1'); await styles(doc, './desk.css?v=lf414desk3'); // sans styles, l'écran historique reste
+  await styles(doc, './tables-v2.css?v=rmtv1'); await styles(doc, './desk.css?v=lf414desk4'); // sans styles, l'écran historique reste
 
   let desk = null, slot = null, owner = null, actions = null, ranks = null, chosen = false, broken = false;
   const onScreen = () => source.RestoScreens.current() === SCREEN;
