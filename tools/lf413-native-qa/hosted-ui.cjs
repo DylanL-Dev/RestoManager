@@ -15,8 +15,8 @@ const marker=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-if(process.argv.includes('--self-test')){console.log('PASS 188 exact OFF assets; browser-only activation prepared; no network');process.exit(0)}
-check(process.env.LF414_QA_LIVE==='1'&&process.env.LF414_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
+if(process.argv.includes('--self-test')){console.log('PASS 188 exact manager ON assets; no network');process.exit(0)}
+check(process.env.LF441_QA_LIVE==='1'&&process.env.LF441_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
 check(day==='2026-12-30','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
 check(secrets.every(x=>typeof x==='string'&&x.length>0),'QA credentials unavailable');
@@ -111,7 +111,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
  await page.evaluate(()=>window.RestoScreens.show('tables'));
  if(on&&!legacy){
-   stage='manager Tables V2 mounted on real snapshot (browser-only flag)';
+   stage='manager Tables V2 mounted on real snapshot (immutable exact ON flag)';
    await page.locator('.rmtv-slot .rmtv-tb').first().waitFor({state:'visible',timeout:15000});
    await page.waitForFunction(()=>window.RestoTablesV2?.view?.status==='ready'&&window.RestoTablesV2.view.fresh===true,{},{timeout:15000});
    const projection=await page.evaluate(()=>{
@@ -150,7 +150,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  }
  stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));
  check(guardError===0&&unsafe===0&&wsError===0,'network guard rejected unexpected mutation, invalid data or realtime frame');
- console.log('PASS exact authenticated '+(on&&!legacy?'Tables V2 browser-only variant':'legacy Tables')+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout+'; optional employee list blocked '+suppressedEmployeeList);
+ console.log('PASS exact authenticated '+(on&&!legacy?'Tables V2 exact ON':'legacy Tables')+'; no business writes; '+width+'px; optional reads blocked '+rejected+'; optional closeout blocked '+suppressedCloseout+'; optional employee list blocked '+suppressedEmployeeList);
  await context.close();
 }
 (async()=>{try{
@@ -158,9 +158,9 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  stage='fictional inventory only';const inv=await inventory(manager);console.log('PASS exact fictional lab and distinct authorized accounts');
  stage='real capacity and write capability preflight';const caps=await rpc(manager,'service_sync_state_v1',{});check(validateRead('service_sync_state_v1',caps,inv)&&caps.capabilities.booking_recovery===1&&caps.capabilities.reservation_edits===4&&caps.capabilities.snapshot===1&&caps.capabilities.rm_release05_first_install===undefined,'feature incompatible with current server capability');
  const a=await capacity(manager),b=await capacity(reception);check(a.openSeats===b.openSeats&&a.freeSeats===b.freeSeats&&a.openSeats>0&&a.freeSeats>=2,'actual capacity inconsistent');console.log('PASS actual DEV capacity agrees for Restaurant and Reception');
- stage='exact Chromium manager Tables V2 variant';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();await openUI(manager,inv,true,{width:1280,height:900});
- stage='exact Chromium mobile Tables V2 variant';await openUI(manager,inv,true,{width:390,height:844});
- stage='exact Chromium tablet Tables V2 variant';await openUI(manager,inv,true,{width:834,height:1112});
+ stage='exact Chromium manager Tables V2 exact ON';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();await openUI(manager,inv,true,{width:1280,height:900});
+ stage='exact Chromium mobile Tables V2 exact ON';await openUI(manager,inv,true,{width:390,height:844});
+ stage='exact Chromium tablet Tables V2 exact ON';await openUI(manager,inv,true,{width:834,height:1112});
  stage='exact Chromium mobile legacy URL fallback';await openUI(manager,inv,true,{width:390,height:844,legacy:true});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;
  }catch{console.error('FAIL controlled step: '+stage);process.exitCode=1;}

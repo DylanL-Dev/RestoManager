@@ -1,5 +1,5 @@
 {
-  "candidate": "61cb7934aff821e30e880592b701876f47cbea13",
+  "candidate": "4ce68505cda4b398a465ea38393ea3dc5b743035",
   "files": [
     {
       "path": "app-release.json",
@@ -727,7 +727,7 @@
     },
     {
       "path": "v3-connected.html",
-      "sha": "2931edd1b24c603dbc2057c2b061612039db6123"
+      "sha": "313a31871503b120fd8eec0277d09bc04925cd1e"
     },
     {
       "path": "v3-quick-actions.js",

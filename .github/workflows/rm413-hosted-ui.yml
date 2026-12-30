@@ -1,4 +1,4 @@
-name: LF414 - recette Tables V2 Responsable DEV sans ecriture
+name: LF441 - recette activation exacte Tables V2 Responsable DEV
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF414 exact 61cb7934 manager read only browser smoke')
+      startsWith(github.event.head_commit.message, 'test(qa): LF441 exact 4ce68505 manager ON read only')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 61cb7934aff821e30e880592b701876f47cbea13
+          ref: 4ce68505cda4b398a465ea38393ea3dc5b743035
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -35,7 +35,7 @@ jobs:
       - name: Exact candidate, 188 assets and offline guards before secrets
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = '61cb7934aff821e30e880592b701876f47cbea13'
+          test "$(git -C candidate rev-parse HEAD)" = '4ce68505cda4b398a465ea38393ea3dc5b743035'
           node --check qa/tools/lf413-native-qa/hosted-ui.cjs
           node --test qa/tools/lf413-native-qa/*.test.cjs
           node qa/tools/lf413-native-qa/hosted-ui.cjs --self-test
@@ -45,11 +45,11 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install chromium
           node -e 'const {chromium}=require("playwright"); (async()=>{const browser=await chromium.launch();try{const p=await browser.newPage();await p.setContent("<p>QA</p>");if(await p.locator("p").textContent()!=="QA")throw Error("smoke")}finally{await browser.close()}})().catch(()=>process.exit(1))'
-      - name: LF414 manager read-only diagnostic, sign out
+      - name: LF441 manager exact ON read-only diagnostic, sign out
         timeout-minutes: 6
         env:
-          LF414_QA_LIVE: '1'
-          LF414_SHA: 61cb7934aff821e30e880592b701876f47cbea13
+          LF441_QA_LIVE: '1'
+          LF441_SHA: 4ce68505cda4b398a465ea38393ea3dc5b743035
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |
