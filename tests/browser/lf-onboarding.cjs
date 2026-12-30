@@ -7,6 +7,9 @@ const pass = text => console.log('PASS ' + text);
 const center = '#rmLearningCenter', by = (page, name, exact = true) => page.locator(center).getByRole('button', { name, exact });
 const plus = page => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('restomanager:learning:v1:') && !k.endsWith(':invitation')).map(([k, v]) => [k, JSON.parse(v).plus]));
 async function openHelpControl(page) {
+ // Do not race the legacy shell against the asynchronous desk mount after reload.
+ await page.waitForFunction(()=>{const requested=document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'&&document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='desk'&&new URL(location.href).searchParams.get('tables')!=='historique';return !requested||!!window.RestoTablesDesk});
+ await page.waitForFunction(()=>!window.RestoTablesDesk||window.RestoScreens.current()!=='tables'||window.RestoTablesDesk.visible||!!window.RestoTablesDesk.reason);
  const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
  const menu=page.locator('.rmdk [data-act="menu"]:visible');
  await direct.or(menu).first().waitFor({state:'visible'});

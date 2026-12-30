@@ -9,6 +9,9 @@ const learningKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('restoma
 function pass(name){results.push(name);console.log('PASS '+name)}
 async function screen(page){return page.evaluate(()=>window.RestoScreens.current())}
 async function openHelp(page){
+ // Do not race the legacy shell against the asynchronous desk mount after reload.
+ await page.waitForFunction(()=>{const requested=document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'&&document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='desk'&&new URL(location.href).searchParams.get('tables')!=='historique';return !requested||!!window.RestoTablesDesk});
+ await page.waitForFunction(()=>!window.RestoTablesDesk||window.RestoScreens.current()!=='tables'||window.RestoTablesDesk.visible||!!window.RestoTablesDesk.reason);
  const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
  const menu=page.locator('.rmdk [data-act="menu"]:visible');
  await direct.or(menu).first().waitFor({state:'visible'});
