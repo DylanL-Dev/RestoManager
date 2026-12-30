@@ -1,0 +1,37 @@
+La Table des Halles — Réservation
+
+À TRÈS BIENTÔT
+
+Bonjour Alex, petit rappel de votre réservation. Un empêchement ? Prévenez l’établissement, la table pourra profiter à d’autres.
+
+- Date : Samedi 16 janvier 2027
+- Heure : 20 h 00
+- Couverts : 4 personnes
+- Référence : LF-7K2Q
+
+[Bon à savoir] La table est gardée 15 minutes après l’heure prévue.
+
+Vos actions
+- Consulter ma réservation : https://exemple.invalid/reservation/view#jeton=EXEMPLE
+- Modifier ma réservation : https://exemple.invalid/reservation/modify#jeton=EXEMPLE
+- Annuler ma réservation : https://exemple.invalid/reservation/cancel#jeton=EXEMPLE
+- Appeler l’établissement : 0123456789
+- Voir l’itinéraire : https://exemple.invalid/reservation/directions#jeton=EXEMPLE
+
+L’établissement
+8 place du Marché, 00000 Ville-Exemple
+Téléphone : 01 23 45 67 89
+Site : https://exemple.invalid/la-table-des-halles
+
+Ces liens sont personnels : ne les partagez pas. Aucun compte n’est nécessaire.
+
+À bientôt,
+L’équipe de La Table des Halles
+Propulsé par LiveFloor · une solution Web Labs
+
+—
+Vous recevez ce message car une réservation a été enregistrée à votre nom chez La Table des Halles.
+Message de service : il ne contient aucune publicité.
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu
