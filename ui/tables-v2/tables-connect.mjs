@@ -48,7 +48,12 @@ export async function connectManagerTables(source, { plan } = {}) {
   for (const name of ['restomanager:supabase-snapshot', 'restomanager:notification-context', 'restomanager:connection-state']) source.addEventListener(name, open);
   // « Voir les tables » fait défiler vers l'ancien bloc, masqué ici.
   doc.addEventListener('click', event => { if (screen && event.target.closest?.('.quickAction[href="#tables"]')) slot.scrollIntoView({ block: 'start', behavior: source.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); });
-  source.setInterval(() => { if (reason === 'guide' || reason === 'busy') open(); }, 1000);
+  // A return from Gestion can precede the refreshed snapshot or a context event. Re-evaluate
+  // the existing read-only guard even if the notification was missed. Never mount while the
+  // snapshot belongs to another account, and never defeat the explicit historical fallback.
+  source.setInterval(() => {
+    if (source.RestoScreens?.current() === SCREEN && ['guide', 'busy', 'sync', 'session'].includes(reason)) open();
+  }, 1000);
   open();
   return Object.freeze({ get mounted() { return screen !== null; }, get reason() { return reason; }, get view() { return screen?.view ?? null; }, fallback: () => screen?.fallback() });
 }
