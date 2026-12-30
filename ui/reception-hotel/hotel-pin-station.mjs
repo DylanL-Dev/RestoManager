@@ -3,7 +3,7 @@ const endpoint = 'https://lykoybacslvmhtzftqsf.supabase.co/functions/v1/rm-hotel
 const opaque = /^[a-f0-9]{64}$/;
 const employeeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const deskActions = new Set(['context','reservations','notifications']);
-const bookingActions = new Set(['context','reservations','availability','create','edit','cancel']);
+const bookingActions = new Set(['context','reservations','availability','create','edit','cancel','settle']);
 const denied = () => ({ ok:false });
 
 export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now } = {}) {
@@ -87,8 +87,8 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
       // A response from an earlier session cannot repopulate the desk after a lock.
       return attempt === generation && identity && result.ok ? { ok:true, data:result.data } : denied();
     },
-    // Réservations au PIN. `status` distingue un refus (4xx) d'une réponse perdue : dans ce second cas
-    // l'écriture a pu aboutir, l'appelant réessaie avec la même clé.
+    // Réservations au PIN. `status` distingue un refus (4xx) d'une issue inconnue (0 ou 5xx) : dans ce
+    // second cas l'écriture a pu aboutir, l'appelant interroge le serveur avec la même clé.
     async booking(action, input = {}, key = null) {
       if (!bookingActions.has(action) || !identity || !post || !token || Date.parse(identity.expiresAt) <= now()) return { ok:false, status:403 };
       const attempt = generation;
@@ -98,7 +98,8 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
         status = response.status;
         body = await response.json();
       } catch { status = 0; }
-      if (attempt !== generation || !identity) return { ok:false, status:403 };
+      // Verrouillé pendant l'envoi : rien n'est rendu à l'écran, et l'issue reste à vérifier.
+      if (attempt !== generation || !identity) return { ok:false, status:0 };
       return status === 200 && body?.ok === true ? { ok:true, data:body.data } : { ok:false, status:status === 200 ? 0 : status };
     },
     async close() {

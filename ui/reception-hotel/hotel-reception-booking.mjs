@@ -1,7 +1,7 @@
 // LF366 Hôtel — réservations au PIN. Traduit le contrat du poste (desk_booking_v1) vers la passerelle
-// Réception existante : clés de rejeu à la création, instants de Paris, consignes et états sont ceux
-// de server-gateway.mjs. Aucun calcul de place ici ; horaires et droits viennent du serveur.
+// Réception existante : instants de Paris, consignes et états sont ceux de server-gateway.mjs. Aucun calcul de place ici ; horaires et droits viennent du serveur.
 import { createReceptionServerGateway, RECEPTION_RPC } from '../reception/server-gateway.mjs';
+import { createPendingOperations } from './hotel-reception-pending.mjs';
 import '../../reservation-engine.js';
 import '../../booking-availability.js';
 import '../../reservation-edit.js';
@@ -17,44 +17,96 @@ const REFUSALS = {
 function validContext(ctx) {
   const shift = value => value && typeof value.enabled === 'boolean';
   return ctx?.version === 1 && ctx.scope === 'hotel_reception' && ctx.booking === true && ctx.placement === false && ctx.tables === false &&
+    /^[a-f0-9]{64}$/.test(ctx.scope_tag) &&
     Array.isArray(ctx.rights) && ctx.rights.length > 0 && ctx.rights.every(right => RIGHTS.includes(right)) &&
     Number.isInteger(ctx.hours?.duration) && shift(ctx.hours.shifts?.lunch) && shift(ctx.hours.shifts?.dinner);
 }
 
-/** `encode` : encodeBookingDetails (reservation-details.js). Rend null si le serveur n'autorise pas ce salarié à réserver sur ce poste. */
-export async function openHotelBooking(station, { encode, key = () => globalThis.crypto.randomUUID() } = {}) {
+/**
+ * Rend null si le serveur n'autorise pas ce salarié à réserver sur ce poste, ou si le navigateur ne peut
+ * pas garder la trace d'une opération sans réponse : l'écran reste alors une consultation.
+ *
+ * Une écriture part au plus une fois par clé. Sans réponse, sa clé reste au journal et le serveur est
+ * interrogé (`settle`) avant toute nouvelle écriture : enregistrée, ou refermée et donc jamais enregistrée.
+ * `encode` : encodeBookingDetails. `onSettled(issue)` : issue d'une opération retrouvée au journal.
+ */
+export async function openHotelBooking(station, { encode, key = () => globalThis.crypto.randomUUID(), storage, onSettled } = {}) {
   if (typeof station.booking !== 'function') return null;
+  let pending;
+  try { pending = createPendingOperations(storage ?? globalThis.localStorage); pending.all(); } catch { return null; }
   const opened = await station.booking('context');
   if (!opened.ok || !validContext(opened.data)) return null;
-  const { rights, hours } = opened.data, engine = globalThis.ReservationEngine;
+  const { rights, hours, scope_tag: scope } = opened.data, engine = globalThis.ReservationEngine;
   globalThis.RestoSharedHours = { duration: hours.duration, weeklySchedule: hours.weeklySchedule, shifts: hours.shifts };
 
-  async function run(action, input, operationKey) {
-    const reply = await station.booking(action, input, operationKey);
+  const flying = new Set(); // clés dont la réponse est encore attendue ici
+  const signatures = new Map(); // clé sans réponse → demande de cette page
+  const outcomes = new Map(); // demande de cette page → clé enregistrée, à rendre une seule fois
+
+  function unwrap(reply) {
     if (reply.ok) return reply.data;
     if (reply.status === 403 || reply.status === 404) throw failure('42501', 'FORBIDDEN');
     if (reply.status === 400) throw failure('22023', 'INVALID_INPUT');
     throw failure('UNAVAILABLE', ''); // réponse perdue ou service indisponible : issue inconnue
   }
-  // Même demande de modification ou d'annulation, même clé, jusqu'à une réponse du serveur.
-  const pending = new Map();
+  const read = async (action, input) => unwrap(await station.booking(action, input));
+  const uncertain = () => pending.all().filter(entry => entry.scope === scope && !flying.has(entry.key));
+
+  async function outcome(operation) {
+    const found = unwrap(await station.booking('settle', {}, operation));
+    if (found?.ok !== true || !['recorded', 'void'].includes(found.state)) throw failure('UNAVAILABLE', '');
+    return found;
+  }
+  /** Vérifie chaque opération sans réponse de cet établissement. Lève une erreur si l'issue reste inconnue. */
+  async function settle() {
+    for (const { key: operation } of uncertain()) {
+      const found = await outcome(operation);
+      const known = signatures.get(operation);
+      if (known !== undefined) { signatures.delete(operation); if (found.state === 'recorded') outcomes.set(known, operation); }
+      pending.remove(operation);
+      onSettled?.({ state: found.state, operation: found.operation ?? null, reservation: found.reservation ?? null });
+    }
+  }
+
+  let queue = Promise.resolve(); // vérification puis écriture, l'une après l'autre
+  function write(action, input) {
+    const signature = JSON.stringify([action, input]);
+    const turn = queue.then(async () => {
+      await settle();
+      if (outcomes.has(signature)) {
+        const found = await outcome(outcomes.get(signature)); // état relu : la réservation a pu être annulée depuis
+        outcomes.delete(signature);
+        if (action !== 'create' || found.reservation && !['cancelled', 'no_show'].includes(found.reservation.status)) return found;
+      }
+      const operation = key();
+      try { pending.add(operation, scope); } catch { throw failure('ERROR', ''); } // aucune trace possible : rien n'est envoyé
+      flying.add(operation);
+      try {
+        const data = unwrap(await station.booking(action, input, operation));
+        pending.remove(operation);
+        return data;
+      } catch (error) {
+        if (error.code === 'UNAVAILABLE') signatures.set(operation, signature);
+        else pending.remove(operation); // refus certain : rien n'a été écrit
+        throw error;
+      } finally { flying.delete(operation); }
+    });
+    queue = turn.catch(() => {});
+    return turn;
+  }
   async function manage({ p_id: id, p_version: version, p_action: action, ...values }) {
     if (!['edit', 'cancel'].includes(action)) throw failure('22023', 'INVALID_INPUT');
-    const input = action === 'cancel' ? { id, version } : {
+    const data = await write(action, action === 'cancel' ? { id, version } : {
       id, version, name: values.p_name, room: values.p_room, guests: values.p_guests,
       ...(values.p_start ? { start: values.p_start } : {}), ...(values.p_details === undefined ? {} : { notes: values.p_details }),
-    };
-    const signature = JSON.stringify([action, input]);
-    if (!pending.has(signature)) pending.set(signature, key());
-    const data = await run(action, input, pending.get(signature));
-    pending.delete(signature);
+    });
     if (data?.ok === true) return true;
     throw failure(...(REFUSALS[data?.state] ?? ['ERROR', '']));
   }
   const calls = {
-    [RECEPTION_RPC.reservations]: () => run('reservations', {}),
-    [RECEPTION_RPC.availability]: args => run('availability', { guests: args.p_guests, room: args.p_room, starts: args.p_starts }),
-    [RECEPTION_RPC.confirm]: args => run('create', { name: args.p_name, room: args.p_room, guests: args.p_guests, start: args.p_start, notes: args.p_notes }, args.p_key),
+    [RECEPTION_RPC.reservations]: () => read('reservations', {}),
+    [RECEPTION_RPC.availability]: args => read('availability', { guests: args.p_guests, room: args.p_room, starts: args.p_starts }),
+    [RECEPTION_RPC.confirm]: args => write('create', { name: args.p_name, room: args.p_room, guests: args.p_guests, start: args.p_start, notes: args.p_notes }),
     [RECEPTION_RPC.manage]: manage,
   };
   const gateway = createReceptionServerGateway({
@@ -67,7 +119,20 @@ export async function openHotelBooking(station, { encode, key = () => globalThis
   });
   return {
     can: right => rights.includes(right), engine, availability: globalThis.RestoAvailability,
+    /** Vrai si une opération sans réponse vient d'un autre établissement : elle ne se vérifie pas ici. */
+    elsewhere: () => pending.all().some(entry => entry.scope !== scope),
+    /** Vérifie maintenant, dans la même file que les écritures. Faux si une issue reste inconnue. */
+    async verify() {
+      const turn = queue.then(settle);
+      queue = turn.catch(() => {});
+      try { await turn; return true; } catch (error) { if (error.code === '42501') throw error; return false; }
+    },
     // Prévenir et accuser lecture ne font pas partie de ce contrat : rien n'est envoyé ni annoncé.
     gateway: { ...gateway, canNotify: false, markRead: async () => 0 },
   };
+}
+
+/** Vrai si une opération sans réponse attend encore sa vérification sur ce navigateur. Illisible : prudence. */
+export function hasPendingOperations(storage) {
+  try { return createPendingOperations(storage ?? globalThis.localStorage).all().length > 0; } catch { return false; }
 }

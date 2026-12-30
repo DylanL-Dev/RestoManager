@@ -366,10 +366,11 @@ async function main() {
   const { openHotelBooking } = await import(pathToFileURL(join(root, 'ui/reception-hotel/hotel-reception-booking.mjs')).href);
   const bookingFetcher = (url, options) => bookingHandler(new Request('http://127.0.0.1/rm-hotel-reception', { ...options, headers:{ ...options.headers, Origin:stationOrigin } }));
   async function reserveAs(user, employee, pin) {
+    let trace = null;
     const unit = createHotelPinStation({ fetcher:bookingFetcher });
     assert.deepEqual(await unit.pair((await manage(user, 'issue-post', { label:'Réservations' })).pairCode), { ok:true });
     assert.equal((await unit.open(employee, pin)).ok, true);
-    return { unit, desk:await openHotelBooking(unit, { encode:({ notes }) => notes }) };
+    return { unit, desk:await openHotelBooking(unit, { encode:({ notes }) => notes, storage:{ getItem:() => trace, setItem:(_, value) => { trace = value; }, removeItem:() => { trace = null; } } }) };
   }
   const [alpha, bravo] = [await reserveAs(managerA, first.id, '3468'), await reserveAs(managerB, second.id, '8726')];
   const nextDay = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Paris' }).format(Date.now() + 2 * 86400000);
@@ -396,8 +397,8 @@ async function main() {
   await bravo.unit.close();
   assert.equal((await bravo.unit.booking('context')).ok, false);
   await alpha.unit.close();
-  sql(readFileSync(join(proposal, 'hotel-reception-booking-v1.ROLLBACK.sql'), 'utf8'));
-  assert.equal(await grant(managerA, first.id, 'read'), 503);
+  sql("set lf366.rollback_venue=" + literal(tenants[0]) + ';' + readFileSync(join(proposal, 'hotel-reception-booking-v1.ROLLBACK.sql'), 'utf8'));
+  assert.equal(sql("select string_agg(enabled::text,',' order by restaurant_id=" + literal(tenants[0]) + " desc) from hotel_reception_private.booking_venues"), 'false,true');
   console.log('PASS réservations au PIN avec GoTrue réel : droits personnels, deux établissements, attribution, révocation et repli');
 
   stage = 'live account and post revocation';

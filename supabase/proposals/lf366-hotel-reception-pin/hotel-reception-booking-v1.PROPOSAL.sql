@@ -6,7 +6,10 @@
 -- (RM384, déjà routés dans le moteur). Aucune fonction partagée n'est remplacée.
 --
 -- * Pas d'impersonation : auth.uid() reste nul, created_by reste nul. L'auteur (salarié + poste)
---   est écrit dans booking_operations, dans la même transaction que la réservation.
+--   est écrit dans booking_operations, dans la même transaction que la réservation. L'audit ne
+--   recopie ni nom, ni chambre, ni consigne, ni allergie.
+-- * booking_contract_v1() compare le catalogue au contrat relu. Installation, ARM et activation d'un
+--   établissement échouent à la moindre divergence.
 -- * Le moteur existant choisit les tables (rm384_ranked_new_booking_sets_v1 / ranked_booking_sets).
 --   Ces fonctions s'appuient sur la RLS : elles sont exécutées par un rôle dédié, sans connexion,
 --   limité à l'établissement prouvé, sur le modèle de rm015_public_writer (RM015).
@@ -22,6 +25,7 @@ begin
   select string_agg(f,', ') into missing from unnest(array[
     'hotel_reception_private.desk_read_v1(bytea,bytea,text)',
     'hotel_reception_private.desk_reservations_v1(uuid,date,integer)',
+    'hotel_reception_private.desk_is_hotel_v1(text,text)',
     'private.rm_reception_state_v1(text,text,text)',
     'private.rm_reception_notes_v1(text)',
     'private.rm_reception_journal_v1()',
@@ -54,19 +58,27 @@ create table hotel_reception_private.booking_rights (
   foreign key (restaurant_id,employee_id) references hotel_reception_private.profiles(restaurant_id,id)
 );
 -- Audit et reçu d'idempotence en une seule ligne : l'un n'existe jamais sans l'autre.
+-- Identifiants techniques, auteur, révisions, états et NOMS des champs changés : aucune valeur client.
+-- 'void' : clé refermée après une réponse perdue. Une demande retardée portant cette clé est refusée.
 create table hotel_reception_private.booking_operations (
   restaurant_id uuid not null,
   operation_key uuid not null,
-  operation text not null check (operation in ('create','edit','cancel')),
-  reservation_id uuid not null,
+  operation text not null check (operation in ('create','edit','cancel','void')),
+  reservation_id uuid,
   employee_id uuid not null,
   post_id uuid not null,
-  request_digest bytea not null check (octet_length(request_digest)=32),
-  before_state jsonb,
-  after_state jsonb not null,
-  result jsonb not null,
+  request_digest bytea check (octet_length(request_digest)=32), -- salé par la clé, effaçable par la purge
+  before_version uuid,
+  after_version uuid,
+  before_status text,
+  after_status text,
+  changed_fields text[] not null default '{}'
+    check (changed_fields <@ array['client','chambre','couverts','horaire','consignes','table']),
   created_at timestamptz not null default clock_timestamp(),
   primary key (restaurant_id,operation_key),
+  check ((operation='void')=(reservation_id is null)),
+  check (operation='void' or (after_version is not null and after_status is not null)),
+  check ((operation in ('edit','cancel'))=(before_version is not null and before_status is not null)),
   foreign key (restaurant_id,employee_id) references hotel_reception_private.profiles(restaurant_id,id),
   foreign key (restaurant_id,post_id) references hotel_reception_private.posts(restaurant_id,id)
 );
@@ -109,6 +121,10 @@ begin
     'public.restaurant_tables','public.table_fusion_links','public.table_holds','public.reservations',
     'public.reservation_tables','private.rm384_room_states'] loop
     execute format($p$create policy lf366_hotel_reception on %s to rm_hotel_reception_writer
+      using (restaurant_id=(select nullif(current_setting('lf366.hotel_venue',true),'')::uuid))
+      with check (restaurant_id=(select nullif(current_setting('lf366.hotel_venue',true),'')::uuid))$p$,t);
+    -- Barrière : une politique permissive plus large, ajoutée plus tard, ne franchirait pas l'établissement.
+    execute format($p$create policy lf366_hotel_reception_only on %s as restrictive to rm_hotel_reception_writer
       using (restaurant_id=(select nullif(current_setting('lf366.hotel_venue',true),'')::uuid))
       with check (restaurant_id=(select nullif(current_setting('lf366.hotel_venue',true),'')::uuid))$p$,t);
   end loop;
@@ -211,7 +227,16 @@ do $$ begin execute format('grant rm_hotel_reception_writer to %I with inherit f
 create function hotel_reception_private.booking_open_v1(r public.reservations)
 returns boolean language sql stable security invoker set search_path='' as $$
   select r.source_channel='staff' and r.status in ('reserved','confirmed','late') and r.ends_at>now()
-    and (nullif(btrim(r.hotel_room),'') is not null or position('[RESTOMANAGER:HOTEL]' in coalesce(r.notes,''))>0)
+    and hotel_reception_private.desk_is_hotel_v1(r.hotel_room,r.notes)
+$$;
+
+-- Réponse d'une écriture ou d'un rejeu : relue dans la réservation, jamais copiée dans l'audit.
+create function hotel_reception_private.booking_result_v1(p_venue uuid,p_reservation uuid)
+returns jsonb language sql stable security invoker set search_path='' as $$
+  select jsonb_build_object('ok',true,'reservation',(select jsonb_build_object('id',r.id,
+    'date',to_char(r.starts_at at time zone 'Europe/Paris','YYYY-MM-DD'),
+    'time',to_char(r.starts_at at time zone 'Europe/Paris','HH24:MI'),'status',r.status)
+    from public.reservations r where r.restaurant_id=p_venue and r.id=p_reservation))
 $$;
 
 -- 5. Entrée unique du poste -------------------------------------------------------------------
@@ -227,12 +252,12 @@ declare
   digest bytea; previous uuid[]; chosen uuid[]; verdict text; outcome jsonb;
   g integer; s timestamptz; e timestamptz; starts timestamptz[]; room text; guest text; texts text;
   max_notes constant integer := case p_action when 'edit' then 2000 else 500 end; -- 500 à la création, comme #372
-  old_state jsonb; changes text[]; target uuid; lock_room text;
+  changes text[]:='{}'; target uuid; lock_room text;
   err_code text; err_message text; err_detail text;
   denied constant jsonb := '{"ok":false,"code":"denied"}';
 begin
   if octet_length(p_post) is distinct from 32 or octet_length(p_token) is distinct from 32 or p_action is null
-     or p_action not in ('context','reservations','availability','create','edit','cancel') then return denied; end if;
+     or p_action not in ('context','reservations','availability','create','edit','cancel','settle') then return denied; end if;
   select p.restaurant_id into venue from hotel_reception_private.posts p
     where p.credential_hash=p_post and p.revoked_at is null;
   if venue is null then return denied; end if;
@@ -259,7 +284,9 @@ begin
   select * into hours from public.restaurant_hours h where h.restaurant_id=venue;
   if p_action='context' then
     return jsonb_build_object('ok',true,'data',jsonb_build_object('version',1,'scope','hotel_reception','booking',true,
-      'rights',to_jsonb(allowed),'placement',false,'tables',false,'hours',jsonb_build_object(
+      'rights',to_jsonb(allowed),
+      -- Repère opaque : une clé en attente n'est jamais vérifiée dans un autre établissement.
+      'scope_tag',encode(sha256(convert_to('lf366-booking-scope-v1:'||venue::text,'UTF8')),'hex'),'placement',false,'tables',false,'hours',jsonb_build_object(
         'duration',hours.duration,'weeklySchedule',hours.weekly_schedule,'shifts',jsonb_build_object(
           'lunch',jsonb_build_object('enabled',hours.lunch_enabled,'start',to_char(hours.lunch_start,'HH24:MI'),'end',to_char(hours.lunch_end,'HH24:MI')),
           'dinner',jsonb_build_object('enabled',hours.dinner_enabled,'start',to_char(hours.dinner_start,'HH24:MI'),'end',to_char(hours.dinner_end,'HH24:MI'))))));
@@ -301,12 +328,25 @@ begin
   if p_key is null then return '{"ok":true,"data":{"ok":false,"state":"invalid"}}'; end if;
   perform pg_advisory_xact_lock(hashtextextended('restaurant-mutation-v1:'||venue::text,0));
   stamp := clock_timestamp();
-  digest := sha256(convert_to(p_action||E'\n'||p_input::text,'UTF8'));
+  digest := sha256(convert_to(p_key::text||E'\n'||p_action||E'\n'||p_input::text,'UTF8'));
   select * into receipt from hotel_reception_private.booking_operations o
     where o.restaurant_id=venue and o.operation_key=p_key;
+  if p_action='settle' then
+    -- Issue d'une opération sans réponse, y compris après rechargement et nouvelle association.
+    -- Clé inconnue : elle est refermée ici même, donc « non enregistrée » reste vrai ensuite.
+    if not found then
+      insert into hotel_reception_private.booking_operations(restaurant_id,operation_key,operation,employee_id,post_id)
+        values(venue,p_key,'void',employee,post);
+      receipt.operation := 'void';
+    end if;
+    if receipt.operation='void' then return '{"ok":true,"data":{"ok":true,"state":"void"}}'; end if;
+    return jsonb_build_object('ok',true,'data',hotel_reception_private.booking_result_v1(venue,receipt.reservation_id)
+      ||jsonb_build_object('state','recorded','operation',receipt.operation));
+  end if;
   if found then
+    if receipt.operation='void' then return '{"ok":true,"data":{"ok":false,"state":"void"}}'; end if;
     if (receipt.employee_id,receipt.post_id,receipt.request_digest)=(employee,post,digest) then
-      return jsonb_build_object('ok',true,'data',receipt.result);
+      return jsonb_build_object('ok',true,'data',hotel_reception_private.booking_result_v1(venue,receipt.reservation_id));
     end if;
     return denied; -- clé d'un autre salarié, d'un autre poste ou d'une autre demande
   end if;
@@ -315,8 +355,8 @@ begin
     if p_action<>'create' then
       select * into old from public.reservations r
         where r.restaurant_id=venue and r.id=(p_input->>'id')::uuid for update;
-      if not found or old.source_channel<>'staff' or nullif(btrim(old.hotel_room),'') is null
-         and position('[RESTOMANAGER:HOTEL]' in coalesce(old.notes,''))=0 then
+      if not found or old.source_channel<>'staff'
+         or not hotel_reception_private.desk_is_hotel_v1(old.hotel_room,old.notes) then
         raise exception 'Dossier absent.' using errcode='P0001',detail='LF366:not_found';
       end if;
       if old.edit_version is distinct from (p_input->>'version')::uuid then
@@ -327,8 +367,6 @@ begin
       end if;
       select array_agg(a.table_id order by a.table_id) into previous from public.reservation_tables a
         where a.restaurant_id=venue and a.reservation_id=old.id;
-      old_state := jsonb_build_object('guest_name',old.guest_name,'hotel_room',old.hotel_room,'party_size',old.party_size,
-        'starts_at',old.starts_at,'ends_at',old.ends_at,'status',old.status,'notes',old.notes,'tables',to_jsonb(previous));
     end if;
 
     if p_action='cancel' then
@@ -340,7 +378,9 @@ begin
       s := coalesce((p_input->>'start')::timestamptz,old.starts_at);
       e := s+case when p_action='edit' then old.ends_at-old.starts_at else make_interval(mins=>hours.duration) end;
       if room is null or length(room)>40 or length(guest)>160 or g is null or g not between 1 and 50
-         or e is null or e<=s or e-s>interval '6 hours' or length(coalesce(p_input->>'notes',''))>max_notes then
+         or e is null or e<=s or e-s>interval '6 hours' or length(coalesce(p_input->>'notes',''))>max_notes
+         -- Seul le marqueur Hôtel est admis : un client Extérieur ne se déclare pas dans les consignes.
+         or replace(coalesce(p_input->>'notes',''),'[RESTOMANAGER:HOTEL]','') ~* '\[\s*RESTOMANAGER\s*:' then
         raise exception 'Saisie invalide.' using errcode='22023',detail='INVALID_INPUT';
       end if;
       texts := case
@@ -377,9 +417,7 @@ begin
     select * into strict fresh from public.reservations r where r.restaurant_id=venue and r.id=target;
     select array_agg(a.table_id order by a.table_id) into chosen from public.reservation_tables a
       where a.restaurant_id=venue and a.reservation_id=target;
-    outcome := jsonb_build_object('ok',true,'reservation',jsonb_build_object('id',fresh.id,
-      'date',to_char(fresh.starts_at at time zone 'Europe/Paris','YYYY-MM-DD'),
-      'time',to_char(fresh.starts_at at time zone 'Europe/Paris','HH24:MI'),'status',fresh.status));
+    outcome := hotel_reception_private.booking_result_v1(venue,target);
 
     -- Les alertes Restaurant et le journal Réception déduisent l'auteur de auth.uid(), nul ici.
     if p_action='create' then
@@ -404,10 +442,9 @@ begin
       where j.restaurant_id=venue and j.reservation_id=fresh.id and j.created_at>=stamp and j.actor_role is null;
 
     insert into hotel_reception_private.booking_operations(restaurant_id,operation_key,operation,reservation_id,
-      employee_id,post_id,request_digest,before_state,after_state,result)
-    values(venue,p_key,p_action,fresh.id,employee,post,digest,old_state,jsonb_build_object('guest_name',fresh.guest_name,
-      'hotel_room',fresh.hotel_room,'party_size',fresh.party_size,'starts_at',fresh.starts_at,'ends_at',fresh.ends_at,
-      'status',fresh.status,'notes',fresh.notes,'tables',to_jsonb(chosen)),outcome);
+      employee_id,post_id,request_digest,before_version,after_version,before_status,after_status,changed_fields)
+    values(venue,p_key,p_action,fresh.id,employee,post,digest,old.edit_version,fresh.edit_version,old.status,fresh.status,
+      changes||case when p_action='edit' and chosen is distinct from previous then array['table'] else '{}'::text[] end);
   exception when others then
     -- Tout est annulé ici : réservation, tables, alertes et audit.
     get stacked diagnostics err_code=returned_sqlstate,err_message=message_text,err_detail=pg_exception_detail;
@@ -458,8 +495,147 @@ begin
   return jsonb_build_object('ok',true,'id',p_employee,'rights',coalesce(to_jsonb(current),'[]'::jsonb));
 end $$;
 
+-- 7. Contrat du catalogue ----------------------------------------------------------------------
+-- Rend les divergences, tableau vide si tout est conforme. Lecture du catalogue seulement.
+-- Empreintes : md5 du corps des fonctions telles que relues dans le dépôt au 30/12/2026.
+create function hotel_reception_private.booking_contract_v1()
+returns text[] language plpgsql stable security invoker set search_path='' as $$
+declare
+  writer constant text := 'rm_hotel_reception_writer';
+  gateway constant text := 'rm_hotel_reception_gateway';
+  owner_id oid; found_issues text[] := '{}'; more text[];
+  relations constant text[] := array['public.restaurant_hours','public.service_closures','public.restaurant_rooms',
+    'public.restaurant_tables','public.table_fusion_links','public.table_holds','public.reservations',
+    'public.reservation_tables','private.rm384_room_states'];
+begin
+  select n.nspowner into owner_id from pg_catalog.pg_namespace n where n.nspname='hotel_reception_private';
+
+  -- Fonctions partagées : corps, propriétaire, mode d'exécution, search_path, droits.
+  with expected(signature,definer,body) as (values
+    ('private.ranked_booking_sets(uuid,uuid[],integer,timestamptz,timestamptz)',false,'475ba953a775c6e7e12d2d96234b6d41'),
+    ('private.restaurant_service_open_at_v1(uuid,timestamptz)',false,'591fbac1db0ea62d8a7bff1076c8b728'),
+    ('private.rm384_ranked_new_booking_sets_v1(uuid,uuid,uuid[],integer,timestamptz,timestamptz)',false,'d2cea8139791d85e27590287aec9f907'),
+    ('private.rm384_assert_new_booking_tables_v1(uuid,timestamptz,timestamptz,uuid[])',false,'e32d4ecfc5a0c4b96d82ea4b64aa0dd8'),
+    ('private.rm384_assert_selection_v1(uuid[])',false,'19aa85dd2ea3c4fd14fe46b1e7208c04'),
+    ('private.rm384_arrival_window_v1(uuid,timestamptz)',false,'69fd52d3e394c691b6bed49e4894da1d'),
+    ('private.rm384_shift_window_v1(uuid,date,text)',false,'7778ef86b79924fdf081e3e57f242b5a'),
+    ('private.rm384_open_tables_v1(uuid,date,text)',false,'9ac7ff48922bf780ba57f65d8bf1f1b9'),
+    ('private.rm_reception_state_v1(text,text,text)',false,'3e91bdc57227d41fd6d1c8357e0736cc'),
+    ('private.rm_reception_notes_v1(text)',false,'e66e582aa7d680f2a40c1450635fb459'),
+    ('private.rm_reception_journal_v1()',true,'277cd0230658d0934c5f3fbe7d314bf9')
+  ), seen as (
+    select e.*,p.oid,p.proowner,p.prosecdef,p.proconfig,p.proacl,md5(replace(p.prosrc,E'\r','')) actual
+    from expected e left join pg_catalog.pg_proc p on p.oid=to_regprocedure(e.signature)
+  )
+  select array_agg(case when s.oid is null then 'fonction absente : '||s.signature
+      else 'fonction divergente : '||s.signature||' ('||s.actual||')' end order by s.signature) into more
+    from seen s where s.oid is null or s.actual<>s.body or s.prosecdef<>s.definer or s.proowner<>owner_id
+      or s.proconfig is distinct from array['search_path=""'] or s.proacl is null
+      or exists (select 1 from aclexplode(s.proacl) a left join pg_catalog.pg_roles g on g.oid=a.grantee
+        where a.grantee=0 or g.rolname in ('anon','service_role',gateway));
+  found_issues := found_issues||coalesce(more,'{}');
+
+  -- Rôles : sans connexion, sans contournement, sans appartenance.
+  select array_agg('rôle divergent : '||x.name) into more from unnest(array[writer,gateway]) x(name)
+    left join pg_catalog.pg_roles r on r.rolname=x.name
+    where r.oid is null or r.rolcanlogin or r.rolsuper or r.rolbypassrls or r.rolinherit or r.rolcreaterole
+      or r.rolcreatedb or r.rolreplication
+      or exists (select 1 from pg_catalog.pg_auth_members m where m.member=r.oid);
+  found_issues := found_issues||coalesce(more,'{}');
+  if to_regrole(writer) is null or to_regrole(gateway) is null then return found_issues; end if;
+  -- Nul ne peut prendre le rôle d'écriture, hors propriétaire (et qui peut déjà agir comme lui).
+  select array_agg('membre du rôle d’écriture : '||r.rolname order by r.rolname) into more from pg_catalog.pg_roles r
+    where not r.rolsuper and r.rolname<>writer and pg_has_role(r.oid,to_regrole(writer),'MEMBER')
+      and not pg_has_role(r.oid,owner_id,'MEMBER');
+  found_issues := found_issues||coalesce(more,'{}');
+
+  -- Neuf relations : propriétaire, RLS active, deux politiques exactes, aucune autre applicable.
+  select array_agg('relation divergente : '||t.name order by t.name) into more from unnest(relations) t(name)
+    left join pg_catalog.pg_class c on c.oid=to_regclass(t.name)
+    where c.oid is null or c.relkind<>'r' or not c.relrowsecurity or c.relowner<>owner_id
+      or (select count(*) from pg_catalog.pg_policy p where p.polrelid=c.oid and p.polcmd='*'
+        and p.polroles=array[to_regrole(writer)::oid]
+        and (p.polname,p.polpermissive) in (('lf366_hotel_reception',true),('lf366_hotel_reception_only',false))
+        and pg_get_expr(p.polqual,p.polrelid)=pg_get_expr(p.polwithcheck,p.polrelid)
+        and pg_get_expr(p.polqual,p.polrelid) ~ '^\(restaurant_id = \( SELECT \(NULLIF\(current_setting\(''lf366\.hotel_venue''::text, true\), ''''::text\)\)::uuid AS "nullif"\)\)$')<>2
+      or exists (select 1 from aclexplode(c.relacl) a where a.grantee in (0,to_regrole(gateway)::oid));
+  found_issues := found_issues||coalesce(more,'{}');
+  select array_agg('politique plus large : '||p.polname||' sur '||p.polrelid::regclass::text) into more
+    from pg_catalog.pg_policy p where p.polrelid in (select to_regclass(t.name) from unnest(relations) t(name))
+      and p.polname not in ('lf366_hotel_reception','lf366_hotel_reception_only') and p.polpermissive
+      and exists (select 1 from unnest(p.polroles) q(role) where q.role=0 or q.role=to_regrole(writer)
+        or pg_has_role(to_regrole(writer),q.role,'MEMBER'));
+  found_issues := found_issues||coalesce(more,'{}');
+
+  -- Droits exacts des deux rôles sur toute la base : rien de plus, rien de moins.
+  with actual as (
+    select r.rolname||' '||a.privilege_type||' '||c.oid::regclass::text item
+      from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a join pg_catalog.pg_roles r on r.oid=a.grantee
+      where r.rolname in (writer,gateway)
+    union all
+    select r.rolname||' '||a.privilege_type||' '||t.attrelid::regclass::text||'.'||t.attname
+      from pg_catalog.pg_attribute t cross join lateral aclexplode(t.attacl) a join pg_catalog.pg_roles r on r.oid=a.grantee
+      where r.rolname in (writer,gateway)
+  ), wanted as (
+    select writer||' SELECT '||to_regclass(t.name)::text item from unnest(relations) t(name)
+    union all select writer||' '||q.item from unnest(array['INSERT reservation_tables.restaurant_id',
+      'INSERT reservation_tables.reservation_id','INSERT reservation_tables.table_id','DELETE reservation_tables']) q(item)
+    union all select writer||' INSERT reservations.'||q.col from unnest(array['restaurant_id','guest_name','hotel_room',
+      'party_size','starts_at','ends_at','notes']) q(col)
+    union all select writer||' UPDATE reservations.'||q.col from unnest(array['guest_name','hotel_room',
+      'party_size','starts_at','ends_at','notes','status','updated_at','edit_version']) q(col)
+  )
+  select array_agg('droit divergent : '||coalesce(a.item,w.item) order by 1) into more
+    from (select replace(item,'public.','') item from actual) a
+    full join (select replace(item,'public.','') item from wanted) w using (item) where a.item is null or w.item is null;
+  found_issues := found_issues||coalesce(more,'{}');
+
+  -- Module : tables fermées ; fonctions réservées au propriétaire, sauf les entrées de la passerelle.
+  select array_agg('table du module ouverte : '||c.relname) into more from pg_catalog.pg_class c
+    where c.relnamespace='hotel_reception_private'::regnamespace and c.relkind='r'
+      and (not c.relrowsecurity or c.relowner<>owner_id
+        or exists (select 1 from aclexplode(c.relacl) a where a.grantee<>c.relowner));
+  found_issues := found_issues||coalesce(more,'{}');
+  select array_agg('fonction du module divergente : '||p.oid::regprocedure::text) into more from pg_catalog.pg_proc p
+    where p.pronamespace='hotel_reception_private'::regnamespace and (p.proacl is null
+      or p.proowner<>case when p.proname in ('booking_slot_v1','booking_write_v1') then to_regrole(writer)::oid else owner_id end
+      or p.proconfig is distinct from array['search_path=""']
+      or exists (select 1 from aclexplode(p.proacl) a where a.grantee not in (p.proowner,owner_id)
+        and not (a.grantee=to_regrole(gateway) and p.proname in ('manage','pair','open_session','session_state',
+          'close_session','desk_read_v1','desk_booking_v1','booking_rights_v1'))));
+  found_issues := found_issues||coalesce(more,'{}');
+  if not exists (select 1 from pg_catalog.pg_trigger where tgrelid=to_regclass('public.reservations')
+      and tgname='rm_reception_journal_v1' and tgenabled='O') then
+    found_issues := found_issues||array['journal Réception absent ou désactivé'];
+  end if;
+  return found_issues;
+end $$;
+
+-- Aucun établissement ne s'active sur un catalogue divergent, quelle que soit la façon de l'écrire.
+create function hotel_reception_private.booking_activation_v1()
+returns trigger language plpgsql security invoker set search_path='' as $$
+declare issues text[];
+begin
+  if new.enabled then
+    issues := hotel_reception_private.booking_contract_v1();
+    if cardinality(issues)>0 then
+      raise exception 'LF366: activation refusée, catalogue divergent : %',array_to_string(issues,' ; ') using errcode='55000';
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger booking_activation_v1 before insert or update on hotel_reception_private.booking_venues
+  for each row execute function hotel_reception_private.booking_activation_v1();
+
 revoke all on function hotel_reception_private.booking_open_v1(public.reservations),
+  hotel_reception_private.booking_result_v1(uuid,uuid),
+  hotel_reception_private.booking_contract_v1(),
+  hotel_reception_private.booking_activation_v1(),
   hotel_reception_private.desk_booking_v1(bytea,bytea,text,uuid,jsonb),
   hotel_reception_private.booking_rights_v1(uuid,uuid,uuid,text[])
   from public,anon,authenticated,service_role,rm_hotel_reception_gateway;
+
+do $$ declare issues text[] := hotel_reception_private.booking_contract_v1(); begin
+  if cardinality(issues)>0 then raise exception 'LF366: installation refusée, catalogue divergent : %',array_to_string(issues,' ; '); end if;
+end $$;
 commit;

@@ -29,14 +29,15 @@ const bookingValue={
 const bookingActions=new Map([
   ['context',[[],[]]],['reservations',[[],[]]],['availability',[['guests','room','starts'],[]]],
   ['create',[['name','room','guests','start','notes'],[]]],
-  ['edit',[['id','version','name','room','guests'],['start','notes']]],['cancel',[['id','version'],[]]]
+  ['edit',[['id','version','name','room','guests'],['start','notes']]],['cancel',[['id','version'],[]]],
+  ['settle',[[],[]]] // issue d'une opération sans réponse, désignée par sa seule clé
 ]);
 function bookingShape(request){
   const fields=['operation','post','token','action','key','input'];
   if(Object.keys(request).length!==fields.length || !fields.every(field=>Object.hasOwn(request,field)))return false;
   const known=typeof request.action==='string' && bookingActions.get(request.action);
   if(!known || typeof request.post!=='string' || !key.test(request.post) || typeof request.token!=='string' || !key.test(request.token))return false;
-  const mutation=['create','edit','cancel'].includes(request.action);
+  const mutation=['create','edit','cancel','settle'].includes(request.action);
   if(mutation ? typeof request.key!=='string' || !uuid.test(request.key) : request.key!==null)return false;
   const input=request.input;
   if(!input || typeof input!=='object' || Array.isArray(input))return false;

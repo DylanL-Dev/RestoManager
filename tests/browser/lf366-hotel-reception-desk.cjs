@@ -125,7 +125,8 @@ async function reserve(browser,width) {
   const rights = { [employeeA]:['create','edit','cancel'], [employeeB]:['create'] };
   const tomorrow = paris.format(Date.now()+86400000), open = { enabled:true,start:'12:00',end:'14:30' };
   const rows = [], receipts = new Map(), wrote = [], errors = [];
-  let active = null, lose = false, version = 0, armed = true;
+  let active = null, lose = false, version = 0, armed = true, down = false;
+  const voided = new Set();
   const nextId = n => '36600000-0000-4000-8000-'+String(n).padStart(12,'0');
   const civil = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'}).format(new Date(value)).split(' ');
   const project = row => ({ type:'hotel',status:'reserved',timeChangedByRestaurant:false,...row });
@@ -134,27 +135,35 @@ async function reserve(browser,width) {
       pair:async()=>({ok:true,credential:post}), close:async()=>{active=null;return {ok:true};},
       open:async(_,employee)=>{active=employee;return {ok:true,token:employee===employeeA?tokenA:tokenB};},
       session:async()=>({ok:true,scope:'hotel_reception',employee:{id:active,label:active===employeeA?'Agent Hôtel Alpha':'Agent Hôtel Bravo'},expiresAt:new Date(Date.now()+60000).toISOString(),rights:flags}),
-      desk:async(_,__,action)=>({ok:true,data:action==='context'?ctx:[]}),
+      desk:async(_,__,action)=>({ok:true,data:action==='context'?ctx:action==='reservations'?rows.map(({editVersion,...row})=>row):[]}),
       booking:async(_,__,action,key,input)=>{
+        if(down)throw Error('service indisponible');
         const own=rights[active];
         if(!armed||['create','edit','cancel'].includes(action)&&!own.includes(action))return {ok:false};
-        if(action==='context')return {ok:true,data:{version:1,scope:'hotel_reception',booking:true,rights:own,placement:false,tables:false,
+        if(action==='context')return {ok:true,data:{version:1,scope:'hotel_reception',scope_tag:'e'.repeat(64),booking:true,rights:own,placement:false,tables:false,
           hours:{duration:90,weeklySchedule:null,shifts:{lunch:open,dinner:{enabled:true,start:'19:00',end:'21:30'}}}}};
         if(action==='reservations')return {ok:true,data:rows};
         if(action==='availability')return {ok:true,data:input.starts.map(start=>({start,state:civil(start)[1]==='12:30'?'fully_booked':'available'}))};
         wrote.push({action,key,input,by:active});
+        if(action==='settle'){
+          const receipt=receipts.get(key);
+          if(!receipt){voided.add(key);return {ok:true,data:{ok:true,state:'void'}};}
+          return {ok:true,data:{...receipt,state:'recorded'}};
+        }
+        if(voided.has(key))return {ok:true,data:{ok:false,state:'void'}};
+        if(lose==='avant'){lose=false;throw Error('demande perdue avant écriture');}
         if(!receipts.has(key)){
           const row=rows.find(r=>r.id===input.id);
           if(action==='create'){
             const [date,time]=civil(input.start);
             rows.push(project({id:nextId(100+rows.length),client:input.name||'Chambre '+input.room,hotelRoom:input.room,guests:input.guests,date,time,details:input.notes,editVersion:nextId(900+ ++version)}));
-            receipts.set(key,{ok:true,reservation:{id:rows.at(-1).id,date,time,status:'reserved'}});
+            receipts.set(key,{ok:true,operation:action,reservation:{id:rows.at(-1).id,date,time,status:'reserved'}});
           }else if(row.editVersion!==input.version)return {ok:true,data:{ok:false,state:'stale'}};
           else if(input.room==='999')return {ok:true,data:{ok:false,state:'room_conflict'}};
           else{
             if(action==='cancel')Object.assign(row,{status:'cancelled',editVersion:undefined});
             else Object.assign(row,{client:input.name,hotelRoom:input.room,guests:input.guests,editVersion:nextId(900+ ++version)});
-            receipts.set(key,{ok:true,reservation:{id:row.id}});
+            receipts.set(key,{ok:true,operation:action,reservation:{id:row.id,date:row.date,time:row.time,status:row.status}});
           }
         }
         if(lose){lose=false;throw Error('réponse perdue après écriture');}
@@ -203,8 +212,9 @@ async function reserve(browser,width) {
     await page.getByRole('button',{name:'Réessayer la confirmation'}).click();
     await page.getByRole('heading',{name:'Réservation confirmée'}).waitFor();
     assert.equal(rows.length,1,'réponse perdue : pas de doublon');
-    assert.equal(wrote.length,2);
-    assert.equal(wrote[0].key,wrote[1].key);
+    const sent=action=>wrote.filter(w=>w.action===action);
+    assert.equal(sent('create').length,1,'jamais renvoyée : l’issue est demandée au serveur');
+    assert.equal(sent('settle')[0].key,sent('create')[0].key);
     assert.match(rows[0].details,/ALLERGIES À VÉRIFIER : Arachides/);
     assert.deepEqual([rows[0].date,rows[0].time],[tomorrow,'13:00']);
     assert.doesNotMatch(JSON.stringify(wrote),/table|restaurant|employee|duration/i);
@@ -221,9 +231,8 @@ async function reserve(browser,width) {
     await dialog.getByText(/Action non confirmée/).waitFor();
     await dialog.getByRole('button',{name:'Enregistrer'}).click();
     await page.getByText('Réservation modifiée.').waitFor();
-    const edits=wrote.filter(w=>w.action==='edit'&&w.input.room==='306');
-    assert.equal(edits.length,2);
-    assert.equal(edits[0].key,edits[1].key,'même modification, même clé');
+    const edits=sent('edit').filter(w=>w.input.room==='306');
+    assert.equal(edits.length,1,'modification retrouvée, jamais renvoyée');
     assert.equal('start' in edits[0].input||'notes' in edits[0].input,false,'champs inchangés non réécrits');
     assert.equal(rows[0].hotelRoom,'306');
     assert.equal(await page.locator('[data-act="notify"]:visible').count(),0);
@@ -237,20 +246,95 @@ async function reserve(browser,width) {
     await page.getByRole('button',{name:'Changer de profil'}).click();
     await enter(employeeA,'1234');
     await page.locator('[data-act="filter"][data-v="all"]').click();
+    // Annulation enregistrée, réponse perdue, page rechargée : nouvelle association, puis issue prouvée.
+    const associate=async()=>{
+      await page.reload();
+      await page.getByLabel('Code d’association').fill(code);
+      await page.getByRole('button',{name:'Associer le poste'}).click();
+      await enter(employeeA,'1234');
+    };
+    const traces=()=>page.evaluate(()=>JSON.stringify([{...localStorage},{...sessionStorage},document.cookie]));
     await page.locator('[data-act="cancel"]').first().click();
+    lose=true;
+    let hold; const held=new Promise(resolve=>{hold=resolve;});
+    await page.route(edge,async route=>{ // la réponse ne revient jamais : la page est rechargée pendant l'attente
+      if(route.request().method()!=='POST'||route.request().postDataJSON().action!=='cancel')return route.fallback();
+      const headers={Origin:origin,'Content-Type':'application/json'};
+      await handler(new Request(edge,{method:'POST',headers,body:route.request().postData()}));
+      hold();
+    });
     await dialog.getByRole('button',{name:'Oui, annuler'}).click();
-    await page.getByText('Réservation annulée.').waitFor();
+    await held;
+    const trace=await traces();
+    assert.ok(trace.includes(sent('cancel')[0].key));
+    for(const secret of [post,tokenA,tokenB,code,employeeA,'1234','fictif','305','306','Arachides'])assert.equal(trace.includes(secret),false,'trace locale sans secret ni donnée client');
+    await associate();
+    await page.unroute(edge);
+    await page.getByText(/Vérifié : l’annulation envoyée avant la coupure est bien enregistrée/).waitFor();
+    assert.equal(sent('cancel').length,1);
     assert.equal(rows[0].status,'cancelled');
-    // Repli : module désarmé, la même page redevient une consultation.
-    await page.getByRole('button',{name:'Changer de profil'}).click();
+    assert.equal(await traces(),'[{},{},""]','plus rien à vérifier');
+    // Création jamais arrivée, page rechargée : le serveur ferme la clé, l'écran le dit.
+    const book=async room=>{
+      await page.locator('nav [data-v="book"]').click();
+      await page.locator('[data-pane="book"] [name="room"]').fill(room);
+      await page.locator('[data-act="day"][data-v="'+tomorrow+'"]').click();
+      await page.locator('[data-act="service"][data-v="lunch"]').click();
+      await page.locator('[data-act="time"][data-v="13:00"]:enabled').click();
+    };
+    await book('410');
+    lose='avant';
+    await page.getByRole('button',{name:'Confirmer la réservation'}).click();
+    await page.getByRole('button',{name:'Réessayer la confirmation'}).waitFor();
+    assert.notEqual(await traces(),'[{},{},""]');
+    await associate();
+    await page.getByText(/Vérifié : l’opération restée sans réponse n’a pas été enregistrée/).waitFor();
+    assert.equal(rows.length,1);
+    // Panne des réservations (503) : le suivi reste lisible, sans action trompeuse, puis tout revient.
+    const refresh=async()=>{
+      await page.getByRole('button',{name:/Agent Hôtel Alpha/}).click();
+      await page.getByRole('button',{name:/Actualiser/}).click();
+    };
+    const actions=page.locator('[data-v="book"]:visible,[data-v="availability"]:visible,[data-act="edit"]:visible,[data-act="cancel"]:visible,[data-act="confirm"]:visible');
+    await page.locator('nav [data-v="book"]').click();
+    down=true;
+    await page.getByRole('button',{name:/Agent Hôtel Alpha/}).click();
+    await page.getByRole('button',{name:/Actualiser/}).click();
+    await page.getByText('Réservations momentanément indisponibles : consultation seule.').waitFor();
+    await page.locator('[data-act="filter"][data-v="all"]').click();
+    await page.getByRole('heading',{name:'Client fictif'}).waitFor();
+    assert.equal(await actions.count(),0);
+    await page.keyboard.press('Alt+n');
+    assert.equal(await page.locator('[data-pane="book"]').isVisible(),false);
+    if(process.env.LF366_SHOTS)await page.screenshot({path:process.env.LF366_SHOTS+'/panne-'+width+'.png',fullPage:true});
+    down=false;
+    await refresh();
+    await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
+    // Désarmement pendant une saisie : rien n'est annoncé enregistré, la session se ferme.
+    await book('411');
     armed=false;
+    const before=rows.length;
+    await page.getByRole('button',{name:'Confirmer la réservation'}).click();
+    await page.getByText('Les réservations ont été fermées pour ce profil.').waitFor();
+    assert.equal(await page.getByText('Réservation confirmée').count(),0);
+    assert.equal(await page.getByText('Client fictif').count(),0);
+    assert.equal(rows.length,before);
+    armed=true;
+    await enter(employeeA,'1234');
+    await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
+    // Désarmement vu à la simple actualisation, puis réouverture : la consultation de #447.
+    armed=false;
+    await refresh();
+    await page.getByText('Les réservations ont été fermées pour ce profil.').waitFor();
     await enter(employeeA,'1234');
     await page.getByText('Consultation personnelle.').waitFor();
+    await page.locator('[data-act="filter"][data-v="all"]').click();
+    await page.getByRole('heading',{name:'Client fictif'}).waitFor();
     assert.equal(await page.locator('[data-v="book"]:visible').count(),0);
     await page.keyboard.press('Alt+n');
     assert.equal(await page.locator('[data-pane="book"]').isVisible(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, droits personnels et repli');
+    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement et droits personnels');
   }finally{await context.close();}
 }
 (async()=>{

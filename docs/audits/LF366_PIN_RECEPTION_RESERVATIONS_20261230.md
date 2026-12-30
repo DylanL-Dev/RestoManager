@@ -1,6 +1,6 @@
 # LF366 — Réserver, modifier et annuler avec le PIN Réception Hôtel
 
-Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `84549990`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
+Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relecture indépendante du commit `8ec9bba2`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
 
 ## Pourquoi le moteur actuel refuse le PIN
 
@@ -24,22 +24,46 @@ B a un précédent dans le dépôt : la réservation Web écrit déjà avec `rm0
 
 ## Contrat
 
-Fichiers : `supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.{PROPOSAL,ARM.PROPOSAL,ROLLBACK}.sql` et `edge.mjs`.
+Fichiers : `supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.{PROPOSAL,ARM.PROPOSAL,ROLLBACK,PURGE.PROPOSAL}.sql` et `edge.mjs`.
 
 - **Preuves.** `desk_booking_v1` reçoit les empreintes du poste et de la session. Elle revérifie poste, salarié, session, échéance et trois armements, sous les verrous de #447. Une révocation attend l’écriture en cours, ou la précède et la bloque. L’établissement vient du poste, jamais du navigateur.
 - **Droits personnels.** `create`, `edit`, `cancel`, par salarié. Aucun par défaut. Seul le responsable `fb_admin` de l’établissement les donne, avec la même session Auth vérifiée que #447.
 - **Disponibilité.** Horaires, clôtures, salles RM384, maintiens, fusions et capacité viennent des fonctions existantes. Affichage et écriture partagent le même calcul. Aucune table ne sort du serveur.
 - **Concurrence.** Même verrou d’établissement que les autres parcours, puis verrous de tables et de chambre. Vérification et écriture sont atomiques : aucun maintien durable n’est créé.
 - **Rejeu.** Une clé par opération, liée au salarié, au poste et au contenu. Même demande : même réponse. Demande différente : refus.
-- **Audit.** `booking_operations` garde établissement, salarié, poste, opération, état avant et après, dans la même transaction que la réservation. Si l’audit échoue, rien n’est écrit. `created_by` reste nul.
+- **Issue inconnue.** `settle` répond, pour une clé : enregistrée, ou refermée. Une clé refermée ne peut plus rien écrire, même si la demande arrive en retard. La réponse « non enregistrée » reste donc vraie.
+- **Audit.** `booking_operations` garde identifiants, salarié, poste, opération, révisions et statuts avant et après, noms des champs changés et horodatage, dans la même transaction que la réservation. **Aucun nom, chambre, consigne ni allergie.** Si l’audit échoue, rien n’est écrit. `created_by` reste nul. Le reçu est relu dans la réservation, jamais copié.
 - **Droits SQL.** La passerelle n’a accès à aucune table. `rm_hotel_reception_writer` ne peut ni se connecter, ni lire `staff_profiles`, ni modifier tables et salles, ni supprimer une réservation, ni renseigner `created_by`. Sans établissement prouvé, il ne voit aucune ligne.
-- **Surface partagée.** Neuf politiques RLS et des droits, réservés à ce nouveau rôle.
+- **Surface partagée.** Deux politiques RLS sur chacune des neuf relations et des droits, réservés à ce nouveau rôle. La seconde politique est restrictive : une politique plus large ajoutée plus tard ne ferait pas sortir de l’établissement.
+- **Hôtel ou Extérieur.** Un marqueur Extérieur dans les consignes est refusé. Un dossier déjà contradictoire n’est ni montré ni modifiable au PIN. La projection de #447 est harmonisée **dans cette branche seulement**.
+
+## Contrôle du catalogue
+
+`booking_contract_v1()` liste les écarts entre la base et le contrat relu. L’installation, `ARM` et l’activation de chaque établissement échouent au premier écart. Il vérifie :
+
+- le corps (md5), le propriétaire, le mode d’exécution, le `search_path` et les droits des 11 fonctions utilisées, dont `ranked_booking_sets` et RM384 ;
+- les deux rôles : sans connexion, sans `BYPASSRLS`, sans héritage ni appartenance ; personne d’autre que le propriétaire ne peut prendre le rôle d’écriture ;
+- les neuf relations : propriétaire, RLS active, politiques exactes, aucune politique permissive plus large ;
+- les droits exacts des deux rôles sur toute la base, et ceux de chaque table et fonction du module.
+
+Les empreintes viennent du dépôt. **La base DEV réelle n’a pas été consultée** : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction. Les déclencheurs autres que le journal Réception ne sont pas comparés.
 
 Modifiable au PIN : réservation Hôtel `reserved`, `confirmed` ou `late`, non terminée, créée par l’équipe. Une réservation Web ou Extérieur est refusée. Une table promise n’est jamais remplacée.
 
 ## Écran
 
-La maquette n’est pas modifiée. `hotel-reception-booking.mjs` traduit le contrat vers la passerelle Réception existante. Les actions apparaissent selon les droits renvoyés par le serveur. Si le module est absent ou désarmé, ou si le salarié n’a aucun droit, l’écran reste la consultation de #447. « Prévenir » et l’accusé de lecture restent fermés.
+La maquette n’est pas modifiée. `hotel-reception-booking.mjs` traduit le contrat vers la passerelle Réception existante. Les actions apparaissent selon les droits renvoyés par le serveur. Si le module est absent ou désarmé, ou si le salarié n’a aucun droit, l’écran reste la consultation de #447.
+
+| Situation sur un poste ouvert | Comportement |
+|---|---|
+| Désarmement ou droit retiré | Rien n’est annoncé enregistré. L’écran se vide, la session se ferme, et la réouverture donne la consultation |
+| Réservations en panne (503) | Le suivi reste lisible, toutes les actions disparaissent, puis reviennent d’elles-mêmes |
+| Réponse perdue | Issue demandée au serveur avant toute nouvelle écriture. La demande n’est jamais renvoyée sans cette vérification |
+| Page rechargée, nouvelle association | Le poste vérifie l’opération en attente et affiche « Vérifié : … enregistrée » ou « … n’a pas été enregistrée » |
+| Vérification impossible | Aucune écriture, état incertain affiché |
+
+Le navigateur garde seulement une clé aléatoire et un repère opaque d’établissement, jusqu’à la vérification. Aucune preuve, aucun PIN, aucune donnée client. Si ce stockage est impossible, le poste reste en consultation.
+ « Prévenir » et l’accusé de lecture restent fermés.
 
 ## Dépendances
 
@@ -52,24 +76,38 @@ La maquette n’est pas modifiée. `hotel-reception-booking.mjs` traduit le cont
 
 | Suite | Résultat |
 |---|---|
-| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 11 groupes réussis |
+| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 17 groupes réussis |
 | `tests/supabase/lf366-hotel-pin-real-auth.cjs` : GoTrue réel, deux responsables, deux postes, deux salariés | Réussi |
-| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, droits partiels, repli | 4 parcours réussis |
-| `npm test` | 1016 réussis, 2 ignorés, 0 échec |
+| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, droits partiels | 4 parcours réussis |
+| `lf366-hotel-reception-pin`, `lf366-optional-ranks`, `rm-reception-370` (PostgreSQL) | 4, 12 et 9 groupes réussis |
+| `npm test` | 1020 réussis, 2 ignorés, 0 échec |
 
-Couvert : établissement voisin, mauvaise preuve, preuves croisées, révocations, accès directs, deux postes sur la dernière table, PIN contre `booking_draft_v3`, même clé envoyée deux fois, panne d’audit, repli.
+Couvert : 25 dérives du catalogue, établissement voisin, rôles non habilités, portail Web réel contre PIN, mauvaise preuve, preuves croisées, révocations, accès directs, deux postes sur la dernière table, PIN contre `booking_draft_v3`, même clé envoyée deux fois, panne d’audit, repli.
 
-L’installation a aussi été vérifiée une fois avec un rôle non superutilisateur, sur base jetable.
+L’installation et le contrôle du catalogue ont aussi été vérifiés une fois avec un `postgres` non superutilisateur, comme sur un hébergement Supabase, sur base jetable.
 
 ## Limites
 
 - Aucun essai sur Supabase hébergé, Edge déployée, pilote `postgres.js` réel ni appareil physique.
 - **Aucun écran Responsable** pour créer les profils Hôtel ou donner ces droits : opérations Edge seulement.
 - La dernière attribution de droits est tracée, pas son historique complet.
-- L’audit contient nom, chambre et consignes. Durée de conservation à décider avant activation.
+- Les alertes Restaurant existantes (`fb_reservation_alerts`, `reservation_change_alerts`) contiennent toujours nom et chambre, comme pour toute réservation. Ce lot ne les change pas.
+- L’empreinte de la demande est salée par sa clé, mais reste une donnée dérivée : la purge proposée l’efface en premier.
+- Le seuil d’arrivées du portail Web ne s’applique pas au PIN, comme pour la Réception actuelle.
+- Les fichiers `ROLLBACK` propres à #447 (identité et suivi) restent globaux. Ils ne sont pas modifiés ici ; à traiter dans #447.
 - Une réservation au PIN n’est pas enregistrée comme « révisable » dans l’essai RM-RELEASE-05 : elle garde sa table, ce qui est prudent mais moins souple.
 - Un dossier dont les consignes dépassent 2000 caractères ne peut pas voir ses consignes changées au PIN.
 - Un rechargement de la page demande une nouvelle association, comme dans #447.
+
+## Conservation : proposition à décider
+
+`PURGE.PROPOSAL.sql` n’est ni planifié ni exécuté. Il exige un établissement et deux dates, sans valeur par défaut : effacement des empreintes, puis suppression des lignes. Seul plancher fixé, technique : 48 heures, pour qu’une réponse perdue reste vérifiable. Les durées relèvent du propriétaire et de son responsable du traitement.
+
+## Repli
+
+1. **Un établissement :** `set lf366.rollback_venue = '<uuid>';` puis `ROLLBACK.sql` dans la même session. Échec sans effet si l’établissement manque, est inconnu ou n’est pas activé. Les autres ne changent pas.
+2. **Coupure générale :** `bookingEnabled=false` dans l’Edge.
+3. Dans les deux cas, la consultation de #447, les réservations, l’audit et les droits personnels restent.
 
 ## Recette proposée, après autorisation séparée
 
@@ -78,7 +116,7 @@ L’installation a aussi été vérifiée une fois avec un rôle non superutilis
 3. Appliquer `ARM`, activer `bookingEnabled` et **un seul** établissement dans `booking_venues`.
 4. Donner `create,edit,cancel` à un salarié fictif et `create` à un second.
 5. Sur deux postes : créer, modifier l’heure et les couverts, annuler. Contrôler Suivi, écran Restaurant et alertes.
-6. Couper le réseau pendant une confirmation, puis réessayer : une seule réservation.
+6. Couper le réseau pendant une confirmation, recharger, associer de nouveau : l’issue est affichée, une seule réservation.
 7. Fermer une salle, puis tenter la même dernière table depuis le Restaurant et le poste.
 8. Retirer un droit, révoquer un salarié, puis un poste : refus immédiat.
-9. Appliquer `ROLLBACK` : la consultation continue, les réservations et l’audit restent.
+9. Poste ouvert, appliquer `ROLLBACK` à ce seul établissement : le poste se verrouille puis rouvre en consultation, l’autre établissement continue.

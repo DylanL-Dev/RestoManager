@@ -37,10 +37,10 @@ async function main() {
     await installBaseline(db);
     // Le reste du routage RM384 (création, modification, Web) et du contrat #372, tels qu'installés sur DEV.
     const routing = read('supabase/proposals/rm-service-rooms/full-release.PROPOSAL.sql');
-    for (const name of ['private.acquire_table_hold', 'private.acquire_table_hold_v2', 'private.confirm_reservation', 'public.booking_draft_v3', 'private.update_reservation_v4']) {
-      const start = routing.indexOf(`CREATE OR REPLACE FUNCTION ${name}(`), end = routing.indexOf('\n$function$;', start);
+    for (const name of ['private.acquire_table_hold', 'private.acquire_table_hold_v2', 'private.confirm_reservation', 'public.booking_draft_v3', 'private.update_reservation_v4', 'private.rm015_slot']) {
+      const start = routing.indexOf(`CREATE OR REPLACE FUNCTION ${name}(`), end = routing.indexOf('$function$;', start);
       assert.ok(start >= 0 && end > start, name);
-      await ok(routing.slice(start, end + '\n$function$;'.length));
+      await ok(routing.slice(start, end + '$function$;'.length));
     }
     const reception = read('supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql');
     const mapper = reception.indexOf('create function private.rm_reception_state_v1('), afterMapper = reception.indexOf('-- Consignes :');
@@ -96,7 +96,7 @@ async function main() {
     const station = (operation, data) => submit(stationOrigin, { operation, ...data });
     const good = async promise => { const r = await promise; assert.equal(r.status, 200, JSON.stringify(r) + ' ' + sqlState); assert.equal(r.ok, true); return r; };
     const refused = async (promise, status = 403) => { const r = await promise; assert.equal(r.status, status, JSON.stringify(r)); assert.equal(r.ok, false); };
-    const desk = ({ post, token }, action, input = {}, key = ['create', 'edit', 'cancel'].includes(action) ? randomUUID() : null) =>
+    const desk = ({ post, token }, action, input = {}, key = ['create', 'edit', 'cancel', 'settle'].includes(action) ? randomUUID() : null) =>
       station('booking', { post, token, action, key, input });
     const data = async promise => (await good(promise)).data;
     const newPost = async (label, actor = manager) => (await good(station('pair', { code: (await good(manage('issue-post', { label }, actor))).pairCode }))).credential;
@@ -111,7 +111,7 @@ async function main() {
     await ok(`insert into hotel_reception_private.venues values(${lit(venue)},true),(${lit(otherVenue)},true);
       insert into hotel_reception_private.desk_venues values(${lit(venue)},true),(${lit(otherVenue)},true);`);
     const alice = await person('Alice fictive', '1357'), carole = await person('Carole fictive', '2468');
-    const bob = await person('Bob voisin', '9753', otherManager);
+    const bob = await person('Bob voisin', '9753', otherManager), dora = await person('Dora fictive', '8642');
     const postA = await newPost('Comptoir A'), postA2 = await newPost('Comptoir A2'), postB = await newPost('Comptoir B', otherManager);
     let a = await open(postA, alice, '1357');
     const b = await open(postB, bob, '9753');
@@ -132,6 +132,7 @@ async function main() {
     assert.deepEqual((await good(manage('booking-rights', { id: alice, rights: 'edit,create,cancel' }))).rights, ['cancel', 'create', 'edit']);
     await good(manage('booking-rights', { id: carole, rights: 'create' }));
     await good(manage('booking-rights', { id: bob, rights: 'create,edit,cancel' }, otherManager));
+    await good(manage('booking-rights', { id: dora, rights: 'create' }));
     pass('désarmé par défaut ; droits personnels donnés par le seul responsable de l’établissement');
 
     /* ---------- Accès directs ---------- */
@@ -151,12 +152,70 @@ async function main() {
     assert.doesNotMatch(read(prefix + 'hotel-reception-booking-v1.PROPOSAL.sql').replace(/--.*$/gm, ''), /request\.jwt|insert into auth\.|disable (?:trigger|row)/i);
     pass('aucun accès direct aux tables, au moteur interne ni aux droits Restaurant');
 
+    /* ---------- Contrat du catalogue ---------- */
+    const contract = () => db.json('select to_jsonb(hotel_reception_private.booking_contract_v1())');
+    assert.deepEqual(await contract(), []);
+    const nine = ['public.restaurant_hours', 'public.service_closures', 'public.restaurant_rooms', 'public.restaurant_tables', 'public.table_fusion_links',
+      'public.table_holds', 'public.reservations', 'public.reservation_tables', 'private.rm384_room_states'];
+    assert.equal(await ok(`select count(*) from pg_class where oid in (${nine.map(t => lit(t) + '::regclass').join(',')}) and relrowsecurity and relowner='postgres'::regrole`), '9');
+    // Chaque dérive du catalogue est nommée et bloque l'armement comme l'activation. Tout est annulé après coup.
+    const slotSignature = 'private.ranked_booking_sets(uuid,uuid[],integer,timestamptz,timestamptz)';
+    const drifts = [
+      ['membre du rôle', `grant ${writer} to authenticated`], ['membre du rôle', `grant ${writer} to service_role`], ['rôle divergent', `grant resto_service_writer to ${writer}`],
+      ['rôle divergent', `alter role ${writer} login`], ['rôle divergent', `alter role ${writer} bypassrls`], ['rôle divergent', `alter role ${gateway} inherit`],
+      ['relation divergente : public.table_holds', 'alter table public.table_holds disable row level security'],
+      ['relation divergente : public.reservations', 'drop policy lf366_hotel_reception_only on public.reservations'],
+      ['relation divergente : public.reservations', `alter policy lf366_hotel_reception on public.reservations using (true)`],
+      ['relation divergente : public.restaurant_rooms', 'grant select on public.restaurant_rooms to public'],
+      ['relation divergente : private.rm384_room_states', `alter table private.rm384_room_states owner to resto_service_writer`],
+      ['politique plus large', 'create policy trop_large on public.reservations for select using (true)'],
+      ['politique plus large', `create policy trop_large on public.table_holds to ${writer} using (true)`],
+      ['droit divergent', `grant select on public.staff_profiles to ${writer}`], ['droit divergent', `grant update(created_by) on public.reservations to ${writer}`],
+      ['droit divergent', `grant select on public.reservations to ${gateway}`], ['droit divergent', `revoke select on public.table_holds from ${writer}`],
+      ['fonction divergente : ' + slotSignature.split('(')[0], `alter function ${slotSignature} security definer`],
+      ['fonction divergente : ' + slotSignature.split('(')[0], `grant execute on function ${slotSignature} to public`],
+      ['fonction divergente : private.rm384_open_tables_v1', `do $x$ begin execute replace(pg_get_functiondef('private.rm384_open_tables_v1(uuid,date,text)'::regprocedure),'and t.active',''); end $x$`],
+      ['fonction absente : private.rm_reception_state_v1', 'alter function private.rm_reception_state_v1(text,text,text) rename to autre'],
+      ['table du module ouverte', 'grant select on hotel_reception_private.booking_operations to service_role'],
+      ['fonction du module divergente', `grant execute on function hotel_reception_private.booking_open_v1(public.reservations) to ${gateway}`],
+      ['fonction du module divergente', 'grant execute on function hotel_reception_private.desk_booking_v1(bytea,bytea,text,uuid,jsonb) to authenticated'],
+      ['journal Réception', 'alter table public.reservations disable trigger rm_reception_journal_v1'],
+    ];
+    const armBody = read(prefix + 'hotel-reception-booking-v1.ARM.PROPOSAL.sql').replace(/^(?:begin|commit);$/gm, '');
+    for (const [expected, change] of drifts) {
+      const [issues, arm, activation] = await Promise.all(['select to_jsonb(hotel_reception_private.booking_contract_v1())', armBody,
+        `insert into hotel_reception_private.booking_venues values(${lit(venue)},true) on conflict (restaurant_id) do update set enabled=true`,
+      ].map((step, i) => sql(`begin;set local lock_timeout='20s';select pg_advisory_xact_lock(366);${change};${step};rollback;`)));
+      assert.equal(issues.code, 0, change + issues.stderr);
+      assert.ok(issues.stdout.includes(expected), `${change} → ${issues.stdout}`);
+      assert.ok(arm.code !== 0 && /armement refusé/.test(arm.stderr), change);
+      assert.ok(activation.code !== 0 && /activation refusée/.test(activation.stderr), change);
+    }
+    assert.deepEqual(await contract(), []);
+    // Barrière restrictive : même avec une politique ouverte à tous, le rôle ne quitte pas l'établissement prouvé.
+    const asWriter = (setup, step) => sql(`begin;${setup};set local role ${writer};select set_config('lf366.hotel_venue',${lit(otherVenue)},true);${step};rollback;`);
+    for (const t of ['public.restaurant_tables', 'public.restaurant_hours', 'public.restaurant_rooms']) {
+      const seen = await asWriter(`create policy trop_large on ${t} using (true) with check (true)`, `select count(*) filter (where restaurant_id<>${lit(otherVenue)})||' '||(count(*)>0) from ${t}`);
+      assert.equal(seen.stdout.trim().split('\n').at(-1), '0 true', t + seen.stderr);
+    }
+    const crossing = await asWriter('create policy trop_large on public.reservation_tables using (true) with check (true)',
+      `insert into public.reservation_tables(restaurant_id,reservation_id,table_id) values(${lit(venue)},gen_random_uuid(),${lit(table(21))})`);
+    assert.ok(crossing.code !== 0 && /row-level security/.test(crossing.stderr), crossing.stderr);
+    // Rôles non habilités : aucune entrée, même avec le repère d'établissement posé à la main.
+    for (const role of ['anon', 'authenticated', 'service_role', 'resto_service_writer', 'rm015_public_writer']) {
+      const blocked = await sql(`begin;set local role ${role};select set_config('lf366.hotel_venue',${lit(venue)},true);select hotel_reception_private.desk_booking_v1(null,null,'context',null,'{}');commit;`);
+      assert.ok(blocked.code !== 0 && /permission denied/.test(blocked.stderr), role);
+    }
+    const jump = await sql(`begin;set local role ${gateway};set local role authenticated;commit;`);
+    assert.equal(await ok(`select pg_has_role('${gateway}','${writer}','MEMBER')`), 'f', jump.stderr);
+    pass(`contrat du catalogue : ${drifts.length} dérives nommées, armement et activation refusés, barrière d’établissement effective`);
+
     /* ---------- Création ---------- */
     const ctx = await data(desk(a, 'context'));
     assert.deepEqual([ctx.booking, ctx.rights, ctx.placement, ctx.tables, ctx.hours.duration], [true, ['cancel', 'create', 'edit'], false, false, Number(await ok(`select duration from public.restaurant_hours where restaurant_id=${lit(venue)}`))]);
     assert.deepEqual((await data(desk(a, 'availability', { guests: 2, room: '101', starts: [at('12:00'), at('03:00')] }))).map(x => x.state), ['available', 'out_of_service']);
     assert.equal(await count(), '0', 'la vérification n’écrit rien');
-    const key = randomUUID(), wanted = booking(101, { notes: 'Près de la baie\n[RESTOMANAGER:EXTERIEUR]' });
+    const key = randomUUID(), wanted = booking(101, { notes: 'Près de la baie\n[RESTOMANAGER:HOTEL]' });
     const made = await data(desk(a, 'create', wanted, key));
     assert.deepEqual([made.ok, made.reservation.date, made.reservation.time, made.reservation.status], [true, day, '12:00', 'reserved']);
     const id = made.reservation.id, stored = await row(id);
@@ -164,7 +223,7 @@ async function main() {
     assert.equal(stored.notes, 'Près de la baie\n\n[RESTOMANAGER:HOTEL]', 'marqueur imposé par le contrat #372');
     const [created] = await audit(id);
     const postIds = await db.json(`select jsonb_object_agg(label,id) from hotel_reception_private.posts where revoked_at is null`);
-    assert.deepEqual([created.restaurant_id, created.employee_id, created.post_id, created.operation, created.operation_key, created.before_state], [venue, alice, postIds['Comptoir A'], 'create', key, null]);
+    assert.deepEqual([created.restaurant_id, created.employee_id, created.post_id, created.operation, created.operation_key, created.before_version, created.after_version, created.after_status], [venue, alice, postIds['Comptoir A'], 'create', key, null, stored.edit_version, 'reserved']);
     assert.equal(await ok(`select restaurant_id||' '||hotel_room from public.fb_reservation_alerts where reservation_id=${lit(id)}`), venue + ' 101');
     assert.equal(await ok(`select string_agg(kind||':'||actor_role,',') from private.rm_reception_events_v1 where reservation_id=${lit(id)}`), 'created:reception');
     assert.deepEqual(await data(desk(a, 'create', wanted, key)), made, 'rejeu : même réponse');
@@ -223,7 +282,9 @@ async function main() {
     assert.equal((await list(a))[0].timeChangedByRestaurant, false);
     assert.equal(await state(a, 'edit', { id, version: now.edit_version, name: '', room: '201', guests: 9 }), 'fully_booked');
     assert.deepEqual((await row(id)).tables, now.tables, 'refus : rien n’a changé');
-    assert.deepEqual((await audit(id)).map(o => [o.operation, o.before_state?.party_size ?? null, o.after_state.party_size]), [['create', null, 2], ['edit', 2, 2], ['edit', 2, 7]]);
+    assert.deepEqual((await audit(id)).map(o => [o.operation, o.changed_fields, o.after_status]), [['create', [], 'reserved'], ['edit', ['client'], 'reserved'], ['edit', ['chambre', 'couverts', 'horaire', 'consignes', 'table'], 'reserved']]);
+    const trail = await audit(id);
+    assert.equal(trail[2].before_version, trail[1].after_version, 'révisions chaînées');
     pass('modification : version, table conservée ou réattribuée, alertes et journal corrects');
 
     /* ---------- Frontières de droits ---------- */
@@ -299,6 +360,107 @@ async function main() {
     await ok(`delete from private.rm384_room_states where restaurant_id=${lit(venue)}`);
     pass('concurrence PIN/PIN, même clé et PIN/Restaurant : aucune double attribution');
 
+    /* ---------- Hôtel et Extérieur contradictoires ---------- */
+    for (const notes of ['[RESTOMANAGER:EXTERIEUR]', 'Baie\n[RESTOMANAGER:HOTEL]\n[RESTOMANAGER:EXTERIEUR]', '[ restomanager : exterieur ]', '[RESTOMANAGER:AUTRE]'])
+      assert.equal(await state(a, 'create', booking(450, { notes, start: at('20:00') })), 'invalid', notes);
+    const mixed = randomUUID(), clean = (await data(desk(a, 'create', booking(451, { start: at('20:00') })))).reservation.id;
+    await ok(`insert into public.reservations(id,restaurant_id,guest_name,hotel_room,party_size,starts_at,ends_at,notes) values(${lit(mixed)},${lit(venue)},'Contradictoire fictif','452',2,${lit(at('20:30'))},${lit(at('21:30'))},E'[RESTOMANAGER:HOTEL]\\n[RESTOMANAGER:EXTERIEUR]')`);
+    const mixedRow = await row(mixed);
+    assert.equal(await state(a, 'edit', { id: mixed, version: mixedRow.edit_version, name: 'X', room: '452', guests: 2 }), 'not_found');
+    assert.equal(await state(a, 'cancel', { id: mixed, version: mixedRow.edit_version }), 'not_found');
+    assert.equal(await state(a, 'edit', { id: clean, version: (await row(clean)).edit_version, name: 'X', room: '451', guests: 2, notes: '[RESTOMANAGER:EXTERIEUR]' }), 'invalid');
+    for (const action of ['reservations', 'notifications']) assert.doesNotMatch(JSON.stringify((await good(station('desk', { ...a, action }))).data), /Contradictoire/);
+    const visible = await list(a);
+    assert.ok(visible.some(r => r.id === clean) && !visible.some(r => r.id === mixed));
+    await ok(`delete from private.rm_reception_events_v1 where reservation_id=${lit(mixed)};delete from public.reservations where id=${lit(mixed)}`);
+    pass('client Extérieur dans les consignes refusé ; dossier contradictoire ni montré, ni modifiable');
+
+    /* ---------- Portail Web réel contre PIN ---------- */
+    const rpcAs = (who, fn, action, payload) => sql(`begin;select set_config('request.jwt.claim.sub',${lit(who ?? '')},true);set local role ${who ? 'authenticated' : 'service_role'};select public.${fn}(${lit(action)},${lit(JSON.stringify(payload))}::jsonb);commit;`);
+    const webOk = async promise => { const r = await promise; assert.equal(r.code, 0, r.stderr); return JSON.parse(r.stdout.trim().split('\n').at(-1)); };
+    const slug = 'hotel-fictif-pin';
+    await webOk(rpcAs(manager, 'rm015_staff_v1', 'configure', { version: 0, operation: randomUUID(), slug, enabled: true, maxParty: 12, pendingMinutes: 60, horizonDays: 60, leadMinutes: 30, cancellationMinutes: 0,
+      privacyNotice: 'Exercice isolé : données intégralement fictives, sans envoi réel.', privacyContact: 'assistance@example.test', cancellationNotice: 'Annulation possible avant le début de la réservation fictive.' }));
+    await ok(`update public.restaurant_hours set arrival_limit_percent=90 where restaurant_id=${lit(venue)};
+      insert into private.rm384_room_states(restaurant_id,service_day,service_key,room_id,state) values(${lit(venue)},${lit(day)},'lunch',${lit(room(9))},'closed')`);
+    const digestOf = value => require('node:crypto').createHash('sha256').update(value).digest('hex');
+    const webHold = (time, ip) => { const k = randomUUID(); const payload = { restaurant: slug, key: k, proof_hash: digestOf('p' + k), token_hash: digestOf('t' + k), token_cipher: 'v1.fictional.cipher', ip_hash: digestOf(ip), draft: { party: 2, date: day, service: 'lunch', time } };
+      return { payload, run: () => rpcAs(null, 'rm015_gateway_v1', 'hold', payload) }; };
+    const webSubmit = (h, held) => rpcAs(null, 'rm015_gateway_v1', 'submit', { restaurant: slug, key: h.payload.key, proof_hash: h.payload.proof_hash, draft: h.payload.draft, operation: randomUUID(), version: held.data.version,
+      contact: { firstName: 'Camille', lastName: 'Fictif', email: 'camille@example.test', phone: '', notes: '', accepted: true } });
+    // Le client Web tient la seule table ouverte : le PIN est refusé, puis le Web confirme.
+    const first = webHold('06:00', 'ip1');
+    await ok(`delete from public.reservation_tables where reservation_id in (select id from public.reservations where hotel_room='403');update public.reservations set status='cancelled' where hotel_room='403'`);
+    const held = await webOk(first.run());
+    assert.equal(await state(a, 'create', booking(461, { start: at('06:00') })), 'fully_booked', 'maintien Web respecté');
+    assert.equal((await webOk(webSubmit(first, held))).data.state, 'confirmed');
+    assert.equal(await state(a, 'create', booking(461, { start: at('06:00') })), 'fully_booked');
+    const [webId, webVersion] = (await ok(`select id||' '||edit_version from public.reservations where source_channel='web' and restaurant_id=${lit(venue)}`)).split(' ');
+    assert.equal(await state(a, 'cancel', { id: webId, version: webVersion }), 'not_found', 'réservation Web hors de portée du PIN');
+    // Course réelle sur plusieurs créneaux : jamais deux gagnants, jamais zéro.
+    const clash = async time => {
+      const h = webHold(time, 'ip' + time);
+      const [web, pin] = await Promise.all([h.run(), data(desk(a, 'create', booking(470 + Number(time.slice(0, 2)), { start: at(time) })))]);
+      const webWon = web.code === 0;
+      assert.notEqual(webWon, pin.ok, time + web.stderr);
+      if (webWon) assert.equal((await webOk(webSubmit(h, JSON.parse(web.stdout.trim().split('\n').at(-1))))).data.state, 'confirmed');
+      else assert.match(web.stderr, /FULL/);
+    };
+    for (const time of ['13:00', '14:30']) await clash(time);
+    const overlaps = () => ok(`select count(*) from public.reservation_tables x join public.reservation_tables y on x.table_id=y.table_id and x.reservation_id<y.reservation_id
+      join public.reservations p on p.id=x.reservation_id join public.reservations q on q.id=y.reservation_id
+      where p.status<>'cancelled' and q.status<>'cancelled' and p.starts_at<q.ends_at and q.starts_at<p.ends_at`);
+    assert.equal(await overlaps(), '0');
+    assert.equal(await ok(`select count(*) from public.table_holds h join public.reservation_tables x on x.table_id=h.table_id join public.reservations r on r.id=x.reservation_id
+      where r.status<>'cancelled' and h.expires_at>now() and h.starts_at<r.ends_at and r.starts_at<h.ends_at`), '0', 'aucun maintien actif sur une table vendue');
+    assert.equal(await ok(`select count(*) from public.reservations r where r.restaurant_id=${lit(venue)} and r.status='reserved' and r.party_size>(select coalesce(sum(t.seats),0) from public.reservation_tables x join public.restaurant_tables t on t.id=x.table_id where x.reservation_id=r.id)`), '0', 'capacité');
+    await ok(`delete from private.rm384_room_states where restaurant_id=${lit(venue)}`);
+    pass('portail Web réel et PIN : maintien respecté, un seul gagnant, dossier Web intouchable');
+
+    /* ---------- Réponse perdue, rechargement, nouvelle association ---------- */
+    const lostKey = randomUUID(), lostInput = booking(480, { start: at('22:00') });
+    const lost = await data(desk(a, 'create', lostInput, lostKey)); // réponse jamais reçue par le navigateur
+    const postReloaded = await newPost('Comptoir A rechargé'), again = await open(postReloaded, alice, '1357');
+    await refused(desk(again, 'create', lostInput, lostKey)); // rejeu depuis un autre poste : refusé
+    const found = await data(desk(again, 'settle', {}, lostKey));
+    assert.deepEqual([found.state, found.operation, found.reservation.id], ['recorded', 'create', lost.reservation.id]);
+    assert.equal(await state(again, 'create', lostInput), 'room_conflict', 'même sans trace locale : pas de doublon');
+    assert.equal(await count("hotel_room='480'"), '1');
+    // Demande jamais arrivée, puis arrivée en retard après la vérification.
+    const lateKey = randomUUID(), lateInput = booking(481, { start: at('22:00') });
+    assert.equal((await data(desk(again, 'settle', {}, lateKey))).state, 'void');
+    assert.deepEqual(await data(desk(a, 'create', lateInput, lateKey)), { ok: false, state: 'void' });
+    assert.equal((await data(desk(again, 'settle', {}, lateKey))).state, 'void');
+    assert.equal(await count("hotel_room='481'"), '0');
+    // Course vérification / écriture depuis deux postes : la réponse dit toujours vrai.
+    for (let i = 0; i < 4; i++) {
+      const k = randomUUID(), roomName = String(490 + i);
+      const [write, check] = await Promise.all([data(desk(a, 'create', booking(roomName, { start: at('0' + (i + 1) + ':00'), room: roomName }), k)).catch(() => null), data(desk(again, 'settle', {}, k))]);
+      assert.equal(await count(`hotel_room='${roomName}'`), check.state === 'recorded' ? '1' : '0', JSON.stringify([write, check]));
+    }
+    // Annulation perdue : vérifiée, puis impossible à refaire.
+    const lostRow = await row(lost.reservation.id), lostCancel = randomUUID();
+    await data(desk(a, 'cancel', { id: lostRow.id, version: lostRow.edit_version }, lostCancel));
+    const undone = await data(desk(again, 'settle', {}, lostCancel));
+    assert.deepEqual([undone.state, undone.operation, undone.reservation.status], ['recorded', 'cancel', 'cancelled']);
+    assert.equal(await state(again, 'cancel', { id: lostRow.id, version: lostRow.edit_version }), 'stale');
+    assert.equal(await ok(`select count(*) from public.reservation_change_alerts where reservation_id=${lit(lostRow.id)} and event_type='cancelled'`), '1');
+    // La clé d'un établissement ne dit rien chez le voisin, et une clé mal formée est refusée.
+    assert.equal((await data(desk(b, 'settle', {}, lostCancel))).state, 'void');
+    assert.equal((await data(desk(again, 'settle', {}, lostCancel))).state, 'recorded');
+    assert.notEqual((await data(desk(b, 'context'))).scope_tag, (await data(desk(again, 'context'))).scope_tag);
+    await refused(station('booking', { ...again, action: 'settle', key: null, input: {} }), 400);
+    await refused(station('booking', { ...again, action: 'settle', key: randomUUID(), input: { id: lostRow.id } }), 400);
+    await refused(desk({ ...again, token: 'f'.repeat(64) }, 'settle'));
+    pass('réponse perdue puis rechargement : issue prouvée, demande retardée refermée, aucun doublon');
+
+    /* ---------- Audit sans donnée client ---------- */
+    assert.equal(await ok(`select string_agg(attname,',' order by attnum) from pg_attribute where attrelid='hotel_reception_private.booking_operations'::regclass and attnum>0 and not attisdropped`),
+      'restaurant_id,operation_key,operation,reservation_id,employee_id,post_id,request_digest,before_version,after_version,before_status,after_status,changed_fields,created_at');
+    const everything = await ok('select jsonb_agg(to_jsonb(o)) from hotel_reception_private.booking_operations o');
+    assert.doesNotMatch(everything, /Client \d|Nouveau nom|Près de la baie|noix|ALLERG|RESTOMANAGER|guest|room|notes/i);
+    pass('audit : identifiants, auteur, révisions et états ; ni nom, ni chambre, ni consigne, ni allergie');
+
     /* ---------- Atomicité ---------- */
     const total = await count(), alerts = await ok('select count(*) from public.fb_reservation_alerts');
     await ok(`create function hotel_reception_private.test_fail() returns trigger language plpgsql as $$begin raise exception 'panne simulée';end$$;
@@ -334,15 +496,44 @@ async function main() {
     assert.equal(await count("hotel_room in ('602','603','604')"), '0');
     pass('révocation du salarié, du droit, du poste et de la session : effet immédiat et sérialisé');
 
-    /* ---------- Repli ---------- */
-    const kept = await ok('select (select count(*) from public.reservations)||\' \'||(select count(*) from hotel_reception_private.booking_operations)||\' \'||(select count(*) from hotel_reception_private.booking_rights)');
-    await apply('hotel-reception-booking-v1.ROLLBACK.sql');
-    await refused(desk(b, 'context'), 503);
-    assert.equal(sqlState, '42501');
-    assert.equal(await ok('select count(*) from hotel_reception_private.booking_venues where enabled'), '0');
-    assert.equal(await ok('select (select count(*) from public.reservations)||\' \'||(select count(*) from hotel_reception_private.booking_operations)||\' \'||(select count(*) from hotel_reception_private.booking_rights)'), kept);
-    assert.equal((await good(station('desk', { ...b, action: 'reservations' }))).data.length, 1);
-    pass('repli : écriture fermée, réservations et preuves conservées, consultation intacte');
+    /* ---------- Repli ciblé ---------- */
+    const kept = () => ok('select (select count(*) from public.reservations)||\' \'||(select count(*) from hotel_reception_private.booking_operations)||\' \'||(select count(*) from hotel_reception_private.booking_rights)');
+    const switches = () => ok('select string_agg(restaurant_id||\':\'||enabled,\',\' order by enabled) from hotel_reception_private.booking_venues');
+    const rollback = target => sql((target ? `set lf366.rollback_venue=${lit(target)};` : '') + read(prefix + 'hotel-reception-booking-v1.ROLLBACK.sql'));
+    const total2 = await kept(), untouched = await switches();
+    for (const [target, reason] of [[null, /non précisé/], [randomUUID(), /état inattendu/]]) {
+      const run = await rollback(target);
+      assert.ok(run.code !== 0 && reason.test(run.stderr), run.stderr);
+      assert.equal(await switches(), untouched);
+    }
+    // Poste déjà ouvert dans l'établissement désarmé ; l'autre établissement continue d'écrire.
+    const ouvert = await open(postA2, dora, '8642');
+    await data(desk(ouvert, 'context'));
+    const run = await rollback(venue);
+    assert.equal(run.code, 0, run.stderr);
+    assert.equal(await switches(), `${venue}:false,${otherVenue}:true`);
+    for (const action of ['context', 'reservations']) await refused(desk(ouvert, action));
+    await refused(desk(ouvert, 'create', booking(701, { start: at('20:00') })));
+    assert.ok((await good(station('desk', { ...ouvert, action: 'reservations' }))).data.length > 0, 'la consultation #447 continue');
+    assert.equal(await kept(), total2);
+    assert.equal((await data(desk(b, 'create', booking(702, { start: at('20:00') })))).ok, true, 'établissement voisin intact');
+    const twice = await rollback(venue);
+    assert.ok(twice.code !== 0 && /état inattendu/.test(twice.stderr));
+    pass('repli d’un seul établissement : poste ouvert ramené à la consultation, voisin intact, preuves conservées');
+
+    /* ---------- Purge proposée ---------- */
+    const purge = async (rows, digests, target = venue) => sql(`set lf366.purge_venue=${lit(target)};set lf366.purge_rows_before=${lit(rows)};set lf366.purge_digests_before=${lit(digests)};` + read(prefix + 'hotel-reception-booking-v1.PURGE.PROPOSAL.sql'));
+    const ago = days => new Date(Date.now() - days * 86400000).toISOString();
+    const missing = await sql(read(prefix + 'hotel-reception-booking-v1.PURGE.PROPOSAL.sql'));
+    assert.ok(missing.code !== 0 && /à préciser/.test(missing.stderr));
+    assert.ok((await purge(ago(1), ago(1))).code !== 0, 'plancher de 48 h');
+    await ok(`update hotel_reception_private.booking_operations set created_at=case when operation='cancel' then now()-interval '40 days' else now()-interval '10 days' end where operation_key in (${lit(cancelKey)},${lit(key)})`);
+    const neighbours = () => ok(`select count(*)||' '||count(request_digest) from hotel_reception_private.booking_operations where restaurant_id=${lit(otherVenue)}`), beside = await neighbours();
+    const purged = await purge(ago(30), ago(5));
+    assert.equal(purged.code, 0, purged.stderr);
+    assert.match(purged.stderr, /1 ligne\(s\) supprimée\(s\), 1 empreinte\(s\) effacée\(s\)/);
+    assert.equal(await neighbours(), beside);
+    pass('purge proposée : durées obligatoires, plancher technique, un seul établissement');
   } finally { await db.stop(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

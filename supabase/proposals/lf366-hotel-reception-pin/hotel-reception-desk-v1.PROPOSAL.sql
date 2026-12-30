@@ -10,7 +10,15 @@ alter table hotel_reception_private.desk_venues enable row level security;
 revoke all on hotel_reception_private.desk_venues
   from public,anon,authenticated,service_role,rm_hotel_reception_gateway;
 
--- Même projection que #372. Les helpers sont privés et jamais appelables par la passerelle.
+-- Dossier Hôtel : une chambre ou le marqueur Hôtel, et jamais le marqueur Extérieur. Un dossier
+-- contradictoire n'est ni montré ni modifiable au PIN : le Restaurant le corrige.
+create function hotel_reception_private.desk_is_hotel_v1(p_room text,p_notes text)
+returns boolean language sql immutable security invoker set search_path='' as $$
+  select (nullif(btrim(p_room),'') is not null or position('[RESTOMANAGER:HOTEL]' in coalesce(p_notes,''))>0)
+    and coalesce(p_notes,'') !~* '\[\s*RESTOMANAGER\s*:\s*EXTERIEUR\s*\]'
+$$;
+
+-- Même projection que #372, dossiers contradictoires exclus. Les helpers sont privés et jamais appelables par la passerelle.
 create function hotel_reception_private.desk_reservations_v1(v_restaurant uuid,p_from date,p_days integer)
 returns setof jsonb language plpgsql stable security definer set search_path='' as $$
 declare v_from date:=coalesce(p_from,(now() at time zone 'Europe/Paris')::date-1);
@@ -29,7 +37,7 @@ begin
      and e.kind in ('created','time_changed','reception_changed')
    order by e.created_at desc limit 1) last_change on true
  where r.restaurant_id=v_restaurant
-   and (nullif(btrim(r.hotel_room),'') is not null or position('[RESTOMANAGER:HOTEL]' in coalesce(r.notes,''))>0)
+   and hotel_reception_private.desk_is_hotel_v1(r.hotel_room,r.notes)
    and r.starts_at>=(v_from::timestamp at time zone 'Europe/Paris')
    and r.starts_at<((v_from+v_days)::timestamp at time zone 'Europe/Paris')
  order by r.starts_at,r.id;
@@ -45,7 +53,7 @@ begin
      'time',to_char(r.starts_at at time zone 'Europe/Paris','HH24:MI'),
      'previousTime',to_char(e.previous_starts_at at time zone 'Europe/Paris','HH24:MI'))) x
   from private.rm_reception_events_v1 e join public.reservations r on r.id=e.reservation_id and r.restaurant_id=e.restaurant_id
-  where e.restaurant_id=v_restaurant and e.kind<>'reception_changed' and e.created_at>now()-interval '7 days'
+  where e.restaurant_id=v_restaurant and hotel_reception_private.desk_is_hotel_v1(r.hotel_room,r.notes) and e.kind<>'reception_changed' and e.created_at>now()-interval '7 days'
   order by e.created_at desc limit 100) s),'[]'::jsonb);
 end $$;
 
@@ -91,6 +99,7 @@ end $$;
 
 revoke all on function hotel_reception_private.desk_read_v1(bytea,bytea,text),
   hotel_reception_private.desk_reservations_v1(uuid,date,integer),
-  hotel_reception_private.desk_notifications_v1(uuid)
+  hotel_reception_private.desk_notifications_v1(uuid),
+  hotel_reception_private.desk_is_hotel_v1(text,text)
   from public,anon,authenticated,service_role,rm_hotel_reception_gateway;
 commit;

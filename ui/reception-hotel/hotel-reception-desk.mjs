@@ -1,17 +1,28 @@
 import { mountReceptionDesk } from '../reception-desk/reception-desk.mjs';
 import { decodeBookingDetails, encodeBookingDetails } from '../../reservation-details.js';
 import { createHotelPinStation } from './hotel-pin-station.mjs';
-import { openHotelBooking } from './hotel-reception-booking.mjs';
+import { hasPendingOperations, openHotelBooking } from './hotel-reception-booking.mjs';
 
 const reference = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const paris = new Intl.DateTimeFormat('sv-SE', {
   timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit',
 });
+const dayName = new Intl.DateTimeFormat('fr-FR',{ timeZone:'UTC',weekday:'long',day:'numeric',month:'long' });
+const NAMES = { create:'la réservation envoyée', edit:'la modification envoyée', cancel:'l’annulation envoyée' };
+const CLOSED = 'Les réservations ont été fermées pour ce profil. Rouvrez-le : le suivi reste consultable.';
+// Issue vérifiée d'une opération restée sans réponse. Ni nom ni chambre.
+function settledText({ state, operation, reservation }) {
+  if (state !== 'recorded') return 'Vérifié : l’opération restée sans réponse n’a pas été enregistrée. Contrôlez le suivi avant de la refaire.';
+  const when = reservation ? ' (' + dayName.format(new Date(reservation.date + 'T12:00:00Z')) + ' à ' + reservation.time + ')' : '';
+  return 'Vérifié : ' + (NAMES[operation] ?? 'l’opération envoyée') + ' avant la coupure est bien enregistrée' + when + '.';
+}
+const UNVERIFIED = 'Une opération restée sans réponse n’a pas pu être vérifiée. Voyez avec le restaurant avant de la refaire.';
 const forbidden = () => Object.assign(new Error('Accès Réception Hôtel indisponible.'), { code:'42501' });
 
 export function mountHotelReceptionDesk(root, { station = createHotelPinStation(), mountDesk = mountReceptionDesk } = {}) {
   const doc = root.ownerDocument, win = doc.defaultView;
   let alive = true, stage = 0, desk = null, closing = null, expiry = null, booking = null;
+  let suspended = false, notice = '';
   const add = (tag, title) => Object.assign(doc.createElement(tag), { textContent:title });
   function header(message) {
     const title = add('h1','Réception de l’hôtel');
@@ -21,25 +32,25 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
   }
   function closeSession() {
     win.clearTimeout(expiry);
-    booking = null;
+    booking = null; suspended = false; notice = '';
     closing ??= (async () => {
       try { return await station.close(); } finally { closing = null; }
     })();
     return closing;
   }
-  async function chooseAgain() {
+  async function chooseAgain(message) {
     if (!alive) return;
     const current = ++stage;
     desk?.destroy(); desk = null;
     header('Verrouillage…');
     const closed = await closeSession();
     if (!alive || stage !== current) return;
-    if (closed) selector();
+    if (closed) selector(typeof message === 'string' ? message : undefined);
     else {
       header('Session masquée. Confirmez la fermeture du poste.');
       const retry = add('button','Confirmer la fermeture');
       retry.type = 'button';
-      retry.addEventListener('click',chooseAgain);
+      retry.addEventListener('click',() => void chooseAgain(message));
       root.append(retry);
     }
   }
@@ -48,14 +59,15 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     header('Consultation personnelle. La lecture des notifications est commune à la Réception.');
     const switchButton = add('button','Changer de profil');
     switchButton.type = 'button';
-    switchButton.addEventListener('click',chooseAgain);
+    switchButton.addEventListener('click',() => void chooseAgain());
     const surface = doc.createElement('div');
     surface.dataset.hotelConsultation = '';
     // Droits confirmés par le serveur, repris par la feuille de style. Le serveur les revérifie à chaque écriture.
     const showRights = () => {
-      for (const right of ['create','edit','cancel']) surface.toggleAttribute('data-can-' + right,booking?.can(right) === true);
-      root.querySelector(':scope > [role="status"]').textContent = (booking ? 'Vos réservations sont enregistrées à votre nom.' : 'Consultation personnelle.') +
-        ' La lecture des notifications est commune à la Réception.';
+      for (const right of ['create','edit','cancel']) surface.toggleAttribute('data-can-' + right,!suspended && booking?.can(right) === true);
+      root.querySelector(':scope > [role="status"]').textContent = (suspended ? 'Réservations momentanément indisponibles : consultation seule.'
+        : booking ? 'Vos réservations sont enregistrées à votre nom.' : 'Consultation personnelle.') +
+        ' La lecture des notifications est commune à la Réception.' + (notice ? ' ' + notice : '');
     };
     root.append(switchButton,surface);
     async function read(action) {
@@ -65,6 +77,44 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       return reply.data;
     }
     const deniedOperation = async () => { throw forbidden(); };
+    const suspend = value => {
+      if (suspended === value) return;
+      suspended = value; showRights();
+      if (value) desk?.show('follow');
+    };
+    // Écriture fermée en cours de session : écran effacé, session close, puis réouverture en consultation.
+    // Service en panne : le suivi continue sans aucune action, et revient de lui-même.
+    function guarded(armed) {
+      const denied = error => { if (error?.code === '42501' && alive && stage === current) void chooseAgain(CLOSED); throw error; };
+      const act = work => async (...values) => {
+        if (suspended) throw Object.assign(new Error('Réservations indisponibles.'), { code:'UNAVAILABLE' });
+        try { return await work(...values); } catch (error) { return denied(error); }
+      };
+      const write = work => act(async (...values) => {
+        const result = await work(...values);
+        if (notice && stage === current) { notice = ''; showRights(); } // le résultat affiché remplace l'avis
+        return result;
+      });
+      return { ...armed.gateway,
+        evaluateSlots:act(armed.gateway.evaluateSlots), confirm:write(armed.gateway.confirm), manage:write(armed.gateway.manage),
+        async reservations(...values) {
+          let rows;
+          try {
+            const settled = await armed.verify();
+            rows = await armed.gateway.reservations(...values);
+            if (!settled) throw Object.assign(new Error('Vérification en attente.'), { code:'UNAVAILABLE' });
+          } catch (error) {
+            if (error?.code === '42501') return denied(error);
+            rows ??= await read('reservations');
+            if (stage === current) suspend(true);
+            return rows.map(({ editVersion, ...row }) => row);
+          }
+          if (stage === current) { suspend(false); if (!notice && armed.elsewhere()) { notice = UNVERIFIED; showRights(); } }
+          return rows;
+        },
+        notifications:() => read('notifications'),
+      };
+    }
     const profilePort = {
       capability:1,
       async profiles() {
@@ -82,15 +132,16 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
               ctx.placement !== false || ctx.tables !== false || ctx.notificationsRead !== true ||
               ctx.notificationsWrite !== false) throw forbidden();
           // Module d'écriture absent, désarmé ou sans droit personnel : la consultation reste inchangée.
-          const armed = await openHotelBooking(station,{ encode:encodeBookingDetails });
+          const armed = await openHotelBooking(station,{ encode:encodeBookingDetails,
+            onSettled(issue) { if (alive && stage === current) { notice = settledText(issue); showRights(); } } });
           if (!alive || stage !== current || closing || !station.identity) throw forbidden();
-          booking = armed; showRights();
+          booking = armed; suspended = false;
+          if (!armed && hasPendingOperations()) notice = UNVERIFIED;
+          showRights();
           const until = Date.parse(opened.profile.expiresAt);
           win.clearTimeout(expiry);
           expiry = win.setTimeout(() => void chooseAgain(), Math.max(0,until-Date.now()));
-          if (armed) return { ok:true, profile:opened.profile, session:{ gateway:{
-            ...armed.gateway, notifications:() => read('notifications'),
-          } } };
+          if (armed) return { ok:true, profile:opened.profile, session:{ gateway:guarded(armed) } };
           return { ok:true, profile:opened.profile, session:{ gateway:{
             reservations:() => read('reservations'),
             notifications:() => read('notifications'),
@@ -104,7 +155,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       close:closeSession,
     };
     desk = mountDesk(surface,{
-      profiles:profilePort, gateway:null, canWrite:() => booking !== null, engine:{
+      profiles:profilePort, gateway:null, canWrite:() => booking !== null && !suspended, engine:{
         getShiftsForDate:date => booking?.engine.getShiftsForDate(date) ?? {},
         isServiceOpen:(date,time) => booking?.engine.isServiceOpen(date,time) === true,
       }, availability:{ allowedAlternative:(...slot) => booking?.availability.allowedAlternative(...slot) === true },
@@ -141,7 +192,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
   }
   const onPageHide = () => { if (alive && desk) void chooseAgain(); };
   const onShortcut = event => {
-    if (desk && !booking?.can('create') && event.altKey && event.key.toLowerCase() === 'n') {
+    if (desk && (suspended || !booking?.can('create')) && event.altKey && event.key.toLowerCase() === 'n') {
       event.preventDefault(); event.stopImmediatePropagation();
     }
   };

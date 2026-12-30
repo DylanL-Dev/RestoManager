@@ -2,8 +2,9 @@
 
 ### LF366 — Réservations au PIN Réception Hôtel — CANDIDAT DEV, INACTIF (30/12/2026)
 
-- Base #447 `a4265490` réalignée sur DEV `84549990`. Proposition SQL et Edge additive : créer, modifier et annuler une réservation Hôtel avec les preuves salarié et poste, droits personnels, audit et rejeu dans la même transaction. Aucune fonction partagée remplacée, aucun compte emprunté. Écran existant inchangé, consultation seule tant que le serveur n’autorise pas l’écriture.
-- Local : PostgreSQL 11 groupes, GoTrue réel, Chromium 390/1280, `npm test` 1016/1018 (2 ignorés). Aucune application hébergée, activation ni fusion. Dépend de #447, #372 et RM384. [Rapport](audits/LF366_PIN_RECEPTION_RESERVATIONS_20261230.md).
+- Base #447 `a4265490` réalignée sur DEV `8859eceb`. Proposition SQL et Edge additive : créer, modifier et annuler une réservation Hôtel avec les preuves salarié et poste, droits personnels, audit et rejeu dans la même transaction. Aucune fonction partagée remplacée, aucun compte emprunté. Écran existant inchangé, consultation seule tant que le serveur n’autorise pas l’écriture.
+- Révision après relecture : contrôle du catalogue avant armement, audit sans donnée client, repli d’un seul établissement, dossiers Hôtel/Extérieur contradictoires refusés, issue vérifiée après réponse perdue ou rechargement.
+- Local : PostgreSQL 17 groupes, GoTrue réel, Chromium 390/1280, `npm test` 1020/1022 (2 ignorés). Aucune application hébergée, activation ni fusion. Dépend de #447, #372 et RM384. [Rapport](audits/LF366_PIN_RECEPTION_RESERVATIONS_20261230.md).
 
 ### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 
