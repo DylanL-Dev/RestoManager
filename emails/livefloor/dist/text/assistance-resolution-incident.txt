@@ -1,0 +1,28 @@
+LiveFloor — Assistance
+
+LE SERVICE FONCTIONNE NORMALEMENT
+
+Bonjour Camille, l’incident ci-dessous est résolu. Merci pour votre patience.
+
+Synchronisation des arrivées ralentie
+- Début : Vendredi 8 janvier 2027 à 19 h 05
+- Résolution : Vendredi 8 janvier 2027 à 19 h 40
+
+CE QUI S’EST PASSÉ
+
+Les arrivées pouvaient apparaître avec un léger retard sur les écrans de salle. Aucune réservation n’a été perdue.
+
+[Aucune action de votre part] Vous n’avez rien à faire.
+
+Voir l’état du service : https://exemple.invalid/etat-du-service
+
+À très vite,
+L’équipe Assistance LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez ce message car votre établissement utilise LiveFloor et a pu être concerné par cet incident.
+Message de service : il ne contient aucune publicité.
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu

@@ -1,0 +1,66 @@
+<mjml lang="fr" dir="ltr">
+<mj-head>
+<mj-title>LiveFloor : le service en salle, enfin sur un seul écran</mj-title>
+<mj-preview>Réservations, arrivées, tables : tout est synchronisé en direct.</mj-preview>
+<mj-breakpoint width="480px" />
+<mj-attributes>
+<mj-all font-family="Inter, &#39;Segoe UI&#39;, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" />
+<mj-text padding="0" font-size="16px" line-height="1.6" color="#183f33" />
+<mj-section padding="0" />
+<mj-column padding="0" />
+</mj-attributes>
+<mj-raw><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" /><meta name="format-detection" content="telephone=no,date=no,address=no,email=no" /></mj-raw>
+<mj-style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+a{text-decoration-thickness:1px}
+.lf-btn a{display:block}
+@media (prefers-color-scheme: dark){
+ body,.lf-body,.lf-bodybg{background:#061c17!important}
+ .lf-card,.lf-card>table{background:#0f3229!important}
+ .lf-panel{background:#164539!important;border-color:#2a6655!important}
+ .lf-h{color:#ffffff!important}
+ .lf-p,.lf-v,.lf-p strong{color:#e8f1ec!important}
+ .lf-mute{color:#a9c3b9!important}
+ .lf-link{color:#3ddc97!important}
+ .lf-line{border-color:#2a6655!important}
+ .lf-divider p{border-color:#2a6655!important}
+ .lf-btn2 td,.lf-btn2 a{background:#0f3229!important;color:#3ddc97!important;border-color:#3ddc97!important}
+ .lf-tone-info{background:#0f3a2f!important}
+ .lf-tone-warn{background:#3a2c0b!important}
+ .lf-tone-danger{background:#3d1717!important}
+ .lf-tone-info .lf-tone-t{color:#e8f1ec!important}
+ .lf-tone-warn .lf-tone-t{color:#ffe1a3!important}
+ .lf-tone-danger .lf-tone-t{color:#ffd0d0!important}
+ .lf-foot,.lf-foot p,.lf-foot a{color:#a9c3b9!important}
+}
+[data-ogsc] .lf-h{color:#ffffff!important}
+[data-ogsc] .lf-p,[data-ogsc] .lf-v{color:#e8f1ec!important}
+[data-ogsc] .lf-mute,[data-ogsc] .lf-foot p,[data-ogsc] .lf-foot a{color:#a9c3b9!important}
+[data-ogsc] .lf-link{color:#3ddc97!important}
+@media only screen and (max-width:480px){
+ .lf-card>table>tbody>tr>td{padding-left:20px!important;padding-right:20px!important}
+ .lf-head>table>tbody>tr>td{padding-left:20px!important;padding-right:20px!important}
+ .lf-btn table{width:100%!important}
+ .lf-h1{font-size:24px!important;line-height:1.25!important}
+ .lf-hide-sm{display:none!important}
+}</mj-style>
+</mj-head>
+<mj-body width="600px" background-color="#f3f6f1" css-class="lf-bodybg">
+<mj-section padding="24px 0 0"><mj-column><mj-spacer height="1px" /></mj-column></mj-section>
+<mj-section css-class="lf-head" background-color="#0b2a23" border-radius="20px 20px 0 0" padding="20px 32px"><mj-column><mj-text padding="0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="34" valign="middle" style="width:34px"><img src="../../assets/logo-livefloor.png" width="30" height="30" alt="" style="display:block;width:30px;height:30px;border:0" /></td>
+<td valign="middle" style="padding-left:8px;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:21px;line-height:1;font-weight:800;letter-spacing:-0.4px;color:#ffffff">LiveFloor</td>
+</tr></table></td>
+<td align="right" valign="middle" class="lf-hide-sm" style="font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:13px;font-weight:600;color:#3ddc97">LiveFloor</td>
+</tr></table></mj-text></mj-column></mj-section>
+<mj-section css-class="lf-card" background-color="#ffffff" border-radius="0 0 20px 20px" padding="32px 32px 28px"><mj-column>
+<mj-text padding="0 0 14px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="lf-tile" style="background:#dff3e8;border-radius:16px;margin:0 0 18px"><tr><td width="52" height="52" align="center" valign="middle" style="width:52px;height:52px"><img src="../../assets/icons/chef-hat.png" width="28" height="28" alt="" style="display:block;width:28px;height:28px;border:0;outline:none" /></td></tr></table><p class="lf-link" style="margin:0 0 8px;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:13px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:#087f5b">Présentation</p><h1 class="lf-h lf-h1" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-0.5px;color:#103f35">Simplifiez votre service</h1></mj-text><mj-text padding="0 0 22px"><p class="lf-p" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:17px;line-height:1.6;color:#183f33">Bonjour Camille, LiveFloor accompagne les équipes de salle du premier appel jusqu’au dernier couvert.</p></mj-text>
+<mj-text padding="0 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="52" valign="top" style="padding:0 0 16px;width:52px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="lf-tile" style="background:#dff3e8;border-radius:12px"><tr><td width="40" height="40" align="center" valign="middle" style="width:40px;height:40px"><img src="../../assets/icons/calendar-days.png" width="22" height="22" alt="" style="display:block;width:22px;height:22px;border:0;outline:none" /></td></tr></table></td><td valign="top" style="padding:0 0 16px"><p class="lf-h" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.4;font-weight:800;color:#103f35">Réservations centralisées</p><p class="lf-p" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.6;color:#183f33;font-size:15px;margin-top:2px">En ligne, par téléphone ou sur place : un seul carnet.</p></td></tr><tr><td width="52" valign="top" style="padding:0 0 16px;width:52px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="lf-tile" style="background:#dff3e8;border-radius:12px"><tr><td width="40" height="40" align="center" valign="middle" style="width:40px;height:40px"><img src="../../assets/icons/table-2.png" width="22" height="22" alt="" style="display:block;width:22px;height:22px;border:0;outline:none" /></td></tr></table></td><td valign="top" style="padding:0 0 16px"><p class="lf-h" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.4;font-weight:800;color:#103f35">Plan de salle vivant</p><p class="lf-p" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.6;color:#183f33;font-size:15px;margin-top:2px">Chaque table affiche son état en temps réel.</p></td></tr><tr><td width="52" valign="top" style="padding:0 0 16px;width:52px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="lf-tile" style="background:#dff3e8;border-radius:12px"><tr><td width="40" height="40" align="center" valign="middle" style="width:40px;height:40px"><img src="../../assets/icons/users.png" width="22" height="22" alt="" style="display:block;width:22px;height:22px;border:0;outline:none" /></td></tr></table></td><td valign="top" style="padding:0 0 16px"><p class="lf-h" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.4;font-weight:800;color:#103f35">Toute l’équipe synchronisée</p><p class="lf-p" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.6;color:#183f33;font-size:15px;margin-top:2px">Accueil, salle et direction voient la même chose.</p></td></tr></table></mj-text>
+<mj-button href="https://exemple.invalid/decouvrir" css-class="lf-btn" align="left" padding="4px 0 22px" inner-padding="14px 26px" border-radius="12px" font-size="16px" font-weight="700" line-height="20px" font-family="Inter, &#39;Segoe UI&#39;, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" background-color="#087f5b" color="#ffffff" border="1px solid #087f5b">Découvrir LiveFloor</mj-button>
+<mj-button href="https://exemple.invalid/demo" css-class="lf-btn lf-btn2" align="left" padding="4px 0 22px" inner-padding="14px 26px" border-radius="12px" font-size="16px" font-weight="700" line-height="20px" font-family="Inter, &#39;Segoe UI&#39;, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" background-color="#ffffff" color="#087f5b" border="2px solid #087f5b">Demander une démonstration</mj-button>
+<mj-text padding="4px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="lf-line" style="border-top:1px solid #dce7df;padding-top:20px"><p class="lf-p" style="margin:0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:15px;line-height:1.6;color:#183f33">À très vite,<br /><strong>L’équipe LiveFloor</strong></p><p class="lf-mute" style="margin:10px 0 0;font-family:Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;font-size:13px;color:#4a6359">LiveFloor, une solution Web Labs</p></td></tr></table></mj-text>
+</mj-column></mj-section>
+<mj-section css-class="lf-foot" padding="22px 32px 30px"><mj-column><mj-text align="center" padding="0" font-size="12px" line-height="1.6" color="#4a6359"><p style="margin:0 0 10px">Vous recevez ce message car vous avez demandé à être informé(e) de LiveFloor.</p><p style="margin:0 0 10px"><a href="https://exemple.invalid/desabonnement?jeton=EXEMPLE" style="color:#4a6359;text-decoration:underline">Se désabonner</a> &nbsp;·&nbsp; <a href="https://exemple.invalid/preferences?jeton=EXEMPLE" style="color:#4a6359;text-decoration:underline">Gérer mes préférences</a></p><p style="margin:0 0 10px">Web Labs · Adresse postale de l’éditeur (à compléter après validation)</p><p style="margin:0"><a href="https://exemple.invalid/mentions-legales" style="color:#4a6359;text-decoration:underline">Mentions légales</a> &nbsp;·&nbsp; <a href="https://exemple.invalid/confidentialite" style="color:#4a6359;text-decoration:underline">Confidentialité</a> &nbsp;·&nbsp; <a href="https://exemple.invalid/cgu" style="color:#4a6359;text-decoration:underline">Conditions d’utilisation</a></p></mj-text></mj-column></mj-section>
+</mj-body>
+</mjml>

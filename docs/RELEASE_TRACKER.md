@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-EMAIL-02 — Confirmations et rappels H−1 via o2switch — BROUILLON DEV, NON ACTIVÉ (30/12/2026)
+
+- Décision Dylan : abandon de Resend, hébergement o2switch existant. Assemblage local #403/#436 (`64f05543`) sur DEV `73e38ea` ; relais HTTPS HMAC DEV et cron PHP privé OFF, expéditeur fixe, unique destinataire de test, aucun secret DB sur l'hébergement. File/worker H−1 préservés, contrôle anti-doublon avant MTA et reçu stable ; une remise ambiguë est bloquée, jamais renvoyée automatiquement.
+- Tests locaux ciblés : 37/39 réussis, deux ignorés (PHP CLI et dépendance MJML absents), aucun échec. Pas de preuve PHP réelle ni de mail reçu ; tests PHP obligatoires en CI avant publication. Aucun compte, DNS, Supabase hébergé, cron ou envoi réel modifié. [Rapport, plan et repli](audits/LF-EMAIL-02_O2SWITCH_TRANSPORT_DEV_20261230.md).
+
 ### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 
 - Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.

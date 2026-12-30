@@ -1,0 +1,24 @@
+LiveFloor — Assistance
+
+NOUS AVONS UNE RÉPONSE POUR VOUS
+
+Bonjour Camille, Sam a étudié votre signalement.
+
+Votre signalement · AS-1042 : « Le plan de salle ne s’affiche pas en plein écran »
+
+Merci pour votre signalement. Le passage en plein écran était bloqué sur certaines tablettes après une mise en veille. Une correction est en cours de validation ; en attendant, fermez puis rouvrez l’onglet du service pour retrouver l’affichage.
+
+Répondre : https://exemple.invalid/assistance/AS-1042/repondre
+
+Voir le suivi : https://exemple.invalid/assistance/AS-1042
+
+À très vite,
+Sam, Assistance LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez ce message car vous avez contacté l’assistance LiveFloor.
+Message de service : il ne contient aucune publicité.
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu
