@@ -247,6 +247,32 @@ async function main() {
   assert.equal(sql('select count(*) from public.reservations'), '0');
   console.log('PASS deux postes, association unique, preuves non interchangeables et identité seule');
 
+  stage = 'identity-only Hotel UI transport';
+  const { createHotelPinStation } = await import(pathToFileURL(join(root,'ui/reception-hotel/hotel-pin-station.mjs')).href);
+  const fetcher = (url, options) => {
+    assert.equal(url, edgeProject + '/functions/v1/rm-hotel-reception');
+    assert.deepEqual(options.headers, { 'Content-Type':'application/json' });
+    assert.equal(options.credentials, 'omit');
+    return handler(new Request('http://127.0.0.1/rm-hotel-reception', {
+      ...options, headers:{ ...options.headers, Origin:stationOrigin },
+    }));
+  };
+  const stationUiA = createHotelPinStation({ fetcher });
+  const stationUiB = createHotelPinStation({ fetcher });
+  const uiCodeA = (await manage(managerA, 'issue-post', { label:'Identité poste A' })).pairCode;
+  const uiCodeB = (await manage(managerB, 'issue-post', { label:'Identité poste B' })).pairCode;
+  assert.deepEqual(await stationUiA.pair(uiCodeA), { ok:true });
+  assert.deepEqual(await stationUiB.pair(uiCodeB), { ok:true });
+  assert.deepEqual(await stationUiA.open(second.id, '8726'), { ok:false });
+  assert.deepEqual(await stationUiB.open(first.id, '3468'), { ok:false });
+  assert.equal((await stationUiA.open(first.id, '3468')).profile?.id === first.id, true);
+  assert.equal((await stationUiB.open(second.id, '8726')).profile?.id === second.id, true);
+  assert.equal(await stationUiA.close(), true);
+  assert.equal(stationUiA.identity, null);
+  assert.equal((await stationUiB.check())?.id === second.id, true);
+  assert.equal(await stationUiB.close(), true);
+  console.log('PASS transport identité Hôtel, deux postes GoTrue et verrouillage indépendant');
+
   stage = 'live account and post revocation';
   sql('update auth.sessions set not_after=clock_timestamp()-interval \'1 second\' where user_id=' + literal(managerA.id) + ';');
   await manage(managerA, 'list', {}, 403);
