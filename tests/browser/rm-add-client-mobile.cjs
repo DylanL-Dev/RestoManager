@@ -202,7 +202,7 @@ async function truth(browser, origin) {
       syncing: () => t.sync, blocked: () => t.sync ? 'Données en cours de synchronisation.' : '',
       submit: async () => { t.sent++; return { ok: true }; } } });
   });
-  const run = f => page.evaluate(f), tick = () => page.waitForTimeout(40), labels = () => page.locator('.rmac-slot b').allInnerTexts(), table = () => page.locator('.rmac-table').innerText();
+  const run = (f, arg) => page.evaluate(f, arg), tick = () => page.waitForTimeout(40), labels = () => page.locator('.rmac-slot b').allInnerTexts(), table = () => page.locator('.rmac-table').innerText();
   await run(() => t.answer()); await tick();
   await page.locator('.rmac-slot').first().click(); await tick();
   assert.match(await table(), /maintenue pour vous/i);
@@ -224,6 +224,27 @@ async function truth(browser, origin) {
   assert.match(await table(), /maintenue pour vous/i);
   await run(() => { t.sync = true; t.local = false; t.view.refresh(); }); await tick();
   assert.doesNotMatch(await table(), /maintenue/i);
+  // Autre chambre ou autre type de client : l'état de la saisie précédente disparaît aussitôt, synchronisation ou non.
+  await run(() => { t.sync = false; t.local = true; t.answer(); }); await tick();
+  await page.locator('.rmac-slot').first().click(); await tick();
+  const wait = ['Vérification…', 'Vérification…'], chosen = () => page.locator('.rmac-slot[aria-pressed="true"]').getAttribute('data-value');
+  for (const sync of [false, true]) {
+    await run(sync => { t.sync = sync; }, sync);
+    const frames = page.evaluate(() => new Promise(done => { const seen = new Set(), input = document.querySelector('.rmac input[name=room]');
+      input.addEventListener('input', () => { const start = performance.now(); requestAnimationFrame(function f() { seen.add([...document.querySelectorAll('.rmac-slot b')].map(b => b.textContent).join()); performance.now() - start < 150 ? requestAnimationFrame(f) : done([...seen]); }); }, { once: true }); }));
+    await page.locator('.rmac input[name=room]').fill(sync ? '206' : '205');
+    assert.deepEqual(await frames, [wait.join()], 'aucune image avec l’état de l’ancienne chambre');
+    assert.equal(await chosen(), '20:00', 'l’heure choisie reste choisie');
+    await run(() => t.answer('available', 'conflict')); await tick();
+    assert.deepEqual(await labels(), ['Disponible', 'Chambre prise']);
+  }
+  await run(() => { t.sync = false; });
+  await page.locator('.rmac-seg button').nth(1).click(); await tick();
+  assert.deepEqual(await labels(), wait, 'type de client changé');
+  await page.locator('.rmac-seg button').first().click(); await tick();
+  await run(() => t.answer('available', 'conflict')); await tick();
+  assert.match(await table(), /maintenue pour vous/i, 'le maintien suit l’heure choisie');
+  await run(() => t.view.refresh()); await tick();
   // Droits retirés : aucun état retenu.
   await run(() => { t.sync = false; t.fail('FORBIDDEN'); }); await tick();
   assert.deepEqual(await labels(), []);

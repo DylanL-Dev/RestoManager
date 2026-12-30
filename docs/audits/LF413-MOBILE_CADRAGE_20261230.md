@@ -10,7 +10,7 @@ Chaque synchronisation (`supabase-snapshot`, `connection-state`, `arrival-basis`
 
 - **Affichage** : pendant une relecture, le dernier état lu reste en place 2,5 s au plus. Une mention « vérification en cours… » apparaît après 0,9 s. Au-delà, l'état réel s'affiche.
 - **Verdict** : inchangé. Il est toujours vidé pendant la relecture et la confirmation attend un verdict neuf. Pendant une synchronisation courte, le bouton reste actif ; l'appui attend ce verdict au lieu d'être refusé.
-- **Jamais retenus** : complet, chambre prise, fermé, trop grand, hors connexion, droits retirés, maintien libéré ou expiré.
+- **Jamais retenus** : état lu pour une autre saisie (date, service, couverts, chambre ou type de client), complet, chambre prise, fermé, trop grand, hors connexion, droits retirés, maintien libéré ou expiré.
 - **Reconstruction** : les boutons sont mis à jour sur place ; un contenu identique n'est ni réécrit ni annoncé de nouveau.
 - **Cadrage** : colonnes calculées sur la place réelle et la taille du texte ; marges imbriquées réduites ; sélection sans décalage ; récapitulatif de 159 à 126 px à 390 px ; contrôle atteint au clavier toujours visible au-dessus.
 - **Barre basse** : une pastille discrète derrière l'icône de la page ouverte ; « Ajouter » garde un simple contour ; même graisse partout, donc aucun décalage ; clignotement d'icône retiré.

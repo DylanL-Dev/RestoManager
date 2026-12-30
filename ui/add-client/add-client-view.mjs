@@ -164,7 +164,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   const settling = () => unsureSince !== 0 && clock() - unsureSince < SETTLE;
   /** Suit le début d'une incertitude ; à la fin du délai, l'état réel s'affiche même sans nouvelle réponse. */
   function track() {
-    const scope = JSON.stringify([state.date, state.service, state.guests]);
+    const scope = contextKey(state); // saisie complète, chambre et type de client compris
     if (scope !== knownScope) { knownScope = scope; known = new Map(); unsureSince = 0; }
     const unsure = syncing() || slotsStatus === 'loading' || softError || slots.some(s => TRANSIENT.has(s.state));
     if (unsure === (unsureSince !== 0)) return;
@@ -179,7 +179,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     if (!slots.length) return softError || slotsStatus === 'loading' ? [...known.values()] : slots;
     return slots.map(s => (TRANSIENT.has(s.state) ? known.get(s.time) ?? s : s));
   }
-  const shownViews = () => displayed().map(s => slotView(s, state.time));
+  const shownViews = () => displayed().map(s => { const v = slotView(s, state.time); return v.key === 'pending' && v.time === state.time ? { ...v, selected: true } : v; });
 
   function renderChoices() {
     swap('kind', [['hotel', 'Client hôtel', ICONS.hotel], ['exterior', 'Extérieur', ICONS.user]].map(([k, label, icon]) =>
@@ -366,8 +366,10 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     if (action.type === 'kind') renderChoices();
     if (action.type === 'toggleSlots') renderSlots();
     if (contextKey(before) !== contextKey(state)) {
-      // Chambre ou type de client : le verdict précédent ne vaut plus, relecture après la frappe.
+      // Chambre ou type de client : ni le verdict ni les états affichés ne valent plus, relecture après la frappe.
       request?.abort(); evaluation = null; clearTimeout(roomTimer);
+      slots = (adapter.slotTimes?.(state.date, state.service) ?? []).map(time => ({ time, state: 'pending' })); softError = false; slotsStatus = 'loading';
+      renderSlots();
       roomTimer = setTimeout(() => { if (!destroyed) loadSlots({ quiet: true }); }, action.type === 'kind' ? 0 : roomDelay);
     }
     renderRecap();
