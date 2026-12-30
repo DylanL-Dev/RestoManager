@@ -30,6 +30,40 @@ const sdk=`export function createClient(){return {auth:{getSession:async()=>({da
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});const dark=await page.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})));assert.deepEqual(dark,[]);await page.screenshot({path:path.join(out,'login-'+width+'-dark.png'),fullPage:true,animations:'disabled'});await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   assert.deepEqual(errors,[]);await page.screenshot({path:path.join(out,'login-'+width+'.png'),fullPage:true,animations:'disabled'});await context.close();console.log('PASS premium login '+width);
  }
+ // LF366: load the exact candidate on the two allowed HTTPS origins, serve all local
+ // resources from disk, block all other connections, and intercept the station destination.
+ for(const [managerOrigin,width,scheme,allowed] of [
+  ['https://dev.livefloor.fr',390,'dark',true],
+  ['https://dev.livefloor.fr',768,'light',true],
+  ['https://restomanager-v3-supabase-integration.onrender.com',1280,'dark',true],
+  ['https://unrelated.onrender.com',390,'light',false],
+  ['https://example.github.io',390,'dark',false]
+ ]){
+  const context=await browser.newContext({viewport:{width,height:900},colorScheme:scheme,serviceWorkers:'block'});
+  let destination=null,referer=null;await context.addInitScript(()=>window.__attempts=[]);
+  await context.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.origin==='https://livefloor-employee-dev.onrender.com'){
+    destination=u.href;referer=route.request().headers().referer||null;
+    return route.fulfill({contentType:'text/html',body:'<p>Fictitious station destination only</p>'});
+   }
+   if(u.origin!==managerOrigin)return route.abort();
+   if(u.pathname==='/vendor/supabase-js.mjs')return route.fulfill({contentType:'text/javascript',body:sdk});
+   const file=path.resolve(root,'.'+u.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.abort();
+   return route.fulfill({path:file,contentType:({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.svg':'image/svg+xml','.css':'text/css','.png':'image/png','.json':'application/json'})[path.extname(file)]||'application/octet-stream'});
+  });
+  const page=await context.newPage();await page.goto(managerOrigin+'/login.html');await page.locator('#environmentLabel').waitFor({state:'visible'});
+  const access=page.locator('#employeeAccess');assert.equal(await access.isVisible(),allowed,managerOrigin);
+  assert.equal(await page.locator('#submit').isVisible(),true);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(allowed){
+   const box=await access.boundingBox();assert.ok(box.height>=44&&box.y<900);
+   await page.locator('#username').fill('qa-fictif');await page.locator('#password').fill('fictitious-only');
+   await access.click();await page.waitForURL('https://livefloor-employee-dev.onrender.com/employee-station.html');
+   assert.equal(destination,'https://livefloor-employee-dev.onrender.com/employee-station.html');assert.equal(referer,null);
+  }else assert.equal(await access.getAttribute('href'),null);
+  await context.close();console.log('PASS employee access origin/viewport '+managerOrigin+' '+width);
+ }
  }finally{await browser?.close();server.close()}})().catch(err=>{console.error(err);process.exitCode=1});
 // LF-BRAND-01 : logo de la connexion et de l'en-tête, dans la même étape de CI (workflows et package.json réservés).
 process.on('exit',code=>{if(!code)process.exitCode=require('node:child_process').spawnSync(process.execPath,[...process.execArgv,require('node:path').join(__dirname,'lf-brand-01.cjs')],{stdio:'inherit'}).status??1;});
