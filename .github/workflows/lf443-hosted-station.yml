@@ -1,0 +1,58 @@
+name: LF443 - recette native V2 station DEV
+on:
+  push:
+    branches: [alfred/rm-release-04-hosted-dev]
+    paths: [.github/workflows/lf443-hosted-station.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf-ui-protected-exact-20261230
+  cancel-in-progress: false
+jobs:
+  protected-station:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      startsWith(github.event.head_commit.message, 'test(qa): LF443 exact a4f2455 native station')
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: a4f2455ebbbcdca8bbec2acb5c4b42d3e3916b96
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate, station package and offline tests before secrets
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 'a4f2455ebbbcdca8bbec2acb5c4b42d3e3916b96'
+          node --check qa/tools/lf443-native-qa/station.cjs
+          (cd candidate && node --test tests/rm366-station-package.test.cjs)
+          node qa/tools/lf443-native-qa/station.cjs --self-test
+          rm -rf station-package
+      - name: Install candidate locked browser tools
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install chromium
+          node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch();await b.close()})().catch(()=>process.exit(1))'
+      - name: Exact native station with temporary fictive profile and post; cleanup
+        timeout-minutes: 6
+        env:
+          LF443_QA_LIVE: '1'
+          LF443_SHA: a4f2455ebbbcdca8bbec2acb5c4b42d3e3916b96
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node qa/tools/lf443-native-qa/station.cjs
