@@ -1,5 +1,5 @@
 {
-  "candidate": "b201f3f046a9dbd699424afdec9296ef76be857b",
+  "candidate": "ccd0f51de623bea5bd9c13ff5ff309a7cf6c6e45",
   "files": [
     {
       "path": "app-release.json",
@@ -151,7 +151,7 @@
     },
     {
       "path": "rm-ux-pack.css",
-      "sha": "bb1199181cfcc2aee4f717d632ea15c951150c8d"
+      "sha": "b0490a0e37e5bdc9a7c08fdbc53733a08d1b8147"
     },
     {
       "path": "rm-ux-pack.js",
@@ -439,7 +439,7 @@
     },
     {
       "path": "service-v3.css",
-      "sha": "0ab58c51d5ac09620a1ceb58d87bee14b5b9cb66"
+      "sha": "dfb6bf2523852727f750395ce057f20152e88576"
     },
     {
       "path": "service-v3.js",
@@ -459,35 +459,35 @@
     },
     {
       "path": "ui/add-client/add-client-adapter.mjs",
-      "sha": "0b980353c8b227cfa6d8e64afa36665ac8e64e1b"
+      "sha": "b8e67e7e7a15c1cbd1a36ca31c41cb87d3ef19df"
     },
     {
       "path": "ui/add-client/add-client-connect.mjs",
-      "sha": "769bdecdf5d34125dea0d070ff2a09290e7b5e50"
+      "sha": "7b2aec6f98208d5910c5512e7a610386eb0a1fc0"
     },
     {
       "path": "ui/add-client/add-client-entry.mjs",
-      "sha": "1579a1d2aae35807d42df5f25aad320290dd22c6"
+      "sha": "70eedca51b720dab765f9554c619b2ef4e4070da"
     },
     {
       "path": "ui/add-client/add-client-model.mjs",
-      "sha": "490b75ddf9bd20bdd5889c9ab848e1be7f79bba9"
+      "sha": "de3ac75a2c8ff0838dba0b09d3ad209d5cf0cc52"
     },
     {
       "path": "ui/add-client/add-client-mount.mjs",
-      "sha": "9380be19953b275242e1190aa7b204aa8e869eb8"
+      "sha": "8139c9a7f91ad9bf9aa292dbed839491da20cdae"
     },
     {
       "path": "ui/add-client/add-client-view.mjs",
-      "sha": "a43a68b2963134acdbc47c075e79a05759fa8028"
+      "sha": "78ea25686d275a8578664d7b50aa0e8942b537f9"
     },
     {
       "path": "ui/add-client/add-client.css",
-      "sha": "2a70003d133486f52d66b7fb5747665a3af34e4c"
+      "sha": "42b12a219dd255be69f21e9b1f35c284dd141410"
     },
     {
       "path": "ui/add-client/booking-account-guard.mjs",
-      "sha": "10784187d63aa1d41c770962dadb6488cd06917a"
+      "sha": "74cecf28032ac01385e900fff080c0981ada6d98"
     },
     {
       "path": "ui/add-client/booking-form-bridge.mjs",
@@ -683,7 +683,7 @@
     },
     {
       "path": "v3-connected.html",
-      "sha": "7bcdbefe497c6a47f5c9b9e87e6c4708a1b53755"
+      "sha": "6b9cb3561a7e7a1a04f97a53624af1f4faeca2bc"
     },
     {
       "path": "v3-quick-actions.js",

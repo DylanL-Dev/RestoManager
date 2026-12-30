@@ -16,8 +16,8 @@ const same=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const tomorrow=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 if(process.argv.includes('--self-test')){console.log('PASS 177 exact assets; no network');process.exit(0)}
-check(process.env.LF413_QA_LIVE==='1'&&process.env.LF413_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
-check(day==='2026-12-29','approved day expired');
+check(process.env.LF438_QA_LIVE==='1'&&process.env.LF438_SHA===CANDIDATE&&/^\d+$/.test(process.env.GITHUB_RUN_ID||'')&&process.env.GITHUB_RUN_ATTEMPT==='1','native one-shot activation missing');
+check(day==='2026-12-30','approved day expired');
 const secrets=[process.env.RM_QA_RESTAURANT_PASSWORD,process.env.RM_QA_RECEPTION_PASSWORD];
 check(secrets.every(x=>typeof x==='string'&&x.length>0),'QA credentials unavailable');
 const cfg=assets.get('restomanager-env.js').toString('utf8').match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);
@@ -123,6 +123,16 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
    const positive=page.locator('[data-add-client] [data-r=slots][aria-busy=false] .rmac-slot[data-value="19:00"]:is([data-tone=ok],[data-tone=few],[data-tone=rush]):not([disabled])');
    try{await positive.waitFor({state:'visible',timeout:15000});check(await positive.count()===1,'ambiguous settled slot');}
    catch{const state=await page.evaluate(()=>{const box=document.querySelector('[data-add-client] [data-r=slots]'),slot=box?.querySelector('.rmac-slot[data-value="19:00"]');return {mounted:!!box,busy:box?.getAttribute('aria-busy'),slotPresent:!!slot,disabled:slot?.disabled,tone:slot?.dataset.tone,slots:box?.querySelectorAll('.rmac-slot').length,service:document.querySelector('[data-add-client] [data-act=service][aria-pressed=true]')?.dataset.value}}).catch(()=>({closed:true}));console.error('UI verdict diagnostic '+JSON.stringify({state,rejected,unsafe,guardError,wsError,requests}));throw Error('real positive slot not verified');}
+   if(width===390){
+    stage='mobile slot and day geometry without clicks';
+    const layout=await page.evaluate(()=>{
+      const buttons=[...document.querySelectorAll('[data-add-client] .rmac-days button,[data-add-client] .rmac-slot')].filter(el=>el.getClientRects().length);
+      let overflow=0,labels=0;
+      for(const button of buttons){const b=button.getBoundingClientRect();for(const child of button.querySelectorAll('small,strong,b,span')){const r=child.getBoundingClientRect();if(!r.width||!r.height)continue;labels++;if(r.left<b.left-1||r.right>b.right+1||r.top<b.top-1||r.bottom>b.bottom+1||child.scrollWidth>child.clientWidth+2&&child.clientWidth>0)overflow++;}}
+      return {buttons:buttons.length,labels,overflow};
+    });
+    check(layout.buttons>3&&layout.labels>3&&layout.overflow===0,'mobile card label overflow');console.log('PASS mobile day and slot geometry');
+   }
   }
  else {stage='legacy form visible';await page.locator('#bookingForm').waitFor({state:'visible'});check(await page.locator('[data-add-client]').count()===0,'legacy fallback failed')}
  stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,suppressedCloseout,suppressedEmployeeList}));
@@ -136,6 +146,7 @@ async function openUI(s,inventory,on,{width,height,legacy=false}={}){
  stage='real capacity and write capability preflight';const caps=await rpc(manager,'service_sync_state_v1',{});check(validateRead('service_sync_state_v1',caps,inv)&&caps.capabilities.booking_recovery===1&&caps.capabilities.reservation_edits===4&&caps.capabilities.snapshot===1&&caps.capabilities.rm_release05_first_install===undefined,'feature incompatible with current server capability');
  const a=await capacity(manager),b=await capacity(reception);check(a.openSeats===b.openSeats&&a.freeSeats===b.freeSeats&&a.openSeats>0&&a.freeSeats>=2,'actual capacity inconsistent');console.log('PASS actual DEV capacity agrees for Restaurant and Reception');
  stage='exact Chromium new form';const {chromium}=require(require.resolve('playwright',{paths:[root]}));browser=await chromium.launch();await openUI(manager,inv,true,{width:1280,height:900});
+ stage='exact Chromium mobile new form';await openUI(manager,inv,true,{width:390,height:844});
  stage='exact Chromium mobile fallback';await openUI(manager,inv,true,{width:390,height:844,legacy:true});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;
  }catch{console.error('FAIL controlled step: '+stage);process.exitCode=1;}
