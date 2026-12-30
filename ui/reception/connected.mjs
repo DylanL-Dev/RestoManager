@@ -1,6 +1,6 @@
 import { RM384_ROOM_STATE_RACCORD, RM393_MENTIONS_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 import { createReceptionServerGateway } from './server-gateway.mjs';
-import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1';
+import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1-lfrecfix1';
 import { createMentionsGateway } from './mentions-gateway.mjs';
 import { createCapacityGateway } from './capacity-gateway.mjs';
 import { publishReceptionArrival, clearReceptionArrival } from '../service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2-rec1';
@@ -27,13 +27,14 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     window.RestoNotificationContext.userId === identity.userId;
   if (!ownContext()) return null;
 
-  const gateway = createReceptionServerGateway({
+  const contract = {
     rpc: (name, args) => supabase.rpc(name, args),
     parisInstant: window.ReservationEngine.parisInstant,
     duration: () => window.ReservationEngine.getDefaultDuration(),
     // Allergies : contrat existant des consignes (ligne « ALLERGIES À VÉRIFIER »), marqueur Hôtel ajouté par le serveur.
     encodeNotes: request => encodeBookingDetails({ notes: request.notes, allergies: request.allergies }),
-  });
+  };
+  const gateway = createReceptionServerGateway(contract);
   // Mentions client : stockage privé proposé (#360) ; inactif tant que les RPC n'existent pas.
   const mentions = RM393_MENTIONS_RACCORD
     ? createMentionsGateway({ rpc: (name, args) => supabase.rpc(name, args) })
@@ -71,7 +72,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
 
   // Live Floor et Coup de feu ne sont pas des espaces Réception : lanceurs masqués par reception.css,
   // l'accès reste refusé par RestoScreens et par le serveur (aucun droit modifié).
-  for (const file of ['availability-panel.css', 'reception.css']) {
+  for (const file of ['availability-panel.css', 'reception.css?v=lfrecfix1']) {
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
     sheet.href = new URL(file, import.meta.url);
@@ -112,7 +113,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     }
     return rows;
   };
-  const space = mountReceptionSpace(root, {
+  const options = {
     gateway, availability: window.RestoAvailability, engine: window.ReservationEngine, mentions, capacity,
     today: () => parisClock.format(new Date()).slice(0, 10),
     now: () => parisClock.format(new Date()).slice(-5),
@@ -123,7 +124,15 @@ export async function connectReception({ supabase, profile, readServiceState, ca
     details: {
       decode: decodeBookingDetails, encode: encodeBookingDetails, validate: window.ReservationEdit.detail,
     },
-  });
+  };
+  // Nouvelle présentation, sur décision explicite. Tout échec laisse l'espace actuel en place, avec les mêmes options.
+  let space = null;
+  if (document.querySelector('meta[name="restomanager-reception-desk"]')?.content === 'on') try {
+    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk2');
+    if (desk.receptionDeskRequested(window)) space = await desk.openReceptionDesk(window, root, options, contract);
+  } catch (error) { window.RestoErrors?.diagnostic('reception-desk', error); }
+  if (!ownContext()) { space?.destroy(); return null; }
+  space ??= mountReceptionSpace(root, options);
   const listeners = new AbortController();
   const { signal } = listeners;
   const sync = () => space.setOnline();

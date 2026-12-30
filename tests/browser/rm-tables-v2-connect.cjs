@@ -33,9 +33,9 @@ async function open(browser, base, { width = 1440, height = 900, theme = 'light'
     if (broken && url.pathname.endsWith(broken)) return route.fulfill({ status: 404 });
     const response = await route.fetch({ url: local + url.pathname + url.search });
     if (url.pathname !== '/v3-connected.html') return route.fulfill({ response });
-    const body = await response.text(), shipped = 'name="restomanager-tables-v2" content="on"';
-    assert.equal(body.split(shipped).length,2,'Responsable livré ON');
-    return route.fulfill({ response, body: body.replace(shipped, shipped.replace('on"', flag + '"')) });
+    const body = await response.text(), shipped = 'name="restomanager-tables-v2" content="desk"';
+    assert.equal(body.split(shipped).length,2,'Responsable livré DESK');
+    return route.fulfill({ response, body: body.replace(shipped, shipped.replace('desk"', flag + '"')) });
   });
   await page.clock.install({ time: new Date(ops05.clock) });
   await page.exposeFunction('__snapshot', () => ops05.connectedSnapshot(state, b.tenant, ++seq));
@@ -59,7 +59,7 @@ const show = (page, id = 'tables') => page.evaluate(x => window.RestoScreens.sho
 const scenarios = {
   async 'drapeau OFF'(b, o) {
     const { page, files, done } = await open(b, o, { flag: 'off' }); await legacy(page);
-    assert.deepEqual(files.filter(f => f.includes('tables-v2')), ['/ui/tables-v2/tables-entry.mjs']); assert.equal(await page.evaluate(() => typeof window.RestoTablesV2), 'undefined');
+    assert.deepEqual(files.filter(f => f.includes('tables-v2/tables-')), ['/ui/tables-v2/tables-entry.mjs']); assert.equal(await page.evaluate(() => typeof window.RestoTablesV2), 'undefined');
     await page.locator('#tableGrid .tableCard').first().click(); await done();
   },
   async 'même service que l’ancien écran'(b, o) {
@@ -99,12 +99,32 @@ const scenarios = {
   },
   async 'agir puis revenir'(b, o) {
     const { page, done } = await open(b, o); await ready(page);
+    await page.clock.runFor(1200); assert.equal(await page.locator('.rmtv-slot').count(),1,'une seule vue après initialisation');
+    assert.equal(await page.getByRole('button',{name:'Agir sur une table',exact:true}).count(),1,'pas de double contrôleur');
     assert.ok(await page.evaluate(() => document.querySelector('.rmtv-slot').firstElementChild.matches('.rmtv-act')), 'accès aux actions en haut');
     await page.getByRole('button', { name: 'Agir sur une table' }).click(); await legacy(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'roomFilter');
     await page.locator('#tableGrid .tableCard').first().click(); await page.waitForTimeout(100); await legacy(page).catch(() => {});
     assert.equal(await page.locator('.rmtv-slot').count(), 0, 'reste sur l’ancien écran');
     await show(page, 'reservations'); await show(page); await ready(page);
+    await done();
+  },
+  async 'retour gestion mobile après synchronisation temporaire'(b, o) {
+    const { page, done } = await open(b, o, { width:390, height:844 }); await ready(page);
+    await page.locator('.mobileNavItem[data-nav=administration]').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='administration');
+    await page.locator('#navBackBtn').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='tables'); await ready(page);
+    await page.locator('.mobileNavItem[data-nav=administration]').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='administration');
+    await page.evaluate(()=>{window.RestoSharedDataLoaded=false;});
+    await page.locator('#navBackBtn').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='tables' && RestoTablesV2.reason==='sync');
+    assert.equal(await page.locator('.rmtv-slot').count(),0,'pas de présentation V2 sans preuve de synchronisation');
+    await page.evaluate(()=>{window.RestoSharedDataLoaded=true;});
+    await page.clock.runFor(1500);
+    assert.equal(await page.locator('.rmtv-slot').count(),1,'restaurer V2 après retour même sans nouvel événement');
+    assert.equal(await page.locator('#tableGrid').isVisible(),false);
     await done();
   },
   async 'compte et établissement'(b, o) {
@@ -131,7 +151,7 @@ const scenarios = {
     await page.evaluate(() => { window.RestoTutorial.isReading = window.__real; }); await page.clock.runFor(1100); await ready(page);
     await done();
   },
-  async 'repli par adresse'(b, o) { const { page, files, done } = await open(b, o, { query: '?tables=historique' }); await legacy(page); assert.equal(files.filter(f => f.includes('tables-v2')).length, 1); await done(); },
+  async 'repli par adresse'(b, o) { const { page, files, done } = await open(b, o, { query: '?tables=historique' }); await legacy(page); assert.equal(files.filter(f => f.includes('tables-v2/tables-')).length, 1); await done(); },
 };
 for (const broken of ['tables-connect.mjs', 'tables-view.mjs', 'tables-v2.css']) scenarios['fichier illisible ' + broken] = async (b, o) => { const { page, done } = await open(b, o, { broken }); await page.waitForTimeout(500); await legacy(page); await done(); };
 for (const [name, width, height] of [['telephone', 390, 844], ['telephone-paysage', 844, 390], ['tablette', 820, 1180], ['pc', 1440, 900]]) for (const theme of ['light', 'dark']) scenarios[`format ${name} ${theme}`] = async (b, o) => {

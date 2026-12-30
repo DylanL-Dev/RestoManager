@@ -3,11 +3,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {ASSETS,stationOrigin,buildStation}=require('../scripts/build-rm366-station.cjs');
 const root=path.resolve(__dirname,'..');
 const candidate='https://station-livefloor-dev.example.invalid';
-test('exclusive station package: exact origin and 40 assets, no manager login, SW, or secrets',()=>{
+test('exclusive station package: exact origin and 43 assets, no manager login, SW, or secrets',()=>{
  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'rm366-station-test-')),out=path.join(scratch,'dist');
  try{
   const result=buildStation({source:root,output:out,origin:candidate});
-  assert.equal(ASSETS.length,40);assert.equal(result.files.length,41);
+  assert.equal(ASSETS.length,43);assert.equal(result.files.length,44);
   assert.deepEqual(result.files.map(x=>x.path).sort(),[...ASSETS,'robots.txt'].sort());
   assert.equal(result.requiredHeaders['Cache-Control'],'no-store');
   assert.match(result.requiredHeaders['Content-Security-Policy'],/frame-ancestors 'none'/);
@@ -16,6 +16,12 @@ test('exclusive station package: exact origin and 40 assets, no manager login, S
   assert.match(html,/name="rm-manager-origin" content="https:\/\/dev\.livefloor\.fr"/);
   assert.match(html,/<title>Poste du service · LiveFloor<\/title>/);
   assert.match(result.assetVersion,/^[a-f0-9]{20}$/);
+  // LF366 : interface actuelle par défaut, V2 seulement sur demande explicite, imports versionnés.
+  assert.equal(result.ui,'classic');assert.match(html,/name="rm-employee-ui" content="classic"/);
+  const next=buildStation({source:root,output:path.join(scratch,'v2'),origin:candidate,ui:'v2'});
+  assert.equal(next.ui,'v2');assert.match(fs.readFileSync(path.join(scratch,'v2','employee-station.html'),'utf8'),/name="rm-employee-ui" content="v2"/);
+  assert.match(fs.readFileSync(path.join(scratch,'v2','ui/employee/rm-employee-station.mjs'),'utf8'),new RegExp(`import\\('\\.\\./employee-v2/station-v2\\.mjs\\?v=stn2&station=${next.assetVersion}'\\)`));
+  assert.throws(()=>buildStation({source:root,output:path.join(scratch,'autre'),origin:candidate,ui:'autre'}),/Unknown station interface/);
   assert.ok(html.includes(`&amp;station=${result.assetVersion}"`));
   assert.ok(html.includes(`href="ui/tokens.css?station=${result.assetVersion}"`));
   const module=asset=>fs.readFileSync(path.join(out,asset),'utf8');

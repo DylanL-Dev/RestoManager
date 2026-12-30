@@ -13,6 +13,7 @@ export const SLOT_STATES = Object.freeze({
   error: { label: 'À vérifier', tone: 'unknown', pickable: false },
   stale: { label: 'À revérifier', tone: 'unknown', pickable: true },
   pending: { label: 'Vérification…', tone: 'unknown', pickable: false },
+  room_required: { label: 'Chambre à renseigner', tone: 'unknown', pickable: false },
 });
 const BATCH = 8;
 
@@ -45,6 +46,14 @@ export function serviceSummary(slots, { stale = false } = {}) {
   if (full) return { state: 'full', available: 0, label: 'Service complet.' };
   if (count('room_conflict')) return { state: 'conflict', available: 0, label: 'Cette chambre a déjà une réservation sur ce service.' };
   return { state: 'unknown', available: 0, label: 'Disponibilités non confirmées.' };
+}
+
+/** The HOTEL reservation contract requires a room. No probe, no result before that input. */
+export function bookingRoomSummary({ room, result, stale = false, online = true } = {}) {
+  if (!String(room ?? '').trim()) return { state: 'room_required', available: 0, label: 'Renseignez le numéro de chambre pour vérifier les créneaux.' };
+  if (!online || stale && result) return {state:'stale',available:0,label:'Disponibilités à revérifier.'};
+  if (!result) return {state:'pending',available:0,label:'Vérification des créneaux…'};
+  return serviceSummary(result.slots, {stale});
 }
 
 /** Ton d'une jauge selon les places libres renvoyées par le serveur (aucun seuil métier nouveau). */

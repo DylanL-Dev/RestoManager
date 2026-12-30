@@ -93,3 +93,12 @@ test('UX v11 recommended cards use a non-geometric entry animation', () => {
   assert.ok(frames);
   assert.doesNotMatch(frames[1], /transform|opacity/);
 });
+
+// An animated flex child must remain within the full-width desktop stepper.
+test('Passage guest counter uses a non-geometric highlight', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../rm-ux-pack.css'), 'utf8');
+  assert.match(css, /\.walkinGuestCount\.rm-bump\s*\{animation:rm-guest-count-highlight/);
+  const frames = css.split('@keyframes rm-guest-count-highlight{')[1].split('\n')[0];
+  assert.match(frames, /box-shadow:inset/);
+  assert.doesNotMatch(frames, /transform|scale|width|margin|padding|opacity/);
+});

@@ -81,7 +81,7 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
   });
   assert.equal(designOffline,true,'Design System chargé au redémarrage hors ligne');
 
-  await page.locator('.serviceBell').click();assert.match(await page.locator('[data-notification-id="important:sync"]').innerText(),/hors ligne/);assert.equal(await page.locator('[data-notification-id^="release:"]').count(),0);pass('Controlled PWA offline shell: explicit stale status, no fake update '+(basePath||'/'));
+  await page.locator('.rmdk [data-act="bell"]:visible, .serviceBell:visible').click();assert.match(await page.locator('[data-notification-id="important:sync"]').innerText(),/hors ligne/);assert.equal(await page.locator('[data-notification-id^="release:"]').count(),0);pass('Controlled PWA offline shell: explicit stale status, no fake update '+(basePath||'/'));
   await context.setOffline(false);assert.deepEqual(v.errors,[]);assert.ok(!getCalls().some(c=>c.name&&c.name!=='booking_draft_v3'));await context.close();
  }
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:results.length,failed:0,results,network:'Loopback only; actual SW; in-memory bridge'},null,2));

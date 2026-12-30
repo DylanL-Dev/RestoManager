@@ -8,7 +8,7 @@ test('RM-016 integrates only into the authenticated staff flow and preserves for
  assert.match(tutorial,/RestoScreens\?\.request\?\./);
  assert.doesNotMatch(tutorial,/\.from\(['"]reservations|\.insert\(|\.update\(|\.delete\(|\.rpc\(|\.submit\(|\.requestSubmit\(/);
  assert.match(auth,/const permittedCloseout=/);assert.match(auth,/document.addEventListener\('submit',forbidden,true\)/);
- for(const asset of ['service-v3-tutorial.css','service-v3-tutorial-model.js','service-v3-tutorial-training.js'])assert.ok(html.includes(asset+'?v=20261117-rm016'),asset);
+ for(const asset of ['service-v3-tutorial.css','service-v3-tutorial-training.js'])assert.ok(html.includes(asset+'?v=20261117-rm016'),asset);assert.ok(html.includes('service-v3-tutorial-model.js?v=20261228-lf411'));
  assert.match(tutorial,/setAttribute\('sandbox', 'allow-scripts'\)/);
  assert.match(tutorial,/event.source !== trainingFrame.contentWindow/);
 });
