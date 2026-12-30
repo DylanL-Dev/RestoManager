@@ -15,9 +15,10 @@ const at = time => "(("+tomorrow+")+time "+lit(time)+") at time zone 'Europe/Par
 const availability = (type,room,time='20:00',guests=2) =>
   "select public.reception_availability_v2("+[lit(type),guests,lit(room),'array['+at(time)+']',90].join(',')+');';
 function confirm(key,type,{name='Client fictif LF391',room=null,time='20:00',guests=2,notes=null}={}){
-  return "select public.reception_confirm_booking_v2("+[lit(reference(key)),lit(type),lit(name),lit(room),
+  return "select public.reception_confirm_booking_v2("+[lit(typeof key==='string'?key:reference(key)),lit(type),lit(name),lit(room),
     guests,at(time),90,lit(notes)].join(',')+');';
 }
+const command = (action,key=null) => "select public.reception_exterior_command_v1("+lit(action)+","+lit(key)+");";
 const projection = "select coalesce(jsonb_agg(x),'[]'::jsonb) from public.reception_reservations_v2("+tomorrow+",1) x;";
 
 async function main(){
@@ -46,6 +47,7 @@ async function main(){
     await refuse(3,confirm(1,'exterieur'),'42501');
     await refuse(3,projection,'42501');
     await refuse(3,"select private.lf391_reception_room_v2('exterieur',null);",'42501');
+    await refuse(3,command('status'),'42501');
     await apply(basedIn+'ARM.PROPOSAL.sql');
     await ok("insert into public.staff_profiles(user_id,restaurant_id,display_name,role,active) values ("+
       [lit(uid(6)),lit(rid(2)),lit('Réception fictive B'),lit('reception'),'true'].join(',')+');');
@@ -79,17 +81,36 @@ async function main(){
     assert.deepEqual(await run(3,confirm(10,'hotel',{room:'220',name:null})),hotel);
     await refuse(3,confirm(10,'exterieur'),'PT409','COMMAND_CHANGED');
 
-    const exterior = confirm(11,'exterieur',{notes:'Consigne fictive [RESTOMANAGER:HOTEL]'});
+    const acquisitions = await Promise.all([run(3,command('begin')),run(3,command('begin'))]);
+    assert.equal(acquisitions.filter(item=>item.acquired===true).length,1);
+    assert.equal(acquisitions[0].key,acquisitions[1].key);
+    const exteriorKey = acquisitions[0].key;
+    await refuse(3,confirm(11,'exterieur'),'PT409','COMMAND_STATE_CHANGED');
+    await refuse(3,command('ack',exteriorKey),'PT409','COMMAND_STATE_CHANGED');
+    assert.deepEqual(await run(6,command('status')),{phase:'idle'});
+    await refuse(6,command('abandon',exteriorKey),'PT409','COMMAND_STATE_CHANGED');
+    const exterior = confirm(exteriorKey,'exterieur',{notes:'Consigne fictive [RESTOMANAGER:HOTEL]'});
     const [first,second] = await Promise.all([run(3,exterior),run(3,exterior)]);
     assert.equal(first.ok,true);
     assert.deepEqual(first,second,'concurrent confirmations return the same booking');
     const sameBooking = await json("select jsonb_build_object('room',hotel_room,'notes',notes) from public.reservations where id="+lit(first.reservation.id));
     assert.equal(sameBooking.room,null);
     assert.equal(sameBooking.notes,'Consigne fictive\n[RESTOMANAGER:EXTERIEUR]');
-    await refuse(3,confirm(11,'exterieur',{name:'Autre client fictif'}),'PT409','COMMAND_CHANGED');
+    const recovered = await run(3,command('status'));
+    assert.deepEqual(recovered,{phase:'confirmed',key:exteriorKey,reservationId:first.reservation.id});
+    assert.deepEqual(await run(3,command('begin')),recovered,'no new key after a committed but unacknowledged response');
+    await refuse(3,command('abandon',exteriorKey),'PT409','COMMAND_STATE_CHANGED');
+    await refuse(3,confirm(exteriorKey,'exterieur',{name:'Autre client fictif'}),'PT409','COMMAND_CHANGED');
     await refuse(6,exterior,'42501','FORBIDDEN');
     await ok("update public.staff_profiles set active=true where user_id="+lit(uid(5))+';');
     await refuse(5,exterior,'42501','FORBIDDEN');
+    assert.deepEqual(await run(5,command('status')),{phase:'idle'});
+    await refuse(5,command('ack',exteriorKey),'PT409','COMMAND_STATE_CHANGED');
+    assert.deepEqual(await run(3,command('ack',exteriorKey)),{phase:'idle'});
+    assert.deepEqual(await run(3,exterior),first,'acknowledgement keeps the immutable receipt');
+    const pending = await run(3,command('begin'));
+    assert.deepEqual(await run(3,command('abandon',pending.key)),{phase:'idle'});
+    await refuse(3,confirm(pending.key,'exterieur'),'PT409','COMMAND_STATE_CHANGED');
     const after = await contents();
     assert.equal(after.receipts.length,2);
     assert.equal(after.reservations.length,initial.reservations.length+2);
@@ -108,20 +129,23 @@ async function main(){
     assert.ok(seeA.some(row=>row.id===hotel.reservation.id && row.type==='hotel'));
     assert.ok(!seeB.some(row=>[first.reservation.id,hotel.reservation.id].includes(row.id)));
     assert.ok(seeA.every(row=>!['tables','tableIds','restaurant_id','restaurantId'].some(key=>key in row)));
-    console.log('PASS replay, concurrent exactly-once creation, typed projection and cross-tenant denial');
+    console.log('PASS replay, concurrent exactly-once creation, typed projection, cross-tenant denial and durable account recovery');
 
     // One free table in B. A hold + confirm for the other type must lose
     // even when both commands are submitted from the same shared account.
+    const rivalCommand = await run(6,command('begin'));
     const rival = await Promise.all([
       run(6,confirm(20,'hotel',{room:'401',time:'20:00'})),
-      run(6,confirm(21,'exterieur',{time:'20:00'}))
+      run(6,confirm(rivalCommand.key,'exterieur',{time:'20:00'}))
     ]);
     assert.equal(rival.filter(row=>row.ok).length,1);
     assert.equal(rival.find(row=>!row.ok).state,'fully_booked');
     const beforeDisarm = await contents();
+    const pendingBeforeDisarm = await run(6,command('status'));
     await apply(basedIn+'ROLLBACK.sql');
     await refuse(3,availability('exterieur',null),'42501');
     await refuse(3,confirm(99,'exterieur'),'42501');
+    await refuse(6,command('status'),'42501');
     await refuse(3,projection,'42501');
     const v1 = await run(3,'select public.reception_availability_v1(2,'+lit('221')+',array['+at('20:00')+'],90);');
     assert.deepEqual(state(v1),['available']);
@@ -129,9 +153,27 @@ async function main(){
     assert.deepEqual(await contents(),beforeDisarm);
     await apply(basedIn+'ARM.PROPOSAL.sql');
     assert.deepEqual(await run(3,exterior),first,'rearm must recover the original receipt');
+    assert.deepEqual(await run(6,command('status')),pendingBeforeDisarm);
     assert.deepEqual(await contents(),beforeDisarm);
     await apply(basedIn+'ROLLBACK.sql');
     console.log('PASS unarmed install, last table, rollback and rearm preserve receipts and v1');
+
+    await apply('supabase/proposals/rm-reception-391/reception-manage-exterior-v1.PROPOSAL.sql');
+    const manage = (action, version=outside[0].editVersion, opts='') =>
+      'select public.reception_manage_exterior_v1('+[lit(outside[0].id),lit(version),lit(action)].join(',')+opts+');';
+    await refuse(3,manage('cancel'),'42501');
+    await ok('grant execute on function public.reception_manage_exterior_v1(uuid,uuid,text,text,integer,timestamptz,text) to authenticated;');
+    await refuse(1,manage('cancel'),'42501');
+    await refuse(6,manage('cancel'),'P0002');
+    await refuse(3,manage('edit',outside[0].editVersion,",p_name=>'Anonyme'"),'22023','NAME_REQUIRED');
+    assert.equal(await run(3,manage('edit',outside[0].editVersion,",p_name=>'Extérieur fictif modifié'")),true);
+    await refuse(3,manage('cancel'),'PT409','STALE_VERSION');
+    const version = await ok('select edit_version from public.reservations where id='+lit(outside[0].id));
+    assert.equal(await run(3,manage('cancel',version)),true);
+    const cancelled = await json("select jsonb_build_array(status,hotel_room,guest_name) from public.reservations where id="+lit(outside[0].id));
+    assert.deepEqual(cancelled,['cancelled',null,'Extérieur fictif modifié']);
+    assert.deepEqual((await contents()).receipts,beforeDisarm.receipts);
+    console.log('PASS optional exterior management only via its explicit fixture grant');
   } finally {
     await db.stop();
   }

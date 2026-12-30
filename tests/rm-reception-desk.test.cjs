@@ -13,8 +13,8 @@ test('choix de l’écran : balise DEV seulement, repli par adresse, dépôt DEV
   // Sans raccord : aucune trace. Avec : balise éteinte, repli présent, versions exactes en cache et refus d'une version absente.
   const [html, host, worker] = ['v3-connected.html', 'ui/reception/connected.mjs', 'sw.js'].map(read), on = /reception-desk/.test(host);
   assert.equal(/reception-desk/.test(html), on); assert.equal(/reception-desk/.test(worker), on); if (!on) return;
-  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk2|') && worker.includes('|(?:^|-)lfrecdoc1)$'));
-  for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk2"`), file);
+  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk3|') && worker.includes('|(?:^|-)lfrecdoc1)$'));
+  for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk3"`), file);
 });
 test('demandes : chambre pour l’hôtel, nom pour un extérieur, jamais les deux', async () => {
   const { deskRequest, missingForSlots } = await load('ui/reception-desk/desk-booking.mjs');
@@ -24,15 +24,65 @@ test('demandes : chambre pour l’hôtel, nom pour un extérieur, jamais les deu
   assert.ok(deskRequest(draft({ guests: 51 })).errors.guests); assert.ok(deskRequest(draft({ type: 'exterieur', name: 'Ina', time: '' })).errors.time);
   assert.deepEqual([missingForSlots(draft()), missingForSlots(draft({ room: '' })), missingForSlots(draft({ type: 'exterieur', room: '' })), missingForSlots(draft({ guests: 0 }))], [null, 'room', null, 'guests']);
 });
-test('contrat Extérieur : rien sans preuve du serveur, même clé après une coupure', async () => {
-  const { createTypedGateway } = await load('ui/reception-desk/desk-booking.mjs'), calls = []; let answer = { error: { code: 'PGRST202' } }, n = 0;
-  const g = createTypedGateway({ rpc: async (name, args) => { calls.push([name, args]); return answer; }, parisInstant: () => 0, key: () => 'k' + ++n });
-  await assert.rejects(g.confirm({ name: 'Ina' }), { code: 'TYPED_CONTRACT_MISSING' }); await assert.rejects(g.evaluateSlots({ guests: 2 }, []), { code: 'TYPED_CONTRACT_MISSING' }); assert.equal(calls.length, 0);
-  assert.equal(await g.reservations(), null); assert.equal(g.active, false); await g.reservations(); assert.equal(calls.length, 1, 'absent : plus jamais redemandé');
-  const h = createTypedGateway({ rpc: async (name, args) => { calls.push([name, args]); return answer; }, parisInstant: () => 0, key: () => 'k' + ++n }); answer = { error: { code: '08006' } }; await assert.rejects(h.reservations()); assert.equal(h.active, null, 'une panne ne prouve rien'); answer = { data: [] }; await h.reservations(); assert.equal(h.active, true);
-  const request = { name: 'Ina', guests: 2, date: 'd', time: 't', notes: '' }; answer = { error: { code: '08006' } }; await assert.rejects(h.confirm(request)); answer = { data: { ok: true, reservation: { id: 'r' } } }; await h.confirm(request); await h.confirm(request);
-  const sent = calls.filter(([name]) => name === 'reception_confirm_booking_v2').map(([, a]) => a); assert.equal(sent[0].p_key, sent[1].p_key); assert.notEqual(sent[1].p_key, sent[2].p_key); assert.equal(sent[0].p_room, null); assert.equal(sent[0].p_type, 'exterieur');
+test('Extérieur : reçu serveur récupéré après rechargement et isolé par compte', async () => {
+  const { createTypedGateway } = await load('ui/reception-desk/desk-booking.mjs');
+  const id = '39100000-0000-4000-8000-000000000010', other = '39100000-0000-4000-8000-000000000011';
+  const key = '39100000-0000-4000-8000-000000000012', slots = new Map(), bookings = [];
+  let lose = true, down = false, missing = false;
+  const empty = { phase:'idle' };
+  function rpc(account) {
+    return async (name, args) => {
+      if (down) return { error:{ code:'08006' } };
+      if (name === 'reception_reservations_v2') return { data:[] };
+      if (name === 'reception_exterior_command_v1') {
+        if (missing) return { error:{ code:'PGRST202' } };
+        const current = slots.get(account) ?? empty;
+        if (args.p_action === 'begin' && current.phase === 'idle') {
+          const pending = { phase:'pending', key:account === id ? key : other };
+          slots.set(account, pending);
+          return { data:{ ...pending, acquired:true } };
+        }
+        if (args.p_action === 'ack' && current.phase === 'confirmed' && current.key === args.p_key) {
+          slots.delete(account); return { data:empty };
+        }
+        return { data:current };
+      }
+      const current = slots.get(account);
+      assert.equal(name, 'reception_confirm_booking_v2');
+      assert.equal(args.p_key, current.key);
+      assert.equal(args.p_room, null);
+      if (current.phase === 'pending') {
+        slots.set(account, { phase:'confirmed', key:current.key, reservationId:id });
+        bookings.push(account);
+      }
+      if (lose) { lose = false; return { error:{ code:'08006' } }; }
+      return { data:{ ok:true, reservation:{ id, type:'exterieur' } } };
+    };
+  }
+  const mount = account => createTypedGateway({ rpc:rpc(account), parisInstant:() => 0 });
+  const request = { name:'Fictif', guests:2, date:'d', time:'t', notes:'' };
+  const original = mount(id);
+  await assert.rejects(original.confirm(request), { code:'TYPED_CONTRACT_MISSING' });
+  await original.reservations();
+  await assert.rejects(original.confirm(request), { code:'08006' });
+  const reloaded = mount(id);
+  await reloaded.reservations();
+  assert.deepEqual(reloaded.recovery, { phase:'confirmed', key, reservationId:id });
+  assert.equal(reloaded.canConfirm, false);
+  await assert.rejects(reloaded.confirm(request), { code:'COMMAND_STATE_CHANGED' });
+  const switched = mount(other);
+  await switched.reservations();
+  assert.deepEqual(switched.recovery, empty);
+  assert.deepEqual(bookings, [id]);
+  assert.equal((await original.confirm(request)).reservation.id, id);
+  await reloaded.resolve('ack');
+  down = true;
+  await assert.rejects(reloaded.confirm(request), { code:'08006' });
+  down = false; missing = true;
+  assert.equal(await mount(id).reservations(), null);
+  assert.deepEqual(bookings, [id]);
 });
+
 test('confirmation : une seule en vol, refus, coupure, accès retiré', async () => {
   const { createDeskConfirmation } = await load('ui/reception-desk/desk-booking.mjs'); let result, sent = 0, on = true;
   const f = createDeskConfirmation({ hotel: { confirm: async () => { sent++; if (result instanceof Error) throw result; return result; } }, typed: null, online: () => on });
@@ -48,5 +98,5 @@ test('accès par profil : jamais ouvert sans droit annoncé', async () => {
 });
 test('aucun stockage, aucune table, aucune commande Restaurant', () => {
   for (const file of FILES.filter(f => f.endsWith('.mjs'))) { const code = bare(read('ui/reception-desk/' + file)); assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|fetch\(|p_tables?\b|table_id|RestoPlacement|RestoQuickRelease|RestoExpress|express_/, file); }
-  for (const file of FILES) for (const [, name, v] of read('ui/reception-desk/' + file).matchAll(/(desk-[a-z]+\.mjs|reception-desk\.(?:mjs|css))\?v=([\w.-]+)/g)) assert.equal(v, 'lf391desk2', file + name);
+  for (const file of FILES) for (const [, name, v] of read('ui/reception-desk/' + file).matchAll(/(desk-[a-z]+\.mjs|reception-desk\.(?:mjs|css))\?v=([\w.-]+)/g)) assert.equal(v, 'lf391desk3', file + name);
 });

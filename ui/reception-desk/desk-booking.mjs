@@ -8,7 +8,7 @@ import { isForbidden, MAX_RECEPTION_GUESTS, receptionBookingRequest } from '../r
 
 export { isForbidden, MAX_RECEPTION_GUESTS };
 export const TYPES = Object.freeze({ hotel: 'Client de l’hôtel', exterieur: 'Client extérieur' });
-export const TYPED_RPC = Object.freeze({ availability: 'reception_availability_v2', confirm: 'reception_confirm_booking_v2', reservations: 'reception_reservations_v2' });
+export const TYPED_RPC = Object.freeze({ availability: 'reception_availability_v2', confirm: 'reception_confirm_booking_v2', reservations: 'reception_reservations_v2', command: 'reception_exterior_command_v1' });
 
 const ANONYMOUS = new Set(['client extérieur', 'client exterieur', 'sans nom', 'anonyme']); // mêmes refus que le serveur
 const STATES = new Set(['available', 'fully_booked', 'room_conflict', 'out_of_service', 'invalid', 'error']);
@@ -40,26 +40,50 @@ const failure = error => (error instanceof Error ? error : Object.assign(new Err
  * Contrat v2, additif. `active` : null inconnu, true prouvé par une lecture conforme, false absent.
  * `rpc`, `parisInstant`, `duration` et `encodeNotes` : exactement ceux donnés à createReceptionServerGateway().
  */
-export function createTypedGateway({ rpc, parisInstant, duration = () => 90, key = () => globalThis.crypto.randomUUID(), encodeNotes = request => request.notes }) {
-  let active = null;
-  const keys = new Map();
+export function createTypedGateway({ rpc, parisInstant, duration = () => 90, encodeNotes = request => request.notes }) {
+  let active = null, recovery = null, preparedKey = null, sequence = 0;
+  const conflict = () => Object.assign(new Error('Vérifiez la commande extérieure.'), { code: 'COMMAND_STATE_CHANGED' });
   async function call(name, args) { const { data, error } = await rpc(name, args); if (error) throw failure(error); return data; }
   const instant = (date, time) => { const at = parisInstant(date, time); if (!Number.isFinite(at)) throw Object.assign(new Error('Date ou heure invalide.'), { code: 'INVALID_INPUT' }); return new Date(at).toISOString(); };
   const minutes = () => { const n = Number(duration()); return Number.isInteger(n) && n >= 15 && n <= 360 ? n : 90; };
   const required = () => { if (active !== true) throw Object.assign(new Error('Contrat Extérieur inactif.'), { code: 'TYPED_CONTRACT_MISSING' }); };
+  const uuid = x => typeof x === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+  async function command(action, key = null) {
+    const current = ++sequence;
+    let data;
+    try {
+      data = await call(TYPED_RPC.command, { p_action: action, p_key: key });
+      if (!(data?.phase === 'idle' || data?.phase === 'pending' && uuid(data.key)
+         || data?.phase === 'confirmed' && uuid(data.key) && uuid(data.reservationId))) throw conflict();
+    } catch (error) {
+      if (current === sequence) recovery = null;
+      throw error;
+    }
+    if (current === sequence) recovery = data;
+    return data;
+  }
   return {
     get active() { return active; },
-    /** Suivi Hôtel + Extérieurs de la Réception. Contrat absent : null, l'appelant garde le suivi v1. */
+    get recovery() { return recovery; },
+    get canConfirm() { return active === true && (recovery?.phase === 'idle' || Boolean(preparedKey) && recovery?.key === preparedKey); },
     async reservations({ from = null, days = 62 } = {}) {
       if (active === false) return null;
       try {
         const data = await call(TYPED_RPC.reservations, { p_from: from, p_days: days });
         if (!Array.isArray(data)) throw new Error('Données de réservation invalides.');
+        await command('status');
         active = true; return data;
       } catch (error) {
+        recovery = null;
         if (['PGRST202', '42883'].includes(error.code)) { active = false; return null; }
         throw error;
       }
+    },
+    async resolve(action) {
+      required();
+      if (!['abandon','ack'].includes(action) || !recovery?.key) throw conflict();
+      await command(action, recovery.key);
+      preparedKey = null;
     },
     async evaluateSlots(request, slots) {
       required();
@@ -69,12 +93,29 @@ export function createTypedGateway({ rpc, parisInstant, duration = () => 90, key
     },
     async confirm(request) {
       required();
-      // Même saisie, même clé jusqu'au succès : un réessai après coupure rend la même réservation.
-      const sig = JSON.stringify([request.name, request.guests, request.date, request.time, request.notes, request.allergies ?? '']);
-      if (!keys.has(sig)) keys.set(sig, key());
-      const data = await call(TYPED_RPC.confirm, { p_key: keys.get(sig), p_type: 'exterieur', p_name: request.name, p_room: null, p_guests: request.guests, p_start: instant(request.date, request.time), p_duration_minutes: minutes(), p_notes: encodeNotes(request) });
-      if (data?.ok) { keys.delete(sig); return { ok: true, reservation: data.reservation ?? null }; }
-      return { ok: false, state: STATES.has(data?.state) ? data.state : 'error' };
+      const payload = { p_type: 'exterieur', p_name: request.name, p_room: null, p_guests: request.guests,
+        p_start: instant(request.date, request.time), p_duration_minutes: minutes(), p_notes: encodeNotes(request) };
+      let state = await command('status');
+      if (preparedKey === null && state.phase === 'idle') {
+        state = await command('begin');
+        if (state.acquired === true && state.phase === 'pending') preparedKey = state.key;
+      }
+      if (preparedKey === null || state.key !== preparedKey) {
+        preparedKey = null;
+        throw conflict();
+      }
+      const data = await call(TYPED_RPC.confirm, { ...payload, p_key: preparedKey });
+      if (data?.ok === true) {
+        if (!uuid(data.reservation?.id) || data.reservation.type !== 'exterieur') throw conflict();
+        ++sequence;
+        recovery = { phase:'confirmed', key:preparedKey, reservationId:data.reservation.id };
+        preparedKey = null;
+        return { ok:true, reservation:data.reservation };
+      }
+      if (data?.ok !== false || !STATES.has(data.state) || data.state === 'error') throw conflict();
+      await command('abandon', preparedKey);
+      preparedKey = null;
+      return { ok:false, state:data.state };
     },
   };
 }
@@ -114,6 +155,7 @@ export function createDeskConfirmation({ hotel, typed, online, onChange }) {
         return set({ phase: 'refused', request: wanted, state: result.state, message: refusal(result.state) });
       } catch (error) {
         if (isForbidden(error)) return set({ phase: 'denied', error });
+        if (error?.code === 'COMMAND_STATE_CHANGED' || error?.details === 'COMMAND_STATE_CHANGED') return set({ phase: 'refused', request: wanted, message: 'Vérifiez la demande extérieure précédente avant de recommencer.' });
         if (['RECEPTION_SERVER_MISSING', 'TYPED_CONTRACT_MISSING', 'INVALID_INPUT', '22023'].includes(error?.code)) return set({ phase: 'refused', request: wanted, state: 'invalid', message: refusal('invalid') });
         return set({ phase: 'retry', request: wanted });
       }

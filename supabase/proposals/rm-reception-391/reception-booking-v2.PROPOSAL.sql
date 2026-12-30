@@ -31,6 +31,66 @@ alter table private.lf391_reception_receipts_v2 owner to postgres;
 alter table private.lf391_reception_receipts_v2 enable row level security;
 revoke all on private.lf391_reception_receipts_v2 from public, anon, authenticated, service_role;
 
+-- One outstanding exterior operation per verified account and establishment.
+-- The slot stores a reference only; the booking receipt remains authoritative.
+create table private.lf391_reception_exterior_slot_v1 (
+  restaurant_id uuid not null,
+  actor_id uuid not null,
+  command_id uuid not null unique,
+  primary key (restaurant_id,actor_id)
+);
+alter table private.lf391_reception_exterior_slot_v1 owner to postgres;
+alter table private.lf391_reception_exterior_slot_v1 enable row level security;
+revoke all on private.lf391_reception_exterior_slot_v1 from public, anon, authenticated, service_role;
+
+create function public.reception_exterior_command_v1(p_action text,p_key uuid default null)
+returns jsonb language plpgsql security definer set search_path='' as $
+declare
+  venue uuid := private.rm_reception_actor_v1();
+  actor uuid := auth.uid();
+  current_key uuid;
+  reservation uuid;
+begin
+  if private.lock_restaurant_mutation_v1() is distinct from venue then
+    raise exception 'Accès réservé à la Réception.' using errcode='42501',detail='FORBIDDEN';
+  end if;
+  perform 1 from public.staff_profiles s
+    where s.user_id=actor and s.restaurant_id=venue and s.active and s.role='reception' for share;
+  if not found then
+    raise exception 'Accès réservé à la Réception.' using errcode='42501',detail='FORBIDDEN';
+  end if;
+  if p_action is null or p_action not in ('status','begin','abandon','ack')
+     or (p_action in ('status','begin') and p_key is not null)
+     or (p_action in ('abandon','ack') and p_key is null) then
+    raise exception 'Commande invalide.' using errcode='22023',detail='INVALID_INPUT';
+  end if;
+
+  select s.command_id into current_key from private.lf391_reception_exterior_slot_v1 s
+    where s.restaurant_id=venue and s.actor_id=actor;
+  select b.reservation_id into reservation from private.lf391_reception_receipts_v2 b
+    where b.command_id=current_key and b.restaurant_id=venue and b.actor_id=actor and b.booking_type='exterieur';
+
+  if p_action='begin' and current_key is null then
+    current_key := gen_random_uuid();
+    insert into private.lf391_reception_exterior_slot_v1 values (venue,actor,current_key);
+    return jsonb_build_object('phase','pending','key',current_key,'acquired',true);
+  end if;
+  if p_action in ('abandon','ack') then
+    if current_key is distinct from p_key
+       or (p_action='abandon' and reservation is not null)
+       or (p_action='ack' and reservation is null) then
+      raise exception 'Relisez la commande Réception.' using errcode='PT409',detail='COMMAND_STATE_CHANGED';
+    end if;
+    delete from private.lf391_reception_exterior_slot_v1 where restaurant_id=venue and actor_id=actor;
+    return '{"phase":"idle"}';
+  end if;
+  if current_key is null then return '{"phase":"idle"}'; end if;
+  return jsonb_build_object('phase',case when reservation is null then 'pending' else 'confirmed' end,
+    'key',current_key,'reservationId',reservation);
+end $;
+revoke all on function public.reception_exterior_command_v1(text,uuid)
+  from public, anon, authenticated, service_role;
+
 create function private.lf391_reception_room_v2(p_type text, p_room text)
 returns text language plpgsql immutable set search_path='' as $$
 declare room text := nullif(btrim(p_room, E' \t\r\n'),'');
@@ -163,6 +223,13 @@ begin
       raise exception 'Cette demande de réservation a changé.' using errcode='PT409', detail='COMMAND_CHANGED';
     end if;
     return jsonb_build_object('ok',true,'reservation',jsonb_build_object('id',receipt.reservation_id,'type',receipt.booking_type));
+  end if;
+
+  if p_type='exterieur' and not exists(
+    select from private.lf391_reception_exterior_slot_v1 s
+    where s.restaurant_id=venue and s.actor_id=actor and s.command_id=p_key
+  ) then
+    raise exception 'Relisez la commande Réception.' using errcode='PT409',detail='COMMAND_STATE_CHANGED';
   end if;
 
   -- La clé publique v2 ne peut ni libérer ni confirmer une ancienne saisie v1.
