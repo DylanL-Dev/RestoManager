@@ -1,6 +1,7 @@
 import { mountReceptionDesk } from '../reception-desk/reception-desk.mjs';
-import { decodeBookingDetails } from '../../reservation-details.js';
+import { decodeBookingDetails, encodeBookingDetails } from '../../reservation-details.js';
 import { createHotelPinStation } from './hotel-pin-station.mjs';
+import { openHotelBooking } from './hotel-reception-booking.mjs';
 
 const reference = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const paris = new Intl.DateTimeFormat('sv-SE', {
@@ -10,7 +11,7 @@ const forbidden = () => Object.assign(new Error('Accès Réception Hôtel indisp
 
 export function mountHotelReceptionDesk(root, { station = createHotelPinStation(), mountDesk = mountReceptionDesk } = {}) {
   const doc = root.ownerDocument, win = doc.defaultView;
-  let alive = true, stage = 0, desk = null, closing = null, expiry = null;
+  let alive = true, stage = 0, desk = null, closing = null, expiry = null, booking = null;
   const add = (tag, title) => Object.assign(doc.createElement(tag), { textContent:title });
   function header(message) {
     const title = add('h1','Réception de l’hôtel');
@@ -20,6 +21,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
   }
   function closeSession() {
     win.clearTimeout(expiry);
+    booking = null;
     closing ??= (async () => {
       try { return await station.close(); } finally { closing = null; }
     })();
@@ -49,6 +51,12 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     switchButton.addEventListener('click',chooseAgain);
     const surface = doc.createElement('div');
     surface.dataset.hotelConsultation = '';
+    // Droits confirmés par le serveur, repris par la feuille de style. Le serveur les revérifie à chaque écriture.
+    const showRights = () => {
+      for (const right of ['create','edit','cancel']) surface.toggleAttribute('data-can-' + right,booking?.can(right) === true);
+      root.querySelector(':scope > [role="status"]').textContent = (booking ? 'Vos réservations sont enregistrées à votre nom.' : 'Consultation personnelle.') +
+        ' La lecture des notifications est commune à la Réception.';
+    };
     root.append(switchButton,surface);
     async function read(action) {
       const reply = await station.deskRead(action);
@@ -73,9 +81,16 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
           if (ctx?.version !== 1 || ctx.scope !== 'hotel_reception' || ctx.booking !== false ||
               ctx.placement !== false || ctx.tables !== false || ctx.notificationsRead !== true ||
               ctx.notificationsWrite !== false) throw forbidden();
+          // Module d'écriture absent, désarmé ou sans droit personnel : la consultation reste inchangée.
+          const armed = await openHotelBooking(station,{ encode:encodeBookingDetails });
+          if (!alive || stage !== current || closing || !station.identity) throw forbidden();
+          booking = armed; showRights();
           const until = Date.parse(opened.profile.expiresAt);
           win.clearTimeout(expiry);
           expiry = win.setTimeout(() => void chooseAgain(), Math.max(0,until-Date.now()));
+          if (armed) return { ok:true, profile:opened.profile, session:{ gateway:{
+            ...armed.gateway, notifications:() => read('notifications'),
+          } } };
           return { ok:true, profile:opened.profile, session:{ gateway:{
             reservations:() => read('reservations'),
             notifications:() => read('notifications'),
@@ -89,9 +104,12 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       close:closeSession,
     };
     desk = mountDesk(surface,{
-      profiles:profilePort, gateway:null, canWrite:() => false, engine:null,
+      profiles:profilePort, gateway:null, canWrite:() => booking !== null, engine:{
+        getShiftsForDate:date => booking?.engine.getShiftsForDate(date) ?? {},
+        isServiceOpen:(date,time) => booking?.engine.isServiceOpen(date,time) === true,
+      }, availability:{ allowedAlternative:(...slot) => booking?.availability.allowedAlternative(...slot) === true },
       today:() => paris.format().slice(0,10), now:() => paris.format().slice(-5),
-      details:{ decode:decodeBookingDetails },
+      details:{ decode:decodeBookingDetails, encode:encodeBookingDetails, validate:(...values) => globalThis.ReservationEdit.detail(...values) },
       onRefresh(error) { if (error?.code === '42501' && alive && stage === current) void chooseAgain(); },
     });
   }
@@ -123,7 +141,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
   }
   const onPageHide = () => { if (alive && desk) void chooseAgain(); };
   const onShortcut = event => {
-    if (desk && event.altKey && event.key.toLowerCase() === 'n') {
+    if (desk && !booking?.can('create') && event.altKey && event.key.toLowerCase() === 'n') {
       event.preventDefault(); event.stopImmediatePropagation();
     }
   };

@@ -3,17 +3,19 @@ const endpoint = 'https://lykoybacslvmhtzftqsf.supabase.co/functions/v1/rm-hotel
 const opaque = /^[a-f0-9]{64}$/;
 const employeeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const deskActions = new Set(['context','reservations','notifications']);
+const bookingActions = new Set(['context','reservations','availability','create','edit','cancel']);
 const denied = () => ({ ok:false });
 
 export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now } = {}) {
   let post = null, token = null, identity = null, busy = false;
   let generation = 0;
+  const send = (operation, values) => fetcher(endpoint, {
+    method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
+    headers:{ 'Content-Type':'application/json' }, signal:AbortSignal.timeout(6500),
+    body:JSON.stringify({ operation, ...values }),
+  });
   async function request(operation, values) {
-    const response = await fetcher(endpoint, {
-      method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
-      headers:{ 'Content-Type':'application/json' }, signal:AbortSignal.timeout(6500),
-      body:JSON.stringify({ operation, ...values }),
-    });
+    const response = await send(operation, values);
     if (!response.ok) return denied();
     const data = await response.json();
     return data?.ok === true ? data : denied();
@@ -84,6 +86,20 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
       try { result = await request('desk', { post, token, action }); } catch { return denied(); }
       // A response from an earlier session cannot repopulate the desk after a lock.
       return attempt === generation && identity && result.ok ? { ok:true, data:result.data } : denied();
+    },
+    // Réservations au PIN. `status` distingue un refus (4xx) d'une réponse perdue : dans ce second cas
+    // l'écriture a pu aboutir, l'appelant réessaie avec la même clé.
+    async booking(action, input = {}, key = null) {
+      if (!bookingActions.has(action) || !identity || !post || !token || Date.parse(identity.expiresAt) <= now()) return { ok:false, status:403 };
+      const attempt = generation;
+      let status = 0, body = null;
+      try {
+        const response = await send('booking', { post, token, action, key, input });
+        status = response.status;
+        body = await response.json();
+      } catch { status = 0; }
+      if (attempt !== generation || !identity) return { ok:false, status:403 };
+      return status === 200 && body?.ok === true ? { ok:true, data:body.data } : { ok:false, status:status === 200 ? 0 : status };
     },
     async close() {
       ++generation;

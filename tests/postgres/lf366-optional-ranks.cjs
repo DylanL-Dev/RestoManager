@@ -456,7 +456,8 @@ async function main(){
  await run(stationOnly);
  if(!stationOnly&&!process.argv.includes('--postgrest')&&!process.argv.includes('--unpatched-conflicts'))await run(true);
 }
-main().catch(e=>{
+module.exports={installBaseline};
+if(require.main===module)main().catch(e=>{
   console.error(e.message.split('\n')[0]);
   // Print only this disposable test's stack locations, never its data or credentials.
   for(const frame of String(e.stack||'').split('\n').filter(line=>/^\s+at /.test(line)&&/lf366-(optional-ranks|station-walkin|station-auth-boundary)\.cjs/.test(line))) console.error(frame.trim());

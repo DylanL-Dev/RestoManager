@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { createHmac, randomBytes } = require('node:crypto');
-const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -185,6 +185,8 @@ async function main() {
     session: (post, token) => call('session_state', [hex(post), hex(token)]),
     desk: (post, token, action) => call('desk_read_v1', [hex(post),hex(token),literal(action)]),
     close: (post, token) => call('close_session', [hex(post), hex(token)]),
+    booking: (post, token, action, key, input) => call('desk_booking_v1', [hex(post), hex(token), literal(action), literal(key), literal(JSON.stringify(input)) + '::jsonb']),
+    bookingRights: (actor, session, id, rights) => call('booking_rights_v1', [literal(actor), literal(session), literal(id), rights ? 'string_to_array(' + literal(rights.join(',')) + ",',')" : 'null']),
   };
   const config = { enabled:true, managerOrigin, stationOrigin, pepper:randomBytes(32).toString('hex'), verifyManager, db:data };
   const handler = hotelReceptionHandler({ ...config, deskEnabled:true });
@@ -320,6 +322,83 @@ async function main() {
   assert.equal((await stationUiA.deskRead('reservations')).ok,false);
   assert.equal(await stationUiB.close(), true);
   console.log('PASS transport identité Hôtel, deux postes GoTrue et verrouillage indépendant');
+
+  stage = 'DEV-like booking engine beside real GoTrue tables';
+  // Mêmes sources que les suites PostgreSQL ; le schéma auth reste celui de GoTrue.
+  const source = file => readFileSync(join(root, file), 'utf8');
+  sql('truncate private.rm_reception_events_v1;delete from public.reservations;');
+  sql(['mission2_reservation_edits', 'mission3_validation_integration', 'reception_right_size_recommendations', 'platform_owner_foundation', 'bug01_private_reports']
+    .map(name => source('supabase/scripts/' + name + '.sql')).join('\n'));
+  sql(source('tests/postgres/dev-snapshot-20261110.sql'));
+  sql('alter table public.restaurant_hours add column saturday_lunch_closed boolean not null default false,add column sunday_lunch_closed boolean not null default false,add column arrival_limit_percent integer not null default 60;');
+  const proposals = 'supabase/proposals/', migrations = 'supabase/migrations/';
+  for (const file of [
+    migrations + '20261112211500_weekly_schedule_dev.sql', migrations + '20261112212500_weekly_hours_rls_dev.sql',
+    migrations + readdirSync(join(root, migrations)).find(file => file.endsWith('_rm012_intelligent_closeout.sql')),
+    migrations + '20261113153000_rm005_walkin_weekly_server_dev.sql', migrations + '20261113164500_rm005_weekly_helper_writer_grant_dev.sql',
+    migrations + '20261118190351_rm015_secure_public_booking.sql', migrations + '20261119085721_rm015_backend_auth_permissions.sql',
+  ]) { stage = 'booking engine ' + file; sql(source(file)); }
+  stage = 'booking engine capacity, rooms and Reception journal';
+  const capacity = source(proposals + 'rm-release-05-capacity/capacity-v1.PROPOSAL.sql').match(/create table private\.rm_release05_capacity_commitments\s*\([\s\S]+?\n\);/)?.[0];
+  assert.ok(capacity, 'capacity commitments table');
+  sql(capacity);
+  sql(source(proposals + 'rm-service-rooms/room-state-contract.PROPOSAL.sql'));
+  sql('drop table private.rm_reception_events_v1;');
+  sql(source(proposals + 'rm-reception-370/reception-gateway-v1.PROPOSAL.sql'));
+
+  stage = 'Hotel PIN booking with real manager sessions';
+  sql(readFileSync(join(proposal, 'hotel-reception-booking-v1.PROPOSAL.sql'), 'utf8'));
+  sql(readFileSync(join(proposal, 'hotel-reception-booking-v1.ARM.PROPOSAL.sql'), 'utf8'));
+  sql("update public.restaurant_hours set weekly_schedule=(select jsonb_object_agg(d,jsonb_build_object('lunch',jsonb_build_object('enabled',true,'start','12:00','end','14:30')," +
+    "'dinner',jsonb_build_object('enabled',true,'start','19:00','end','21:30'))) from unnest(array['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) d);" +
+    'insert into hotel_reception_private.booking_venues select restaurant_id,true from hotel_reception_private.venues;' +
+    tenants.map((tenant, n) => "with r as (insert into public.restaurant_rooms(restaurant_id,name) values(" + literal(tenant) + ",'Salle fictive " + n + "') returning id) " +
+      'insert into public.restaurant_tables(restaurant_id,room_id,label,seats) select ' + literal(tenant) + ",id,'Table 9" + n + "',4 from r;").join(''));
+  const bookingHandler = hotelReceptionHandler({ ...config, deskEnabled:true, bookingEnabled:true });
+  const grant = async (user, id, rights) => (await bookingHandler(new Request('http://127.0.0.1/rm-hotel-reception', {
+    method:'POST', headers:{ Origin:managerOrigin,'Content-Type':'application/json',Authorization:user.bearer }, body:JSON.stringify({ operation:'booking-rights', id, rights }),
+  }))).status;
+  assert.equal(await grant(reception, first.id, 'create'), 403);
+  assert.equal(await grant(managerB, first.id, 'create'), 403);
+  assert.equal(await grant({ bearer:'Bearer ' + randomBytes(32).toString('hex') }, first.id, 'create'), 403);
+  assert.equal(await grant(managerA, first.id, 'create,edit,cancel'), 200);
+  assert.equal(await grant(managerB, second.id, 'create'), 200);
+  const { openHotelBooking } = await import(pathToFileURL(join(root, 'ui/reception-hotel/hotel-reception-booking.mjs')).href);
+  const bookingFetcher = (url, options) => bookingHandler(new Request('http://127.0.0.1/rm-hotel-reception', { ...options, headers:{ ...options.headers, Origin:stationOrigin } }));
+  async function reserveAs(user, employee, pin) {
+    const unit = createHotelPinStation({ fetcher:bookingFetcher });
+    assert.deepEqual(await unit.pair((await manage(user, 'issue-post', { label:'Réservations' })).pairCode), { ok:true });
+    assert.equal((await unit.open(employee, pin)).ok, true);
+    return { unit, desk:await openHotelBooking(unit, { encode:({ notes }) => notes }) };
+  }
+  const [alpha, bravo] = [await reserveAs(managerA, first.id, '3468'), await reserveAs(managerB, second.id, '8726')];
+  const nextDay = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Paris' }).format(Date.now() + 2 * 86400000);
+  const guest = { name:'Client fictif', room:'410', guests:2, date:nextDay, time:'12:30', notes:'' };
+  assert.deepEqual((await alpha.desk.gateway.evaluateSlots(guest, [guest, { date:nextDay, time:'16:00' }])).map(slot => slot.state), ['available', 'out_of_service']);
+  const booked = await alpha.desk.gateway.confirm(guest);
+  assert.equal(booked.ok, true);
+  assert.equal((await bravo.desk.gateway.confirm(guest)).ok, true);
+  let [line] = await alpha.desk.gateway.reservations();
+  assert.equal(line.id, booked.reservation.id);
+  await alpha.desk.gateway.manage('edit', line, { ...guest, guests:3, time:'13:00' });
+  [line] = await alpha.desk.gateway.reservations();
+  assert.deepEqual([line.guests, line.time], [3, '13:00']);
+  const [foreign] = await bravo.desk.gateway.reservations();
+  await assert.rejects(alpha.desk.gateway.manage('cancel', foreign), { code:'P0002' });
+  await assert.rejects(bravo.desk.gateway.manage('cancel', foreign), { code:'42501' });
+  await alpha.desk.gateway.manage('cancel', line);
+  assert.equal(sql('select count(*) from public.reservations where created_by is not null'), '0');
+  assert.equal(sql('select count(*) from auth.users'), '3', 'aucun compte créé pour les salariés');
+  assert.equal(sql("select string_agg(operation||':'||(employee_id=" + literal(first.id) + ")::text,',' order by created_at) from hotel_reception_private.booking_operations where restaurant_id=" + literal(tenants[0])),
+    'create:true,edit:true,cancel:true');
+  assert.equal(await grant(managerA, first.id, 'none'), 200);
+  await assert.rejects(alpha.desk.gateway.confirm({ ...guest, room:'411' }), { code:'42501' });
+  await bravo.unit.close();
+  assert.equal((await bravo.unit.booking('context')).ok, false);
+  await alpha.unit.close();
+  sql(readFileSync(join(proposal, 'hotel-reception-booking-v1.ROLLBACK.sql'), 'utf8'));
+  assert.equal(await grant(managerA, first.id, 'read'), 503);
+  console.log('PASS réservations au PIN avec GoTrue réel : droits personnels, deux établissements, attribution, révocation et repli');
 
   stage = 'live account and post revocation';
   sql('update auth.sessions set not_after=clock_timestamp()-interval \'1 second\' where user_id=' + literal(managerA.id) + ';');

@@ -46,3 +46,32 @@ test('Hotel PIN exposes only verified identity and erases it while closing', asy
   assert.equal(station.identity,null);
   assert.equal(calls.at(-1),'close');
 });
+
+test('Hotel booking opens only on an exact server context and keeps its key while the outcome is unknown', async () => {
+  const { openHotelBooking }=await import('../ui/reception-hotel/hotel-reception-booking.mjs');
+  const shift={enabled:true,start:'12:00',end:'14:30'};
+  const context={version:1,scope:'hotel_reception',booking:true,rights:['edit'],placement:false,tables:false,
+    hours:{duration:90,weeklySchedule:null,shifts:{lunch:shift,dinner:shift}}};
+  const answer=(data,ok=true)=>({booking:async()=>ok?{ok:true,data}:{ok:false,status:403}});
+  for(const station of [{},answer(context,false),answer({...context,booking:false}),answer({...context,rights:[]}),
+    answer({...context,rights:['admin']}),answer({...context,tables:true}),answer({...context,hours:null})]){
+    assert.equal(await openHotelBooking(station),null);
+  }
+  const replies=[{ok:false,status:0},{ok:true,data:{ok:false,state:'stale'}},{ok:false,status:403},{ok:false,status:400}],sent=[];
+  let n=0;
+  const desk=await openHotelBooking({booking:async(action,input,key)=>{
+    if(action==='context')return {ok:true,data:context};
+    sent.push({action,input,key}); return replies.shift();
+  }},{encode:({notes})=>notes,key:()=>'key-'+ ++n});
+  assert.deepEqual([desk.can('edit'),desk.can('create'),desk.gateway.canNotify],[true,false,false]);
+  const row={id:'r',editVersion:'v',date:'2030-01-02',time:'12:00'},request={name:'A',room:'1',guests:2,date:row.date,time:row.time};
+  await assert.rejects(desk.gateway.manage('edit',row,request),{code:'UNAVAILABLE'});
+  await assert.rejects(desk.gateway.manage('edit',row,request),{code:'RM001',details:'STALE_VERSION'});
+  assert.deepEqual(sent.map(x=>x.key),['key-1','key-1']);
+  assert.deepEqual(sent[0].input,{id:'r',version:'v',name:'A',room:'1',guests:2});
+  await assert.rejects(desk.gateway.manage('edit',row,request),{code:'42501'});
+  assert.equal(sent[2].key,'key-2');
+  await assert.rejects(desk.gateway.manage('cancel',row),{code:'22023'});
+  await assert.rejects(desk.gateway.manage('notify',row),{code:'22023'});
+  assert.equal(sent.length,4);
+});
