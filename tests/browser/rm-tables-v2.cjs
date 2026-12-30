@@ -253,24 +253,22 @@ async function connected(browser, base, [name, width, height, theme]) {
   await page.waitForFunction(() => window.RestoSharedDataLoaded === true && window.RestoSyncState === 'ok');
   await page.locator('#restoTourWelcome .restoTourLater').click({ timeout: 2500 }).catch(() => {});
   await page.evaluate(() => window.RestoScreens.show('tables'));
-  const before = await page.locator('#tables .tableGrid').isVisible(), writes = await page.evaluate(() => window.__writes?.length ?? 0);
-  await page.evaluate(async () => {
-    for (const href of ['/ui/tokens.css', '/ui/tables-v2/tables-v2.css']) await new Promise(r => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: r })));
-    const m = await import('/ui/tables-v2/tables-mount.mjs'), container = document.getElementById('tables');
-    window.v2 = m.mountManagerTables(window, { enabled: m.tablesV2Enabled(window, { approved: true }), container, legacy: [...container.children], plan: () => TableStore.get() });
-  });
-  await page.locator('.rmtv-tb').first().waitFor();
+  const writes = await page.evaluate(() => window.__writes?.length ?? 0);
+  // Shipped manager ON: use the actual automatic mount, never mount a second component.
+  await page.locator('.rmtv-slot .rmtv-tb').first().waitFor();
+  assert.equal(await page.locator('.rmtv').count(),1,'one automatic Tables V2 mount');
+  assert.equal(await page.locator('#tables .tableGrid').isVisible(),false,'legacy hidden while V2 mounted');
   assert.deepEqual(await audit(page), CLEAN, 'vraie page ' + name);
   // Le nouvel écran lit le même service que l'ancien.
-  const same = await page.evaluate(() => ({ seated: v2.view.totals.seated, expected: window.RestoSharedReservations.filter(r => r.status === 'seated').reduce((n, r) => n + r.guests, 0), tables: v2.view.allCards.reduce((n, c) => n + c.numbers.length, 0), plan: TableStore.get().tables.length }));
+  const same = await page.evaluate(() => ({ seated: RestoTablesV2.view.totals.seated, expected: window.RestoSharedReservations.filter(r => r.status === 'seated').reduce((n, r) => n + r.guests, 0), tables: RestoTablesV2.view.allCards.reduce((n, c) => n + c.numbers.length, 0), plan: TableStore.get().tables.length }));
   assert.equal(same.seated, same.expected); assert.equal(same.tables, same.plan);
   await page.locator('.rmtv').evaluate(e => { e.scrollIntoView({ block: 'start' }); scrollBy(0, -90); }); await shot(page, 'raccord-' + name, false);
   // Une mise à jour partagée arrive : l'écran suit, sans écriture de sa part.
   state.reservations.find(r => r.client === 'Installé en retard fictif').status = 'released'; state.revision++;
   await page.evaluate(() => window.dispatchEvent(new Event('fixture:push')));
-  await page.waitForFunction(() => v2.view.allCards.find(c => c.numbers.includes(4)).state !== 'over');
-  await page.evaluate(() => v2.fallback());
-  assert.equal(await page.locator('#tables .tableGrid').isVisible(), before);
+  await page.waitForFunction(() => RestoTablesV2.view.allCards.find(c => c.numbers.includes(4)).state !== 'over');
+  await page.getByRole('button',{name:'Agir sur une table',exact:true}).click();
+  assert.equal(await page.locator('#tables .tableGrid').isVisible(), true);
   assert.equal(await page.locator('.rmtv').count(), 0);
   const names = await page.evaluate(n => (window.__writes ?? []).slice(n), writes);
   assert.ok(names.every(n => /read|state|status|list|summary|snapshot/i.test(n)), 'aucune écriture : ' + names);
