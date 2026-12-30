@@ -29,8 +29,8 @@ test('RM-010 Recéption receives missed updates via visible-tab reconciliation',
 });
 test('RM-010 JS asset refresh invalidates old code across browser and PWA',()=>{
  assert.match(html,/service-v3\.js\?v=20261116-rm013a1/);
- assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411"><\/script>/);
- assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411">/);
+ assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lf391desk1-lfrecdoc1"><\/script>/);
+ assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lf391desk1-lfrecdoc1">/);
  assert.match(auth,/supabase-service-bridge\.js\?v=20261117-rm012-rm05c1-mentions2-lf405-claim1['"]/);
  for(const asset of ['v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1',
   'supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2',

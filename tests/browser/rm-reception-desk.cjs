@@ -30,8 +30,10 @@ async function open(browser, V, { width = 1440, height = 900, theme = 'light', d
     if (url.origin !== ORIGIN) return route.abort();
     files.push(file); if (broken && file.endsWith(broken)) return route.fulfill({ status: 404 });
     const response = await route.fetch({ url: local + url.pathname + url.search });
-    if (!desk || !['v3-connected.html', 'ui/reception/connected.mjs'].includes(file)) return route.fulfill({ response });
-    return route.fulfill({ response, body: raccord(file, await response.text()).replace('name="restomanager-reception-desk" content="on"', `name="restomanager-reception-desk" content="${meta}"`) });
+    if (file !== 'v3-connected.html') return route.fulfill({ response });
+    const body=await response.text(), flag='name="restomanager-reception-desk" content="on"';
+    assert.equal(body.split(flag).length,2,'actual connected DEV default');
+    return route.fulfill({ response, body: body.replace(flag, `name="restomanager-reception-desk" content="${desk?meta:'off'}"`) });
   });
   await context.routeWebSocket('**/*', ws => ws.close());
   await page.exposeFunction('__rpc', V.rpc); await page.exposeFunction('__hours', async () => ({ data: V.hours, error: null }));
@@ -70,7 +72,7 @@ const scenarios = {
     }
   },
   async 'suivi : vraies réservations, aucun élément Restaurant'(br) {
-    const V = receptionService(), { page, done } = await open(br, V); await ready(page);
+    const V = receptionService(), { page, done } = await open(br, V); await ready(page); const logo=page.locator('.rmrd-logo img'); await logo.waitFor({state:'visible'}); assert.equal(await logo.getAttribute('alt'),'LiveFloor'); assert.equal(await logo.evaluate(img=>img.complete&&img.naturalWidth>0),true);
     assert.equal(await page.locator('body > .top').isVisible(), false); await page.getByText('Prochain client à 19:30').waitFor();
     assert.match((await page.locator('.rmrd-kp').innerText()).replace(/\s+/g, ' '), /réservations 4 couverts 10 au restaurant 1/i);
     assert.deepEqual(await page.locator('.rmrd-res h4').allInnerTexts(), ['Camille Exemple', 'Noé Exemple', 'Alix Exemple', 'Chambre 402', 'Lou Exemple']);
@@ -154,6 +156,25 @@ const scenarios = {
     await p.locator('.rmrd-menu [data-act="hours"]').click(); await p.waitForFunction(() => RestoScreens.current() === 'administration'); assert.equal(await p.locator('body > .top').isVisible(), true); await p.goBack(); await ready(p); assert.equal(await p.locator('body > .top').isVisible(), false);
     await pane(p, 'book'); await book(p, { room: '740' }); assert.equal(await p.evaluate(() => RestoScreens.hasUnsavedChanges()), true);
     await p.evaluate(() => { window.RestoNotificationContext = null; window.dispatchEvent(new Event('restomanager:notification-context')); }); assert.equal(await p.locator('.rmrd').count(), 0); assert.equal(await p.locator('body > .top').isVisible(), true); await done();
+  },
+  async 'didacticiel réel : repères nouvelle Réception, aucune écriture'(br) {
+    for(const width of [390,1280]){
+      const V=receptionService(),{page:p,done}=await open(br,V,{width});await ready(p);
+      for(const id of ['space-first-steps','space-booking','space-availability','space-notifications']){
+        await p.locator('.rmrd [data-act="help"]').click();await p.locator('#rmLearningCenter[open]').waitFor();
+        assert.equal(await p.evaluate(id=>window.RestoTutorial.startCourse(id,{restart:true}),id),true,id);
+        let steps=0;
+        while(await p.locator('#rmLearningCoach').isVisible()){
+          assert.ok(++steps<=6,id);const target=p.locator('.rmLearnTarget');
+          await target.waitFor({state:'visible'});assert.equal(await target.count(),1,id);
+          assert.equal(await target.evaluate(e=>!!e.closest('.rmrd')),true,id+' nouveau repère');
+          await p.locator('#rmGuideNext').click();
+        }
+        await p.locator('#rmLearningCenter[open]').waitFor();await p.keyboard.press('Escape');
+        await p.waitForFunction(()=>!document.querySelector('#rmLearningCenter[open]'));
+      }
+      assert.deepEqual(V.writes(),[]);await done();
+    }
   },
   async 'futur accès par profil : invisible sans droit serveur, isolé avec'(br) {
     const V = receptionService(), { page: p, done } = await open(br, V); await ready(p);

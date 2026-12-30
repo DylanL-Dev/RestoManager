@@ -6,14 +6,14 @@ const root = path.join(__dirname, '..'), read = file => fs.readFileSync(path.joi
 const FILES = fs.readdirSync(path.join(root, 'ui/reception-desk')), bare = code => code.replace(/^\s*(\/\/|\/?\*).*$/gm, '');
 const draft = over => ({ type: 'hotel', name: '', room: '12', guests: 2, date: '2032-11-08', time: '20:00', allergies: '', notes: '', ...over });
 
-test('choix de l’écran : balise DEV seulement, repli par adresse, dépôt livré éteint', async () => {
+test('choix de l’écran : balise DEV seulement, repli par adresse, dépôt DEV activé', async () => {
   const { receptionDeskRequested } = await load('ui/reception-desk/desk-host.mjs');
   const page = (channel, flag, search = '') => ({ location: { href: 'https://dev.livefloor.fr/' + search }, document: { querySelector: s => ({ 'meta[name="restomanager-channel"]': { content: channel }, 'meta[name="restomanager-reception-desk"]': flag && { content: flag } })[s] ?? null } });
   assert.deepEqual([page('dev', 'on'), page('dev', null), page('dev', 'off'), page('main', 'on'), page('dev', null, '?reception=on'), page('dev', 'on', '?reception=historique')].map(receptionDeskRequested), [true, false, false, false, false, false]);
   // Sans raccord : aucune trace. Avec : balise éteinte, repli présent, versions exactes en cache et refus d'une version absente.
   const [html, host, worker] = ['v3-connected.html', 'ui/reception/connected.mjs', 'sw.js'].map(read), on = /reception-desk/.test(host);
   assert.equal(/reception-desk/.test(html), on); assert.equal(/reception-desk/.test(worker), on); if (!on) return;
-  assert.match(html, /name="restomanager-reception-desk" content="off"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.match(worker, /\|\^lf391desk1\)\$/);
+  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk1|') && worker.includes('|(?:^|-)lfrecdoc1)$'));
   for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk1"`), file);
 });
 test('demandes : chambre pour l’hôtel, nom pour un extérieur, jamais les deux', async () => {

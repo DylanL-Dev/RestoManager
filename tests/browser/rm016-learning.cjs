@@ -116,7 +116,7 @@ async function extraExercises(page,role,width){
 (async()=>{let browser;try{
  fs.mkdirSync(out,{recursive:true});await new Promise(resolve=>fixture.server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+fixture.server.address().port;browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  for(const width of widths)for(const role of ['fb_admin','reception']){
-  const v=await fixture.open(browser,origin,width,role,{serviceWorkers:'allow',configure:seedReservation});const {page}=v;
+  const v=await fixture.open(browser,origin,width,role,{serviceWorkers:'allow',configure:seedReservation,search:role==='reception'?'?reception=historique':''});const {page}=v;
   assert.ok(await page.evaluate(id=>window.RestoSharedReservations.some(row=>row.id===id),reservationId),'The first snapshot contains the fictional reservation');
   if(width===1440&&role==='fb_admin')await controlledRefresh(page);
   const documentRequests=[];
