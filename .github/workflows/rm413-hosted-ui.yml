@@ -1,4 +1,4 @@
-name: LF438 - recette mobile DEV sans ecriture metier
+name: LF414 - recette Tables V2 Responsable DEV sans ecriture
 on:
   push:
     branches: [alfred/rm-release-04-hosted-dev]
@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF438 exact ccd0f51d mobile read only expanded')
+      startsWith(github.event.head_commit.message, 'test(qa): LF414 exact 61cb7934 manager read only')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -27,15 +27,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: ccd0f51de623bea5bd9c13ff5ff309a7cf6c6e45
+          ref: 61cb7934aff821e30e880592b701876f47cbea13
           path: candidate
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Exact candidate, 177 assets and offline guards before secrets
+      - name: Exact candidate, 188 assets and offline guards before secrets
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = 'ccd0f51de623bea5bd9c13ff5ff309a7cf6c6e45'
+          test "$(git -C candidate rev-parse HEAD)" = '61cb7934aff821e30e880592b701876f47cbea13'
           node --check qa/tools/lf413-native-qa/hosted-ui.cjs
           node --test qa/tools/lf413-native-qa/*.test.cjs
           node qa/tools/lf413-native-qa/hosted-ui.cjs --self-test
@@ -44,11 +44,11 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
-      - name: LF438 authenticated read-only diagnostic, sign out
+      - name: LF414 manager read-only diagnostic, sign out
         timeout-minutes: 6
         env:
-          LF438_QA_LIVE: '1'
-          LF438_SHA: ccd0f51de623bea5bd9c13ff5ff309a7cf6c6e45
+          LF414_QA_LIVE: '1'
+          LF414_SHA: 61cb7934aff821e30e880592b701876f47cbea13
           RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
           RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
         run: |

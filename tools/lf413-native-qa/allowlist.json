@@ -1,5 +1,5 @@
 {
-  "candidate": "ccd0f51de623bea5bd9c13ff5ff309a7cf6c6e45",
+  "candidate": "61cb7934aff821e30e880592b701876f47cbea13",
   "files": [
     {
       "path": "app-release.json",
@@ -527,7 +527,7 @@
     },
     {
       "path": "ui/employee/rm-employee-station.mjs",
-      "sha": "841613bb739c7c4091a5c6becc39cb88dd0e7cb8"
+      "sha": "1a7714eb5fd1f372c5a0bb0d721d58cc297a6bba"
     },
     {
       "path": "ui/employee/rm-employee-ui.mjs",
@@ -670,6 +670,50 @@
       "sha": "b9966a781370fc35a5c0acf7d5a7251de6afa502"
     },
     {
+      "path": "ui/tables-v2/tables-access.mjs",
+      "sha": "96b0f587bf88d7a49969e13507353d597c50e0fb"
+    },
+    {
+      "path": "ui/tables-v2/tables-badges.mjs",
+      "sha": "14f8971c600ebf8a8e5b6cf436a16a413b1b6137"
+    },
+    {
+      "path": "ui/tables-v2/tables-connect.mjs",
+      "sha": "4255e56e7664dc629d6384fb5cb3b9f2b7cb990f"
+    },
+    {
+      "path": "ui/tables-v2/tables-entry.mjs",
+      "sha": "a4019c13f9538134abdf8cc1f2fe68ecce627f3b"
+    },
+    {
+      "path": "ui/tables-v2/tables-icons.mjs",
+      "sha": "0d5c9aa66399c1358776cf852d7b9d23e1051799"
+    },
+    {
+      "path": "ui/tables-v2/tables-model.mjs",
+      "sha": "ded648642b14bea05ba2fc0de72b5cb6ddce23e9"
+    },
+    {
+      "path": "ui/tables-v2/tables-mount.mjs",
+      "sha": "88fbc19df48f5f44df689c93619c57cc169ecf6d"
+    },
+    {
+      "path": "ui/tables-v2/tables-sources.mjs",
+      "sha": "ca0a9d130aa35b3316cd4c0293b2f65129edc696"
+    },
+    {
+      "path": "ui/tables-v2/tables-station.mjs",
+      "sha": "56fb1f83d086b4524e04ab3f6b52043bc5cca12f"
+    },
+    {
+      "path": "ui/tables-v2/tables-v2.css",
+      "sha": "66d41714e18bceca0d538957fbae2c4f4d580ca8"
+    },
+    {
+      "path": "ui/tables-v2/tables-view.mjs",
+      "sha": "53d1633f72bce68cdc5f2036f85bcd5b95e4f2a0"
+    },
+    {
       "path": "ui/tokens.css",
       "sha": "bd966f3fc83da775aab7660ef7f8c61f00c0220e"
     },
@@ -683,7 +727,7 @@
     },
     {
       "path": "v3-connected.html",
-      "sha": "6b9cb3561a7e7a1a04f97a53624af1f4faeca2bc"
+      "sha": "2931edd1b24c603dbc2057c2b061612039db6123"
     },
     {
       "path": "v3-quick-actions.js",
