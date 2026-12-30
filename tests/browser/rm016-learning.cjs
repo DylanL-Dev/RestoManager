@@ -8,7 +8,13 @@ const reservationId='00000000-0000-4000-8000-000000000901';
 const learningKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('restomanager:learning:v1:')&&!k.endsWith(':invitation'));
 function pass(name){results.push(name);console.log('PASS '+name)}
 async function screen(page){return page.evaluate(()=>window.RestoScreens.current())}
-async function openHelp(page){await page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible').click();await page.locator('#rmLearningCenter').waitFor({state:'visible'})}
+async function openHelp(page){
+ const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
+ const menu=page.locator('.rmdk [data-act="menu"]:visible');
+ await direct.or(menu).first().waitFor({state:'visible'});
+ if(await direct.isVisible())await direct.click();else {await menu.click();await page.locator('.rmdk-menu [data-act="help"]:visible').click()}
+ await page.locator('#rmLearningCenter').waitFor({state:'visible'})
+}
 async function start(page,id,options={}){await page.evaluate(async({id,options})=>window.RestoTutorial.startCourse(id,options),{id,options});await page.locator('#rmLearningCoach').waitFor({state:'visible'})}
 async function guideStep(page,action,direction=1){
  const count=page.locator('#rmGuideCount');
