@@ -6,7 +6,13 @@ const out = path.resolve(process.env.BROWSER_ARTIFACTS || 'test-results/rm016-on
 const pass = text => console.log('PASS ' + text);
 const center = '#rmLearningCenter', by = (page, name, exact = true) => page.locator(center).getByRole('button', { name, exact });
 const plus = page => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('restomanager:learning:v1:') && !k.endsWith(':invitation')).map(([k, v]) => [k, JSON.parse(v).plus]));
-async function help(page) { await page.locator('#rmLearningHelp').click(); await page.locator('.rmHub').waitFor(); }
+async function openHelpControl(page) {
+ const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
+ const menu=page.locator('.rmdk [data-act="menu"]:visible');
+ await direct.or(menu).first().waitFor({state:'visible'});
+ if(await direct.isVisible())await direct.click();else {await menu.click();await page.locator('.rmdk-menu [data-act="help"]:visible').click()}
+}
+async function help(page) { await openHelpControl(page); await page.locator('.rmHub').waitFor(); }
 /** Écoute les requêtes : l'aide ouverte ne doit rien demander, ni au service, ni ailleurs. */
 function quiet(page) { const seen = [], on = r => seen.push(r.url()), calls = fixture.getCalls().length; page.on('request', on); return name => { page.off('request', on); assert.deepEqual(seen, [], name + ' : aucune requête'); assert.equal(fixture.getCalls().length, calls, name + ' : aucun appel métier'); }; }
 async function fits(page, name) {
@@ -28,7 +34,7 @@ async function shot(page, name) { await page.screenshot({ path: path.join(out, n
 
 async function demo(browser, origin, width, theme) {
   const v = await fixture.open(browser, origin, width, 'fb_admin'), { page } = v, id = `${width} ${theme}`; page.setDefaultTimeout(8000);
-  await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await page.locator('#rmLearningHelp').click(); await page.locator('.rmHub').waitFor();
+  await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await help(page);
   const done = quiet(page); await fits(page, 'accueil ' + id); await contrast(page, 'accueil ' + id); await shot(page, `accueil-${width}-${theme}`);
   // 360 px : texte élargi, comme avec une police de secours. Le pied grandit sans cacher le geste suivant.
   if (width === 360) await page.addStyleTag({ content: '#rmLearningCenter .rmDemoHost *, #rmLearningCenter .rmDemoFoot * { letter-spacing: 1.6px !important }' });
@@ -99,7 +105,7 @@ async function reception(browser, origin) {
   assert.deepEqual(await page.locator('[data-job]').evaluateAll(n => n.map(b => b.dataset.job)), ['reception']); assert.equal(await page.locator('.rmHubDemo').count(), 0);
   await page.locator('[data-job=reception]').click(); assert.doesNotMatch(await page.locator('.rmLearnContent').innerText(), /Coup de feu|Équipe et accès|Rangs/); await v.context.close();
   // Fichiers absents (déploiement partiel, cache ancien) : l'aide RM-016 reste complète.
-  const w = await fixture.open(browser, origin, 834, 'fb_admin'); await w.page.route('**/ui/learning/**', r => r.abort()); await w.page.reload(); await w.page.waitForFunction(() => window.RestoSupabaseReady === true); await w.page.locator('#rmLearningHelp').click();
+  const w = await fixture.open(browser, origin, 834, 'fb_admin'); await w.page.route('**/ui/learning/**', r => r.abort()); await w.page.reload(); await w.page.waitForFunction(() => window.RestoSupabaseReady === true); await openHelpControl(w.page);
   assert.ok(await by(w.page, 'M’entraîner').isVisible()); assert.equal(await w.page.locator('.rmHub').count(), 0); assert.deepEqual(w.errors, []); await w.context.close(); pass('Réception : son seul métier ; aide intacte si les nouveaux fichiers manquent');
 }
 
