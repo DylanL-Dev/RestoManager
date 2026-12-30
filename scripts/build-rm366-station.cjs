@@ -30,7 +30,19 @@ const ASSETS=Object.freeze([
   "ui/live-floor/lf-icons.mjs",
   "smart-placement-engine.js",
   "ui/live-floor/lf-final.css",
-  "service-v3-express.css"
+  "service-v3-express.css",
+  "service-rooms/capacity.mjs",
+  "service-rooms/policy.mjs",
+  "ui/tables-v2/tables-entry.mjs",
+  "ui/tables-v2/tables-station.mjs",
+  "ui/tables-v2/tables-mount.mjs",
+  "ui/tables-v2/tables-access.mjs",
+  "ui/tables-v2/tables-sources.mjs",
+  "ui/tables-v2/tables-model.mjs",
+  "ui/tables-v2/tables-view.mjs",
+  "ui/tables-v2/tables-badges.mjs",
+  "ui/tables-v2/tables-icons.mjs",
+  "ui/tables-v2/tables-v2.css"
 ]);
 const MANAGERS=new Set(['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com']);
 function stationOrigin(raw){
@@ -51,10 +63,31 @@ function buildStation({source,output,origin,manager='https://dev.livefloor.fr'})
   if(!fs.lstatSync(filename).isFile()||fs.realpathSync(filename)!==filename)throw Error('Nonregular or linked input: '+rel);
   contents.set(rel,fs.readFileSync(filename));
  }
+ const packageHash=crypto.createHash('sha256').update('rm366-station-assets-v2\0');
+ for(const [rel,content] of contents){
+  packageHash.update(rel).update('\0').update(crypto.createHash('sha256').update(content).digest());
+ }
+ const assetVersion=packageHash.digest('hex').slice(0,20);
+ // Static imports/exports, lazy imports and stylesheet URLs used by the station.
+ // Resolve against the importing file and rewrite only packaged relative URLs.
+ const localReference=/(\b(?:from\s+|import\s*\(\s*|import\s+|new\s+URL\s*\(\s*))(['"])(\.\.?\/[\w./-]+\.(?:m?js|css))(\?[^'"#\s]*)?\2/g;
+ for(const [rel,content] of contents){
+  if(!/\.m?js$/.test(rel))continue;
+  const versioned=content.toString('utf8').replace(localReference,(match,prefix,quote,asset,query='')=>{
+   const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),asset));
+   return contents.has(target) ? `${prefix}${quote}${asset}${query}${query?'&':'?'}station=${assetVersion}${quote}` : match;
+  });
+  contents.set(rel,Buffer.from(versioned));
+ }
  let html=contents.get('employee-station.html').toString('utf8');
  const marker='<meta name="rm-manager-origin" content="https://restomanager-v3-supabase-integration.onrender.com">';
  if(html.split(marker).length!==2||html.includes('name="rm-station-origin"'))throw Error('Unexpected station entry point');
  html=html.replace(marker,'<meta name="rm-manager-origin" content="'+manager+'">\n  <meta name="rm-station-origin" content="'+boundOrigin+'">');
+ html=html.replace(/\b(src|href)="([^"?#]+)(\?[^"#]*)?"/g,(match,attribute,asset,query='')=>
+  contents.has(asset) ? `${attribute}="${asset}${query}${query?'&amp;':'?'}station=${assetVersion}"` : match);
+ if(!html.includes(`station=${assetVersion}"`) || !/src="ui\/employee\/rm-employee-station\.mjs\?[^\"]+&amp;station=/.test(html)){
+  throw Error('Unversioned station module entry point');
+ }
  if(!html.includes('noindex')||!html.includes('no-referrer')||!html.includes('form-action \'none\'')||!html.includes('https://lykoybacslvmhtzftqsf.supabase.co'))throw Error('Station privacy/security guard missing');
  contents.set('employee-station.html',Buffer.from(html));
  contents.set('robots.txt',Buffer.from('User-agent: *\nDisallow: /\n'));
@@ -67,7 +100,7 @@ function buildStation({source,output,origin,manager='https://dev.livefloor.fr'})
   manifest.push({path:rel,sha256:crypto.createHash('sha256').update(content).digest('hex')});
  }
  // Deployment must separately enforce headers, exact origin, and 404 for every excluded path.
- return {origin:boundOrigin,manager,files:manifest,requiredHeaders:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"frame-ancestors 'none'"}};
+ return {origin:boundOrigin,manager,assetVersion,files:manifest,requiredHeaders:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Content-Security-Policy':"frame-ancestors 'none'"}};
 }
 if(require.main===module){
  const opts=Object.fromEntries(process.argv.slice(2).map(x=>{const i=x.indexOf('=');if(i<1)throw Error('Use --origin=https://… --output=/fresh/path');return [x.slice(2,i),x.slice(i+1)];}));

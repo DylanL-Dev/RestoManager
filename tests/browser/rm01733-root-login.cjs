@@ -32,7 +32,7 @@ const server=http.createServer((request,response)=>{
    for(const route of ['/creator.html','/creator-recovery.html']){
     await page.goto(origin+route);
     const title=await page.title();
-    assert.match(title,/RestoManager/);
+    assert.match(title,route==='/creator.html'?/LiveFloor/:/RestoManager/);
     const metrics=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth}));
     assert.ok(metrics.scroll<=width+1,route+' '+width+'px overflow: '+JSON.stringify(metrics));
     if(route==='/creator.html'){

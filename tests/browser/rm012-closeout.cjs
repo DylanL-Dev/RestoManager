@@ -20,8 +20,8 @@ async function layout(page){
 (async()=>{let db,browser;try{
  fs.mkdirSync(out,{recursive:true});db=await start({withPolicy:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;browser=await chromium.launch({headless:true});
  const calls=[];let loseResponse=false;
- async function app(width,role='fb_admin',user=role==='reception'?3:1,missingCapability=false){
-  return open(browser,origin,width,role,{userId:uid(user),restaurantId:rid(1),snapshot:async()=>{const snapshot=await db.snapshot(user);if(missingCapability)delete snapshot.capabilities.service_regularization;return snapshot},query:(spec,fallback)=>spec.table==='restaurants'?{data:spec.single?{id:rid(1),name:'Restaurant de démonstration'}:[{id:rid(1),name:'Restaurant de démonstration'}],error:null}:fallback(spec),rpc:async(name,args)=>{
+ async function app(width,role='fb_admin',user=role==='reception'?3:1,missingCapability=false,search=''){
+  return open(browser,origin,width,role,{search,userId:uid(user),restaurantId:rid(1),snapshot:async()=>{const snapshot=await db.snapshot(user);if(missingCapability)delete snapshot.capabilities.service_regularization;return snapshot},query:(spec,fallback)=>spec.table==='restaurants'?{data:spec.single?{id:rid(1),name:'Restaurant de démonstration'}:[{id:rid(1),name:'Restaurant de démonstration'}],error:null}:fallback(spec),rpc:async(name,args)=>{
    calls.push({name,args:structuredClone(args),user});const value=await db.rpc(name,args,user);
    if(loseResponse&&name==='rm012_regularize_v1'&&!value.error){loseResponse=false;return {data:null,error:{code:'NETWORK',message:'Isolated test: committed response lost'}}}return value;
   }});
@@ -74,10 +74,14 @@ async function layout(page){
  for(const p of [c.page,d.page])await p.waitForFunction(()=>document.querySelector('.rm012DayHead .rm012Badge')?.textContent==='Clôturé');
  assert.equal(await db.ok('select count(*) from public.service_closures'),'1');assert.equal(await db.ok("select count(*) from public.service_regularization_audit where action='close_service'"),'1');console.log('PASS RM-012 concurrent browser closure');results.push('Two browsers concurrently close: one archive, one closure audit');await c.context.close();await d.context.close();
  // Real RM-012 notification navigation obeys RM-011 dirty-draft guard.
- await db.reset();const dirty=await app(390);await category(dirty.page);
- await dirty.page.evaluate(()=>window.RestoScreens.show('reservationForm'));await dirty.page.locator('#bookingNotes').fill('BROUILLON RM012 À CONSERVER');
- await dirty.page.locator('.serviceBell').click();await dirty.page.locator('[data-notification-id="rm012:service:2032-11-07"]').getByRole('button',{name:'Régulariser ce service',exact:true}).click();
- await dirty.page.getByRole('alertdialog').getByRole('button',{name:'Annuler',exact:true}).click();assert.equal(await dirty.page.evaluate(()=>window.RestoScreens.current()),'reservationForm');assert.equal(await dirty.page.locator('#bookingNotes').inputValue(),'BROUILLON RM012 À CONSERVER');console.log('PASS RM-012 dirty draft navigation');results.push('RM-012 notification cancellation preserves the actual RM-011 dirty draft');await dirty.context.close();
+ // Both booking screens: the shipped new one, then the previous form requested explicitly (its account guard stays active).
+ for(const [label,search,field,draft] of [['new screen','','.rmac input[name="room"]','204'],['previous form','?ajout=historique','#bookingNotes','BROUILLON RM012 À CONSERVER']]){
+  await db.reset();const dirty=await app(390,'fb_admin',1,false,search);await category(dirty.page);
+  await dirty.page.evaluate(()=>window.RestoScreens.show('reservationForm'));await dirty.page.waitForFunction(fresh=>window.RestoAddClient?.guard?.valid===true&&window.RestoAddClient.mounted===fresh,!search);
+  await dirty.page.locator(field).fill(draft);
+  await dirty.page.locator('.serviceBell').click();await dirty.page.locator('[data-notification-id="rm012:service:2032-11-07"]').getByRole('button',{name:'Régulariser ce service',exact:true}).click();
+  await dirty.page.getByRole('alertdialog').getByRole('button',{name:'Annuler',exact:true}).click();assert.equal(await dirty.page.evaluate(()=>window.RestoScreens.current()),'reservationForm');assert.equal(await dirty.page.locator(field).inputValue(),draft);assert.deepEqual(dirty.errors,[]);console.log('PASS RM-012 dirty draft navigation '+label);results.push('RM-012 notification cancellation preserves the actual RM-011 dirty draft: '+label);await dirty.context.close();
+ }
  // A code deployment without the reviewed migration cannot fabricate RM-012 capability.
  calls.length=0;const inactive=await app(390,'fb_admin',1,true);await inactive.page.evaluate(()=>window.RestoManagementCategories.open('manageClosure'));
  assert.equal(await inactive.page.evaluate(()=>window.RestoCloseout.enabled),false);assert.match(await inactive.page.locator('#rm012Workspace .rm012Status').innerText(),/en attente de sa migration/);assert.equal(calls.filter(c=>c.name.startsWith('rm012_')).length,0);

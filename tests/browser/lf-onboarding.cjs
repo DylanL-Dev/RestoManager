@@ -45,7 +45,7 @@ async function demo(browser, origin, width, theme) {
     assert.ok(await page.evaluate(sel => document.querySelector(sel).contains(document.activeElement), center), 'Le focus reste dans la fenêtre');
   }
   assert.match(await page.locator('.rmCheer').innerText(), /Visite terminée/); assert.equal(await page.locator(center + ' .rm-confetti').count(), 1, 'Confettis à la fin de la visite'); await shot(page, `visite-bravo-${width}-${theme}`);
-  assert.equal(chapters.size, 6); assert.equal(await page.locator('.rmDemoEnd [data-state=soon]').count(), 3); assert.match(await page.locator('.rmDemoEnd').innerText(), /Client de passage sur poste employé\s+En préparation/);
+  assert.equal(chapters.size, 6); assert.equal(await page.locator('.rmDemoEnd [data-state=soon]').count(), 0); assert.match(await page.locator('.rmDemoEnd').innerText(), /Client de passage sur poste employé\s+Selon activation/);
   await fits(page, 'fin ' + id); await contrast(page, 'fin ' + id); await shot(page, `demo-fin-${width}-${theme}`); await page.keyboard.press('ArrowLeft'); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 6/);
   await page.getByRole('button', { name: /^Chapitre 3/ }).click(); await page.keyboard.press('Escape'); assert.equal(await page.locator(center).isVisible(), false); await help(page); await by(page, 'Reprendre au chapitre 3').click(); assert.match(await page.locator('.rmDemoCount').textContent(), /Chapitre 3, étape 1/);
   done('démonstration ' + id); assert.deepEqual(v.errors, []); await v.context.close(); pass(`Visite guidée complète, ${steps} étapes, clavier et reprise, ${id}`);

@@ -1073,7 +1073,6 @@ html .rmNoticeCard .rmNoticeActions button.rmNoticeDanger {
 
 /* --- Navigation --- */
 .mobileNavItem { font-size: 11px; }
-.mobileNavItem.active { box-shadow: inset 0 0 0 1px var(--rmds-green-200); }
 nav.sidebar a { min-height: var(--rmds-tap); }
 
 /* --- Fenêtres (dialogues d'information et de confirmation) --- */
@@ -1106,7 +1105,6 @@ html[data-theme="dark"] .restoConfirmBackdrop { background: #03100ccc; }
 html[data-theme="dark"] .quickAction:not(.primary) { background: var(--rmds-surface-soft); border-color: var(--rmds-border-strong); color: var(--rmds-text); }
 html[data-theme="dark"] .quickAction.primary { background: var(--rmds-action); border-color: var(--rmds-action); }
 html[data-theme="dark"] .kpi { border-color: var(--rmds-border); box-shadow: var(--rmds-shadow-sm), inset 0 1px 0 #ffffff0a; }
-html[data-theme="dark"] .mobileNavItem.active { box-shadow: inset 0 0 0 1px var(--rmds-border-strong); }
 html[data-theme="dark"] .currentOccupancy .rmOccupancyMetric:is(:first-child, :nth-child(2)) {
   background: var(--rmds-surface-soft);
   border-color: var(--rmds-border-strong);

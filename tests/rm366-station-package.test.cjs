@@ -3,11 +3,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {ASSETS,stationOrigin,buildStation}=require('../scripts/build-rm366-station.cjs');
 const root=path.resolve(__dirname,'..');
 const candidate='https://station-livefloor-dev.example.invalid';
-test('exclusive station package: exact origin and 28 assets, no manager login, SW, or secrets',()=>{
+test('exclusive station package: exact origin and 40 assets, no manager login, SW, or secrets',()=>{
  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'rm366-station-test-')),out=path.join(scratch,'dist');
  try{
   const result=buildStation({source:root,output:out,origin:candidate});
-  assert.equal(ASSETS.length,28);assert.equal(result.files.length,29);
+  assert.equal(ASSETS.length,40);assert.equal(result.files.length,41);
   assert.deepEqual(result.files.map(x=>x.path).sort(),[...ASSETS,'robots.txt'].sort());
   assert.equal(result.requiredHeaders['Cache-Control'],'no-store');
   assert.match(result.requiredHeaders['Content-Security-Policy'],/frame-ancestors 'none'/);
@@ -15,6 +15,24 @@ test('exclusive station package: exact origin and 28 assets, no manager login, S
   assert.match(html,/name="rm-station-origin" content="https:\/\/station-livefloor-dev\.example\.invalid"/);
   assert.match(html,/name="rm-manager-origin" content="https:\/\/dev\.livefloor\.fr"/);
   assert.match(html,/<title>Poste du service · LiveFloor<\/title>/);
+  assert.match(result.assetVersion,/^[a-f0-9]{20}$/);
+  assert.ok(html.includes(`&amp;station=${result.assetVersion}"`));
+  assert.ok(html.includes(`href="ui/tokens.css?station=${result.assetVersion}"`));
+  const module=asset=>fs.readFileSync(path.join(out,asset),'utf8');
+  assert.match(module('ui/employee/rm-employee-station.mjs'),new RegExp(`import\\('\\./rm-employee-floor\\.mjs\\?[^']+&station=${result.assetVersion}'\\)`));
+  assert.match(module('ui/employee/rm-employee-floor.mjs'),new RegExp(`from '\\.\\./\\.\\./rm-livefloor\\.js\\?[^']+&station=${result.assetVersion}'`));
+  assert.match(module('service-v3-express.mjs'),new RegExp(`new URL\\('\\./service-v3-express\\.css\\?[^']+&station=${result.assetVersion}'`));
+  assert.equal(buildStation({source:root,output:path.join(scratch,'repeat'),origin:candidate}).assetVersion,result.assetVersion);
+  const copied=path.join(scratch,'source');
+  for(const asset of ASSETS){
+   const dest=path.join(copied,asset);
+   fs.mkdirSync(path.dirname(dest),{recursive:true});
+   fs.copyFileSync(path.join(root,asset),dest);
+  }
+  fs.appendFileSync(path.join(copied,'rm-livefloor.js'),'\n// fixture with changed transitive module\n');
+  const updated=buildStation({source:copied,output:path.join(scratch,'updated'),origin:candidate});
+  assert.notEqual(updated.assetVersion,result.assetVersion);
+  assert.ok(fs.readFileSync(path.join(scratch,'updated','employee-station.html'),'utf8').includes(`&amp;station=${updated.assetVersion}"`));
   for(const name of ['v3-connected.html','login.html','sw.js','restomanager-env.js','app-release.json','manifest.json','.git','index.html'])assert.equal(fs.existsSync(path.join(out,name)),false,name);
   assert.match(fs.readFileSync(path.join(out,'robots.txt'),'utf8'),/Disallow: \//);
   assert.throws(()=>buildStation({source:root,output:out,origin:candidate}),/already exists/);

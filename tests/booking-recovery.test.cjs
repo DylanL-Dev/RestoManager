@@ -118,3 +118,14 @@ test('long notes are rejected with original input intact and never silently trun
  await assert.rejects(t.api.confirm(t.candidate),/longueur autorisée/);assert.equal(t.candidate.notes.length,1001);
  assert.equal(t.calls.some(c=>c.args?.p_action==='confirm'),false);
 });
+test('starting again after a recovered booking opens an empty form without holding a table; a real choice still holds',async()=>{
+ const storage=new Map([['restomanager_pending_booking_v1',JSON.stringify({key:'ancienne-operation',phase:'committed'})]]);
+ const t=fixture({storage,rpc:async name=>name==='booking_draft_status_v1'?{data:{state:'committed'}}:null});
+ const emit=(id,isTrusted)=>t.element('bookingForm').listeners.change({isTrusted,target:{id}});
+ await settle();t.window.RestoPrepareNewReservation=()=>emit('bookingType',false);
+ await t.element('draftAbandon').listeners.click();
+ assert.equal(storage.size,0);assert.equal(t.element('bookingDraft').hidden,true);
+ assert.equal(t.calls.some(c=>c.args?.p_action==='hold'),false);
+ emit('bookingType',false);assert.equal(t.element('bookingDraft').hidden,true);
+ await t.type();assert.equal(t.calls.filter(c=>c.args?.p_action==='hold').length,1);
+});

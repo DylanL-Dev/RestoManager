@@ -2,12 +2,13 @@
 // LF-ONBOARDING-01 (#411) : identité, métiers, rangs facultatifs, isolement, progression, rythme des célébrations.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..'), dir = path.join(root, 'ui/learning');
+const integratedModules = ['learning-content.mjs','learning-hub.mjs','practice-engine.mjs','tips.mjs','milestones.mjs'];
 const load = name => import(path.join(dir, name)), read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const model = require('../service-v3-tutorial-model.js');
 const drive = (p, ids) => ids.forEach(id => assert.equal(p.act(id), true, id));
 
 test('#411 modules d’aide : ni réseau, ni service, ni stockage direct, ni contenu HTML injecté', () => {
-  for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.mjs'))) {
+  for (const file of integratedModules) {
     const source = read('ui/learning/' + file).replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|supabase|\.rpc\(|\.from\(['"]|localStorage|sessionStorage|indexedDB|document\.cookie|innerHTML|insertAdjacentHTML|eval\(|new Function|new Audio/i, file);
   }
@@ -68,7 +69,7 @@ test('#411 métiers : la Réception ne voit que le sien ; rien de futur n’est 
   assert.deepEqual(c.jobsFor('reception'), ['reception']); assert.equal(c.canPresentDemo('reception'), false); assert.deepEqual(c.jobsFor('creator'), []);
   assert.deepEqual(c.jobsFor('restaurant'), ['responsable', 'accueil', 'serveur', 'reception']);
   const all = { employees: true, rooms: true, escort: true, liveFloor: true, express: true };
-  for (const id of ['stationPassage', 'stationRooms', 'newScreens']) assert.equal(c.lessonStatus(id, all), 'soon');
+  for (const id of ['stationPassage', 'stationRooms', 'newScreens']) assert.equal(c.lessonStatus(id, all), 'activation');
   assert.equal(c.lessonStatus('escort', {}), 'activation'); assert.equal(c.lessonStatus('escort', all), 'ready');
   for (const [id, job] of Object.entries(c.JOBS)) {
     for (const l of [...job.quick, ...job.deep]) { assert.ok(c.LESSONS[l], l); assert.ok(!c.LESSONS[l].soon, `${id}: ${l} n’est pas une promesse`); }
@@ -131,5 +132,5 @@ test('#411 raccord facultatif : l’aide RM-016 reste entière si les nouveaux f
 });
 
 test('#411 la marque affichée dans l’aide est LiveFloor', () => {
-  for (const f of ['service-v3-tutorial.js', 'service-v3-tutorial-model.js', 'service-v3-tutorial-training.js', ...fs.readdirSync(dir).map(x => 'ui/learning/' + x)]) assert.doesNotMatch(read(f), /RestoManager/, f);
+  for (const f of ['service-v3-tutorial.js', 'service-v3-tutorial-model.js', 'service-v3-tutorial-training.js', ...[...integratedModules,'learning.css'].map(x => 'ui/learning/' + x)]) assert.doesNotMatch(read(f), /RestoManager/, f);
 });

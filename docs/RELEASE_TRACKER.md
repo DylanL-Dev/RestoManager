@@ -1,10 +1,9 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
-### LF-ONBOARDING-01 — Didacticiel par métier, visite guidée, astuces et célébrations — CANDIDAT DEV (28/12/2026)
+### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 
-- #411, base DEV `9d0be99a`, réalignée le 29/12 sur `852ab7ea` (#420). Complète RM-016 dans la même fenêtre d'aide : parcours Responsable, Accueil, Serveur et Réception, six exercices fictifs sans réseau, visite guidée en six chapitres, astuces discrètes, confettis existants réutilisés à chaque première réussite.
-- Guides propres à l'espace Réception raccordé, dont les anciens guides visaient des écrans retirés. Passage salarié, salles sur poste employé et écrans #413/#414 sont annoncés « En préparation ».
-- `v3-connected.html`, `sw.js`, `package.json`, espace employé, moteur, droits et SQL inchangés. Raccords restants, versions de cache et liste de production dans le [rapport](audits/LF-ONBOARDING-01_20261228.md). Aucun déploiement ; appareil physique et essai par de vrais employés non réalisés.
+- Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.
+- Local : `npm test` 869/871 (2 ignorés, 0 échec), ciblé 5/5, Chromium 240 contrôles sur quatre formats. Appareil réel, Safari et raccord non vérifiés. [Rapport](audits/LF-ONBOARDING-01_DIDACTICIEL_20261228.md).
 
 ### LF366 — Projection des salles sur le poste PIN — CANDIDAT DEV (28/12/2026)
 
@@ -14,17 +13,32 @@
 
 - Base DEV exacte `410cee6`. Migration versionnée pour les refus métier `40001` → `PT409`, dont révision d’accompagnement `NOT_SYNCED` et conflit de service `STALE_VERSION`. Les conflits restent bloquants. Compatibilité transitoire des deux codes et retour exact du catalogue préparés. Validation hébergée et activation soumises à autorisation distincte. [Rapport et validation](audits/LF-OPS-P0_CONFLITS_POSTGREST_20261228.md)
 
+### LF-UI-PILOT — « Ajouter un client » : nouvel écran raccordé, drapeau OFF — CANDIDAT DEV (27/12/2026)
+
+- PR #413 (brouillon) sur DEV exact `1535b1d`, suite de #398/#399. Écran relié à `RestoBookingDraft` et à la création existante. Livré OFF par la balise `restomanager-add-client` : l'ancien formulaire est inchangé. Garde de compte et d'établissement sur les RPC de maintien, reçu de confirmation par compte, exigé avant l'envoi, sans modifier le moteur, `booking-draft.js`, SQL, Edge ni permissions. Repli si « Promettre les tables » est actif ou inconnu ; mentions désactivées faute d'identifiant transmis.
+- Tests locaux, données fictives : `npm test` 894/896 (2 ignorés), vrai point d'entrée 43/43, montage 6/6, composant 12/12. Aucune recette hébergée, aucun essai sur appareil, aucune activation, fusion ni publication. Retour arrière : balise à `off`, ou annulation de la fusion vers `1535b1d`. [Rapport](audits/RM-UI-PILOT_AJOUTER-CLIENT_20261226.md).
+
 ### RM-ADD-CLIENT-UX-LOT0 — « Charge des arrivées » sans `undefined` dans « Ajouter un client » — CANDIDAT DEV (23/12/2026)
 
 - Lot 0 seul de RM-ADD-CLIENT-UX, base DEV `5df2f3a`. `service-v3.js` : charge invalide (`RestoRush.evaluate` → `invalid:true`) expliquée au lieu de « undefined / undefined », plus de faux « seuil dépassé » quand le seuil partagé n’est pas synchronisé, message hors service listant les services du jour réel. Moteur et règles inchangés, formulaire actuel conservé. Tests : ciblé 5/5 (5/5 en échec avant), `npm test` 650/652 (2 échecs RM015 identiques sur DEV), Chromium 12/12. Entrées #398/#399 à conserver à l’intégration. [Rapport](audits/RM-ADD-CLIENT-UX-LOT0_20261223.md).
 
 - Raccord du 26/12 sur DEV exact `dbda9a8` : conserver la garde capacité/seuil déjà intégrée par #395/#406, deux lignes d’affichage résiduelles corrigées, 38/38 tests ciblés locaux incluant cache et garde anti-repli ; CI et navigateur à confirmer. PR #400 brouillon, aucun déploiement, priorité #412 préservée. [Rapport actualisé](audits/RM-ADD-CLIENT-UX-LOT0_RACCORD_20261226.md).
 
+### LF-TABLES-UX — Tables V2 raccordé, drapeaux OFF — CANDIDAT DEV (27/12/2026)
+
+- PR #414 (brouillon) sur DEV exact `1535b1d`, maquettes #410. Écran Tables du Responsable en lecture seule et vue personnelle du poste employé, chacun derrière sa balise livrée `off`. Gestes employés existants (#405) repris avec relecture au clic ; actions Responsable neutralisées. État des salles non attesté : « État à vérifier », jamais « Libre » ; c'est le cas sur l'adresse actuelle du poste, tant qu'elle n'est pas autorisée pour #384. Aucun changement de moteur, SQL, Edge ni permission.
+- Tests locaux, données fictives : `npm test` 880/882 (2 ignorés), page Responsable 19/19, poste employé 18/18, composant 17/17. Aucune recette hébergée, activation, fusion ni publication. À fusionner après #413. [Rapport](audits/RM-UI-PILOT_TABLES-V2_20261226.md).
+- Raccord de branche brouillon le 29/12 sur DEV réellement publié `852ab7e` (#420/416) : projection salles et expiration conservées dans le poste PIN, fraîcheur combinée avec l’accompagnement, deux drapeaux restent OFF ; le cache `rmtv1` exige la ressource exacte (3/3 tests ciblés locaux, CI nouvelle à confirmer). Le registre conserve toutes les entrées. Aucun changement de SQL, Edge, droits, activation ou déploiement ; #413 reste prioritaire et décision distincte requise avant publication.
+
 ### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
 
 - PR #405 reprise sur DEV exact `c9a5dbb` après #406, #407, #408, sans reprendre les anciens contrats v1 non activables. Codex `58300bf` : proposition v2 inactive et rollback conservés octet pour octet ; 9 groupes isolés PostgreSQL rapportés réussis. Alfred : reprise session personnelle du même poste sans renouvellement, état inconnu/prise étrangère bloque les choix, lecture manager liée à la révision, garde de la cible et de toute permutation secondaire, aucune permission accordée côté UI. L’accompagnement se fait sur poste personnel appairé, pas depuis un compte partagé. Le marqueur de synchronisation ON est préparé hors migrations et ne change pas le contrat OFF.
 - 161/161 tests ciblés locaux, compilation du Live Floor vérifiée, versions exactes des 34 imports et cache strict. Suite locale complète archive : 833/838, 2 ignorés, 3 échecs d’environnement (dépendances npm / métadonnées Git absentes, RM015), pas de verdict CI recyclé. Test navigateur deux postes et groupe PostgreSQL du marqueur préparés pour CI ; aucune recette hébergée de la version intégrée ni activation SQL. La compatibilité du mode sans rang #366 nécessite une décision de droits distincte. Prévoir retour arrière : désarmer après drainage, rollback marqueur puis v2 uniquement sur le laboratoire. DEV exclusivement, aucune modification MAIN/V3/PROD.
 - [Rapport de la proposition et du raccord](audits/LF-OPS-P0_ACCOMPAGNE_20261223.md).
+
+### LF366 — Passage extérieur sur le poste PIN — CANDIDAT DEV (29/12/2026)
+
+- PR brouillon #417. L’installation acquitte automatiquement le reçu renvoyé pour la commande et la session PIN courantes. Une réponse incertaine conserve la vérification explicite. Le Responsable voit le nom du poste. Le paquet station versionne son entrée avec une empreinte du contenu et requiert `Cache-Control: no-store`. Après le rollback complet, les propositions vérifient et réutilisent les tentatives, les reçus et le journal conservés. Les droits restent à armer par profil et service fictifs après revue. [Rapport, validation et retour](audits/LF366_POSTE_PASSAGE_SALLES_20261228.md)
 
 ### RM-003 — Publication DEV #408 (26/12/2026)
 
