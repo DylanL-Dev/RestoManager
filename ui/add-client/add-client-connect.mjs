@@ -6,14 +6,16 @@
 // Même instance du client que v3-supabase-booking.js, donc que booking-draft.js : la version de l'import
 // doit rester identique (vérifiée par tests/rm-add-client-raccord.test.cjs).
 import { supabase } from '../../supabase-service-bridge.js?v=20261109-twins1-rm05c1-mentions2-lf405-claim1';
-import { LOST_NOTICE, ORPHAN_NOTICE } from './add-client-entry.mjs?v=rmac4';
-import { accountScope, installBookingAccountGuard } from './booking-account-guard.mjs?v=rmac4';
-import { mountAddClientScreen, promiseInactive, restaurantAccess } from './add-client-mount.mjs?v=rmac4';
+import { LOST_NOTICE, ORPHAN_NOTICE } from './add-client-entry.mjs?v=rmac5';
+import { accountScope, installBookingAccountGuard } from './booking-account-guard.mjs?v=rmac5';
+import { mountAddClientScreen, promiseInactive, restaurantAccess } from './add-client-mount.mjs?v=rmac5';
+
+import { createBookingMentionsPort } from './booking-mentions-port.mjs?v=rmac5';
 
 const SCREEN = 'reservationForm';
 
 function loadStyles(doc) {
-  const href = new URL('./add-client.css?v=rmac4', import.meta.url).href;
+  const href = new URL('./add-client.css?v=rmac5', import.meta.url).href;
   return new Promise((resolve, reject) => {
     const link = Object.assign(doc.createElement('link'), { rel: 'stylesheet', href, onload: resolve, onerror: () => reject(new Error('add-client.css')) });
     doc.head.append(link);
@@ -44,12 +46,16 @@ export async function connectAddClient(source, { plan, client = supabase, orphan
     if (reason) return;
     // Données arrivées après l'ouverture : ne jamais remplacer un formulaire déjà commencé à la main.
     if (touched) { reason = 'started'; return; }
+    const owner=guard.scope;
+    const mentions=createBookingMentionsPort({rpc:(name,args)=>guard.mentionsRpc(name,args),ownerValid:()=>guard.valid&&guard.scope===owner});
     screen = mountAddClientScreen(source, {
-      enabled: true, body: doc.querySelector('#' + SCREEN + ' .actionPanelBody'), plan, rpc: (name, args) => client.rpc(name, args),
+      enabled: true, body: doc.querySelector('#' + SCREEN + ' .actionPanelBody'), plan, mentions, rpc: (name, args) => client.rpc(name, args),
       ownerValid: () => guard.valid, suspended: () => (['guide', 'recovery'].includes(refusal()) ? refusal() : ''), ...(roomsEnabled === undefined ? {} : { roomsEnabled }),
       onSaved: () => source.RestoScreens.markBookingSaved?.(),
       onFallback: why => { screen = null; closed = true; reason = why; }, // jusqu'à la prochaine ouverture
     });
+    const mounted=screen;
+    if(mounted)void mentions.probe().then(()=>{if(screen===mounted&&guard.valid&&guard.scope===owner)mounted.view.refreshMentions();});
   }
   async function reviewList() {
     if (asking) return;

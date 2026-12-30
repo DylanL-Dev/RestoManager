@@ -174,6 +174,18 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
    assert.ifError(threshold.error);
    assert.ok(threshold.data?.length&&threshold.data.every(row=>row.arrival_limit_percent===85),'Real authenticated arrival threshold is 85 in the disposable fixture');
    passed('LF413 real Auth/REST: historical fixture exposes configured arrival threshold');
+   // Existing private mentions contract, applied only to the loopback disposable fixture.
+   // Do not touch the hosted project; the harness above rejects non-loopback URLs.
+   const mentionsRpcExists=await sql("select to_regprocedure('public.guest_mentions_read_v1(uuid[])') is not null;");
+   if(String(mentionsRpcExists).trim()==='f')await sql(fs.readFileSync(path.join(root,'supabase/proposals/rm-reception-ux-final/guest-mentions-private-v1.PROPOSAL.sql'),'utf8'));
+   await sql("notify pgrst,'reload schema';");
+   let mentionProbe;const mentionDeadline=Date.now()+15000;
+   do {
+    mentionProbe=await accounts[0].client.rpc('guest_mentions_read_v1',{p_ids:[]});
+    if(!mentionProbe.error&&Array.isArray(mentionProbe.data)&&mentionProbe.data.length===0)break;
+    await new Promise(resolve=>setTimeout(resolve,200));
+   }while(Date.now()<mentionDeadline);
+   assert.ifError(mentionProbe.error);assert.deepEqual(mentionProbe.data,[]);
    addClientQA=true;
    const candidate=await open(accounts[0],true,1280);
    const p=candidate.page,room='981';
@@ -196,6 +208,11 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
    await p.locator('.rmac-form').waitFor({state:'visible',timeout:15000});
    assert.equal(await p.locator('#bookingForm').isVisible(),false);
    await p.locator('.rmac input[name="room"]').fill(room);
+   await p.locator('.rmac [data-mention-flag="vip"]:not(:disabled)').waitFor({state:'visible',timeout:15000});
+   await p.locator('.rmac [data-mention-flag="vip"]').click();
+   await p.locator('.rmac input[type=radio][value="birthday"]').check();
+   assert.equal(await p.locator('.rmac [data-mention-flag="vip"]').getAttribute('aria-pressed'),'true');
+
    const target=p.locator('.rmac [data-act="date"][data-value="'+day+'"]');
    await target.click();
    await p.locator('.rmac [data-act="service"][data-value="dinner"]:not(:disabled)').click();
@@ -219,12 +236,24 @@ module.exports=async function run({url,anonKey,accounts,root,sql,readOnlyPhase=f
    assert.ifError(assigned.error);assert.ok(assigned.data.length>0&&assigned.data.every(t=>t.restaurant_id===accounts[0].restaurantId));
    await b.page.waitForFunction(id=>window.RestoSharedReservations.some(r=>r.id===id),rows[0].id,{timeout:45000});
    assert.equal((await records(accounts[5])).length,0);
+   const expectedMentions={v:1,vip:true,regular:false,occasion:'birthday'}, bookingId=rows[0].id;
+   for(const account of [accounts[0],accounts[2]]){
+    const read=await account.client.rpc('guest_mentions_read_v1',{p_ids:[bookingId]});
+    assert.ifError(read.error);assert.deepEqual(read.data,[{id:bookingId,revision:1,mentions:expectedMentions}]);
+   }
+   const otherRead=await accounts[5].client.rpc('guest_mentions_read_v1',{p_ids:[bookingId]});
+   assert.ifError(otherRead.error);assert.deepEqual(otherRead.data,[]);
+   const otherWrite=await accounts[5].client.rpc('guest_mentions_write_v1',{p_id:bookingId,p_revision:1,p_mentions:expectedMentions});assert.ok(otherWrite.error);
+   for(const page of [p,b.page])await page.waitForFunction(id=>window.RestoSharedReservations.some(r=>r.id===id&&r.guestMentions?.vip===true&&r.guestMentions?.occasion==='birthday'&&r.guestMentionsRevision===1),bookingId,{timeout:45000});
+   passed('LF393 real Auth/REST: initial VIP and occasion saved once, projected to Restaurant and Reception, foreign tenant denied');
+
    passed('LF413 real Auth/REST: new form holds, confirms once, saves its real table, synchronizes Reception and isolates second restaurant');
    await p.goto(appUrl+'/v3-connected.html?ajout=historique');
    await p.waitForFunction(()=>window.RestoSupabaseReady===true,null,{timeout:45000});
    await p.evaluate(()=>window.RestoScreens.show('reservationForm'));
    await p.locator('#bookingForm').waitFor({state:'visible'});
    assert.equal(await p.locator('.rmac-form').count(),0);
+   await p.waitForFunction(id=>window.RestoSharedReservations.some(r=>r.id===id&&r.guestMentions?.vip===true&&r.guestMentions?.occasion==='birthday'&&r.guestMentionsRevision===1),bookingId,{timeout:45000});
    assert.equal((await records(accounts[0])).length,1);
    assert.deepEqual(candidate.errors,[]);
    passed('LF413 authenticated legacy fallback retains the single committed booking');

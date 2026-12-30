@@ -137,6 +137,16 @@ test('RM-ADD-CLIENT-UX: recap and quick days read in French', async () => {
   const r = recap(s, { tableLabel: 'Table 6', tableHeld: true });
   assert.equal(r.main, 'mer. 23 · 20:45 · 4 couverts');
   assert.equal(r.sub, 'Client hôtel · Table 6 maintenue · VIP · Anniversaire de mariage');
-  assert.equal(r.rows.find(x => x.k === 'Mentions').v, 'VIP · Anniversaire de mariage');
+  assert.equal(r.rows.find(x => x.k === 'VIP, habitué, occasion').v, 'VIP · Anniversaire de mariage');
   assert.equal(infoSummary(createState({ today: '2026-12-23' })), 'Allergies, demandes, VIP, occasion');
+});
+
+test('recap distinguishes disabled, not entered and selected but unconfirmed mentions',async()=>{
+ const {createState,reduce,recap}=await load();
+ const state=createState({today:'2026-12-23'});
+ const label='VIP, habitué, occasion';
+ assert.equal(recap(state,{mentionsEnabled:false}).rows.some(x=>x.k===label),false);
+ assert.equal(recap(state,{mentionsEnabled:true}).rows.find(x=>x.k===label).v,'Non renseigné');
+ const chosen=reduce(state,{type:'mentions',value:{vip:true}});
+ assert.equal(recap(chosen,{mentionsEnabled:false}).rows.find(x=>x.k===label).v,'VIP · à vérifier');
 });

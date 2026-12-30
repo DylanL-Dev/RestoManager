@@ -19,13 +19,13 @@ test('RM-ADD-CLIENT raccord: shipped ON, DEV channel only, no URL activation', a
 
 test('RM-ADD-CLIENT raccord: one version everywhere, all of it cached by the DEV worker', () => {
   const html = read('v3-connected.html'), worker = read('sw.js');
-  assert.match(html, /<script type="module" src="ui\/add-client\/add-client-entry\.mjs\?v=rmac4"><\/script>/);
+  assert.match(html, /<script type="module" src="ui\/add-client\/add-client-entry\.mjs\?v=rmac5"><\/script>/);
   for (const file of files) {
-    assert.ok(worker.includes(`"ui/add-client/${file}?v=rmac4"`), file);
+    assert.ok(worker.includes(`"ui/add-client/${file}?v=rmac5"`), file);
     if (file.endsWith('.css')) continue;
-    for (const [, name, version] of read('ui/add-client/' + file).matchAll(/'\.\/([\w-]+\.(?:mjs|css))(\?v=[\w-]+)?'/g)) { assert.ok(files.includes(name), name); assert.equal(version, '?v=rmac4', file + ' → ' + name); }
+    for (const [, name, version] of read('ui/add-client/' + file).matchAll(/'\.\/([\w-]+\.(?:mjs|css))(\?v=[\w-]+)?'/g)) { assert.ok(files.includes(name), name); assert.equal(version, '?v=rmac5', file + ' → ' + name); }
   }
-  assert.match(worker, /const CACHE='restomanager-shell-[^']*-rmac4-/, 'nouveau cache : aucune version mélangée');
+  assert.match(worker, /const CACHE='restomanager-shell-[^']*-rmac5-/, 'nouveau cache : aucune version mélangée');
 });
 
 test('RM-ADD-CLIENT raccord: the guard wraps the very client used by booking-draft.js', () => {
@@ -189,4 +189,20 @@ test('RM-ADD-CLIENT receipts: a lost tab asks its own account to check, without 
   const a = await reopen(g, 'u'); assert.equal(a.guard.review, 'lost');
   assert.equal((await a.client.rpc('booking_draft_v3', { p_action: 'hold', p_key: 'k2' })).error.code, 'REVIEW_REQUIRED'); assert.deepEqual(a.sent, [], 'aucune clé rejouée');
   a.guard.reviewed('lost'); assert.deepEqual([a.guard.review, local.size], [null, 0]);
+});
+
+test('private initial mentions use same session and cannot dispatch unrelated RPC',async()=>{
+ const g=await guarded();
+ assert.equal((await g.guard.mentionsRpc('guest_mentions_read_v1',{p_ids:[]})).data,'ok');
+ assert.equal((await g.guard.mentionsRpc('unrelated_rpc',{})).error.code,'42501');
+ g.state.user='other';
+ assert.equal((await g.guard.mentionsRpc('guest_mentions_write_v1',{})).error.code,'42501');
+ assert.equal(g.sent.length,1);
+});
+test('private mentions receipt from a revoked account is discarded',async()=>{
+ const g=await guarded();let answer;g.state.reply=()=>new Promise(r=>answer=r);
+ const pending=g.guard.mentionsRpc('guest_mentions_write_v1',{});while(!answer)await new Promise(setImmediate);
+ g.source.RestoNotificationContext=null;g.listeners['restomanager:notification-context']();
+ answer({data:{revision:1},error:null});
+ const r=await pending;assert.equal(r.data,null);assert.equal(r.error.code,'42501');
 });
