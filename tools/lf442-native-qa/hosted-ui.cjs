@@ -124,12 +124,14 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    stage='actual Reception blank hotel room';
    const root=page.locator('#rmConnectedReception');
    await root.locator('.rmReceptionNavButton[data-pane=book]').click();
-   const form=root.locator('[data-pane=book]');
+   const form=root.locator('section.rmReceptionPane[data-pane=book]');
    // The independently verified real capacity probe is tomorrow 19h. Select that day's
    // dinner explicitly, rather than assuming a service is currently open at runtime.
    stage='Reception select tomorrow and dinner';
-   await form.locator('[data-day=1]').click();
-   await form.locator('.rmReceptionPill').filter({hasText:'Dîner'}).click();
+   await form.locator('button[data-day=1]').click();
+   await page.waitForFunction(t=>document.querySelector('#rmReceptionDate')?.value===t,tomorrow);
+   stage='Reception dinner selector';
+   check(await form.locator('input[name=service][value=dinner]').evaluate(e=>{if(e.disabled)return false;e.click();return true;}),'dinner disabled');
    stage='Reception explicit room-required rendering';
    await form.getByText('Renseignez le numéro de chambre pour vérifier les créneaux.',{exact:false}).first().waitFor();
    await form.locator('[data-state=room_required]').first().waitFor();
@@ -170,5 +172,5 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  await openUI(manager,inv,true,{width:1280,height:900});
  await openUI(manager,inv,true,{width:390,height:844});
  stage='no fixture changed';await inventory(manager);console.log('PASS unchanged synthetic inventory; hosted read-only recipe');passed=true;
- }catch{console.error('FAIL controlled step: '+stage);process.exitCode=1;}
+ }catch(e){const kind=e?.name==='TimeoutError'?'timeout':String(e?.message||'').includes('strict mode violation')?'ambiguous locator':['dinner disabled','blank room slot gate','blank room cannot confirm','historical records projection','history collapsed by default','history expansion','empty history should remain hidden','learning regression','role-specific help regression'].includes(e?.message)?e.message:'other controlled assertion';console.error('FAIL controlled step: '+stage+'; '+kind);process.exitCode=1;}
  finally{for(const context of contexts)await context.close().catch(()=>{});await browser?.close().catch(()=>{});for(const s of sessions){try{await call('/auth/v1/logout?scope=local',{method:'POST',session:s,body:{}})}catch{console.error('FAIL local QA session signout');passed=false;}}if(!passed)process.exitCode=1;}})().catch(()=>{console.error('FAIL controlled recipe');process.exitCode=1});

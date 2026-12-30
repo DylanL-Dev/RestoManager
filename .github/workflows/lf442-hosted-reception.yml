@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF442 exact 19b4dee6 tomorrow room gate')
+      startsWith(github.event.head_commit.message, 'test(qa): LF442 exact 19b4dee6 verified room controls')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
