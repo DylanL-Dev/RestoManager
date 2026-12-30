@@ -42,6 +42,11 @@ async function main(){
     await apply('supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql');
     await apply('supabase/migrations/20261113015700_john_exterior_guest_required_dev.sql');
     await apply(basedIn+'PROPOSAL.sql');
+    await refuse(3,availability('exterieur',null),'42501');
+    await refuse(3,confirm(1,'exterieur'),'42501');
+    await refuse(3,projection,'42501');
+    await refuse(3,"select private.lf391_reception_room_v2('exterieur',null);",'42501');
+    await apply(basedIn+'ARM.PROPOSAL.sql');
     await ok("insert into public.staff_profiles(user_id,restaurant_id,display_name,role,active) values ("+
       [lit(uid(6)),lit(rid(2)),lit('Réception fictive B'),lit('reception'),'true'].join(',')+');');
 
@@ -91,7 +96,15 @@ async function main(){
     assert.deepEqual(after.holds,initial.holds);
     const seeA = await run(3,projection);
     const seeB = await run(6,projection);
-    assert.ok(seeA.some(row=>row.id===first.reservation.id && row.type==='exterieur' && row.hotelRoom===null));
+    const outside = seeA.filter(row=>row.id===first.reservation.id);
+    assert.equal(outside.length,1,'an exterior appears exactly once in the extended projection');
+    assert.equal(outside[0].type,'exterieur');
+    assert.equal(outside[0].hotelRoom,null);
+    const extManage = "select public.reception_manage_booking_v1("+lit(outside[0].id)+","+lit(outside[0].editVersion)+",";
+    await refuse(3,extManage+"'edit',p_name=>'Autre client',p_room=>'223',p_guests=>2);",'P0002');
+    await refuse(3,extManage+"'cancel');",'P0002');
+    await refuse(6,extManage+"'cancel');",'P0002');
+    assert.deepEqual(await contents(),after,'v1 must not change an exterior or its receipt');
     assert.ok(seeA.some(row=>row.id===hotel.reservation.id && row.type==='hotel'));
     assert.ok(!seeB.some(row=>[first.reservation.id,hotel.reservation.id].includes(row.id)));
     assert.ok(seeA.every(row=>!['tables','tableIds','restaurant_id','restaurantId'].some(key=>key in row)));
@@ -112,8 +125,13 @@ async function main(){
     await refuse(3,projection,'42501');
     const v1 = await run(3,'select public.reception_availability_v1(2,'+lit('221')+',array['+at('20:00')+'],90);');
     assert.deepEqual(state(v1),['available']);
+    await refuse(3,"select private.lf391_reception_notes_v2('exterieur',null);",'42501');
     assert.deepEqual(await contents(),beforeDisarm);
-    console.log('PASS last table across types, rollback keeps receipts and v1 available');
+    await apply(basedIn+'ARM.PROPOSAL.sql');
+    assert.deepEqual(await run(3,exterior),first,'rearm must recover the original receipt');
+    assert.deepEqual(await contents(),beforeDisarm);
+    await apply(basedIn+'ROLLBACK.sql');
+    console.log('PASS unarmed install, last table, rollback and rearm preserve receipts and v1');
   } finally {
     await db.stop();
   }

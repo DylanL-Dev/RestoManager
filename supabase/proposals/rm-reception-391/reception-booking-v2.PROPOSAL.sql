@@ -1,4 +1,4 @@
--- #391 — proposition additive DEV. Installer uniquement après recette et autorisation.
+-- #391 — proposition additive DEV. Installer uniquement après recette et autorisation. Installation désarmée.
 begin;
 set local search_path = pg_catalog;
 
@@ -60,8 +60,6 @@ $$;
 
 revoke all on function private.lf391_reception_room_v2(text,text),
   private.lf391_reception_notes_v2(text,text) from public, anon, authenticated, service_role;
-grant execute on function private.lf391_reception_room_v2(text,text),
-  private.lf391_reception_notes_v2(text,text) to authenticated;
 
 create function public.reception_availability_v2(
   p_type text, p_guests integer, p_room text, p_starts timestamptz[], p_duration_minutes integer
@@ -229,8 +227,5 @@ alter function public.reception_reservations_v2(date,integer) owner to postgres;
 revoke all on function public.reception_availability_v2(text,integer,text,timestamptz[],integer),
   public.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text),
   public.reception_reservations_v2(date,integer) from public, anon, authenticated, service_role;
-grant execute on function public.reception_availability_v2(text,integer,text,timestamptz[],integer),
-  public.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text),
-  public.reception_reservations_v2(date,integer) to authenticated;
 
 commit;

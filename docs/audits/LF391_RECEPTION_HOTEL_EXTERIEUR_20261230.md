@@ -1,6 +1,6 @@
 # LF391 — Réservations Hôtel et Extérieur en Réception
 
-Base DEV vérifiée `b244c9fac2d750a9b65ed8b14fce3850cd177790`. Proposition SQL inerte et test PostgreSQL jetable. Rattachement #391 et #366.
+Base réconciliée avec DEV publié `73e38ea3c206df3a6f4b6e27d033e3c1bde3b79a`. Proposition SQL inerte et test PostgreSQL jetable. Rattachement #391 et #366.
 
 ## Contrat proposé
 
@@ -12,11 +12,17 @@ Base DEV vérifiée `b244c9fac2d750a9b65ed8b14fce3850cd177790`. Proposition SQL 
 
 Les nouvelles signatures ne prennent ni table ni établissement. Le moteur affecte les tables. Le reçu privé conserve l'acteur, le tenant, le type, une empreinte de la demande canonique et la réservation. La confirmation tient le verrou du moteur, puis celui de la clé. Le reçu et la création sont atomiques. Un rejeu identique rend le même résultat, une réutilisation avec changement répond `PT409/COMMAND_CHANGED`, et une clé détenue par un autre acteur ou un autre établissement répond `42501`. Les sérialisations natives PostgreSQL traversent les RPC. Les v1, l'édition, l'annulation, les notifications et les anciens accès directs continuent sur leur contrat. La revue des anciens RPC directs qui exposent encore des tables relève d'un lot de permissions distinct.
 
-Le retour retire les droits d'exécution v2 et préserve les reçus et les réservations. Après évolution autorisée du catalogue et contrôle des empreintes, un réarmement repose sur les trois GRANT ciblés de la proposition. Cette proposition neuve n'est pas un script de réarmement.
+Le SQL d’installation laisse les trois RPC et les deux helpers désarmés. Les autorisations sont isolées dans `reception-booking-v2.ARM.PROPOSAL.sql`. Le repli retire ces cinq accès et préserve les reçus et réservations. Après contrôle du catalogue et accord distinct, un réarmement applique uniquement les droits ciblés du fichier ARM. La proposition d’installation s’applique une seule fois.
+
+## Raccord à la Réception publiée
+
+`desk-booking.mjs` conserve Hôtel sur la v1. Il rend l’option Extérieur disponible après une lecture v2 reconnue. La v2 reçoit `p_type='exterieur'` et `p_room=null`. Pour le suivi, `reception-desk.mjs` ajoute les seuls Extérieurs à la vue Hôtel historique et déduplique par identifiant. Les fiches Extérieur sont en consultation et renvoient au Restaurant pour modifier ou annuler. `reception_manage_booking_v1` refuse un Extérieur sans chambre ni marqueur Hôtel. Le scénario vérifie qu’une tentative v1 d’édition ou d’annulation laisse le dossier et le reçu intacts.
+
+Le reçu protège le rejeu d’une même clé, y compris si la confirmation a déjà été commise. Dans la Réception publiée, `createTypedGateway` conserve la clé dans une Map de la page. Recharger ou recréer le gateway après une réponse perdue supprime cette information. Une nouvelle clé représente une nouvelle demande pour le serveur et peut créer un second dossier si la capacité le permet. L’armement doit attendre une reprise persistante limitée à l’acteur et à la commande ou un verrouillage de réconciliation équivalent. La recette de ce futur raccord devra couper la réponse après commit, recharger, relire le résultat et vérifier une réservation et un reçu uniques. Ne jamais dédupliquer deux réservations volontaires sur le seul nom, créneau ou nombre de couverts.
 
 ## Recette et prévol
 
-`node tests/postgres/lf391-reception-booking-v2.cjs` réutilise le PostgreSQL jetable sans réseau du dépôt. Le test pose les prérequis v1 sur une fixture. Il vérifie les refus de rôle et d'établissement, l'absence de paramètre table, l'annulation des sondes, les règles de type et de chambre, le rejeu, la concurrence sur une clé et sur la dernière table, le suivi filtré et le repli avec conservation des reçus. La fixture ne remplace pas le catalogue DEV réel. Avant une décision d'activation, comparer les définitions, ACL, RLS et triggers du moteur et de la passerelle au catalogue DEV, puis rejouer sur un clone jetable, notamment la capacité, les horaires, la fermeture de salle, la clôture et les erreurs déterministes. Vérifier aussi le raccord typé du futur écran et ses capacités. Le banc Cloud de cette mission manque d'espace et ne lance plus le shell. La suite d'exécution est à lancer sur un banc autorisé en état.
+`node tests/postgres/lf391-reception-booking-v2.cjs` réutilise le PostgreSQL jetable sans réseau du dépôt. Le test pose les prérequis v1 sur une fixture. Il vérifie les refus de rôle et d'établissement, l'absence de paramètre table, l'annulation des sondes, les règles de type et de chambre, le rejeu, la concurrence sur une clé et sur la dernière table, le suivi filtré et le repli avec conservation des reçus. La fixture ne remplace pas le catalogue DEV réel. Avant une décision d'activation, comparer les définitions, ACL, RLS et triggers du moteur et de la passerelle au catalogue DEV, puis rejouer sur un clone jetable, notamment la capacité, les horaires, la fermeture de salle, la clôture et les erreurs déterministes. Le prévol catalogue joint est en lecture seule et porte sur les signatures, ACL, propriétaires, empreintes, politiques et triggers. Il ne consulte ni réservations ni profils. Il reste à exécuter sur le catalogue DEV autorisé. Le banc Cloud de cette mission manque d'espace et ne lance plus le shell. La suite d'exécution est à lancer sur un banc autorisé en état.
 
 ## Livraisons futures séparées
 
