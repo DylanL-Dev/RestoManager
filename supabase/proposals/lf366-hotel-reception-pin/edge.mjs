@@ -30,6 +30,7 @@ const bookingActions=new Map([
   ['context',[[],[]]],['reservations',[[],[]]],['availability',[['guests','room','starts'],[]]],
   ['create',[['name','room','guests','start','notes'],[]]],
   ['edit',[['id','version','name','room','guests'],['start','notes']]],['cancel',[['id','version'],[]]],
+  ['ticket',[[],[]]], // clé délivrée par le serveur avant chaque écriture
   ['settle',[[],[]]] // issue d'une opération sans réponse, désignée par sa seule clé
 ]);
 function bookingShape(request){

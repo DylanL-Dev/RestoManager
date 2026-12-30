@@ -3,7 +3,7 @@ const endpoint = 'https://lykoybacslvmhtzftqsf.supabase.co/functions/v1/rm-hotel
 const opaque = /^[a-f0-9]{64}$/;
 const employeeId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const deskActions = new Set(['context','reservations','notifications']);
-const bookingActions = new Set(['context','reservations','availability','create','edit','cancel','settle']);
+const bookingActions = new Set(['context','reservations','availability','create','edit','cancel','ticket','settle']);
 const denied = () => ({ ok:false });
 
 export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now } = {}) {

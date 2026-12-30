@@ -134,4 +134,8 @@ const delays=page=>page.evaluate(()=>{
   assert.deepEqual(errors,[]);await context.unrouteAll({behavior:'ignoreErrors'});await context.close();console.log('PASS Coup de feu lisible '+(reduced?'':'à chaque phase ')+name);
  })));
  await Promise.all(Array.from({length:4},async()=>{while(jobs.length)await jobs.shift()()}));
-}finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(error=>{console.error(error);process.exitCode=1});
+}catch(error){console.error(error);process.exitCode=1; // affichée d'abord : la fermeture ne doit pas la remplacer
+}finally{
+ // Un cas en échec laisse les autres pages en plein chargement : leurs routes sont arrêtées avant le navigateur.
+ await Promise.all((browser?.contexts()??[]).map(context=>context.unrouteAll({behavior:'ignoreErrors'}).catch(()=>{})));
+ await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(error=>{console.error(error);process.exitCode=1});

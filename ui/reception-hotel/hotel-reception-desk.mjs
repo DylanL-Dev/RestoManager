@@ -12,11 +12,13 @@ const NAMES = { create:'la réservation envoyée', edit:'la modification envoyé
 const CLOSED = 'Les réservations ont été fermées pour ce profil. Rouvrez-le : le suivi reste consultable.';
 // Issue vérifiée d'une opération restée sans réponse. Ni nom ni chambre.
 function settledText({ state, operation, reservation }) {
+  if (state === 'unknown') return UNVERIFIED;
   if (state !== 'recorded') return 'Vérifié : l’opération restée sans réponse n’a pas été enregistrée. Contrôlez le suivi avant de la refaire.';
   const when = reservation ? ' (' + dayName.format(new Date(reservation.date + 'T12:00:00Z')) + ' à ' + reservation.time + ')' : '';
   return 'Vérifié : ' + (NAMES[operation] ?? 'l’opération envoyée') + ' avant la coupure est bien enregistrée' + when + '.';
 }
 const UNVERIFIED = 'Une opération restée sans réponse n’a pas pu être vérifiée. Voyez avec le restaurant avant de la refaire.';
+const ELSEWHERE = 'Une opération d’un autre profil est restée sans réponse : seul ce profil peut la vérifier. Contrôlez le suivi avant de la refaire.';
 const forbidden = () => Object.assign(new Error('Accès Réception Hôtel indisponible.'), { code:'42501' });
 
 export function mountHotelReceptionDesk(root, { station = createHotelPinStation(), mountDesk = mountReceptionDesk } = {}) {
@@ -109,7 +111,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
             if (stage === current) suspend(true);
             return rows.map(({ editVersion, ...row }) => row);
           }
-          if (stage === current) { suspend(false); if (!notice && armed.elsewhere()) { notice = UNVERIFIED; showRights(); } }
+          if (stage === current) { suspend(false); if (!notice && armed.elsewhere()) { notice = ELSEWHERE; showRights(); } }
           return rows;
         },
         notifications:() => read('notifications'),

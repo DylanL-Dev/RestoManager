@@ -96,9 +96,14 @@ async function main() {
     const station = (operation, data) => submit(stationOrigin, { operation, ...data });
     const good = async promise => { const r = await promise; assert.equal(r.status, 200, JSON.stringify(r) + ' ' + sqlState); assert.equal(r.ok, true); return r; };
     const refused = async (promise, status = 403) => { const r = await promise; assert.equal(r.status, status, JSON.stringify(r)); assert.equal(r.ok, false); };
-    const desk = ({ post, token }, action, input = {}, key = ['create', 'edit', 'cancel', 'settle'].includes(action) ? randomUUID() : null) =>
-      station('booking', { post, token, action, key, input });
+    const ask = ({ post, token }, action, input, key) => station('booking', { post, token, action, key, input });
+    // Comme l'écran : une clé délivrée par le serveur avant chaque écriture, sauf clé donnée par le test.
+    const desk = async (proof, action, input = {}, key) => {
+      if (key === undefined) key = ['create', 'edit', 'cancel', 'settle'].includes(action) ? (await ask(proof, 'ticket', {}, null)).data?.key ?? randomUUID() : null;
+      return ask(proof, action, input, key);
+    };
     const data = async promise => (await good(promise)).data;
+    const ticket = async proof => (await data(ask(proof, 'ticket', {}, null))).key;
     const newPost = async (label, actor = manager) => (await good(station('pair', { code: (await good(manage('issue-post', { label }, actor))).pairCode }))).credential;
     const open = async (post, employee, pin) => ({ post, token: (await good(station('open', { post, employee, pin }))).token });
     const person = async (label, pin, actor = manager) => (await good(manage('create-profile', { label, pin }, actor))).id;
@@ -137,7 +142,7 @@ async function main() {
 
     /* ---------- Accès directs ---------- */
     for (const role of [gateway, 'anon', 'authenticated', 'service_role']) {
-      for (const t of ['booking_venues', 'booking_rights', 'booking_operations']) for (const right of ['SELECT', 'INSERT', 'UPDATE', 'DELETE'])
+      for (const t of ['booking_venues', 'booking_rights', 'booking_operations', 'booking_tickets']) for (const right of ['SELECT', 'INSERT', 'UPDATE', 'DELETE'])
         assert.equal(await ok(`select has_table_privilege(${lit(role)},'hotel_reception_private.${t}',${lit(right)})`), 'f', role + ' ' + t);
       for (const f of ['booking_slot_v1(uuid,uuid[],integer,timestamptz,timestamptz,text,boolean)', 'booking_write_v1(text,uuid,text,text,integer,timestamptz,timestamptz,text,uuid[])', 'booking_open_v1(public.reservations)'])
         assert.equal(await ok(`select has_function_privilege(${lit(role)},'hotel_reception_private.${f}','EXECUTE')`), 'f', role + ' ' + f);
@@ -215,7 +220,7 @@ async function main() {
     assert.deepEqual([ctx.booking, ctx.rights, ctx.placement, ctx.tables, ctx.hours.duration], [true, ['cancel', 'create', 'edit'], false, false, Number(await ok(`select duration from public.restaurant_hours where restaurant_id=${lit(venue)}`))]);
     assert.deepEqual((await data(desk(a, 'availability', { guests: 2, room: '101', starts: [at('12:00'), at('03:00')] }))).map(x => x.state), ['available', 'out_of_service']);
     assert.equal(await count(), '0', 'la vérification n’écrit rien');
-    const key = randomUUID(), wanted = booking(101, { notes: 'Près de la baie\n[RESTOMANAGER:HOTEL]' });
+    const key = await ticket(a), wanted = booking(101, { notes: 'Près de la baie\n[RESTOMANAGER:HOTEL]' });
     const made = await data(desk(a, 'create', wanted, key));
     assert.deepEqual([made.ok, made.reservation.date, made.reservation.time, made.reservation.status], [true, day, '12:00', 'reserved']);
     const id = made.reservation.id, stored = await row(id);
@@ -265,7 +270,7 @@ async function main() {
     assert.doesNotMatch(JSON.stringify([shown, made, ctx]), /40000000-0000|table_id|restaurant_id/i);
     assert.deepEqual(await list(b), [], 'établissement voisin : rien');
     const before = await row(id);
-    const renamed = { id, version: shown.editVersion, name: 'Nouveau nom', room: '101', guests: 2 }, editKey = randomUUID();
+    const renamed = { id, version: shown.editVersion, name: 'Nouveau nom', room: '101', guests: 2 }, editKey = await ticket(a);
     const edited = await data(desk(a, 'edit', renamed, editKey));
     assert.equal(edited.ok, true);
     let now = await row(id);
@@ -319,7 +324,7 @@ async function main() {
     pass('voisin, droits partiels, mauvaises preuves, installé, Extérieur et table promise refusés');
 
     /* ---------- Annulation ---------- */
-    const cancelKey = randomUUID(), cancel = { id, version: now.edit_version };
+    const cancelKey = await ticket(a), cancel = { id, version: now.edit_version };
     const cancelled = await data(desk(a, 'cancel', cancel, cancelKey));
     assert.equal(cancelled.reservation.status, 'cancelled');
     assert.deepEqual(await data(desk(a, 'cancel', cancel, cancelKey)), cancelled);
@@ -334,7 +339,7 @@ async function main() {
     const race = await Promise.all([desk(a, 'create', booking(301, slot)), desk(c, 'create', booking(302, slot))].map(data));
     assert.deepEqual(race.map(r => r.ok).sort(), [false, true]);
     assert.equal(race.find(r => !r.ok).state, 'fully_booked');
-    const same = randomUUID(), twin = booking(303, { start: at('10:00') });
+    const same = await ticket(a), twin = booking(303, { start: at('10:00') });
     const twins = await Promise.all([data(desk(a, 'create', twin, same)), data(desk(a, 'create', twin, same))]);
     assert.deepEqual(twins[0], twins[1]);
     assert.equal(await count("hotel_room='303'"), '1');
@@ -419,7 +424,7 @@ async function main() {
     pass('portail Web réel et PIN : maintien respecté, un seul gagnant, dossier Web intouchable');
 
     /* ---------- Réponse perdue, rechargement, nouvelle association ---------- */
-    const lostKey = randomUUID(), lostInput = booking(480, { start: at('22:00') });
+    const lostKey = await ticket(a), lostInput = booking(480, { start: at('22:00') });
     const lost = await data(desk(a, 'create', lostInput, lostKey)); // réponse jamais reçue par le navigateur
     const postReloaded = await newPost('Comptoir A rechargé'), again = await open(postReloaded, alice, '1357');
     await refused(desk(again, 'create', lostInput, lostKey)); // rejeu depuis un autre poste : refusé
@@ -428,32 +433,82 @@ async function main() {
     assert.equal(await state(again, 'create', lostInput), 'room_conflict', 'même sans trace locale : pas de doublon');
     assert.equal(await count("hotel_room='480'"), '1');
     // Demande jamais arrivée, puis arrivée en retard après la vérification.
-    const lateKey = randomUUID(), lateInput = booking(481, { start: at('22:00') });
+    const lateKey = await ticket(a), lateInput = booking(481, { start: at('22:00') });
     assert.equal((await data(desk(again, 'settle', {}, lateKey))).state, 'void');
     assert.deepEqual(await data(desk(a, 'create', lateInput, lateKey)), { ok: false, state: 'void' });
     assert.equal((await data(desk(again, 'settle', {}, lateKey))).state, 'void');
     assert.equal(await count("hotel_room='481'"), '0');
     // Course vérification / écriture depuis deux postes : la réponse dit toujours vrai.
     for (let i = 0; i < 4; i++) {
-      const k = randomUUID(), roomName = String(490 + i);
-      const [write, check] = await Promise.all([data(desk(a, 'create', booking(roomName, { start: at('0' + (i + 1) + ':00'), room: roomName }), k)).catch(() => null), data(desk(again, 'settle', {}, k))]);
+      const slot = ['06:30', '08:00', '09:30', '18:00'][i];
+      const k = await ticket(a), roomName = String(490 + i);
+      const [write, check] = await Promise.all([data(desk(a, 'create', booking(roomName, { start: at(slot), room: roomName }), k)), data(desk(again, 'settle', {}, k))]);
+      assert.ok(write.ok || write.state === 'void', 'course réelle, pas un refus d’horaire ou de place : ' + slot + ' ' + JSON.stringify(write));
+      assert.equal(write.ok, check.state === 'recorded');
       assert.equal(await count(`hotel_room='${roomName}'`), check.state === 'recorded' ? '1' : '0', JSON.stringify([write, check]));
     }
     // Annulation perdue : vérifiée, puis impossible à refaire.
-    const lostRow = await row(lost.reservation.id), lostCancel = randomUUID();
+    const lostRow = await row(lost.reservation.id), lostCancel = await ticket(a);
     await data(desk(a, 'cancel', { id: lostRow.id, version: lostRow.edit_version }, lostCancel));
     const undone = await data(desk(again, 'settle', {}, lostCancel));
     assert.deepEqual([undone.state, undone.operation, undone.reservation.status], ['recorded', 'cancel', 'cancelled']);
     assert.equal(await state(again, 'cancel', { id: lostRow.id, version: lostRow.edit_version }), 'stale');
     assert.equal(await ok(`select count(*) from public.reservation_change_alerts where reservation_id=${lit(lostRow.id)} and event_type='cancelled'`), '1');
-    // La clé d'un établissement ne dit rien chez le voisin, et une clé mal formée est refusée.
-    assert.equal((await data(desk(b, 'settle', {}, lostCancel))).state, 'void');
-    assert.equal((await data(desk(again, 'settle', {}, lostCancel))).state, 'recorded');
-    assert.notEqual((await data(desk(b, 'context'))).scope_tag, (await data(desk(again, 'context'))).scope_tag);
+    // Une clé mal formée est refusée.
     await refused(station('booking', { ...again, action: 'settle', key: null, input: {} }), 400);
     await refused(station('booking', { ...again, action: 'settle', key: randomUUID(), input: { id: lostRow.id } }), 400);
     await refused(desk({ ...again, token: 'f'.repeat(64) }, 'settle'));
     pass('réponse perdue puis rechargement : issue prouvée, demande retardée refermée, aucun doublon');
+
+    /* ---------- L'issue n'appartient qu'à son auteur ---------- */
+    const unknown = { ok: true, state: 'unknown' };
+    {
+    const receipts = () => ok('select count(*) from hotel_reception_private.booking_operations');
+    const collegue = await open(await newPost('Comptoir Dora'), dora, '8642'), pendingKey = await ticket(again), before = await receipts();
+    // Même établissement (deux collègues, deux autres postes) et voisin : ni résultat, ni fermeture, ni indice d'existence.
+    for (const other of [collegue, c, b]) {
+      for (const k of [lostCancel, pendingKey, randomUUID()]) assert.deepEqual(await data(desk(other, 'settle', {}, k)), unknown);
+      await refused(desk(other, 'create', booking(485, { start: at('22:00') }), pendingKey));
+    }
+    assert.equal(await receipts(), before, 'aucune clé refermée par un autre');
+    // Clé jamais délivrée : même son demandeur ne peut ni écrire, ni la réserver en la vérifiant.
+    const invented = randomUUID();
+    assert.deepEqual(await data(desk(again, 'settle', {}, invented)), unknown);
+    await refused(desk(again, 'create', booking(485, { start: at('22:00') }), invented));
+    assert.equal(await receipts(), before);
+    // L'auteur écrit encore avec sa clé, puis la vérifie depuis un autre poste ; pas d'écriture d'un poste à l'autre.
+    await refused(desk(a, 'create', booking(485, { start: at('22:00') }), pendingKey));
+    assert.equal((await data(desk(again, 'create', booking(485, { start: at('22:00') }), pendingKey))).ok, true);
+    assert.equal((await data(desk(a, 'settle', {}, pendingKey))).state, 'recorded');
+    const tags = await Promise.all([a, again, collegue, b].map(async proof => (await data(desk(proof, 'context'))).scope_tag));
+    assert.equal(tags[0], tags[1], 'même salarié, autre poste : même repère');
+    assert.equal(new Set(tags).size, 3, 'un repère par salarié et par établissement');
+    // Droits retirés : l'issue est fermée à l'auteur aussi, puis de nouveau vérifiable si le responsable les rend.
+    await good(manage('booking-rights', { id: dora, rights: 'none' }));
+    for (const action of ['ticket', 'settle']) await refused(ask(collegue, action, {}, action === 'settle' ? pendingKey : null));
+    await good(manage('booking-rights', { id: dora, rights: 'create' }));
+    // Un droit précis retiré : son ticket ne permet plus l'action, l'issue reste lisible.
+    const early = await ticket(again), target = await row((await data(desk(again, 'settle', {}, pendingKey))).reservation.id);
+    await good(manage('booking-rights', { id: alice, rights: 'create' }));
+    await refused(desk(again, 'cancel', { id: target.id, version: target.edit_version }, early));
+    assert.equal((await data(desk(again, 'settle', {}, lostCancel))).operation, 'cancel');
+    await good(manage('booking-rights', { id: alice, rights: 'create,edit,cancel' }));
+    }
+    pass('issue réservée à son auteur : collègue, autre poste, voisin, droits retirés et clé inventée');
+
+    /* ---------- Délai des clés ---------- */
+    {
+    const age = (k, delay) => ok(`update hotel_reception_private.booking_tickets set issued_at=clock_timestamp()-interval '${delay}' where operation_key=${lit(k)}`);
+    const fresh = await ticket(again), expired = await ticket(again);
+    await age(fresh, '4 minutes 30 seconds'); await age(expired, '5 minutes');
+    assert.equal((await data(desk(again, 'create', booking(486, { start: at('05:00') }), fresh))).ok, true);
+    assert.deepEqual(await data(desk(again, 'create', booking(487, { start: at('05:00') }), expired)), { ok: false, state: 'void' });
+    assert.equal(await count("hotel_room='487'"), '0');
+    assert.equal((await data(desk(again, 'settle', {}, expired))).state, 'void');
+    await age(fresh, '3 days');
+    assert.equal((await data(desk(again, 'settle', {}, fresh))).state, 'recorded', 'le délai borne l’écriture, pas la preuve');
+    }
+    pass('clé datée par le serveur : utilisable avant 5 minutes, jamais après, issue toujours vérifiable');
 
     /* ---------- Audit sans donnée client ---------- */
     assert.equal(await ok(`select string_agg(attname,',' order by attnum) from pg_attribute where attrelid='hotel_reception_private.booking_operations'::regclass and attnum>0 and not attisdropped`),
@@ -473,7 +528,7 @@ async function main() {
 
     /* ---------- Révocation ---------- */
     const hash = (kind, proof) => `sha256(convert_to(${lit(`lf366-hotel-${kind}-v1:${proof}`)},'UTF8'))`;
-    const late = randomUUID(), create = `hotel_reception_private.desk_booking_v1(${hash('post', c.post)},${hash('session', c.token)},'create',${lit(late)},${lit(JSON.stringify(booking(601, { start: at('20:00') })))}::jsonb)`;
+    const late = await ticket(c), create = `hotel_reception_private.desk_booking_v1(${hash('post', c.post)},${hash('session', c.token)},'create',${lit(late)},${lit(JSON.stringify(booking(601, { start: at('20:00') })))}::jsonb)`;
     let begun; const started = new Promise(resolve => { begun = resolve; });
     const writing = sql(`begin;set local role ${gateway};select ${create};select 'EN COURS';select pg_sleep(3);commit;`, out => { if (out.includes('EN COURS')) begun(); });
     await Promise.race([started, writing]);
@@ -534,7 +589,32 @@ async function main() {
     assert.equal(purged.code, 0, purged.stderr);
     assert.match(purged.stderr, /1 ligne\(s\) supprimée\(s\), 1 empreinte\(s\) effacée\(s\)/);
     assert.equal(await neighbours(), beside);
-    pass('purge proposée : durées obligatoires, plancher technique, un seul établissement');
+    // Anti-rejeu après purge : la réservation n'existe plus, la preuve non plus, et l'ancienne clé reste refusée.
+    await ok(`update hotel_reception_private.booking_venues set enabled=true where restaurant_id=${lit(venue)}`);
+    const survivor = await open(postReloaded, alice, '1357'), oldInput = booking(801, { start: at('05:00') });
+    const oldKey = await ticket(survivor), voidKey = await ticket(survivor), unusedKey = await ticket(survivor), recentKey = await ticket(survivor);
+    const written = await data(desk(survivor, 'create', oldInput, oldKey));
+    assert.equal(written.ok, true, JSON.stringify(written));
+    const gone = written.reservation.id;
+    assert.equal((await data(desk(survivor, 'settle', {}, voidKey))).state, 'void');
+    await data(desk(survivor, 'cancel', { id: gone, version: (await row(gone)).edit_version }));
+    await ok(`update hotel_reception_private.booking_tickets set issued_at=now()-interval '40 days' where operation_key in (${[oldKey, voidKey, unusedKey, recentKey].map(lit).join(',')});
+      update hotel_reception_private.booking_operations set created_at=now()-interval '40 days' where operation_key in (${lit(oldKey)},${lit(voidKey)});`);
+    const orphan = await sql(`delete from hotel_reception_private.booking_tickets where operation_key=${lit(oldKey)}`);
+    assert.ok(orphan.code !== 0 && /foreign key/.test(orphan.stderr), 'un ticket ne disparaît pas avant son reçu');
+    // Vérifiée tard (reçu récent, ticket ancien) : le ticket reste avec son reçu.
+    assert.equal((await data(desk(survivor, 'settle', {}, recentKey))).state, 'void');
+    const again2 = await purge(ago(30), ago(30));
+    assert.equal(again2.code, 0, again2.stderr);
+    for (const k of [oldKey, voidKey, unusedKey]) {
+      await refused(desk(survivor, 'create', oldInput, k));
+      assert.deepEqual(await data(desk(survivor, 'settle', {}, k)), unknown);
+      await refused(desk(survivor, 'create', oldInput, k));
+    }
+    assert.equal((await data(desk(survivor, 'settle', {}, recentKey))).state, 'void');
+    assert.equal(await count("hotel_room='801'"), '1', 'aucune recréation');
+    assert.equal(await ok(`select count(*) from hotel_reception_private.booking_operations o where not exists (select 1 from hotel_reception_private.booking_tickets t where t.operation_key=o.operation_key)`), '0');
+    pass('purge proposée : durées obligatoires, plancher technique, un seul établissement, ancienne clé toujours refusée');
   } finally { await db.stop(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

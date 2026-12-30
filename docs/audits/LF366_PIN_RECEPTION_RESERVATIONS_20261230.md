@@ -1,6 +1,6 @@
 # LF366 — Réserver, modifier et annuler avec le PIN Réception Hôtel
 
-Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relecture indépendante du commit `8ec9bba2`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
+Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2` et `5b6c6f02`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
 
 ## Pourquoi le moteur actuel refuse le PIN
 
@@ -30,8 +30,9 @@ Fichiers : `supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking
 - **Droits personnels.** `create`, `edit`, `cancel`, par salarié. Aucun par défaut. Seul le responsable `fb_admin` de l’établissement les donne, avec la même session Auth vérifiée que #447.
 - **Disponibilité.** Horaires, clôtures, salles RM384, maintiens, fusions et capacité viennent des fonctions existantes. Affichage et écriture partagent le même calcul. Aucune table ne sort du serveur.
 - **Concurrence.** Même verrou d’établissement que les autres parcours, puis verrous de tables et de chambre. Vérification et écriture sont atomiques : aucun maintien durable n’est créé.
-- **Rejeu.** Une clé par opération, liée au salarié, au poste et au contenu. Même demande : même réponse. Demande différente : refus.
-- **Issue inconnue.** `settle` répond, pour une clé : enregistrée, ou refermée. Une clé refermée ne peut plus rien écrire, même si la demande arrive en retard. La réponse « non enregistrée » reste donc vraie.
+- **Clé délivrée par le serveur.** Avant chaque écriture, le poste demande un ticket : une clé aléatoire, datée, liée au salarié et au poste. Elle permet d’écrire pendant 5 minutes au plus, heure du serveur. Une clé inventée, périmée ou purgée n’écrit jamais.
+- **Rejeu.** Même clé, même salarié, même poste et même contenu : même réponse. Sinon : refus.
+- **Issue inconnue.** `settle` répond au seul auteur de l’opération, depuis n’importe lequel de ses postes : enregistrée, ou refermée. Une clé refermée ne peut plus rien écrire, même si la demande arrive en retard. Pour un collègue, un voisin ou une clé sans ticket, la réponse est toujours « inconnue » : rien n’est refermé et rien n’indique si la clé existe. Un salarié sans aucun droit d’écriture est refusé.
 - **Audit.** `booking_operations` garde identifiants, salarié, poste, opération, révisions et statuts avant et après, noms des champs changés et horodatage, dans la même transaction que la réservation. **Aucun nom, chambre, consigne ni allergie.** Si l’audit échoue, rien n’est écrit. `created_by` reste nul. Le reçu est relu dans la réservation, jamais copié.
 - **Droits SQL.** La passerelle n’a accès à aucune table. `rm_hotel_reception_writer` ne peut ni se connecter, ni lire `staff_profiles`, ni modifier tables et salles, ni supprimer une réservation, ni renseigner `created_by`. Sans établissement prouvé, il ne voit aucune ligne.
 - **Surface partagée.** Deux politiques RLS sur chacune des neuf relations et des droits, réservés à ce nouveau rôle. La seconde politique est restrictive : une politique plus large ajoutée plus tard ne ferait pas sortir de l’établissement.
@@ -46,7 +47,14 @@ Fichiers : `supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking
 - les neuf relations : propriétaire, RLS active, politiques exactes, aucune politique permissive plus large ;
 - les droits exacts des deux rôles sur toute la base, et ceux de chaque table et fonction du module.
 
-Les empreintes viennent du dépôt. **La base DEV réelle n’a pas été consultée** : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction. Les déclencheurs autres que le journal Réception ne sont pas comparés.
+Les empreintes viennent du dépôt. **La base DEV réelle n’a pas été consultée** : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction.
+
+**Reste à vérifier séparément sur DEV, avant activation.** Le contrôle ne calcule pas les droits effectifs de toute la base :
+
+- droits transitifs des autres rôles (membres de `authenticated`, `resto_service_writer`, rôles de plateforme) ;
+- fonctions `SECURITY DEFINER` hors des 11 contrôlées, dont celles ouvertes à `PUBLIC`, et droits par défaut appliqués aux futurs objets ;
+- autres déclencheurs des neuf relations et fonctions qu’ils appellent : seul le journal Réception est comparé ;
+- extensions, déclencheurs d’événements, réplication et tâches planifiées.
 
 Modifiable au PIN : réservation Hôtel `reserved`, `confirmed` ou `late`, non terminée, créée par l’équipe. Une réservation Web ou Extérieur est refusée. Une table promise n’est jamais remplacée.
 
@@ -59,10 +67,11 @@ La maquette n’est pas modifiée. `hotel-reception-booking.mjs` traduit le cont
 | Désarmement ou droit retiré | Rien n’est annoncé enregistré. L’écran se vide, la session se ferme, et la réouverture donne la consultation |
 | Réservations en panne (503) | Le suivi reste lisible, toutes les actions disparaissent, puis reviennent d’elles-mêmes |
 | Réponse perdue | Issue demandée au serveur avant toute nouvelle écriture. La demande n’est jamais renvoyée sans cette vérification |
-| Page rechargée, nouvelle association | Le poste vérifie l’opération en attente et affiche « Vérifié : … enregistrée » ou « … n’a pas été enregistrée » |
+| Page rechargée, nouvelle association | Le salarié qui a lancé l’opération voit « Vérifié : … enregistrée » ou « … n’a pas été enregistrée ». Un collègue est prévenu, sans pouvoir la vérifier |
+| Deux onglets | Un seul écrit ou vérifie à la fois. Un onglet attend l’écriture en vol dans l’autre, et une demande déjà vérifiée n’est pas renvoyée |
 | Vérification impossible | Aucune écriture, état incertain affiché |
 
-Le navigateur garde seulement une clé aléatoire et un repère opaque d’établissement, jusqu’à la vérification. Aucune preuve, aucun PIN, aucune donnée client. Si ce stockage est impossible, le poste reste en consultation.
+Le navigateur garde seulement, par opération, une clé aléatoire et un repère opaque du profil, jusqu’à la vérification. Aucune preuve, aucun PIN, aucune donnée client. Chaque clé a son entrée : deux onglets ne peuvent pas s’effacer une trace. Si ce stockage ou le verrou entre onglets (Web Locks) manque, le poste reste en consultation.
  « Prévenir » et l’accusé de lecture restent fermés.
 
 ## Dépendances
@@ -76,11 +85,11 @@ Le navigateur garde seulement une clé aléatoire et un repère opaque d’étab
 
 | Suite | Résultat |
 |---|---|
-| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 17 groupes réussis |
+| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 19 groupes réussis |
 | `tests/supabase/lf366-hotel-pin-real-auth.cjs` : GoTrue réel, deux responsables, deux postes, deux salariés | Réussi |
-| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, droits partiels | 4 parcours réussis |
+| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, deux onglets, changement de salarié | 4 parcours réussis, y compris avec un serveur simulé ralenti jusqu’à 400 ms |
 | `lf366-hotel-reception-pin`, `lf366-optional-ranks`, `rm-reception-370` (PostgreSQL) | 4, 12 et 9 groupes réussis |
-| `npm test` | 1020 réussis, 2 ignorés, 0 échec |
+| `npm test` | 1022 réussis, 2 ignorés, 0 échec |
 
 Couvert : 25 dérives du catalogue, établissement voisin, rôles non habilités, portail Web réel contre PIN, mauvaise preuve, preuves croisées, révocations, accès directs, deux postes sur la dernière table, PIN contre `booking_draft_v3`, même clé envoyée deux fois, panne d’audit, repli.
 
@@ -97,11 +106,13 @@ L’installation et le contrôle du catalogue ont aussi été vérifiés une foi
 - Les fichiers `ROLLBACK` propres à #447 (identité et suivi) restent globaux. Ils ne sont pas modifiés ici ; à traiter dans #447.
 - Une réservation au PIN n’est pas enregistrée comme « révisable » dans l’essai RM-RELEASE-05 : elle garde sa table, ce qui est prudent mais moins souple.
 - Un dossier dont les consignes dépassent 2000 caractères ne peut pas voir ses consignes changées au PIN.
+- Une opération sans réponse dont l’auteur ne revient jamais laisse un avertissement sur ce navigateur, jusqu’à l’effacement de ses données de site.
+- Un ticket demandé sans suite reste une ligne technique jusqu’à la purge.
 - Un rechargement de la page demande une nouvelle association, comme dans #447.
 
 ## Conservation : proposition à décider
 
-`PURGE.PROPOSAL.sql` n’est ni planifié ni exécuté. Il exige un établissement et deux dates, sans valeur par défaut : effacement des empreintes, puis suppression des lignes. Seul plancher fixé, technique : 48 heures, pour qu’une réponse perdue reste vérifiable. Les durées relèvent du propriétaire et de son responsable du traitement.
+`PURGE.PROPOSAL.sql` n’est ni planifié ni exécuté. Il exige un établissement et deux dates, sans valeur par défaut : effacement des empreintes, puis suppression des reçus avec leurs tickets. **Anti-rejeu :** une clé purgée n’a plus de ticket, elle est donc refusée pour toujours. Testé avec une ancienne création dont la réservation a été annulée. Seul plancher fixé, technique : 48 heures, pour qu’une réponse perdue reste vérifiable. Les durées relèvent du propriétaire et de son responsable du traitement.
 
 ## Repli
 

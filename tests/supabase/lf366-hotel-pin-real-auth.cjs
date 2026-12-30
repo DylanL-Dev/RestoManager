@@ -366,11 +366,13 @@ async function main() {
   const { openHotelBooking } = await import(pathToFileURL(join(root, 'ui/reception-hotel/hotel-reception-booking.mjs')).href);
   const bookingFetcher = (url, options) => bookingHandler(new Request('http://127.0.0.1/rm-hotel-reception', { ...options, headers:{ ...options.headers, Origin:stationOrigin } }));
   async function reserveAs(user, employee, pin) {
-    let trace = null;
+    const trace = new Map();
+    const storage = { get length() { return trace.size; }, key:index => [...trace.keys()][index] ?? null, getItem:name => trace.get(name) ?? null,
+      setItem:(name, value) => { trace.set(name, value); }, removeItem:name => { trace.delete(name); } };
     const unit = createHotelPinStation({ fetcher:bookingFetcher });
     assert.deepEqual(await unit.pair((await manage(user, 'issue-post', { label:'Réservations' })).pairCode), { ok:true });
     assert.equal((await unit.open(employee, pin)).ok, true);
-    return { unit, desk:await openHotelBooking(unit, { encode:({ notes }) => notes, storage:{ getItem:() => trace, setItem:(_, value) => { trace = value; }, removeItem:() => { trace = null; } } }) };
+    return { unit, desk:await openHotelBooking(unit, { encode:({ notes }) => notes, storage, locks:{ request:(_, __, work) => work() } }), trace };
   }
   const [alpha, bravo] = [await reserveAs(managerA, first.id, '3468'), await reserveAs(managerB, second.id, '8726')];
   const nextDay = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Paris' }).format(Date.now() + 2 * 86400000);
@@ -388,6 +390,7 @@ async function main() {
   await assert.rejects(alpha.desk.gateway.manage('cancel', foreign), { code:'P0002' });
   await assert.rejects(bravo.desk.gateway.manage('cancel', foreign), { code:'42501' });
   await alpha.desk.gateway.manage('cancel', line);
+  assert.equal(alpha.trace.size + bravo.trace.size, 0, 'aucune trace locale après réponse');
   assert.equal(sql('select count(*) from public.reservations where created_by is not null'), '0');
   assert.equal(sql('select count(*) from auth.users'), '3', 'aucun compte créé pour les salariés');
   assert.equal(sql("select string_agg(operation||':'||(employee_id=" + literal(first.id) + ")::text,',' order by created_at) from hotel_reception_private.booking_operations where restaurant_id=" + literal(tenants[0])),

@@ -57,6 +57,19 @@ create table hotel_reception_private.booking_rights (
   primary key (restaurant_id,employee_id),
   foreign key (restaurant_id,employee_id) references hotel_reception_private.profiles(restaurant_id,id)
 );
+-- Clés d'opération délivrées par le serveur, datées et liées au salarié et au poste. Une clé sans ticket
+-- n'écrit jamais : après la purge, une ancienne clé est donc refusée au lieu de redevenir libre.
+create table hotel_reception_private.booking_tickets (
+  restaurant_id uuid not null,
+  operation_key uuid not null default gen_random_uuid(),
+  employee_id uuid not null,
+  post_id uuid not null,
+  issued_at timestamptz not null default clock_timestamp(),
+  primary key (restaurant_id,operation_key),
+  unique (restaurant_id,operation_key,employee_id),
+  foreign key (restaurant_id,employee_id) references hotel_reception_private.profiles(restaurant_id,id),
+  foreign key (restaurant_id,post_id) references hotel_reception_private.posts(restaurant_id,id)
+);
 -- Audit et reçu d'idempotence en une seule ligne : l'un n'existe jamais sans l'autre.
 -- Identifiants techniques, auteur, révisions, états et NOMS des champs changés : aucune valeur client.
 -- 'void' : clé refermée après une réponse perdue. Une demande retardée portant cette clé est refusée.
@@ -79,7 +92,9 @@ create table hotel_reception_private.booking_operations (
   check ((operation='void')=(reservation_id is null)),
   check (operation='void' or (after_version is not null and after_status is not null)),
   check ((operation in ('edit','cancel'))=(before_version is not null and before_status is not null)),
-  foreign key (restaurant_id,employee_id) references hotel_reception_private.profiles(restaurant_id,id),
+  -- Même salarié que le ticket ; un ticket ne disparaît jamais avant son reçu.
+  foreign key (restaurant_id,operation_key,employee_id)
+    references hotel_reception_private.booking_tickets(restaurant_id,operation_key,employee_id),
   foreign key (restaurant_id,post_id) references hotel_reception_private.posts(restaurant_id,id)
 );
 create index booking_operations_reservation_idx
@@ -87,8 +102,9 @@ create index booking_operations_reservation_idx
 alter table hotel_reception_private.booking_venues enable row level security;
 alter table hotel_reception_private.booking_rights enable row level security;
 alter table hotel_reception_private.booking_operations enable row level security;
+alter table hotel_reception_private.booking_tickets enable row level security;
 revoke all on hotel_reception_private.booking_venues,hotel_reception_private.booking_rights,
-  hotel_reception_private.booking_operations
+  hotel_reception_private.booking_operations,hotel_reception_private.booking_tickets
   from public,anon,authenticated,service_role,rm_hotel_reception_gateway;
 
 -- 2. Rôle d'écriture borné --------------------------------------------------------------------
@@ -249,6 +265,7 @@ declare
   hours public.restaurant_hours%rowtype;
   old public.reservations%rowtype; fresh public.reservations%rowtype;
   receipt hotel_reception_private.booking_operations%rowtype;
+  ticket hotel_reception_private.booking_tickets%rowtype;
   digest bytea; previous uuid[]; chosen uuid[]; verdict text; outcome jsonb;
   g integer; s timestamptz; e timestamptz; starts timestamptz[]; room text; guest text; texts text;
   max_notes constant integer := case p_action when 'edit' then 2000 else 500 end; -- 500 à la création, comme #372
@@ -257,7 +274,7 @@ declare
   denied constant jsonb := '{"ok":false,"code":"denied"}';
 begin
   if octet_length(p_post) is distinct from 32 or octet_length(p_token) is distinct from 32 or p_action is null
-     or p_action not in ('context','reservations','availability','create','edit','cancel','settle') then return denied; end if;
+     or p_action not in ('context','reservations','availability','create','edit','cancel','ticket','settle') then return denied; end if;
   select p.restaurant_id into venue from hotel_reception_private.posts p
     where p.credential_hash=p_post and p.revoked_at is null;
   if venue is null then return denied; end if;
@@ -285,8 +302,8 @@ begin
   if p_action='context' then
     return jsonb_build_object('ok',true,'data',jsonb_build_object('version',1,'scope','hotel_reception','booking',true,
       'rights',to_jsonb(allowed),
-      -- Repère opaque : une clé en attente n'est jamais vérifiée dans un autre établissement.
-      'scope_tag',encode(sha256(convert_to('lf366-booking-scope-v1:'||venue::text,'UTF8')),'hex'),'placement',false,'tables',false,'hours',jsonb_build_object(
+      -- Repère opaque : une clé en attente n'est vérifiée que par son salarié, dans son établissement.
+      'scope_tag',encode(sha256(convert_to('lf366-booking-scope-v1:'||venue::text||':'||employee::text,'UTF8')),'hex'),'placement',false,'tables',false,'hours',jsonb_build_object(
         'duration',hours.duration,'weeklySchedule',hours.weekly_schedule,'shifts',jsonb_build_object(
           'lunch',jsonb_build_object('enabled',hours.lunch_enabled,'start',to_char(hours.lunch_start,'HH24:MI'),'end',to_char(hours.lunch_end,'HH24:MI')),
           'dinner',jsonb_build_object('enabled',hours.dinner_enabled,'start',to_char(hours.dinner_start,'HH24:MI'),'end',to_char(hours.dinner_end,'HH24:MI'))))));
@@ -297,6 +314,10 @@ begin
         when hotel_reception_private.booking_open_v1(r) then jsonb_build_object('editVersion',r.edit_version) else '{}' end)
       from hotel_reception_private.desk_reservations_v1(venue,null,62) item
       join public.reservations r on r.restaurant_id=venue and r.id=(item->>'id')::uuid),'[]'::jsonb));
+  elsif p_action='ticket' then
+    insert into hotel_reception_private.booking_tickets(restaurant_id,employee_id,post_id)
+      values(venue,employee,post) returning * into ticket;
+    return jsonb_build_object('ok',true,'data',jsonb_build_object('ok',true,'key',ticket.operation_key));
   end if;
 
   if jsonb_typeof(p_input) is distinct from 'object' then return '{"ok":true,"data":{"ok":false,"state":"invalid"}}'; end if;
@@ -329,11 +350,19 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('restaurant-mutation-v1:'||venue::text,0));
   stamp := clock_timestamp();
   digest := sha256(convert_to(p_key::text||E'\n'||p_action||E'\n'||p_input::text,'UTF8'));
+  select * into ticket from hotel_reception_private.booking_tickets t
+    where t.restaurant_id=venue and t.operation_key=p_key and t.employee_id=employee;
+  if not found then
+    -- Clé jamais délivrée, purgée, d'un autre salarié ou d'un autre établissement : même réponse, aucune
+    -- écriture. Rien n'est affirmé sur l'issue, et cette clé n'écrira plus.
+    if p_action='settle' then return '{"ok":true,"data":{"ok":true,"state":"unknown"}}'; end if;
+    return denied;
+  end if;
   select * into receipt from hotel_reception_private.booking_operations o
     where o.restaurant_id=venue and o.operation_key=p_key;
   if p_action='settle' then
-    -- Issue d'une opération sans réponse, y compris après rechargement et nouvelle association.
-    -- Clé inconnue : elle est refermée ici même, donc « non enregistrée » reste vrai ensuite.
+    -- Issue d'une opération sans réponse, demandée par son seul auteur, y compris depuis un autre poste.
+    -- Ticket sans reçu : il est refermé ici même, donc « non enregistrée » reste vrai ensuite.
     if not found then
       insert into hotel_reception_private.booking_operations(restaurant_id,operation_key,operation,employee_id,post_id)
         values(venue,p_key,'void',employee,post);
@@ -348,8 +377,11 @@ begin
     if (receipt.employee_id,receipt.post_id,receipt.request_digest)=(employee,post,digest) then
       return jsonb_build_object('ok',true,'data',hotel_reception_private.booking_result_v1(venue,receipt.reservation_id));
     end if;
-    return denied; -- clé d'un autre salarié, d'un autre poste ou d'une autre demande
+    return denied; -- clé d'un autre poste ou d'une autre demande
   end if;
+  if ticket.post_id<>post then return denied; end if;
+  -- Délai compté par le serveur. Bien plus court que le plancher de purge : une clé purgée est déjà périmée.
+  if ticket.issued_at<=stamp-interval '5 minutes' then return '{"ok":true,"data":{"ok":false,"state":"void"}}'; end if;
 
   begin
     if p_action<>'create' then

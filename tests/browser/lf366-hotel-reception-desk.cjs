@@ -16,11 +16,54 @@ const flags = { session:true,booking:false,placement:false,tables:false,install:
 const ctx = { version:1,scope:'hotel_reception',booking:false,placement:false,tables:false,notificationsRead:true,notificationsWrite:false };
 const mime = { '.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml' };
 
+// Une demande simulée va toujours à son terme : réponse, abandon ou perte voulue. Toute erreur du simulateur
+// est gardée avec son étape, puis fait échouer le parcours : ni promesse orpheline, ni erreur remplacée.
+function track(context) {
+  const inflight = new Map(), failures = [];
+  let last = 0;
+  return {
+    failures,
+    route:handler => context.route('**/*',async route => {
+      const id = ++last, step = { name:route.request().method()+' '+new URL(route.request().url()).pathname, at:'reçue' };
+      inflight.set(id,step);
+      try { await handler(route,step); }
+      catch (error) { failures.push(new Error(step.name+' ('+step.at+') : '+error.message,{cause:error})); }
+      finally { inflight.delete(id); }
+    }),
+    // Fin normale : plus aucune demande en vol avant de fermer. Attente bornée, contenu nommé.
+    async idle() {
+      const limit = Date.now()+8000;
+      while (inflight.size && Date.now()<limit) await new Promise(done => setTimeout(done,20));
+      assert.deepEqual([...inflight.values()],[],'demandes encore en vol');
+      assert.deepEqual(failures,[]);
+    },
+    // Fin quelconque : arrêt des routes sans attendre celles que le test retient, puis fermeture.
+    async close(error) {
+      await context.unrouteAll({ behavior:'ignoreErrors' });
+      await context.close();
+      if (error && failures.length) throw new AggregateError([error,...failures],'Parcours et simulateur en échec');
+      if (error) throw error;
+    },
+  };
+}
+// Lecture et réponse séparées : un fichier absent donne 404, une réponse en échec reste une erreur.
+async function serveFile(route,step,edit = data => data) {
+  const url = new URL(route.request().url()), file = resolve(root,'.'+url.pathname);
+  if (url.origin!==origin || relative(root,file).startsWith('..') || !mime[extname(file)]) return route.abort();
+  let data;
+  step.at = 'lecture';
+  try { data = await readFile(file,'utf8'); }
+  catch (error) { if (error.code!=='ENOENT') throw error; return route.fulfill({status:404,body:'missing'}); }
+  step.at = 'réponse';
+  return route.fulfill({status:200,contentType:mime[extname(file)],body:edit(data,url)});
+}
+const arm = data => data.replace('name="restomanager-hotel-reception" content="off"','name="restomanager-hotel-reception" content="on"');
+
 async function simulate(browser,width) {
   const context = await browser.newContext({ viewport:{width,height:900}, serviceWorkers:'block' });
-  const calls = [];
-  let current = null, paired = false;
-  await context.route('**/*',async route => {
+  const calls = [], traffic = track(context);
+  let current = null, paired = false, problem;
+  await traffic.route(async (route,step) => {
     const req = route.request(), url = new URL(req.url());
     if (url.href === edge) {
       const headers = { 'access-control-allow-origin':origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'content-type' };
@@ -55,16 +98,7 @@ async function simulate(browser,width) {
       }]});
       return deny();
     }
-    if (url.origin !== origin) return route.abort();
-    const file=resolve(root,'.'+url.pathname);
-    if (relative(root,file).startsWith('..') || !mime[extname(file)]) return route.abort();
-    try {
-      let data=await readFile(file,'utf8');
-      if (url.pathname==='/reception-hotel-dev.html' && url.searchParams.get('armed')==='test') {
-        data=data.replace('name="restomanager-hotel-reception" content="off"','name="restomanager-hotel-reception" content="on"');
-      }
-      return route.fulfill({status:200,contentType:mime[extname(file)],body:data});
-    } catch { return route.fulfill({status:404,body:'missing'}); }
+    return serveFile(route,step,(data,at) => at.pathname==='/reception-hotel-dev.html' && at.searchParams.get('armed')==='test' ? arm(data) : data);
   });
   try {
     const page=await context.newPage();
@@ -115,7 +149,8 @@ async function simulate(browser,width) {
     assert.equal(await page.getByText('Dossier Bravo').count(),0);
     assert.ok(calls.every(name=>['pair','open','session','close','desk:context','desk:reservations','desk:notifications','booking:context'].includes(name)));
     console.log('PASS Hôtel Chromium '+width+' px : code, PIN négatif, suivi, changement, verrouillage et consultation');
-  } finally { await context.close(); }
+    await traffic.idle();
+  } catch (error) { problem = error; } finally { await traffic.close(problem); }
 }
 
 // Écriture au PIN : vraie forme Edge (edge.mjs), base simulée. Le contrat SQL est testé à part sur PostgreSQL.
@@ -125,26 +160,38 @@ async function reserve(browser,width) {
   const rights = { [employeeA]:['create','edit','cancel'], [employeeB]:['create'] };
   const tomorrow = paris.format(Date.now()+86400000), open = { enabled:true,start:'12:00',end:'14:30' };
   const rows = [], receipts = new Map(), wrote = [], errors = [];
-  let active = null, lose = false, version = 0, armed = true, down = false;
-  const voided = new Set();
+  const issued = []; // une session par ouverture, comme le serveur
+  const traffic = track(context), voided = new Set(), tickets = new Map(), live = new Map();
+  let lose = false, version = 0, armed = true, down = false, retained = null, problem;
+  const proof = async token => Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('lf366-hotel-session-v1:'+token))).toString('hex');
+  // La réponse de cette action est retenue après écriture, jusqu'à `drop()` : elle n'arrivera jamais.
+  function retain(action) {
+    const held = { action };
+    held.arrived = new Promise(done => { held.arrive = done; });
+    held.dropped = new Promise(done => { held.drop = done; });
+    return retained = held;
+  }
   const nextId = n => '36600000-0000-4000-8000-'+String(n).padStart(12,'0');
   const civil = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'}).format(new Date(value)).split(' ');
   const project = row => ({ type:'hotel',status:'reserved',timeChangedByRestaurant:false,...row });
   const handler = hotelReceptionHandler({ enabled:true,deskEnabled:true,bookingEnabled:true,managerOrigin:'https://dev.livefloor.fr',stationOrigin:origin,pepper:'1'.repeat(64),
     verifyManager:async()=>null, db:{
-      pair:async()=>({ok:true,credential:post}), close:async()=>{active=null;return {ok:true};},
-      open:async(_,employee)=>{active=employee;return {ok:true,token:employee===employeeA?tokenA:tokenB};},
-      session:async()=>({ok:true,scope:'hotel_reception',employee:{id:active,label:active===employeeA?'Agent Hôtel Alpha':'Agent Hôtel Bravo'},expiresAt:new Date(Date.now()+60000).toISOString(),rights:flags}),
+      pair:async()=>({ok:true,credential:post}), close:async(_,token)=>{live.delete(token);return {ok:true};},
+      open:async(_,employee)=>{const token=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex');issued.push(token);live.set(await proof(token),employee);return {ok:true,token};},
+      session:async(_,token)=>({ok:true,scope:'hotel_reception',employee:{id:live.get(token),label:live.get(token)===employeeA?'Agent Hôtel Alpha':'Agent Hôtel Bravo'},expiresAt:new Date(Date.now()+60000).toISOString(),rights:flags}),
       desk:async(_,__,action)=>({ok:true,data:action==='context'?ctx:action==='reservations'?rows.map(({editVersion,...row})=>row):[]}),
-      booking:async(_,__,action,key,input)=>{
+      booking:async(_,token,action,key,input)=>{
+        const active=live.get(token);
         if(down)throw Error('service indisponible');
         const own=rights[active];
-        if(!armed||['create','edit','cancel'].includes(action)&&!own.includes(action))return {ok:false};
-        if(action==='context')return {ok:true,data:{version:1,scope:'hotel_reception',scope_tag:'e'.repeat(64),booking:true,rights:own,placement:false,tables:false,
+        if(!armed||!own||['create','edit','cancel'].includes(action)&&!own.includes(action))return {ok:false};
+        if(action==='context')return {ok:true,data:{version:1,scope:'hotel_reception',scope_tag:(active===employeeA?'e':'f').repeat(64),booking:true,rights:own,placement:false,tables:false,
           hours:{duration:90,weeklySchedule:null,shifts:{lunch:open,dinner:{enabled:true,start:'19:00',end:'21:30'}}}}};
         if(action==='reservations')return {ok:true,data:rows};
         if(action==='availability')return {ok:true,data:input.starts.map(start=>({start,state:civil(start)[1]==='12:30'?'fully_booked':'available'}))};
+        if(action==='ticket'){const fresh=crypto.randomUUID();tickets.set(fresh,active);return {ok:true,data:{ok:true,key:fresh}};}
         wrote.push({action,key,input,by:active});
+        if(tickets.get(key)!==active)return action==='settle'?{ok:true,data:{ok:true,state:'unknown'}}:{ok:false};
         if(action==='settle'){
           const receipt=receipts.get(key);
           if(!receipt){voided.add(key);return {ok:true,data:{ok:true,state:'void'}};}
@@ -169,27 +216,31 @@ async function reserve(browser,width) {
         if(lose){lose=false;throw Error('réponse perdue après écriture');}
         return {ok:true,data:receipts.get(key)};
       } } });
-  await context.route('**/*',async route=>{
-    const req=route.request(),url=new URL(req.url());
-    if(url.href===edge){
-      const reply=await handler(new Request(edge,{method:req.method(),headers:{Origin:origin,'Content-Type':'application/json'},...(req.method()==='POST'?{body:req.postData()}:{})}));
-      return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body:await reply.text()});
+  await traffic.route(async(route,step)=>{
+    const req=route.request();
+    if(req.url()!==edge)return serveFile(route,step,(data,at)=>at.pathname==='/reception-hotel-dev.html'?arm(data):data);
+    const sent=req.method()==='POST'?req.postDataJSON():{};
+    step.name+=' '+(sent.operation??'')+':'+(sent.action??''); step.at='Edge simulé';
+    const reply=await handler(new Request(edge,{method:req.method(),headers:{Origin:origin,'Content-Type':'application/json'},...(req.method()==='POST'?{body:req.postData()}:{})}));
+    if(retained&&sent.action===retained.action){
+      const held=retained; retained=null; step.at='réponse retenue';
+      held.arrive();
+      await held.dropped;
+      step.at='abandon';
+      // Page rechargée : le navigateur a déjà abandonné la demande, il n'y a plus rien à interrompre.
+      return route.abort().catch(error=>{if(!req.failure())throw error;});
     }
-    const file=resolve(root,'.'+url.pathname);
-    if(url.origin!==origin||relative(root,file).startsWith('..')||!mime[extname(file)])return route.abort();
-    try{
-      let data=await readFile(file,'utf8');
-      if(url.pathname==='/reception-hotel-dev.html')data=data.replace('name="restomanager-hotel-reception" content="off"','name="restomanager-hotel-reception" content="on"');
-      return route.fulfill({status:200,contentType:mime[extname(file)],body:data});
-    }catch{return route.fulfill({status:404,body:'missing'});}
+    const body=await reply.text();
+    step.at='réponse';
+    return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body});
   });
   try{
-    const page=await context.newPage();
-    page.on('pageerror',error=>errors.push(error.message));
+    context.on('page',tab=>tab.on('pageerror',error=>errors.push(error.message)));
+    const page=await context.newPage(),first=page;
     await page.goto(origin+'/reception-hotel-dev.html');
     await page.getByLabel('Code d’association').fill(code);
     await page.getByRole('button',{name:'Associer le poste'}).click();
-    const enter=async(employee,value)=>{
+    const enter=async(employee,value,page=first)=>{
       await page.getByLabel('Référence fournie par le responsable').fill(employee);
       await page.getByRole('button',{name:'Ouvrir le choix du PIN'}).click();
       await page.getByRole('button',{name:/Profil Réception/}).click();
@@ -247,35 +298,34 @@ async function reserve(browser,width) {
     await enter(employeeA,'1234');
     await page.locator('[data-act="filter"][data-v="all"]').click();
     // Annulation enregistrée, réponse perdue, page rechargée : nouvelle association, puis issue prouvée.
-    const associate=async()=>{
-      await page.reload();
+    const pair=async(page,employee,value)=>{
       await page.getByLabel('Code d’association').fill(code);
       await page.getByRole('button',{name:'Associer le poste'}).click();
-      await enter(employeeA,'1234');
+      await enter(employee,value,page);
     };
+    const associate=async(employee=employeeA,value='1234')=>{ await page.reload(); await pair(page,employee,value); };
     const traces=()=>page.evaluate(()=>JSON.stringify([{...localStorage},{...sessionStorage},document.cookie]));
     await page.locator('[data-act="cancel"]').first().click();
-    lose=true;
-    let hold; const held=new Promise(resolve=>{hold=resolve;});
-    await page.route(edge,async route=>{ // la réponse ne revient jamais : la page est rechargée pendant l'attente
-      if(route.request().method()!=='POST'||route.request().postDataJSON().action!=='cancel')return route.fallback();
-      const headers={Origin:origin,'Content-Type':'application/json'};
-      await handler(new Request(edge,{method:'POST',headers,body:route.request().postData()}));
-      hold();
-    });
+    const lostCancel=retain('cancel'); // la réponse ne revient jamais : la page est rechargée pendant l'attente
     await dialog.getByRole('button',{name:'Oui, annuler'}).click();
-    await held;
+    await lostCancel.arrived;
     const trace=await traces();
     assert.ok(trace.includes(sent('cancel')[0].key));
-    for(const secret of [post,tokenA,tokenB,code,employeeA,'1234','fictif','305','306','Arachides'])assert.equal(trace.includes(secret),false,'trace locale sans secret ni donnée client');
-    await associate();
-    await page.unroute(edge);
+    for(const secret of [post,...issued,code,employeeA,'1234','fictif','305','306','Arachides'])assert.equal(trace.includes(secret),false,'trace locale sans secret ni donnée client');
+    await associate(employeeB,'8765');
+    lostCancel.drop();
+    // Même navigateur, autre salarié : prévenu, mais il ne vérifie pas l'opération d'un collègue.
+    await page.getByText(/Une opération d’un autre profil est restée sans réponse/).waitFor();
+    assert.equal(sent('settle').some(w=>w.key===sent('cancel')[0].key),false);
+    assert.ok((await traces()).includes(sent('cancel')[0].key));
+    await page.getByRole('button',{name:'Changer de profil'}).click();
+    await enter(employeeA,'1234');
     await page.getByText(/Vérifié : l’annulation envoyée avant la coupure est bien enregistrée/).waitFor();
     assert.equal(sent('cancel').length,1);
     assert.equal(rows[0].status,'cancelled');
     assert.equal(await traces(),'[{},{},""]','plus rien à vérifier');
     // Création jamais arrivée, page rechargée : le serveur ferme la clé, l'écran le dit.
-    const book=async room=>{
+    const book=async(room,page=first)=>{
       await page.locator('nav [data-v="book"]').click();
       await page.locator('[data-pane="book"] [name="room"]').fill(room);
       await page.locator('[data-act="day"][data-v="'+tomorrow+'"]').click();
@@ -290,13 +340,38 @@ async function reserve(browser,width) {
     await associate();
     await page.getByText(/Vérifié : l’opération restée sans réponse n’a pas été enregistrée/).waitFor();
     assert.equal(rows.length,1);
+    // Deux onglets du même salarié : le second attend l'écriture en vol, puis chacun obtient la bonne issue.
+    await page.locator('nav [data-v="follow"]').click();
+    await book('412');
+    const lostCreate=retain('create'), known=sent('create').length, checks=()=>sent('settle').filter(w=>w.key===sent('create').at(-1).key).length;
+    await page.getByRole('button',{name:'Confirmer la réservation'}).click();
+    await lostCreate.arrived;
+    const second=await context.newPage();
+    await second.goto(origin+'/reception-hotel-dev.html');
+    const opening=pair(second,employeeA,'1234');
+    await second.waitForFunction(async()=>(await navigator.locks.query()).pending.length===1);
+    assert.equal(checks(),0,'écriture en vol : jamais vérifiée par un autre onglet');
+    lostCreate.drop();
+    await opening;
+    await second.getByText(/Vérifié : la réservation envoyée avant la coupure est bien enregistrée/).waitFor();
+    await page.getByRole('button',{name:'Réessayer la confirmation'}).click();
+    await page.getByRole('heading',{name:'Réservation confirmée'}).waitFor();
+    assert.equal(sent('create').length,known+1,'retrouvée par les deux onglets, envoyée une fois');
+    assert.equal(rows.filter(row=>row.hotelRoom==='412').length,1);
+    assert.equal(await traces(),'[{},{},""]');
+    await traffic.idle();
+    await second.close();
+    rows.pop(); // le reste du parcours repart d'un seul dossier
+    await page.getByRole('button',{name:'Voir dans le suivi'}).click();
     // Panne des réservations (503) : le suivi reste lisible, sans action trompeuse, puis tout revient.
+    // Le serveur simulé ne change d'état qu'une fois les demandes précédentes servies.
     const refresh=async()=>{
       await page.getByRole('button',{name:/Agent Hôtel Alpha/}).click();
       await page.getByRole('button',{name:/Actualiser/}).click();
     };
     const actions=page.locator('[data-v="book"]:visible,[data-v="availability"]:visible,[data-act="edit"]:visible,[data-act="cancel"]:visible,[data-act="confirm"]:visible');
     await page.locator('nav [data-v="book"]').click();
+    await traffic.idle();
     down=true;
     await page.getByRole('button',{name:/Agent Hôtel Alpha/}).click();
     await page.getByRole('button',{name:/Actualiser/}).click();
@@ -307,11 +382,13 @@ async function reserve(browser,width) {
     await page.keyboard.press('Alt+n');
     assert.equal(await page.locator('[data-pane="book"]').isVisible(),false);
     if(process.env.LF366_SHOTS)await page.screenshot({path:process.env.LF366_SHOTS+'/panne-'+width+'.png',fullPage:true});
+    await traffic.idle();
     down=false;
     await refresh();
     await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
     // Désarmement pendant une saisie : rien n'est annoncé enregistré, la session se ferme.
     await book('411');
+    await traffic.idle();
     armed=false;
     const before=rows.length;
     await page.getByRole('button',{name:'Confirmer la réservation'}).click();
@@ -323,6 +400,7 @@ async function reserve(browser,width) {
     await enter(employeeA,'1234');
     await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
     // Désarmement vu à la simple actualisation, puis réouverture : la consultation de #447.
+    await traffic.idle();
     armed=false;
     await refresh();
     await page.getByText('Les réservations ont été fermées pour ce profil.').waitFor();
@@ -334,8 +412,9 @@ async function reserve(browser,width) {
     await page.keyboard.press('Alt+n');
     assert.equal(await page.locator('[data-pane="book"]').isVisible(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement et droits personnels');
-  }finally{await context.close();}
+    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement, deux onglets, changement de profil et droits personnels');
+    await traffic.idle();
+  }catch(error){problem=error;}finally{await traffic.close(problem);}
 }
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});

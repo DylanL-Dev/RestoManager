@@ -47,46 +47,57 @@ test('Hotel PIN exposes only verified identity and erases it while closing', asy
   assert.equal(calls.at(-1),'close');
 });
 
-const memory = () => { const map=new Map(); return {getItem:k=>map.get(k)??null,setItem:(k,v)=>{map.set(k,String(v));},removeItem:k=>{map.delete(k);},dump:()=>JSON.stringify([...map])}; };
+const memory = () => { const map=new Map(); return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>{map.set(k,String(v));},removeItem:k=>{map.delete(k);},dump:()=>JSON.stringify([...map])}; };
+// Verrou du navigateur : exclusif par nom, commun aux onglets d'un même profil de navigateur.
+const browserLocks = () => { const tails=new Map(); return {async request(name,{signal},work){
+  const before=tails.get(name)??Promise.resolve(); let release; tails.set(name,before.then(()=>new Promise(done=>{release=done;})));
+  await before; if(signal.aborted){release();throw signal.reason;} try{return await work();}finally{release();}
+}}; };
 const scopeTag='a'.repeat(64), shift={enabled:true,start:'12:00',end:'14:30'};
 const bookingContext={version:1,scope:'hotel_reception',scope_tag:scopeTag,booking:true,rights:['create','edit','cancel'],placement:false,tables:false,
   hours:{duration:90,weeklySchedule:null,shifts:{lunch:shift,dinner:shift}}};
 const uuidOf=n=>'36600000-0000-4000-8000-'+String(n).padStart(12,'0');
+let tickets=0;
 async function bookingDesk(storage,answers,extra={}){
   const { openHotelBooking }=await import('../ui/reception-hotel/hotel-reception-booking.mjs');
-  const sent=[],settled=[]; let n=extra.from??0;
+  const sent=[],settled=[];
   const desk=await openHotelBooking({booking:async(action,input,key)=>{
     if(action==='context')return {ok:true,data:{...bookingContext,...extra.context}};
-    sent.push({action,input,key}); return answers.shift()?.(key)??{ok:false,status:0};
-  }},{encode:({notes})=>notes,key:()=>uuidOf(++n),storage,onSettled:issue=>settled.push(issue)});
-  return {desk,sent,settled};
+    if(action==='ticket')return extra.ticket?.()??{ok:true,data:{ok:true,key:uuidOf(++tickets)}};
+    sent.push({action,input,key}); return await answers.shift()?.(key)??{ok:false,status:0};
+  }},{encode:({notes})=>notes,storage,locks:extra.locks??browserLocks(),onSettled:issue=>settled.push(issue)});
+  return {desk,sent,settled,actions:()=>sent.map(x=>x.action)};
 }
 const reply=data=>()=>({ok:true,data}), lost=()=>({ok:false,status:0}), status=code=>()=>({ok:false,status:code});
 const saved={id:'r1',date:'2030-01-02',time:'12:00',status:'reserved'};
 const recorded=(operation,reservation=saved)=>reply({ok:true,state:'recorded',operation,reservation});
 const demand={name:'Client fictif',room:'101',guests:2,date:'2030-01-02',time:'12:00',notes:'Allergie fictive'};
 
-test('Hotel booking opens only on an exact server context and with a usable local trace', async () => {
+test('Hotel booking opens only on an exact server context, a usable local trace and a cross-tab lock', async () => {
   const { openHotelBooking }=await import('../ui/reception-hotel/hotel-reception-booking.mjs');
-  const answer=(data,ok=true)=>({booking:async()=>ok?{ok:true,data}:{ok:false,status:403}});
+  const locks=browserLocks(), answer=(data,ok=true)=>({booking:async()=>ok?{ok:true,data}:{ok:false,status:403}});
   for(const station of [{},answer(bookingContext,false),...[{booking:false},{rights:[]},{rights:['admin']},{tables:true},{hours:null},{scope_tag:undefined}]
-    .map(change=>answer({...bookingContext,...change}))])assert.equal(await openHotelBooking(station,{storage:memory()}),null);
-  assert.ok(await openHotelBooking(answer(bookingContext),{storage:memory()}));
-  for(const storage of [{getItem(){throw Error('bloqué');}},{getItem:()=>'{illisible'}])assert.equal(await openHotelBooking(answer(bookingContext),{storage}),null);
-  // Trace impossible au moment d'écrire : rien ne part.
-  const full={getItem:()=>null,setItem(){throw Error('plein');},removeItem(){}}, {desk,sent}=await bookingDesk(full,[]);
-  await assert.rejects(desk.gateway.confirm(demand),{code:'ERROR'});
-  assert.equal(sent.length,0);
+    .map(change=>answer({...bookingContext,...change}))])assert.equal(await openHotelBooking(station,{storage:memory(),locks}),null);
+  assert.ok(await openHotelBooking(answer(bookingContext),{storage:memory(),locks}));
+  for(const storage of [{get length(){throw Error('bloqué');}},{getItem:()=>null}])assert.equal(await openHotelBooking(answer(bookingContext),{storage,locks}),null);
+  assert.equal(await openHotelBooking(answer(bookingContext),{storage:memory(),locks:{}}),null,'sans exclusion entre onglets : consultation');
+  // Trace impossible, ticket perdu ou mal formé : rien ne part.
+  const full={length:0,key:()=>null,getItem:()=>null,setItem(){throw Error('plein');},removeItem(){}};
+  for(const [storage,ticket,code] of [[full,undefined,'ERROR'],[memory(),lost,'UNAVAILABLE'],[memory(),reply({ok:true,key:'x'}),'ERROR']]){
+    const {desk,sent}=await bookingDesk(storage,[],{ticket});
+    await assert.rejects(desk.gateway.confirm(demand),{code});
+    assert.equal(sent.length,0);
+  }
 });
 
 test('Hotel booking verifies a lost response before any new write and never re-sends blindly', async () => {
-  const storage=memory(), {desk,sent,settled}=await bookingDesk(storage,[lost,lost,recorded('create'),recorded('create'),reply({ok:true,reservation:{...saved,id:'r2'}})]);
+  const storage=memory(), {desk,sent,settled,actions}=await bookingDesk(storage,[lost,lost,recorded('create'),recorded('create'),reply({ok:true,reservation:{...saved,id:'r2'}})]);
   await assert.rejects(desk.gateway.confirm(demand),{code:'UNAVAILABLE'});
   const first=sent[0].key;
   assert.equal(storage.dump().includes(first),true);
   assert.doesNotMatch(storage.dump(),/fictif|101|Allergie|2030/,'aucune donnée client locale');
   await assert.rejects(desk.gateway.confirm({...demand,room:'102'}),{code:'UNAVAILABLE'},'issue inconnue : aucune autre écriture');
-  assert.deepEqual(sent.map(x=>x.action),['create','settle']);
+  assert.deepEqual(actions(),['create','settle']);
   assert.deepEqual(await desk.gateway.confirm(demand),{ok:true,reservation:saved},'retrouvée, non renvoyée');
   assert.deepEqual(sent.map(x=>[x.action,x.key]),[['create',first],['settle',first],['settle',first],['settle',first]]);
   assert.equal(settled[0].state,'recorded'); assert.equal(storage.dump(),'[]');
@@ -95,22 +106,31 @@ test('Hotel booking verifies a lost response before any new write and never re-s
 });
 
 test('Hotel booking never answers a new identical request with a booking cancelled since', async () => {
-  const {desk,sent}=await bookingDesk(memory(),[lost,recorded('create'),recorded('create',{...saved,status:'cancelled'}),reply({ok:true,reservation:{...saved,id:'r3'}})]);
+  const {desk,actions}=await bookingDesk(memory(),[lost,recorded('create'),recorded('create',{...saved,status:'cancelled'}),reply({ok:true,reservation:{...saved,id:'r3'}})]);
   await assert.rejects(desk.gateway.confirm(demand));
   assert.equal(await desk.verify(),true);
   assert.equal((await desk.gateway.confirm(demand)).reservation.id,'r3');
-  assert.deepEqual(sent.map(x=>x.action),['create','settle','settle','create']);
+  assert.deepEqual(actions(),['create','settle','settle','create']);
 });
 
-test('Hotel booking settles after reload, keeps another venue apart and clears only certain refusals', async () => {
+test('Hotel booking says so, and sends nothing, when the server no longer holds the proof', async () => {
+  const storage=memory(), {desk,settled,actions}=await bookingDesk(storage,[lost,reply({ok:true,state:'unknown'}),reply({ok:true,reservation:saved})]);
+  await assert.rejects(desk.gateway.confirm(demand));
+  await assert.rejects(desk.gateway.confirm(demand),{code:'UNAVAILABLE'},'issue annoncée avant toute nouvelle demande');
+  assert.deepEqual([actions(),settled[0].state,storage.dump()],[['create','settle'],'unknown','[]']);
+});
+
+test('Hotel booking settles after reload, keeps another profile apart and clears only certain refusals', async () => {
   const storage=memory(), first=await bookingDesk(storage,[lost]);
   const row={id:'r',editVersion:'v',date:'2030-01-02',time:'12:00'};
   await assert.rejects(first.desk.gateway.manage('cancel',row),{code:'UNAVAILABLE'});
-  const elsewhere=await bookingDesk(storage,[],{context:{scope_tag:'b'.repeat(64)}});
-  assert.equal(await elsewhere.desk.verify(),true); assert.equal(elsewhere.sent.length,0); assert.equal(elsewhere.desk.elsewhere(),true);
-  const reloaded=await bookingDesk(storage,[reply({ok:true,state:'void'}),reply({ok:false,state:'stale'}),status(403),status(400),status(503)],{from:10});
+  const colleague=await bookingDesk(storage,[reply({ok:true,reservation:saved})],{context:{scope_tag:'b'.repeat(64)}});
+  assert.equal(await colleague.desk.verify(),true); assert.equal(colleague.sent.length,0); assert.equal(colleague.desk.elsewhere(),true);
+  await colleague.desk.gateway.confirm(demand);
+  assert.equal(storage.dump().includes(first.sent[0].key),true,'la trace du collègue survit');
+  const reloaded=await bookingDesk(storage,[reply({ok:true,state:'void'}),reply({ok:false,state:'stale'}),status(403),status(400),status(503)]);
   assert.equal(await reloaded.desk.verify(),true);
-  assert.deepEqual(reloaded.sent,[{action:'settle',input:{},key:uuidOf(1)}]); assert.equal(reloaded.settled[0].state,'void');
+  assert.deepEqual(reloaded.sent,[{action:'settle',input:{},key:first.sent[0].key}]); assert.equal(reloaded.settled[0].state,'void');
   await assert.rejects(reloaded.desk.gateway.manage('cancel',row),{code:'RM001'});
   await assert.rejects(reloaded.desk.gateway.manage('cancel',row),{code:'42501'});
   await assert.rejects(reloaded.desk.gateway.manage('cancel',row),{code:'22023'});
@@ -118,6 +138,28 @@ test('Hotel booking settles after reload, keeps another venue apart and clears o
   await assert.rejects(reloaded.desk.gateway.manage('cancel',row),{code:'UNAVAILABLE'});
   assert.notEqual(storage.dump(),'[]','503 : issue inconnue');
   await assert.rejects(reloaded.desk.gateway.manage('notify',row),{code:'22023'});
+});
+
+test('Two tabs keep both traces, never settle a write in flight and never repeat a settled one', async () => {
+  const storage=memory(), locks=browserLocks(); let answer; const flying=new Promise(resolve=>{answer=resolve;});
+  const one=await bookingDesk(storage,[()=>flying,recorded('create'),recorded('create')],{locks}), two=await bookingDesk(storage,[recorded('create'),lost],{locks});
+  const writing=one.desk.gateway.confirm(demand); writing.catch(()=>{});
+  while(!one.sent.length)await new Promise(resolve=>setImmediate(resolve));
+  const checking=two.desk.verify();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(two.sent.length,0,'l’autre onglet attend la fin de l’écriture');
+  answer({ok:false,status:0});
+  await assert.rejects(writing,{code:'UNAVAILABLE'});
+  assert.equal(await checking,true);
+  assert.deepEqual([two.actions(),two.settled[0].state,storage.dump()],[['settle'],'recorded','[]']);
+  // Déjà vérifiée ailleurs : le premier onglet la retrouve quand même, sans second envoi.
+  assert.deepEqual(await one.desk.gateway.confirm(demand),{ok:true,reservation:saved});
+  assert.equal(one.actions().filter(action=>action==='create').length,1);
+  // Traces écrites au même instant par deux onglets de deux profils : aucune perdue.
+  const { createPendingOperations }=await import('../ui/reception-hotel/hotel-reception-pending.mjs');
+  const [x,y]=[createPendingOperations(storage),createPendingOperations(storage)];
+  x.add(uuidOf(901),scopeTag); y.add(uuidOf(902),'b'.repeat(64)); x.remove(uuidOf(901));
+  assert.deepEqual(y.all(),[{key:uuidOf(902),scope:'b'.repeat(64)}]);
 });
 
 test('Hotel station reports a write interrupted by a lock as unknown, never as refused', async () => {
