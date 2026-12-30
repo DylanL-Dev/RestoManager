@@ -128,7 +128,7 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    // The independently verified real capacity probe is tomorrow 19h. Select that day's
    // dinner explicitly, rather than assuming a service is currently open at runtime.
    stage='Reception select tomorrow and dinner';
-   await form.locator('button[data-day=1]').click();
+   await form.locator('button[data-day="1"]').click();
    await page.waitForFunction(t=>document.querySelector('#rmReceptionDate')?.value===t,tomorrow);
    stage='Reception dinner selector';
    check(await form.locator('input[name=service][value=dinner]').evaluate(e=>{if(e.disabled)return false;e.click();return true;}),'dinner disabled');
