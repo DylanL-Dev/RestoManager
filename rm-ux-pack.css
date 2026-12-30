@@ -932,7 +932,9 @@ dialog.rmNotificationCenter::backdrop {
   .rm-slider{transition:transform 460ms var(--rm-ease-spring),width 300ms var(--rm-ease-out),height 300ms var(--rm-ease-out);}
   .walkinPaxButtons>button,.walkinDeckTabs>button{transition:transform 200ms var(--rm-ease-out),color 200ms;}
   .walkinPaxButtons>button:active,.walkinDeckTabs>button:active,#walkinMinus:active,#walkinPlus:active{transform:scale(.92);}
-  .walkinGuestCount.rm-bump{animation:rm-bump 520ms var(--rm-ease-spring);}
+  /* The flex count can fill a wide desktop field: scaling it would create horizontal overflow. */
+  .walkinGuestCount.rm-bump{animation:rm-guest-count-highlight 420ms var(--rm-ease-out);border-radius:8px;}
+  @keyframes rm-guest-count-highlight{0%,100%{box-shadow:inset 0 0 0 0 rgba(111,211,164,0);}35%{box-shadow:inset 0 0 0 2px rgba(111,211,164,.75);}}
   #quickReleaseCount.rm-pop{animation:rm-bump 520ms var(--rm-ease-spring);}
   .walkinTableCard{transition:transform var(--rm-base) var(--rm-ease-out),box-shadow var(--rm-base),border-color var(--rm-base);}
   @media (hover:hover){.walkinTableCard:not(.isSelected):hover{box-shadow:var(--rm-shadow-lift);}}
