@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/rm-release-04-hosted-dev' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      startsWith(github.event.head_commit.message, 'test(qa): LF414 exact 61cb7934 manager read only')
+      startsWith(github.event.head_commit.message, 'test(qa): LF414 exact 61cb7934 manager read only browser smoke')
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -43,7 +43,8 @@ jobs:
         working-directory: candidate
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx --no-install playwright install --with-deps chromium
+          npx --no-install playwright install chromium
+          node -e 'const {chromium}=require("playwright"); (async()=>{const browser=await chromium.launch();try{const p=await browser.newPage();await p.setContent("<p>QA</p>");if(await p.locator("p").textContent()!=="QA")throw Error("smoke")}finally{await browser.close()}})().catch(()=>process.exit(1))'
       - name: LF414 manager read-only diagnostic, sign out
         timeout-minutes: 6
         env:
