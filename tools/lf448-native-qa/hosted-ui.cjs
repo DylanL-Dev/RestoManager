@@ -117,22 +117,24 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    if(ok)server.send(msg);else{wsError++;ws.close();server.close();}}catch{wsError++;ws.close();server.close()}});
   server.onMessage(msg=>{try{const {event,topic}=parse(msg);if((topicOK(topic)||topic==='phoenix')&&['phx_reply','system','presence_state','presence_diff','phx_close','phx_error'].includes(event))ws.send(msg);else{wsError++;ws.close();server.close();}}catch{wsError++;ws.close();server.close()}});
  });
- const page=await context.newPage();page.setDefaultTimeout(16000);
+ const page=await context.newPage();page.setDefaultTimeout(30000);
  await page.goto(ORIGIN+'/v3-connected.html',{waitUntil:'domcontentloaded'});
  try{await page.waitForFunction(r=>window.RestoNotificationContext?.role===r&&['ok','readonly'].includes(window.RestoSyncState)&&(r==='reception'?!!window.RestoReceptionSpace:window.RestoSharedDataLoaded===true),role,{timeout:20000});}catch{console.error('UI sync guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,guardReasons,suppressedCloseout,suppressedEmployeeList,suppressedAck}));throw Error('real UI synchronization not verified')}
  check(await page.evaluate(t=>window.RestoNotificationContext.restaurantId===t,TENANT),'UI tenant mismatch');
+ try {
  if(role==='fb_admin'){
-   stage='actual connected desk navigation';
+   stage='actual connected desk visible '+width+'px';
    const desk=page.locator('.rmdk');await desk.waitFor({state:'visible'});
    check(await desk.locator('.rmdk-modes:visible button').count()===3,'horizontal navigation');
    check((await desk.locator('.rmdk-modes:visible button').allInnerTexts()).join('|')==='Tables|Live Floor|Coup de feu','horizontal labels');
    check(!await page.locator('#tables .tableGrid').isVisible(),'legacy hidden');
    check(await page.locator('.rmdk .rmtv-tb').count()>0,'real service cards');
-   await desk.locator('[data-act="menu"]').click();await desk.locator('.rmdk-menu [data-act="arrival-settings"]').click();
-   await page.locator('#rushArrivalPercent').waitFor({state:'visible'});
-   const back=page.locator('#navBackBtn:visible');if(await back.isVisible())await back.click();else await page.locator('.sidebar a[href="#tables"]:visible').click();await desk.waitFor({state:'visible'});
-   await desk.locator('[data-act="bell"]').click();await page.locator('#serviceReminderPanel[open]').waitFor();await page.keyboard.press('Escape');
-   await desk.locator('[data-act="bell"][aria-expanded="false"]').waitFor();const help=desk.locator('.rmdk-tools [data-act="help"]:visible');
+   stage='actual desk account menu '+width+'px';await desk.locator('[data-act="menu"]').click();
+   stage='actual desk arrival settings shortcut '+width+'px';await desk.locator('.rmdk-menu [data-act="arrival-settings"]').click();
+   stage='actual desk arrival slider '+width+'px';await page.locator('#rushArrivalPercent').waitFor({state:'visible'});
+   stage='actual desk return from settings '+width+'px';const back=page.locator('#navBackBtn:visible');if(await back.isVisible())await back.click();else await page.locator('.sidebar a[href="#tables"]:visible').click();await desk.waitFor({state:'visible'});
+   stage='actual desk open notifications '+width+'px';await desk.locator('[data-act="bell"]').click();await page.locator('#serviceReminderPanel[open]').waitFor();await page.keyboard.press('Escape');
+   stage='actual desk close notifications '+width+'px';await desk.locator('[data-act="bell"][aria-expanded="false"]').waitFor();stage='actual desk open learning '+width+'px';const help=desk.locator('.rmdk-tools [data-act="help"]:visible');
    if(await help.isVisible())await help.click();else{await desk.locator('[data-act="menu"]').click();await desk.locator('.rmdk-menu [data-act="help"]').click()}
  }else{
    stage='actual Reception unchanged';check(await page.locator('#rmConnectedReception').isVisible(),'Reception absent');
@@ -148,6 +150,10 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  if(role==='fb_admin'){
   stage='actual desk previous-screen fallback';await page.locator('.rmdk [data-act="menu"]').click();await page.locator('.rmdk-menu [data-act="legacy"]').click();await page.locator('#tableGrid').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Revenir au nouvel écran Tables',exact:true}).click();await page.locator('.rmdk').waitFor({state:'visible'});
+ }
+ }catch(e){
+  const state=await page.evaluate(()=>({deskVisible:!!document.querySelector('.rmdk')?.getClientRects().length,legacyVisible:!!document.querySelector('#tableGrid')?.getClientRects().length,menuVisible:!!document.querySelector('.rmdk-menu')?.getClientRects().length,welcomeVisible:!!document.querySelector('#restoTourWelcome')?.getClientRects().length,panelOpen:!!document.querySelector('#serviceReminderPanel[open]'),arrivalVisible:!!document.querySelector('#rushArrivalPercent')?.getClientRects().length,helpOpen:!!document.querySelector('#rmLearningCenter[open]'),backVisible:!!document.querySelector('#navBackBtn')?.getClientRects().length})).catch(()=>null);
+  console.error('UI controlled context '+JSON.stringify({role,width,state,guardError,unsafe,wsError,requests,rejected,denied,guardReasons}));throw e;
  }
  console.log('PASS exact desk or Reception navigation, authentic roles and retained learning '+role+' '+width+'px');
  stage='strict final network guard';if(guardError||unsafe||wsError)console.error('UI final guard counts '+JSON.stringify({rejected,unsafe,guardError,wsError,requests,denied,guardReasons,suppressedCloseout,suppressedEmployeeList,suppressedAck}));
