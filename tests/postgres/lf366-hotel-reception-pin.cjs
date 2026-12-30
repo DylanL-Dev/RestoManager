@@ -22,9 +22,18 @@ const oldPin='3468',newPin='8726';
 
 async function main(){
   const db=await start({applyMigration:false});
-  const {ok,json}=db;
+  const {ok,sql}=db;
   const apply=file=>ok(readFileSync(resolve(root,prefix+file),'utf8'));
-  const call=(name,args)=>json('begin;set local role '+role+';select hotel_reception_private.'+name+'('+args.join(',')+');commit;');
+  const dbErrors=[];
+  const call=async(name,args)=>{
+    const result=await sql('begin;set local role '+role+';select hotel_reception_private.'+name+'('+args.join(',')+');commit;');
+    if(result.code!==0){
+      const state=result.stderr.match(/^ERROR:\s+([0-9A-Z]{5}):/m)?.[1]??'unknown SQLSTATE';
+      dbErrors.push(name+' '+state);
+      throw Error('Hôtel SQL fixture: '+name+' '+state);
+    }
+    return JSON.parse(result.stdout.trim().split('\n').at(-1));
+  };
   const connector={
     manage:(actor,auth,op,id,label,proof)=>call('manage',[actor,auth,op,id,label].map(lit).concat(unhex(proof))),
     pair:h=>call('pair',[unhex(h)]),
@@ -33,6 +42,8 @@ async function main(){
     close:(post,token)=>call('close_session',[unhex(post),unhex(token)])
   };
   try{
+    await ok("create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;");
+    assert.equal(await ok("select to_regprocedure('extensions.crypt(text,text)') is not null and to_regprocedure('extensions.gen_salt(text,integer)') is not null"),'t');
     await ok('create table if not exists auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id),not_after timestamptz);');
     for(const n of [1,3,4])await ok('insert into auth.sessions(id,user_id) values('+lit(session(n))+','+lit(uid(n))+');');
     await apply('hotel-reception-pin-v1.PROPOSAL.sql');
@@ -56,7 +67,7 @@ async function main(){
     };
     const manage=(op,data={},actor=1)=>submit(managerOrigin,{operation:op,...data},bearer(actor));
     const station=(op,data={})=>submit(stationOrigin,{operation:op,...data});
-    const valid=async promise=>{const r=await promise;assert.equal(r.status,200);assert.equal(r.ok,true);return r;};
+    const valid=async promise=>{const r=await promise;assert.equal(r.status,200,dbErrors.join(', '));assert.equal(r.ok,true);return r;};
     const refused=async(promise,status=403)=>{const r=await promise;assert.equal(r.status,status);assert.equal(r.ok,false);};
     const snapshot=(post,token)=>station('session',{post,token});
     const open=(post,employee,pin=oldPin)=>station('open',{post,employee,pin});
