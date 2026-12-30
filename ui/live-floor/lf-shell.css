@@ -62,8 +62,8 @@
 .lf .kpi strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Légende = filtre d'état du plan */
-.lf .legend { align-items: center; gap: 6px; }
-.lf .legend button { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+.lf .legend { align-items: center; gap: 0; }
+.lf .legend button { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 7px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
 .lf .legend button[aria-pressed=true] { border-color: var(--ink); background: var(--panel-2); color: var(--ink); font-weight: 700; }
 @media (hover: hover) { .lf .legend button:hover { background: var(--panel-2); } }
 .lf .foot { gap: 8px; } .lf .foot :is(.zoom, .zoom button, .chips, .chips button) { flex: none; } .lf .foot .zoom { margin-left: auto; } .lf .foot .chips + .zoom { margin-left: 0; }

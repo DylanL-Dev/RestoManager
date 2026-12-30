@@ -226,9 +226,8 @@ async function testQuickAccess() {
  reset();
  const { context, page } = await post({ width, height, theme });
  try {
-  const account = page.locator('#mobileAccountToggle'), touch = await account.isVisible();
-  if (touch) await account.click();
-  await page.locator(touch ? '#mobileAccountMenu' : '.sidebar').getByRole('button', { name: 'Mode Coup de feu', exact: true }).click();
+  // L'écran Tables complet porte les modes et masque l'ancien menu.
+  await page.locator('.rmdk [data-act="rush"]:visible').first().click();
   await page.locator('#rmExpress').waitFor();
   const launcher = page.locator('#rmExpress .rmExpressActions [data-rooms-quick]');
   await launcher.waitFor();
