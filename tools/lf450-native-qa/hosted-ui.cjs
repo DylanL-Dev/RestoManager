@@ -65,7 +65,7 @@ function validateRead(name,data,inventory,body){
 // Route only independently scoped reads. Any writes attempted by the page fail closed.
 async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  const g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds, ...inventory});
- const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
+ const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block',reducedMotion:'no-preference'});contexts.push(context);
  let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0,suppressedEmployeeList=0,suppressedAck=0,historyCount=0;const observedUnread=new Set();
  const denied=Object.create(null),guardReasons=Object.create(null),{category}=require('./deny-category.cjs');
  const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
@@ -129,6 +129,8 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  if(role==='reception'){
    stage='actual new Reception, authentic role and no restaurant controls';
    const desk=page.locator('.rmrd').first();await desk.waitFor({state:'visible'});
+   const box=await desk.boundingBox();check(!!box&&box.width>width*0.8&&box.height>height*0.5,'actual rmrd viewport box in normal motion');
+   check(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches),'normal motion');console.log('PASS actual connected rmrd viewport box, normal motion '+width+'px');
    check(await desk.locator('.rmrd-nav button').count()===4,'new navigation');
    check(await page.locator('.rmdk').count()===0&&await desk.locator('[data-act="type"]').count()===0,'unactivated capability shown');
    await desk.locator('.rmrd-nav [data-v="book"]').click();

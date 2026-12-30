@@ -1,5 +1,5 @@
 {
-  "candidate": "2ba116536f183ea233a69da969e2ae1b4df81ded",
+  "candidate": "e7c478ced1fd0f050b7291dfdd7131582a7f2d2f",
   "files": [
     {
       "path": "app-release.json",
@@ -699,11 +699,11 @@
     },
     {
       "path": "ui/tables-v2/desk-connect.mjs",
-      "sha": "d1bc8088576267fd1c6bf252728b77775a6a3790"
+      "sha": "cde19c7a008d4e79059e57be3d5f1cf4a4f76e53"
     },
     {
       "path": "ui/tables-v2/desk-entry.mjs",
-      "sha": "94e1104d0311c399e0536a4163c6803ca6371334"
+      "sha": "72be26ffc1a823c236513967082d449c3b8b9866"
     },
     {
       "path": "ui/tables-v2/desk-icons.mjs",
@@ -715,11 +715,11 @@
     },
     {
       "path": "ui/tables-v2/desk-view.mjs",
-      "sha": "e49999802d461c5f3068ce789d19e9c38006271d"
+      "sha": "3e9512c582781fd47f78c671ba0b0854fca2c52d"
     },
     {
       "path": "ui/tables-v2/desk.css",
-      "sha": "4bd1b391d8eb1b596b789335238120982b280c1e"
+      "sha": "6569c52aeb90e520664d7b638d7809ede653c393"
     },
     {
       "path": "ui/tables-v2/tables-access.mjs",
@@ -779,7 +779,7 @@
     },
     {
       "path": "v3-connected.html",
-      "sha": "c4c159e3a2c6d872bba83de15b46e838d512c601"
+      "sha": "50a29eae60ec8c23436554defecc768ec5f66e7a"
     },
     {
       "path": "v3-quick-actions.js",

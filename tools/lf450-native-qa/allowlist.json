@@ -1,5 +1,5 @@
 {
-  "candidate": "79dadc03d54e3d9b03909e52577c9ce720113d4d",
+  "candidate": "9cb9421108b7b1e8badf6624883265c0f3aec126",
   "files": [
     {
       "path": "app-release.json",
@@ -603,7 +603,7 @@
     },
     {
       "path": "ui/reception-desk/desk-host.mjs",
-      "sha": "37e38958aa2ead894bdcc6f91a22062f22e9f855"
+      "sha": "49e1f3c6f8ba41d97ee1ac073366aecbb4b7511d"
     },
     {
       "path": "ui/reception-desk/desk-profiles.mjs",
@@ -611,11 +611,11 @@
     },
     {
       "path": "ui/reception-desk/reception-desk.css",
-      "sha": "e07df9c7f4423d2fb58161dea79cdf659fc486bb"
+      "sha": "54d93c79b63a99e5bb1fac4af1be10494f2b977b"
     },
     {
       "path": "ui/reception-desk/reception-desk.mjs",
-      "sha": "1cf884b61231aa78e8380a990cbac4aa05a0e96e"
+      "sha": "9c3704d7de962caf0cce014f71fe37b9c70daa4e"
     },
     {
       "path": "ui/reception/availability-panel.css",
@@ -635,7 +635,7 @@
     },
     {
       "path": "ui/reception/connected.mjs",
-      "sha": "75bc3249406936db8905104b4a54dcd811dc8643"
+      "sha": "054a3b96c1d04b884ad24c94054c3588bb3d47a3"
     },
     {
       "path": "ui/reception/engine-adapter.mjs",
@@ -767,11 +767,11 @@
     },
     {
       "path": "v3-connected-auth.js",
-      "sha": "0f1e7f99d40353386ca9d7c2e9abafd2e009268e"
+      "sha": "b0400c6f60d24e85a42c9d4ba55c110b51a12438"
     },
     {
       "path": "v3-connected.html",
-      "sha": "288af23b9d0d72c8ef04f8d14de6f3839f2f5f32"
+      "sha": "f5a5fdfeea8539cbcb06ad58b6d49cfd2b7beaf1"
     },
     {
       "path": "v3-quick-actions.js",

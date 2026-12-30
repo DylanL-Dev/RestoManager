@@ -65,7 +65,7 @@ function validateRead(name,data,inventory,body){
 // Route only independently scoped reads. Any writes attempted by the page fail closed.
 async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  const g=createRestGuard({authUserId:s.user.id,role,fixtureTenant:TENANT,baselineVerified:true,restaurantName:NAME,fixtureReservations:fixtureIds,rankDays:[day,new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10)], ...inventory});
- const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block'});contexts.push(context);
+ const context=await browser.newContext({viewport:{width,height},timezoneId:'Europe/Paris',serviceWorkers:'block',reducedMotion:'no-preference'});contexts.push(context);
  let rejected=0,unsafe=0,guardError=0,wsError=0,requests=0,suppressedCloseout=0,suppressedEmployeeList=0,suppressedAck=0,historyCount=0;const observedUnread=new Set();
  const denied=Object.create(null),guardReasons=Object.create(null),{category}=require('./deny-category.cjs');
  const countDeny=(m,p)=>{const k=category(m,p);denied[k]=(denied[k]||0)+1;};
@@ -125,6 +125,8 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
  if(role==='fb_admin'){
    stage='actual connected desk visible '+width+'px';
    const desk=page.locator('.rmdk');await desk.waitFor({state:'visible'});
+   const box=await desk.boundingBox();check(!!box&&box.width>width*0.8&&box.height>height*0.5,'actual rmdk viewport box in normal motion');
+   check(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches),'normal motion');console.log('PASS actual connected rmdk viewport box, normal motion '+width+'px');
    check(await desk.locator('.rmdk-modes:visible button').count()===3,'horizontal navigation');
    check((await desk.locator('.rmdk-modes:visible button').allInnerTexts()).join('|')==='Tables|Live Floor|Coup de feu','horizontal labels');
    check(!await page.locator('#tables .tableGrid').isVisible(),'legacy hidden');
