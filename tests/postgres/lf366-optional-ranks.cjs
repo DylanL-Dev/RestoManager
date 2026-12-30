@@ -448,7 +448,10 @@ async function optionalScenarios(db,{stationWalkin=false}={}){
 }
 async function run(stationWalkin){
  const db=await employeeDatabase();
- try{await installBaseline(db);await seed(db);await optionalScenarios(db,{stationWalkin});}
+ try{
+  await installBaseline(db);
+  if(stationWalkin)await require('./controlled-clock.cjs').setClock(db,require('./lf366-station-walkin.cjs').mealTime);
+  await seed(db);await optionalScenarios(db,{stationWalkin});}
  finally{await db.stop();}
 }
 async function main(){

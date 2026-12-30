@@ -2,12 +2,18 @@
 const assert = require('node:assert/strict');
 const {venue,table,room,lit,hash} = require('./rm-employee-service-support.cjs');
 const {uid} = require('./rm012-support.cjs');
+const {setClock} = require('./controlled-clock.cjs');
 const scope = 'employee_isolation_private';
 const proposal = 'supabase/proposals/rm-lf366-station-walkin/exterior-v1.';
 const origin = 'https://employee-synthetic.example.invalid';
 const bytes = hex=>`decode(${lit(hex)},'hex')`;
 const sqlAct = (post,token,op,tableId,command) => `begin;set local role rm_employee_isolation_service;
   select ${scope}.act(${bytes(post)},${bytes(token)},${lit(op)},${lit(tableId)},${lit(command)});commit;`;
+
+// The scenario runs during a dinner of the validated calendar (17:00-23:59), whatever
+// the wall clock. Late enough for the 8-hour PIN session to reach the end of its frame
+// at 05:00. After midnight the PIN frame is still open but arrivals are closed.
+const night = '2032-05-07', mealTime = night+' 21:30 Europe/Paris';
 
 module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,reinforcement,target,actors}) {
  const api = db.database;
@@ -110,6 +116,38 @@ module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,reinforcem
  assert.deepEqual(await audit(),[]);
  assert.equal((await commit(pa,25,810)).status,403,'no business write without prepare');
  assert.equal(await revision(),before);
+ // Real closing, end to end: only time moves, on the validated calendar.
+ assert.equal(address,night+':dinner');
+ const bookings=()=>db.ok(`select count(*) from public.reservations where restaurant_id=${lit(venue)}`);
+ const booked=await bookings();
+ const arrivals=async(moment,open,service=address)=>{
+  await setClock(db,moment+' Europe/Paris');
+  const seen=await snapshot(pa);
+  assert.equal(seen.ok,true,'la session PIN reste ouverte : '+moment);
+  assert.equal(seen.service.day+':'+seen.service.key,service,moment);
+  assert.equal(seen.rights.can.walkinExterior,open||undefined,moment);
+ };
+ await arrivals('2032-05-07 23:59:15',true);
+ await expect(pa,25,808,200);
+ for(const moment of ['2032-05-08 00:00:00','2032-05-08 00:09:00','2032-05-08 04:58:00']){
+  await arrivals(moment,undefined);
+  await expect(pb,25,809,403);
+  assert.equal((await commit(pa,25,808)).status,403,'fermé entre préparation et confirmation : '+moment);
+  await verify(pa,403);
+ }
+ assert.equal(await db.ok(`select string_agg(${scope}.lf366_walkin_allowed(${lit(venue)},${lit(pa.emp.id)},s.service_day,s.service_key,m.stamp)::text,',' order by n)
+  from unnest(array['2032-05-07 17:00 Europe/Paris','2032-05-07 23:59:59 Europe/Paris','2032-05-08 00:00 Europe/Paris',
+   '2032-05-08 04:59:59 Europe/Paris','2032-05-08 05:00 Europe/Paris']::timestamptz[]) with ordinality m(stamp,n)
+  cross join lateral ${scope}.service_at(${lit(venue)},m.stamp) s`),'true,true,false,false,false','bornes exactes ; le droit du dîner ne passe pas au déjeuner');
+ await setClock(db,'2032-05-08 05:00:00 Europe/Paris');
+ assert.deepEqual(await snapshot(pa),{ok:false,code:'denied'},'le cadre PIN du dîner se termine à 05:00');
+ assert.deepEqual(await audit(),[]);
+ assert.equal(await bookings(),booked);
+ await arrivals(night+' 21:31:00',undefined);
+ assert.deepEqual(await verify(pa),{ok:true,command:uid(808),outcome:'cancelled'});
+ await ack(pa,808);
+ assert.equal((await snapshot(pa)).rights.can.walkinExterior,true);
+ console.log('PASS LF366 Passage : dernière minute, fermeture à minuit, cadre PIN jusqu’à 05:00 et refus sans écriture');
  // One unresolved attempt on the physical post, including concurrent tabs.
  const samePost=await Promise.all([call(pa,25,810),call(pa,25,811)]);
  assert.deepEqual(samePost.map(x=>x.status).sort(),[200,403]);
@@ -345,3 +383,4 @@ module.exports = async function verifyWalkin(db,{pa,pb,ph,po,setRanks,reinforcem
  console.log('PASS full rollback/reactivation, exact journal metadata and rows, drift refusals, safe receipt-bound auto-ack and replay');
  console.log('PASS LF366 Passage: PIN OFF/ON, tenant/session/role/module gates, two managers and station races, receipt conflicts, native 40001, exact reservation and audit after recovery, real departure and rollback');
 };
+module.exports.mealTime = mealTime;
