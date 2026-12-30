@@ -39,7 +39,7 @@
 .rmac.rmac.rmac .rmac-ghost { color: var(--rmds-link, #17634b); background: transparent; }
 
 .rmac.rmac.rmac .rmac-layout { display: grid; gap: 16px; align-items: start; }
-.rmac.rmac.rmac .rmac-form { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+.rmac.rmac.rmac .rmac-form { container: rmac-form / inline-size; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
 .rmac.rmac.rmac .rmac-card {
   display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0;
   border-radius: var(--rmds-radius-lg, 16px); border: 1px solid var(--rmds-border, #dce9e1);
@@ -69,18 +69,19 @@
 .rmac.rmac.rmac .rmac-who-fields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: start; }
 .rmac.rmac.rmac .rmac-who-fields:has(.rmac-room[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .rmac.rmac.rmac .rmac-seg {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.2em), 1fr)); gap: 6px; padding: 4px;
   border-radius: 14px; border: 1px solid var(--rmds-border, #dce9e1); background: var(--rmds-surface-soft, #edf5ef);
 }
 .rmac.rmac.rmac .rmac-seg button {
-  min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: 10px; background: transparent; font-weight: 700;
 }
 .rmac.rmac.rmac .rmac-seg [aria-pressed="true"], .rmac.rmac.rmac .rmac-pills [aria-pressed="true"] { background: var(--rmds-action, #17634b); color: var(--rmds-on-action, #fff); }
 
 /* Quand et combien */
-.rmac.rmac.rmac .rmac-when-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.rmac.rmac.rmac .rmac-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+/* Tailles en em : une colonne n'existe que si son libellé y tient, y compris avec un texte agrandi. */
+.rmac.rmac.rmac .rmac-when-col { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rmac.rmac.rmac .rmac-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.6em), 1fr)); gap: 6px; }
 .rmac.rmac.rmac .rmac-guests { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .rmac.rmac.rmac .rmac-days button, .rmac.rmac.rmac .rmac-cal, .rmac.rmac.rmac .rmac-guests button {
   cursor: pointer;
@@ -89,29 +90,42 @@
   background: var(--rmds-surface, #fff); font-weight: 700; min-width: 0;
 }
 .rmac.rmac.rmac .rmac-days small, .rmac.rmac.rmac .rmac-cal small { font-size: var(--rmds-text-xs, .75rem); font-weight: 600; }
-.rmac.rmac.rmac .rmac-guests button { font-size: var(--rmds-text-lg, 1.125rem); }
+.rmac.rmac.rmac .rmac-guests button { font-size: min(var(--rmds-text-lg, 1.125rem), 30px); }
 .rmac.rmac.rmac .rmac-days [aria-pressed="true"], .rmac.rmac.rmac .rmac-cal.is-on, .rmac.rmac.rmac .rmac-slot[aria-pressed="true"] {
-  border: 2px solid var(--rmds-action, #17634b); background: var(--rmds-surface-soft, #edf5ef);
+  border-color: var(--rmds-action, #17634b); box-shadow: inset 0 0 0 1px var(--rmds-action, #17634b); background: var(--rmds-surface-soft, #edf5ef);
+}
+.rmac.rmac.rmac :is(.rmac-days button, .rmac-cal, .rmac-guests button, .rmac-seg button, .rmac-pills button, .rmac-slot) {
+  transition: background-color var(--rmds-duration-fast, 120ms) ease, border-color var(--rmds-duration-fast, 120ms) ease, box-shadow var(--rmds-duration-fast, 120ms) ease;
 }
 .rmac.rmac.rmac .rmac-guests [aria-pressed="true"] { border-color: var(--rmds-action, #17634b); background: var(--rmds-action, #17634b); color: var(--rmds-on-action, #fff); }
 .rmac.rmac.rmac .rmac-cal { position: relative; overflow: hidden; padding: 4px; }
 .rmac.rmac.rmac .rmac-cal strong { font-size: var(--rmds-text-md, 1rem); }
-.rmac.rmac.rmac .rmac-days :is(strong, small) { white-space: nowrap; letter-spacing: -.025em; }
+@container (min-width: 17.5em) {
+  .rmac.rmac.rmac .rmac-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rmac.rmac.rmac .rmac-cal { grid-column: 1 / -1; min-height: 44px; flex-flow: row wrap; gap: 0 8px; }
+}
+@container (min-width: 23em) {
+  .rmac.rmac.rmac .rmac-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rmac.rmac.rmac .rmac-cal { grid-column: auto; min-height: 52px; flex-flow: column; gap: 1px; }
+}
 .rmac.rmac.rmac .rmac-cal input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .rmac.rmac.rmac .rmac-cal:has(input:focus-visible) { outline: 3px solid var(--rmds-focus, #087f5b); outline-offset: 2px; }
+
+@container (min-width: 26em) { .rmac.rmac.rmac .rmac-guests { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 
 /* Créneaux */
 .rmac.rmac.rmac .rmac-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rmac.rmac.rmac .rmac-pills { display: flex; gap: 4px; padding: 3px; border-radius: var(--rmds-radius-pill, 999px); border: 1px solid var(--rmds-border, #dce9e1); background: var(--rmds-surface-soft, #edf5ef); }
 .rmac.rmac.rmac .rmac-pills button { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--rmds-radius-pill, 999px); background: transparent; font-size: var(--rmds-text-sm, .875rem); font-weight: 700; }
-.rmac.rmac.rmac .rmac-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rmac.rmac.rmac .rmac-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 5.7em), 1fr)); gap: 8px; }
 .rmac.rmac.rmac .rmac-slots > p { grid-column: 1 / -1; }
 .rmac.rmac.rmac .rmac-slot {
-  min-height: 64px; min-width: 0; padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px;
-  text-align: left; border-radius: var(--rmds-radius-md, 12px); border: 1px solid var(--rmds-border-strong, #b8cfc2); background: var(--rmds-surface, #fff);
+  min-height: 64px; min-width: 0; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  text-align: center; border-radius: var(--rmds-radius-md, 12px); border: 1px solid var(--rmds-border-strong, #b8cfc2); background: var(--rmds-surface, #fff);
 }
 .rmac.rmac.rmac .rmac-slot strong { font-size: var(--rmds-text-lg, 1.125rem); }
-.rmac.rmac.rmac .rmac-slot span { display: flex; align-items: center; gap: 5px; font-size: var(--rmds-text-xs, .75rem); font-weight: 600; white-space: nowrap; }
+.rmac.rmac.rmac .rmac-slot span { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: var(--rmds-text-xs, .75rem); font-weight: 600; line-height: 1.25; }
+.rmac.rmac.rmac .rmac-slot b { font-weight: inherit; }
 .rmac.rmac.rmac .rmac-slot i { width: 8px; height: 8px; border-radius: 99px; flex: none; background: var(--rmac-ok); }
 .rmac.rmac.rmac .rmac-slot[data-tone="few"] i { background: var(--rmac-few); }
 .rmac.rmac.rmac .rmac-slot[data-tone="rush"] i { background: var(--rmac-rush); }
@@ -152,7 +166,7 @@
 
 /* Récapitulatif + validation */
 .rmac.rmac.rmac .rmac-recap {
-  position: sticky; bottom: var(--rmac-bottom); z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+  position: sticky; bottom: var(--rmac-bottom); z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px;
   border-top: 1px solid var(--rmds-border, #dce9e1); background: var(--rmds-surface, #fff); box-shadow: 0 -8px 24px #0000001a;
   border-radius: 16px 16px 0 0;
 }
@@ -170,22 +184,31 @@
 }
 .rmac.rmac.rmac .rmac-alert > span { flex: 1; min-width: 0; }
 .rmac.rmac.rmac .rmac-alert button { flex-basis: 100%; min-height: 44px; border-radius: 10px; border: 1px solid currentColor; background: transparent; font-weight: 700; }
-.rmac.rmac.rmac .rmac-submit { min-height: 54px; border: 0; border-radius: 14px; font-size: var(--rmds-text-lg, 1.125rem); font-weight: 800; background: var(--rmds-action, #17634b); color: var(--rmds-on-action, #fff); }
+.rmac.rmac.rmac .rmac-submit { min-height: 50px; border: 0; border-radius: 14px; font-size: var(--rmds-text-lg, 1.125rem); font-weight: 800; background: var(--rmds-action, #17634b); color: var(--rmds-on-action, #fff); }
 .rmac.rmac.rmac .rmac-submit:hover:not(:disabled) { background: var(--rmds-action-hover, #104c39); }
 .rmac.rmac.rmac .rmac-submit:disabled { opacity: .7; }
 .rmac.rmac.rmac .rmac-cancel { min-height: 44px; border: 0; background: transparent; color: var(--rmds-text-muted, #496658); font-weight: 600; }
 
+@media (max-width: 719px) {
+  [data-add-client] { margin-inline: -8px; }
+  .rmac.rmac.rmac .rmac-card { padding: 14px; }
+}
 @media (min-width: 720px) {
-  .rmac.rmac.rmac .rmac-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .rmac.rmac.rmac .rmac-guests { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .rmac.rmac.rmac .rmac-slots { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8em), 1fr)); }
+}
+/* Selon la place réelle du formulaire : le menu latéral et la colonne du récapitulatif en prennent une partie. */
+@container rmac-form (min-width: 40em) {
   .rmac.rmac.rmac .rmac-who { flex-direction: row; align-items: flex-end; }
   .rmac.rmac.rmac .rmac-seg { width: 340px; flex: none; }
-  .rmac.rmac.rmac .rmac-who-fields { flex: 1; grid-template-columns: 140px minmax(0, 1fr); }
+  .rmac.rmac.rmac .rmac-who-fields { flex: 1; }
+  .rmac.rmac.rmac .rmac-who-fields:not(:has(.rmac-room[hidden])) { grid-template-columns: 140px minmax(0, 1fr); }
+}
+@container rmac-form (min-width: 56em) {
+  .rmac.rmac.rmac .rmac-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 }
 @media (min-width: 1024px) {
   .rmac.rmac.rmac .rmac-layout { grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; }
-  .rmac.rmac.rmac .rmac-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-  .rmac.rmac.rmac .rmac-slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .rmac.rmac.rmac .rmac-slots { grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.2em), 1fr)); }
   .rmac.rmac.rmac .rmac-recap { position: sticky; top: 16px; bottom: auto; margin: 0; padding: 20px; border: 1px solid var(--rmds-border, #dce9e1); border-radius: 18px; box-shadow: var(--rmds-shadow-md, 0 12px 32px #00000014); }
   .rmac.rmac.rmac .rmac-wide { display: block; }
   .rmac.rmac.rmac .rmac-cancel.rmac-wide { display: block; }

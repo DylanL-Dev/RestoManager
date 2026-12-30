@@ -228,6 +228,7 @@ let passed = 0;
     }
     await races(browser, base);
     console.log('PASS réponses tardives, verdict absent, double envoi');
+    await require('./rm-add-client-mobile.cjs').run(browser); // cadrage et stabilité sur petit écran, page réelle
     console.log(`rm-add-client-ux browser: ${passed}/${VIEWS.length * 2} passed`);
   } catch (error) { console.error(error); process.exitCode = 1; }
   finally { await browser?.close(); server.close(); }

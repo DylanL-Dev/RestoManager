@@ -12,7 +12,7 @@
 // « établissement + utilisateur + clé » : un reçu n'en écrase jamais un autre, n'est supprimé qu'une fois
 // son résultat connu, et seul son compte peut le lire ou l'envoyer. Aucune donnée client n'y figure.
 // Une confirmation ne part que si son reçu et sa trace durable ont été relus. Sinon elle est refusée avant tout envoi.
-import { accountScope, PENDING_KEY, traces, UNPROTECTED_NOTICE } from './add-client-entry.mjs?v=rmac3';
+import { accountScope, PENDING_KEY, traces, UNPROTECTED_NOTICE } from './add-client-entry.mjs?v=rmac4';
 
 export const GUARDED = Object.freeze(['booking_draft_v3', 'booking_draft_status_v1']);
 export { accountScope, PENDING_KEY };
