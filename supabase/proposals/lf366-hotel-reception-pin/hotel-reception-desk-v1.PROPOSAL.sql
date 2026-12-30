@@ -82,10 +82,7 @@ begin
     result := '{"version":1,"scope":"hotel_reception","booking":false,"placement":false,"tables":false,"notificationsRead":true,"notificationsWrite":false}';
   elsif p_action='reservations' then
     select coalesce(jsonb_agg(item),'[]'::jsonb) into result
-      from (
-        select item from hotel_reception_private.desk_reservations_v1(venue,null,62) item
-        limit 500
-      ) visible;
+      from hotel_reception_private.desk_reservations_v1(venue,null,62) item;
   else
     result := hotel_reception_private.desk_notifications_v1(venue);
   end if;
