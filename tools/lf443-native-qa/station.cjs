@@ -25,7 +25,9 @@ const secret=process.env.RM_QA_RESTAURANT_PASSWORD;check(typeof secret==='string
 const cfg=fs.readFileSync(path.join(root,'restomanager-env.js'),'utf8').match(/\{name:'DEV',url:'(https:\/\/[^']+)',publishableKey:'([^']+)'\}/);check(cfg&&cfg[1]===backend&&cfg[2].length>20,'backend config');
 const apikey=cfg[2],random=process.env.GITHUB_RUN_ID,profileName='LF443 QA Fictif '+random,postName='LF443 QA Poste '+random,pin=String(crypto.randomInt(10000)).padStart(4,'0');
 let auth,profileId,postId,credential,session,pairCode,mayProfile=false,mayPost=false,browser,ctx,stage='initial',success=false,guardError=0,unsafe=0,authVerified=false,baseline,inv;
-const counters={pair:0,open:0,profiles:0,snapshot:0,close:0};
+const counters={pair:0,open:0,profiles:0,snapshot:0,close:0},problems=Object.create(null);
+const safeReasons=new Set(['operation response','pair response','profile scope','session response','snapshot scope']);
+const noteFault=(reason)=>{guardError++;const k=safeReasons.has(reason)?reason:'route exception';problems[k]=(problems[k]||0)+1;};
 let requestCount=0;async function api(url,{method='GET',body,token,origin}={}){
  check(++requestCount<=55,'direct budget');const target=new URL(url,backend);check(target.origin===backend&&!target.hash&&!target.username&&!target.password,'backend allowlist');
  const headers={'content-type':'application/json',...(origin?{Origin:origin,'x-region':'us-east-1'}:{apikey}),...(token?{Authorization:'Bearer '+token}:{})};
@@ -49,6 +51,7 @@ async function authenticate(){
  const user=await api('/auth/v1/user',{token:auth.access_token});check(user.id===auth.user.id&&user.email===email&&user.is_anonymous!==true,'Auth mismatch');
  const profile=await api(route('staff_profiles',{select:'user_id,restaurant_id,role,active',user_id:'eq.'+user.id}),{token:auth.access_token});check(profile.length===1&&profile[0].user_id===user.id&&profile[0].restaurant_id===tenant&&profile[0].role==='fb_admin'&&profile[0].active===true,'manager authorization');
  authVerified=true;inv=await inventory();baseline=await list();check(baseline.autonomousEnrollment===true&&baseline.canEnroll===true&&baseline.station===station+'/employee-station.html','native laboratory not enabled');
+ check(baseline.service?.open===true&&baseline.service?.day==='2026-12-30'&&baseline.service?.key==='lunch','fictitious service not open');
  check(!find(baseline.profiles,profileName)&&!find(baseline.posts,postName),'fixture name collision');
  console.log('PASS exact QA tenant and native enrollment preflight; eight fictional reservations');
 }
@@ -83,7 +86,7 @@ async function execute(){
  if(!allow){unsafe++;return r.abort()}
  counters[x.operation]++;pending++;
  try{
-  let res=await r.fetch({maxRedirects:0,timeout:9000});if(!res.ok()){guardError++;return r.abort()}
+  let res=await r.fetch({maxRedirects:0,timeout:9000});if(!res.ok()){guardError++;problems['http '+x.operation+' '+res.status()]=(problems['http '+x.operation+' '+res.status()]||0)+1;return r.abort()}
   const data=await res.json();check(data?.ok===true,'operation response');
   if(x.operation==='pair'){check(hex(data.credential),'pair response');credential=data.credential;}
   if(x.operation==='profiles')check(Array.isArray(data.profiles)&&data.profiles.some(p=>p.id===profileId&&p.role==='host')&&data.profiles.every(p=>allowedProfiles.has(p.id)),'profile scope');
@@ -94,7 +97,7 @@ async function execute(){
   if(x.operation==='close')session=null;
   return r.fulfill({response:res});
  }finally{pending--;}
- }catch{guardError++;await r.abort().catch(()=>{});}});
+ }catch(error){noteFault(error?.message);await r.abort().catch(()=>{});}});
  const page=await ctx.newPage();page.setDefaultTimeout(20000);
  await page.goto(station+'/employee-station.html#pair='+pairCode,{waitUntil:'domcontentloaded'});
  await page.locator('.stn2-who-tile').filter({hasText:profileName}).click();
@@ -127,5 +130,5 @@ async function cleanup(){
   console.log('PASS temporary native fixture revoked; original profiles/posts/reservations unchanged');
  }
 }
-(async()=>{try{stage='auth';await authenticate();stage='temporary identity';await provision();stage='native station in Chromium';await execute();success=true;}catch{console.error('FAIL controlled stage: '+stage+'; requests '+JSON.stringify(counters)+'; invalid '+guardError+'; denied '+unsafe);}
+(async()=>{try{stage='auth';await authenticate();stage='temporary identity';await provision();stage='native station in Chromium';await execute();success=true;}catch{console.error('FAIL controlled stage: '+stage+'; requests '+JSON.stringify(counters)+'; invalid '+guardError+'; denied '+unsafe+'; reason '+JSON.stringify(problems));}
  finally{await ctx?.close().catch(()=>{});await browser?.close().catch(()=>{});try{await cleanup();}catch{console.error('FAIL fixture cleanup; inspect exact LF443 QA run label and restore module');success=false;}if(auth?.access_token)try{await api('/auth/v1/logout?scope=local',{method:'POST',body:{},token:auth.access_token});}catch{console.error('FAIL revoke QA auth session');success=false;}if(!success)process.exitCode=1;}})().catch(()=>{console.error('FAIL controlled execution');process.exitCode=1});
