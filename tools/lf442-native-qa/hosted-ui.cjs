@@ -125,9 +125,17 @@ async function openUI(s,inventory,on,{width,height,role='fb_admin'}={}){
    const root=page.locator('#rmConnectedReception');
    await root.locator('.rmReceptionNavButton[data-pane=book]').click();
    const form=root.locator('[data-pane=book]');
+   // The independently verified real capacity probe is tomorrow 19h. Select that day's
+   // dinner explicitly, rather than assuming a service is currently open at runtime.
+   stage='Reception select tomorrow and dinner';
+   await form.locator('[data-day=1]').click();
+   await form.locator('.rmReceptionPill').filter({hasText:'Dîner'}).click();
+   stage='Reception explicit room-required rendering';
    await form.getByText('Renseignez le numéro de chambre pour vérifier les créneaux.',{exact:false}).first().waitFor();
-   check(await form.locator('[data-state=room_required]').count()>0&&await form.locator('[data-state=available]').count()===0,'blank room slot gate');
-   check(await form.getByLabel('Chambre').inputValue()==='','unexpected room input');
+   await form.locator('[data-state=room_required]').first().waitFor();
+   check(await form.locator('[data-state=available]').count()===0,'blank room slot gate');
+   check(await form.locator('input[name=room]').inputValue()===''&&await form.getByRole('button',{name:'Confirmer la réservation',exact:true}).isDisabled(),'blank room cannot confirm');
+   console.log('PASS actual tomorrow dinner room-required gate, zero selectable slots, confirmation disabled');
    stage='actual Reception notifications history';
    await root.locator('.rmReceptionNavButton[data-pane=notifications]').click();
    await root.getByText('Aujourd’hui et à traiter',{exact:true}).waitFor();
