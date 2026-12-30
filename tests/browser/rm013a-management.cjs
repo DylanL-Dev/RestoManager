@@ -225,7 +225,9 @@ async function exerciseRestaurant(page,width){
  await page.waitForFunction(()=>document.getElementById('manageNetworkToggle').getAttribute('aria-expanded')==='true');
  assert.equal(await page.locator('#manageNetworkToggle').getAttribute('aria-expanded'),'true');
  assert.equal(await page.locator('.rmManagementCategoryButton[aria-expanded="true"]').count(),1);
- await page.evaluate(()=>window.RestoScreens.show('tables'));await page.locator('.rushSettingsShortcut').click();
+ await page.evaluate(()=>window.RestoScreens.show('tables'));
+ if(await page.locator('.rmdk [data-act="menu"]').isVisible()){await page.locator('.rmdk [data-act="menu"]').click();await page.locator('.rmdk-menu [data-act="arrival-settings"]').click();}
+ else await page.locator('.rushSettingsShortcut').click();
  await page.waitForFunction(()=>document.getElementById('manageSettingsToggle').getAttribute('aria-expanded')==='true');
  assert.equal(await page.locator('#rushArrivalPercent').isVisible(),true,'Arrival shortcut opens service settings');
  await openCategory(page,'manageRooms');

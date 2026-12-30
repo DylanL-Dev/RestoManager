@@ -25,10 +25,10 @@ module.exports=async context=>{
   // fallback. The activated V2 screen is independently asserted in its own exact recipe.
   async function showLegacyTables(page){
    await page.evaluate(()=>RestoScreens.show('tables'));
-   const fallback=page.getByRole('button',{name:'Agir sur une table',exact:true});
-   await fallback.waitFor({state:'visible'});await fallback.click();
+   const menu=page.locator('.rmdk [data-act=menu]');
+   await menu.waitFor({state:'visible'});await menu.click();await page.locator('.rmdk-menu [data-act=legacy]').click();
    await page.locator('#tableGrid').waitFor({state:'visible'});
-   assert.equal(await page.locator('.rmtv-slot').count(),0);
+   assert.equal(await page.locator('.rmtv-slot,.rmdk-slot').count(),0);
   }
   async function edit(view){await view.page.evaluate(()=>RestoScreens.show('reservations'));await view.page.locator('#reservationShowAll').click();await view.page.locator('[data-reservation-action=edit]').first().click();await view.page.locator('#editForm').waitFor({state:'visible'});}
   async function save(view){await view.page.locator('#editForm button[type=submit]').click();await view.page.waitForFunction(()=>document.getElementById('editForm').hidden);}

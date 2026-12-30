@@ -6,7 +6,7 @@ import { employeeAccess, managerAccess } from './tables-access.mjs?v=rmtv1';
 import { employeeSnapshot, managerSnapshot } from './tables-sources.mjs?v=rmtv1';
 import { mountTablesView } from './tables-view.mjs?v=rmtv1';
 
-export { RM_TABLES_V2_DEFAULT, tablesV2Enabled } from './tables-entry.mjs?v=rmtv1';
+export { RM_TABLES_V2_DEFAULT, tablesV2Enabled } from './tables-entry.mjs?v=rmtv1-lfreturn2';
 
 function mount(source, { container, legacy = [], events, read, stillAllowed, actions, onFallback, tick }) {
   const doc = source.document, hidden = [], host = doc.createElement('div');

@@ -6,7 +6,7 @@ const people = (status = 'reserved', guests = 2) => s => { s.reservations = [901
 const out = path.resolve(process.env.BROWSER_ARTIFACTS || 'test-results/lf-dashboard-stable'), axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 async function start(browser, origin, width, height, theme = 'light') {
   const seats = { open: 88, dinner: 88, delay: 250, fail: false, reads: 0 };
-  const v = await fixture.open(browser, origin, width, 'fb_admin', { height, colorScheme: theme, virtualDevOrigin: true, rpcNames: ['rm384_room_states_v1'], configure: people(),
+  const v = await fixture.open(browser, origin, width, 'fb_admin', { height, colorScheme: theme, virtualDevOrigin: true, search: '?tables=historique', rpcNames: ['rm384_room_states_v1'], configure: people(),
     rpc: async (name, args) => { seats.reads++; if (seats.gate) await seats.gate; else await new Promise(r => setTimeout(r, seats.delay)); return seats.fail ? { data: null, error: { code: '08006' } } : { data: { revision: '10', capacity: { physical_seats: 88, open_seats: args.p_key === 'dinner' ? seats.dinner : seats.open }, rooms: [1, 2, 3, 4].map(n => ({ room_id: id(n), state: 'open', active: true })) }, error: null }; } }), { page } = v; page.setDefaultTimeout(8000);
   await page.evaluate(() => window.RestoScreens.show('tables')); await page.locator('#rmImmediateAvailability').waitFor({ state: 'attached' }); await page.waitForTimeout(400); await page.clock.runFor(2000);
   await page.evaluate(() => {

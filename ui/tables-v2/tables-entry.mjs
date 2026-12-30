@@ -23,8 +23,9 @@ export function loadTablesStyles(doc) {
   });
 }
 
-if (typeof window === 'object' && tablesV2Enabled(window, { approved: approvedByPage(document) })) {
-  import('./tables-connect.mjs?v=rmtv1')
+const managerConnection = Symbol.for('livefloor.tables-v2.manager-connection');
+if (typeof window === 'object' && tablesV2Enabled(window, { approved: approvedByPage(document) }) && !window[managerConnection]) {
+  window[managerConnection] = import('./tables-connect.mjs?v=rmtv1-lfreturn2')
     // TableStore est une constante lexicale de la page, absente de window.
     .then(m => m.connectManagerTables(window, { plan: () => TableStore.get() }))
     .then(controller => { window.RestoTablesV2 = controller; })
