@@ -21,7 +21,7 @@ Dans `ui/add-client/add-client-view.mjs` :
 - arrêt dès que le focus part, que la personne fait défiler ou clique, ou que l'écran se ferme ;
 - un champ activé à la souris ou au toucher, directement ou par son libellé, ne fait jamais défiler la page ; le suivi clavier reprend au Tab suivant ;
 - dans un champ, Début, Fin et les flèches déplacent le curseur sans arrêter le suivi ; Page haut et Page bas l'arrêtent ;
-- un contrôle plus grand que la place libre garde son début visible.
+- un contrôle plus grand que la place libre est calé par le haut : son début reste visible. La CI de `6e6414b` a montré que ce n'était pas le cas en Maj+Tab à 844×390, texte 200 %, avec la police de repli (49 px coupés) ; reproduit puis corrigé sans changer le test.
 
 Le focus n'est jamais déplacé. `scroll-padding` n'a pas été ajouté : il agirait sur toute la page. La hauteur de la barre basse reste à 72 px dans tous les formats mesurés, son calcul n'a pas été touché.
 

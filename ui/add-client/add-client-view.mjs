@@ -140,8 +140,8 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     if (destroyed || doc.activeElement !== kept) return unkeep();
     const a = (kept.closest('.rmac-cal') ?? kept).getBoundingClientRect(), b = $('.rmac-recap').getBoundingClientRect();
     if (a.top >= b.bottom || a.left >= b.right || a.right <= b.left) return;
-    // Trop grand pour la place libre : son début reste visible. Coupé en haut : il redescend, sans passer dessous.
-    const over = a.bottom + 12 - b.top, by = over > 0 ? Math.min(over, a.top) : a.top < 0 ? Math.max(a.top - 12, over) : 0;
+    // Trop grand pour la place libre : son début est calé en haut. Sinon il passe au-dessus, ou redescend s'il est coupé en haut.
+    const over = a.bottom + 12 - b.top, by = a.height + 12 > b.top ? a.top : over > 0 ? over : a.top < 0 ? Math.max(a.top - 12, over) : 0;
     if (Math.abs(by) >= 1) win.scrollBy({ top: by, behavior: 'instant' });
   };
   const uncoverSoon = () => { if (!kept) return; win?.cancelAnimationFrame?.(keptFrame); keptFrame = win?.requestAnimationFrame?.(uncover); };
