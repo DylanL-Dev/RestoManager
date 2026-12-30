@@ -326,7 +326,12 @@ if (mount && allowsExpressSimulation(window)) {
    return;
   }
   if (!handoff && mount.dataset.shellReady === 'true') {
-   ui ??= mountLiveFloor(bridge);
+   if (!ui) {
+    ui = mountLiveFloor(bridge);
+    // Le compteur suit la cloche de l'application : lire une notification le met à jour aussitôt.
+    const bell = document.getElementById('serviceBell');
+    if (bell) new MutationObserver(() => ui.bell()).observe(bell, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['hidden']});
+   }
    ui.open();
   }
  }

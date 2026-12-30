@@ -5,7 +5,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const { chromium } = require('playwright');
 const { serve, openPage } = require('./fixtures/lf-ux-page.cjs'), { deskService } = require('./fixtures/rm-desk-service.cjs');
 const out = process.env.BROWSER_ARTIFACTS;
-const SIZES = [[320, 640], [390, 844], [844, 390], [768, 1024], [834, 1112], [1024, 768], [1280, 800], [1440, 900]];
+const SIZES = [[320, 640], [390, 844], [844, 390], [768, 1024], [834, 1112], [1024, 768], [1024, 1366], [1280, 800], [1440, 900]];
 
 // Dans la page : commande visible, entière, réellement cliquable en son centre, d'au moins 44 px.
 const probe = (host, list) => {
@@ -26,6 +26,20 @@ const probe = (host, list) => {
 const check = async (host, list, label) => assert.deepEqual(await host.evaluate(probe, list), [], label);
 const MODES = ['quit', 'floor', 'rush'].map(id => [`[data-nav=${id}]`, 1]);
 const FULL = [...MODES, ['#fullExit', 1], ['#fullRoom', 1], ['[data-lfx-view=plan]', 1], ['[data-lfx-view=planning]', 1], ['#meBtn', 1], ['#drawerBtn', 1], ['#fullWelcome', 1], ['#toolsBtn', 1], ['#zin', 1], ['#zout', 1], ['#zfit', 1]];
+// Police de repli plus large que celle du poste (cas de la CI) : aucun libellé ne sort de son bouton ni de l'écran.
+const wideFont = async (page, floor, label) => {
+  const bad = await floor.evaluate(async host => {
+    const style = document.createElement('style'); style.textContent = '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}'; host.shadowRoot.append(style); await document.fonts.ready;
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const bad = [...host.shadowRoot.querySelectorAll('.lfs-side button,#modes button,.foot button')].filter(n => n.getClientRects().length).flatMap(node => {
+      const range = document.createRange(); range.selectNodeContents(node); const text = range.getBoundingClientRect(), box = node.getBoundingClientRect();
+      const split = [...node.querySelectorAll('span')].some(n => !/\s/.test(n.textContent.trim()) && n.offsetHeight > parseFloat(getComputedStyle(n).fontSize) * 1.8);
+      return split || text.left < box.left - 0.5 || text.right > box.right + 0.5 ? [node.textContent.trim()] : [];
+    });
+    style.remove(); return bad;
+  });
+  assert.deepEqual(bad, [], label + ' libellés contenus avec une police large');
+};
 const viewOf = floor => floor.evaluate(host => {
   const root = host.shadowRoot, plan = root.querySelector('#plan'), [x, y, w, h] = plan.getAttribute('viewBox').split(/\s+/).map(Number);
   return { room: root.querySelector('#fullRoom').value, full: root.querySelector('#lf').hasAttribute('data-full'), cx: Math.round(x + w / 2), cy: Math.round(y + h / 2),
@@ -53,10 +67,10 @@ async function size(browser, local, [width, height], theme) {
   try {
     const floor = await openFloor(page);
     // 1. Écran normal : modes, menu, profil et entrée Gestion uniques.
-    await check(floor, [...MODES, ['#meBtn', 1], ['#themeBtn', 1], ['#bellBtn', 1], ['[data-go=administration]', 1], ['#navEdit', width >= 1024 ? 1 : 0]], tag + ' écran normal');
+    await check(floor, [...MODES, ['#meBtn', 1], ['#themeBtn', 1], ['#bellBtn', 1], ['[data-page=administration]', 1], ['#navEdit', width >= 1024 ? 1 : 0]], tag + ' écran normal');
     assert.equal(await floor.locator('#modes [aria-current]').getAttribute('data-nav'), 'floor');
     assert.deepEqual(await branding(floor), { old: false, mark: 1 }, tag + ' identité');
-    assert.ok(await wide() <= 0, tag + ' débordement');
+    assert.ok(await wide() <= 0, tag + ' débordement'); await wideFont(page, floor, tag);
     // 2. Source affichée et destination fictive clairement distinctes.
     await floor.locator('#meBtn').click();
     const menu = floor.locator('#menu');
@@ -130,52 +144,115 @@ async function size(browser, local, [width, height], theme) {
   } catch (error) { error.message = tag + ' — ' + error.message; await shot('echec'); throw error; } finally { await app.close(); }
 }
 
-async function special(browser, local) {
+const special = {
   // Simulation : état annoncé, retour au service réel, jamais rouverte d'elle-même.
-  for (const [width, height] of [[390, 844], [1440, 900]]) {
-    const V = deskService(), app = await openPage(browser, local, V, { width, height }), floor = await openFloor(app.page);
-    const real = await floor.locator('#plan').textContent();
-    await floor.locator('#meBtn').click(); await floor.locator('#menu [data-sp=source]').click();
-    await floor.getByText('Simulation · données fictives', { exact: true }).filter({ visible: true }).first().waitFor();
-    await floor.locator('#meBtn').click();
-    assert.match(await floor.locator('.lfs-now').innerText(), /Simulation · données fictives/);
-    assert.match(await floor.locator('#menu [data-sp=source]').innerText(), /^Revenir au service réel/);
-    if (out) await app.page.screenshot({ path: path.join(out, `${width}-light-simulation.png`) });
-    await app.page.keyboard.press('Escape'); await floor.locator('[data-nav=quit]').click(); await app.page.locator('.rmdk .rmtv-tb').first().waitFor();
-    await app.page.locator('.rmdk [data-act=floor]:visible').first().click();
-    await floor.locator('#srcBtn').filter({ hasText: 'Service réel · synchronisé' }).waitFor({ state: 'attached' });
-    assert.equal(await floor.locator('#plan').textContent(), real); assert.equal(V.writes().length, 0); assert.deepEqual(app.errors, []); await app.close();
-  }
+  async 'Simulation'(browser, local) {
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      const V = deskService(), app = await openPage(browser, local, V, { width, height }), floor = await openFloor(app.page);
+      const real = await floor.locator('#plan').textContent();
+      await floor.locator('#meBtn').click(); await floor.locator('#menu [data-sp=source]').click();
+      await floor.getByText('Simulation · données fictives', { exact: true }).filter({ visible: true }).first().waitFor();
+      await floor.locator('#meBtn').click();
+      assert.match(await floor.locator('.lfs-now').innerText(), /Simulation · données fictives/);
+      assert.match(await floor.locator('#menu [data-sp=source]').innerText(), /^Revenir au service réel/);
+      if (out) await app.page.screenshot({ path: path.join(out, `${width}-light-simulation.png`) });
+      await app.page.keyboard.press('Escape');
+      // Chaque écran réel annonce la sortie ; rester ne change rien, confirmer ouvre l'écran demandé.
+      const ask = floor.locator('#lfServiceDialog'), stay = ask.getByRole('button', { name: 'Rester dans la simulation' }), calls = V.calls.length;
+      for (const [selector, name] of [['[data-page=tables]', 'Tables'], ['[data-page=reservations]', 'Réservations'], ['[data-page=reservationForm]', 'Ajouter un client'], ['[data-page=passages]', 'Passages'], ['[data-page=administration]', 'Gestion'], ['[data-nav=quit]', 'Tables'], ['[data-nav=rush]', 'Coup de feu']]) {
+        await floor.locator(selector).click(); await stay.waitFor(); assert.ok((await ask.innerText()).includes(`« ${name} » s’ouvre sur le service réel`), name);
+        if (selector.includes('rush')) await app.page.keyboard.press('Escape'); else await stay.click();
+        await ask.waitFor({ state: 'hidden' }); assert.equal(await app.page.evaluate(() => RestoScreens.current()), 'live-floor'); assert.match(await floor.locator('#srcBtn').textContent(), /Simulation/);
+      }
+      assert.deepEqual(V.calls.slice(calls).filter(c => !/_read|_state|states|express_claims/.test(c.name)), [], 'aucun appel métier depuis la simulation');
+      await floor.locator('[data-page=administration]').click(); await ask.getByRole('button', { name: 'Ouvrir le service réel' }).click(); await app.page.locator('.appScreenActive[data-screen="administration"]').waitFor();
+      await app.page.locator('.rmdk-pagemodes [data-mode=floor]').click(); await floor.locator('#srcBtn').filter({ hasText: 'Service réel · synchronisé' }).waitFor({ state: 'attached' });
+      await floor.locator('#meBtn').click(); await floor.locator('#menu [data-sp=source]').click(); await floor.locator('[data-nav=quit]').click();
+      await ask.getByRole('button', { name: 'Ouvrir le service réel' }).click(); await app.page.locator('.rmdk .rmtv-tb').first().waitFor();
+      await app.page.locator('.rmdk [data-act=floor]:visible').first().click();
+      await floor.locator('#srcBtn').filter({ hasText: 'Service réel · synchronisé' }).waitFor({ state: 'attached' });
+      assert.equal(await floor.locator('#plan').textContent(), real); assert.equal(V.writes().length, 0); assert.deepEqual(app.errors, []); await app.close();
+    }
+  },
+  // Vue d'un serveur : Gestion masquée, droits du compte inchangés ; planning, rang, table, repères et identité reviennent au retour.
+  async 'Vue d’un serveur'(browser, local) {
+    for (const [width, height] of [[390, 844], [834, 1112], [1440, 900]]) {
+      const V = deskService(); V.ranks = { revision: 1, sections: [{ id: 'r1', name: 'Rang A', color: '#e8b86d', tables: ['00000000-0000-4000-8000-000000000101'] }] };
+      const app = await openPage(browser, local, V, { width, height }), { page } = app, floor = await openFloor(page), menu = floor.locator('#menu');
+      const state = () => floor.evaluate(host => { const $ = s => host.shadowRoot.querySelector(s); return { who: $('#meT').textContent, badge: $('#meI').textContent, planning: $('[data-lfx-view=planning]')?.getAttribute('aria-pressed'), ranks: $('#lRangs').getAttribute('aria-pressed'), alerts: $('#lAlert').getAttribute('aria-pressed'), table: $('#pop').hidden ? '' : $('#pop').textContent.replace(/\s+/g, ' ').slice(0, 60) }; });
+      await floor.locator('#meBtn').click(); await menu.locator('[data-prof]').filter({ hasText: 'Rang A' }).click();
+      assert.equal(await floor.locator('[data-page=administration]:visible').count(), 0); assert.ok(await floor.locator('[data-page=reservations]').isVisible());
+      await floor.locator('#meBtn').click(); assert.equal(await menu.locator('[data-sp=manage],[data-sp=edit],[data-sp=rooms]').count(), 0); await page.keyboard.press('Escape');
+      assert.equal(await page.evaluate(() => RestoNotificationContext.role), 'fb_admin');
+      // Une ligne « Mes tables » ou « Alertes » montre sa table : elle ne quitte pas Live Floor.
+      if (width >= 1200) {
+        const line = floor.locator('#side [data-go]:visible').first(); await line.click(); assert.equal(await page.evaluate(() => RestoScreens.current()), 'live-floor');
+        await floor.locator('#pop').waitFor(); await page.keyboard.press('Escape');
+      }
+      await floor.locator('#zfull').click(); await floor.locator('#fullExit').waitFor();
+      await floor.locator('#meBtn').click(); assert.equal(await menu.locator('[data-sp=manage]').count(), 0); await page.keyboard.press('Escape');
+      await floor.locator('#toast:not(.on)').waitFor({ state: 'attached' }); await floor.locator('#toolsBtn').click(); await floor.locator('#lAlert').click(); await floor.locator('#toolsBtn').click();
+      const away = async label => { const before = await state(); await page.evaluate(() => RestoScreens.request('administration')); await floor.waitFor({ state: 'hidden' }); await page.locator('.rmdk-pagemodes [data-mode=floor]').click(); await floor.locator('#fullExit').waitFor(); await settle(floor); assert.deepEqual(await state(), before, `${width} ${label}`); return before; };
+      await floor.locator('#plan [data-id^="t-"]').first().click(); await floor.locator('#pop').waitFor(); await settle(floor);
+      const table = await away('retour plan'); assert.match(table.who, /Rang A/); assert.notEqual(table.table, ''); assert.equal(table.alerts, 'false');
+      await floor.locator('[data-lfx-view=planning]').click(); assert.equal((await away('retour planning')).planning, 'true');
+      await floor.locator('#meBtn').click(); await menu.locator('[data-prof=resp]').click(); await floor.locator('#meBtn').click(); assert.equal(await menu.locator('[data-sp=manage]').count(), 1, 'Gestion revient avec la vue Restaurant');
+      assert.equal(V.writes().length, 0); assert.deepEqual(app.errors, []); await app.close();
+    }
+  },
+  // Salle au nom long et fermée : l'état reste lisible, « Toutes les salles » n'est jamais coupé.
+  async 'Salle au nom long et fermée'(browser, local) {
+    for (const [width, height] of [[320, 640], [390, 844], [844, 390], [834, 1112], [1024, 768], [1280, 800]]) {
+      const V = deskService(), room = V.state.rooms[0]; room.name = 'Grande salle panoramique du restaurant'; V.states[room.id] = 'closed';
+      const app = await openPage(browser, local, V, { width, height }), floor = await openFloor(app.page); await floor.locator('#zfull').click(); await floor.locator('#fullExit').waitFor(); await settle(floor);
+      const select = floor.locator('#fullRoom'), label = 'Fermée · ' + room.name; await select.locator('option', { hasText: label }).waitFor({ state: 'attached' });
+      const fit = await select.evaluate(node => { const css = getComputedStyle(node), pen = document.createElement('canvas').getContext('2d'); pen.font = css.font; const free = node.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight); return { all: free - pen.measureText('Toutes les salles').width, state: free - pen.measureText('Fermée · …').width }; });
+      assert.ok(fit.all >= 0 && fit.state >= 0, `${width} sélecteur de salle ${JSON.stringify(fit)}`);
+      await select.selectOption({ label }); assert.equal(await select.getAttribute('title'), label); await settle(floor);
+      await check(floor, FULL, `${width} nom long`); await app.close();
+    }
+  },
   // Notifications en plein écran : la fenêtre s'utilise, puis le plan redevient seul actif.
-  {
-    const app = await openPage(browser, local, deskService(), {}), floor = await openFloor(app.page);
-    await floor.locator('#zfull').click(); await floor.locator('#meBtn').click(); await floor.locator('[data-sp=bell]').click();
-    const panel = app.page.locator('#serviceReminderPanel'); await panel.waitFor();
-    assert.equal(await panel.evaluate(node => !node.closest('[inert]')), true);
-    await app.page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' });
-    await app.page.waitForFunction(() => document.querySelector('#serviceReminderPanel').closest('[inert]')); assert.ok(await floor.locator('#fullExit').isVisible());
-    assert.equal(await floor.evaluate(host => host.shadowRoot.activeElement?.id), 'meBtn'); await app.close();
-  }
+  async 'Notifications en plein écran'(browser, local) {
+    {
+      const app = await openPage(browser, local, deskService(), {}), floor = await openFloor(app.page);
+      await floor.locator('#zfull').click(); await floor.locator('#meBtn').click(); await floor.locator('[data-sp=bell]').click();
+      const panel = app.page.locator('#serviceReminderPanel'); await panel.waitFor();
+      assert.equal(await panel.evaluate(node => !node.closest('[inert]')), true);
+      // Le compteur suit la lecture sans attendre la synchronisation suivante.
+      const count = () => floor.evaluate(host => { const n = host.shadowRoot.querySelector('#bellN'); return n.hidden ? '0' : n.textContent; });
+      assert.notEqual(await count(), '0', 'des notifications fictives à lire'); await panel.getByRole('button', { name: 'Tout marquer comme lu' }).click();
+      await app.page.waitForFunction(() => document.querySelector('.serviceBellCount').hidden); assert.equal(await count(), '0');
+      assert.equal(await floor.locator('#bellBtn').getAttribute('aria-label'), 'Notifications');
+      await app.page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' });
+      await app.page.waitForFunction(() => document.querySelector('#serviceReminderPanel').closest('[inert]')); assert.ok(await floor.locator('#fullExit').isVisible());
+      assert.equal(await floor.evaluate(host => host.shadowRoot.activeElement?.id), 'meBtn'); await app.close();
+    }
+  },
   // Réception : consultation sans Coup de feu, Gestion, simulation ni disposition.
-  {
-    const app = await openPage(browser, local, deskService(), { width: 390, height: 844, role: 'reception', hash: '#live-floor' }), floor = app.page.locator('#rmLiveFloor');
-    await floor.locator('#meBtn').click();
-    for (const selector of ['[data-nav=rush]', '[data-nav=edit]', '[data-go]', '[data-sp=source]', '[data-sp=manage]', '[data-sp=edit]', '#bellBtn']) assert.equal(await floor.locator(selector + ':visible').count(), 0, 'Réception : ' + selector);
-    assert.equal(await app.page.evaluate(() => document.documentElement.classList.contains('rmdk-nav')), false); assert.deepEqual(app.errors, []); await app.close();
-  }
+  async 'Réception'(browser, local) {
+    {
+      const app = await openPage(browser, local, deskService(), { width: 390, height: 844, role: 'reception', hash: '#live-floor' }), floor = app.page.locator('#rmLiveFloor');
+      await floor.locator('#meBtn').click();
+      for (const selector of ['[data-nav=rush]', '[data-nav=edit]', '[data-page]', '[data-sp=source]', '[data-sp=manage]', '[data-sp=edit]', '#bellBtn']) assert.equal(await floor.locator(selector + ':visible').count(), 0, 'Réception : ' + selector);
+      assert.equal(await app.page.evaluate(() => document.documentElement.classList.contains('rmdk-nav')), false); assert.deepEqual(app.errors, []); await app.close();
+    }
+  },
   // Ancien écran Tables : son menu et ses lanceurs restent là.
-  {
-    const app = await openPage(browser, local, deskService(), {}); await app.page.goto(app.page.url().split('#')[0] + '?tables=historique');
-    await app.page.locator('.sidebar .rmLiveFloorLaunch').waitFor(); assert.equal(await app.page.locator('.rmdk-pagemodes:visible').count(), 0); await app.close();
-  }
-}
+  async 'Ancien écran Tables'(browser, local) {
+    {
+      const app = await openPage(browser, local, deskService(), {}); await app.page.goto(app.page.url().split('#')[0] + '?tables=historique');
+      await app.page.locator('.sidebar .rmLiveFloorLaunch').waitFor(); assert.equal(await app.page.locator('.rmdk-pagemodes:visible').count(), 0); await app.close();
+    }
+  },
+};
 
 (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });
   const server = await serve(), browser = await chromium.launch({ args: ['--no-sandbox', '--no-proxy-server'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   const only = (process.env.LF_UX_ONLY || '').split(',').filter(Boolean);
   const jobs = SIZES.flatMap(s => ['light', 'dark'].map(theme => [`${s.join('×')} ${theme}`, () => size(browser, server.local, s, theme)]));
-  jobs.push(['simulation, notifications, Réception, repli', () => special(browser, server.local)]);
+  for (const [name, run] of Object.entries(special)) jobs.push([name, () => run(browser, server.local)]);
   const queue = jobs.filter(([name]) => !only.length || only.some(o => name.startsWith(o))); let failed = 0;
   // Contextes indépendants : trois à la fois.
   await Promise.all(Array.from({ length: 3 }, async () => { for (let job; (job = queue.shift());) try { await job[1](); console.log('PASS', job[0]); } catch (error) { failed++; console.error('FAIL', job[0], error.message.slice(0, 1500)); } }));

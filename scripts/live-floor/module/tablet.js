@@ -17,16 +17,19 @@ function roomLabel(r) {
   const state = REAL && mode === 'serve' ? bridge.roomStateLabel?.(snapshot, r.id) : '';
   return state && state !== 'Ouverte' ? `${r.name} · ${state}` : r.name;
 }
+/* Liste du plein écran : un état inhabituel vient en premier, il reste lisible même si le nom est long. */
+const roomOption = r => { const label = roomLabel(r); return label === r.name ? label : `${label.slice(r.name.length + 3)} · ${r.name}`; };
 function syncFullRooms() {
   const available = S?.rooms ?? [];
   fullRoom.hidden = !focusRooms() || !available.length;
   if (fullRoom.hidden) return;
-  const key = JSON.stringify(available.map(r => [r.id,roomLabel(r)]));
+  const key = JSON.stringify(available.map(r => [r.id,roomOption(r)]));
   if (key !== roomOptions) {
-    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(roomLabel(r),r.id)));
+    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(roomOption(r),r.id)));
     roomOptions = key;
   }
   fullRoom.value = available.some(r => r.id===roomF) ? roomF : 'all';
+  fullRoom.title = fullRoom.selectedOptions[0]?.text ?? '';
 }
 fullRoom.onchange = () => {
   const value = fullRoom.value;

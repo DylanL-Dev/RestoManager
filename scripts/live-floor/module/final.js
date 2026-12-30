@@ -183,13 +183,25 @@ async function saveGuestMentions(button) {
       : 'Enregistrement non confirmé. Vérifiez la connexion et les droits.';
   } finally { edit.busy = false; if (button.isConnected) button.disabled = false; }
 }
+/* Simulation → écran réel : jamais sans le dire. Rien n'est ouvert tant que la sortie n'est pas confirmée. */
+let leaving = null;
+function confirmLeave(name, run, trigger) {
+  if (serviceDialog.open) return;
+  leaving = run; dialogTrigger = trigger;
+  serviceDialog.innerHTML = `<section class="lfx-sheet"><div class="lfx-sheet-head"><h2 id="lfx-pass-h">Quitter la simulation ?</h2></div>
+    <p>« ${esc(name)} » s’ouvre sur le service réel, avec les vraies réservations. La simulation reste fictive et séparée.</p>
+    <div class="lfx-sheet-acts"><button type="button" class="lfx-btn" data-lfx-stay>Rester dans la simulation</button>
+    <button type="button" class="lfx-btn lfx-btn--primary" data-lfx-leave>Ouvrir le service réel</button></div></section>`;
+  serviceDialog.showModal();
+}
 function cancelServiceDialog() {
   if (mentionEdit?.busy) return;
+  if (leaving) { leaving = null; return closeServiceDialog(); }
   if (mentionEdit) { mentionEdit = null; closeServiceDialog(); }
   else passageFlow?.cancel();
 }
 function resetServiceDialog() {
-  mentionEdit = null;
+  mentionEdit = leaving = null;
   if (serviceDialog.open) closeServiceDialog();
   passageFlow = null;
 }
@@ -206,7 +218,8 @@ root.addEventListener('click',async e => {
   if (!button || button.disabled) return;
   if (button.matches('[data-lfx-edit]')) return openGuestMentions(button.dataset.lfxEdit,button);
   if (button.matches('[data-lfx-edit-save]')) return void saveGuestMentions(button);
-  if (button.matches('[data-lfx-edit-close],[data-lfx-pass-cancel]')) return cancelServiceDialog();
+  if (button.matches('[data-lfx-edit-close],[data-lfx-pass-cancel],[data-lfx-stay]')) return cancelServiceDialog();
+  if (button.matches('[data-lfx-leave]')) { const run = leaving; cancelServiceDialog(); return void run?.(); }
   if (button.matches('[data-lfx-welcome]')) return openPassage(button);
   if (button.matches('[data-lfx-guests]')) return passageFlow?.setGuests(button.dataset.lfxGuests);
   if (button.matches('[data-lfx-pass-confirm]')) {

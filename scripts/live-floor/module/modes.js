@@ -21,14 +21,17 @@ function setMode(m) {
 const canEdit = () => Boolean(bridge.restaurant() && (!REAL || snapshot));
 // Une seule écoute pour les modes (Tables, Live Floor, Coup de feu), le menu principal et Gestion.
 root.addEventListener('click', e => {
-  const go = e.target.closest('[data-go]'), n = e.target.closest('[data-nav]');
-  if (go) return void bridge.go?.(go.dataset.go);
+  const go = e.target.closest('[data-page]'), n = e.target.closest('[data-nav]');
+  if (go) return leaveTo(GO[go.dataset.page], () => bridge.go?.(go.dataset.page), go);
   if (!n) return;
   if (n.dataset.nav === 'edit') { if (!canEdit() || S.role !== 'resp') return toast('Réservé au compte Restaurant', null, true); return setMode('edit'); }
   if (n.dataset.nav === 'floor') { if (mode === 'edit' && E) toast('Brouillon de disposition conservé', null); return setMode('serve'); }
-  if (n.dataset.nav === 'quit') return void bridge.exit(false);
-  if (n.dataset.nav === 'rush') return void bridge.exit(true);
+  if (n.dataset.nav === 'quit') return leaveTo(homeLabel(), () => bridge.exit(false), n);
+  if (n.dataset.nav === 'rush') return leaveTo('Coup de feu', () => bridge.exit(true), n);
 });
+const GO = {tables:'Tables', reservations:'Réservations', reservationForm:'Ajouter un client', passages:'Passages', administration:'Gestion'};
+/* Ces écrans travaillent toujours sur le service réel : depuis la simulation, la sortie est annoncée. */
+function leaveTo(name, run, from) { if (REAL) run(); else confirmLeave(name, run, from); }
 const wideNav = matchMedia('(min-width:1024px)');
 const menuItem = (sp, icon, title, note = '', cls = '') => `<button type="button"${cls ? ` class="${cls}"` : ''} data-sp="${sp}">${I(icon)}<div>${title}${note ? `<span>${esc(note)}</span>` : ''}</div></button>`;
 const MI = {
@@ -59,7 +62,7 @@ function menuRender() {
     <h4>Service et gestion</h4>
     ${rankScope ? menuItem('ranks', MI.ranks, 'Rangs du service') : ''}${REAL && resp && window.RestoRoomsQuickAccess?.available?.() ? menuItem('rooms', MI.rooms, 'Salles du service') : ''}
     ${canEdit() && resp && mode === 'serve' && !planFull && !wideNav.matches ? menuItem('edit', MI.edit, 'Disposition du plan') : ''}
-    ${bridge.go && (planFull || !wideNav.matches) ? menuItem('manage', MI.gear, 'Gestion du restaurant', 'Vous retrouverez cette vue au retour') : ''}
+    ${bridge.go && resp && (planFull || !wideNav.matches) ? menuItem('manage', MI.gear, 'Gestion du restaurant', 'Vous retrouverez cette vue au retour') : ''}
     ${bridge.notifications && planFull ? menuItem('bell', MI.bell, 'Notifications') : ''}${themeRow}`;
 }
 function fitMenu() {
@@ -108,7 +111,7 @@ $('#menu').addEventListener('click', e => {
       $('#meBtn').focus({preventScroll:true});
       return;
     }
-    if (sp.dataset.sp === 'manage') return void bridge.go?.('administration');
+    if (sp.dataset.sp === 'manage') return leaveTo(GO.administration, () => bridge.go?.('administration'), $('#meBtn'));
     if (sp.dataset.sp === 'bell') return void bridge.notifications?.();
     if (sp.dataset.sp === 'theme') { theme(isDark() ? 'light' : 'dark'); render(); return $('#meBtn').focus({preventScroll:true}); }
     if (sp.dataset.sp === 'quit') return void bridge.exit(false);
@@ -125,6 +128,7 @@ function roleUI() {
   $('#navHome').textContent = homeLabel();
   lfEl.toggleAttribute('data-guest', !bridge.restaurant());
   $('[data-nav=rush]').hidden = !bridge.restaurant();
+  $('[data-page=administration]').hidden = Boolean(w); // vue d'un serveur : présentation seule, les droits du compte ne changent pas
   $('#navEdit').style.display = w || !canEdit() ? 'none' : ''; focusW = w ? w.id : null; side = w ? 'mine' : 'arr';
   ACT.length = 0; const others = S.waiters.filter(x => x.id !== S.role); ACT.push(...(others.length ? others : [{name:'Julie', color:'#a78bfa'}, {name:'Martin', color:'#f472b6'}]).slice(0, 2).map((x, i) => ({n:x.name, d:i ? 'téléphone' : 'tablette', c:x.color})));
 }

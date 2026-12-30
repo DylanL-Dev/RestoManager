@@ -26,6 +26,9 @@ function srcUI() {
   if (mobile.textContent !== label) mobile.textContent = label;
   $('#demo').hidden = REAL;
   $('#navEdit').hidden = !canEdit();
+  bellUI();
+}
+function bellUI() {
   const unread = bridge.unread?.() ?? '', count = $('#bellN');
   count.hidden = !unread; count.textContent = unread;
   $('#bellBtn').setAttribute('aria-label', unread ? `Notifications, ${unread} non lues` : 'Notifications');
@@ -207,4 +210,4 @@ function focusMenu() {
   const bell = $('#bellBtn');
   (bell.getClientRects().length ? bell : $('#meBtn')).focus({preventScroll:true});
 }
-return {open, close, focusMenu, setSource, updateState, focusService, showExpress, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
+return {open, close, focusMenu, bell:bellUI, setSource, updateState, focusService, showExpress, layout:() => LAYOUTP ? clone(LAYOUTP) : null};

@@ -1,5 +1,19 @@
+diff --git a/package.json b/package.json
+index e565150..ed19ecd 100644
+--- a/package.json
++++ b/package.json
+@@ -27,7 +27,8 @@
+     "test:syntax": "node tests/check-syntax.cjs",
+     "test:display": "node tests/browser/table-display.cjs && npm run test:express:browser && npm run test:rm-ops:browser && npm run test:live-floor:browser && npm run test:reception-desk:browser",
+     "test:rm05b:browser": "node tests/browser/rm-05b-fullscreen-forms.cjs",
+-    "test:live-floor:browser": "node tests/browser/rm-ops-express.cjs --live-floor && node tests/browser/rm-livefloor-persistence.cjs && npm run test:tables-v2:browser",
++    "test:live-floor:browser": "node tests/browser/rm-ops-express.cjs --live-floor && node tests/browser/rm-livefloor-persistence.cjs && npm run test:ux-coherence:browser && npm run test:tables-v2:browser",
++    "test:ux-coherence:browser": "node tests/browser/lf-ux-coherence.cjs",
+     "test:tables-v2:browser": "node tests/browser/rm-tables-v2.cjs && node tests/browser/rm-tables-v2-connect.cjs && node tests/browser/rm-tables-v2-station.cjs && npm run test:station-v2:browser",
+     "test:station-v2:browser": "node tests/browser/rm-station-v2.cjs",
+     "test:express:browser": "node tests/browser/rm-ops-express.cjs",
 diff --git a/rm-livefloor-connection.mjs b/rm-livefloor-connection.mjs
-index ccb125e..911edd6 100644
+index c1180bc..a891a76 100644
 --- a/rm-livefloor-connection.mjs
 +++ b/rm-livefloor-connection.mjs
 @@ -2,7 +2,7 @@ import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel,RM393_MENTIONS_RACCOR
@@ -12,7 +26,7 @@ index ccb125e..911edd6 100644
  import {privateMentionsWriteArgs} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
  
 diff --git a/rm-livefloor.js b/rm-livefloor.js
-index 870b36d..a0021fe 100644
+index 90eb6b1..27cb30f 100644
 --- a/rm-livefloor.js
 +++ b/rm-livefloor.js
 @@ -1,5 +1,5 @@
@@ -36,7 +50,7 @@ index 7b62189..a9daa65 100644
  import {createPassageFlow,passageSheetHTML} from './ui/live-floor/lf-passage.mjs?v=rm05b-lf382-rm384r2-lf405-claim1';
  import {createMentionsStore} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 diff --git a/sw.js b/sw.js
-index 29887f4..fe90654 100644
+index 29887f4..afa422d 100644
 --- a/sw.js
 +++ b/sw.js
 @@ -1,5 +1,5 @@
@@ -85,16 +99,21 @@ index 29887f4..fe90654 100644
   "ui/employee/rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1",
   "ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1-lf366-policy1",
   "ui/employee/rm-employee-session.mjs?v=sess2-lf405-claim1-lf366-policy1",
-@@ -82,7 +82,7 @@ const DEV_RELEASE_IMPORTS=[
+@@ -82,7 +82,12 @@ const DEV_RELEASE_IMPORTS=[
   "service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1",
   "service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-lf382-rm384r2-lf405-claim1",
   "service-v3-fb-alerts.js?v=20261116-rm014-rm05c1-lf405-claim1",
 - "service-v3-public-booking.js?v=20261122-rm01513-hotel-icon-rm05c1-lf405-claim1",
 + "service-v3-public-booking.js?v=20261122-rm01513-hotel-icon-rm05c1-lf405-claim1-lf454ux1",
++ "service-v3-fusions.js?v=20261112-management-layout1-lf454ux1",
++ "service-v3-report-download.js?v=20261106-metrics-audit1-lf454ux1",
++ "service-v3-portal-photo.js?v=20261120-rm0158-lf454ux1",
++ "service-v3-theme.js?v=20261107-custom-trigger1-lf454ux1",
++ "service-v3-app-release.js?v=20261117-rm016-newsbutton1-lf454ux1",
   "service-v3-screens.js?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-rec1-lf382-rm384r2-lf405-claim1",
   "service-v3-shared-closure.js?v=20261117-rm012-rm05c1-lf405-claim1",
   "supabase-service-bridge.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1",
-@@ -187,7 +187,7 @@ const DEV_RELEASE_IMPORTS=[
+@@ -187,7 +192,7 @@ const DEV_RELEASE_IMPORTS=[
   "rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382",
   "rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382",
   "ui/live-floor/lf-final.css?v=rm05b-lf382",
@@ -103,7 +122,7 @@ index 29887f4..fe90654 100644
   "ui/live-floor/lf-expected-panel.mjs?v=rm05b-lf382",
   "ui/live-floor/lf-passage.mjs?v=rm05b-lf382",
   "ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382",
-@@ -303,7 +303,7 @@ self.addEventListener('fetch',event=>{
+@@ -303,7 +308,7 @@ self.addEventListener('fetch',event=>{
   }).catch(async()=>{
    const shell={cacheName:CACHE};
    const exact=await caches.match(request,shell)||await caches.match(request);
@@ -145,6 +164,56 @@ index 318157c..855ee80 100644
     const target=path.posix.normalize(path.posix.join(path.posix.dirname(file),ref.split('?')[0]));assert.ok(ASSETS.includes(target),file+' → '+target);
    }
   }
+diff --git a/tests/lf454-cache.test.cjs b/tests/lf454-cache.test.cjs
+new file mode 100644
+index 0000000..76f7d0d
+--- /dev/null
++++ b/tests/lf454-cache.test.cjs
+@@ -0,0 +1,44 @@
++'use strict';
++// LF454 — chaque référence versionnée du lot est exacte : écrite telle quelle dans le précache, servie hors ligne
++// depuis un cache neuf, et jamais remplacée par une version plus ancienne. Aucune liste recopiée : tout est relevé dans les sources.
++const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
++const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1$|(?:^|-)lf414desk5$/;
++function graph(entry){
++ const refs=new Set(),seen=new Set(),queue=[entry];
++ while(queue.length){
++  const file=queue.pop();if(seen.has(file))continue;seen.add(file);
++  for(const [,ref] of read(file).matchAll(/["'`(]((?:\.{0,2}\/)?(?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)(?:\?v=[\w.-]+)?)["'`)]/g)){
++   const [name,query]=ref.split('?'),base=/^\.{1,2}\//.test(name)?path.posix.dirname(file):'.';
++   const target=[path.posix.join(base,name),path.posix.join(path.posix.dirname(file),name)].find(item=>!item.startsWith('..')&&fs.existsSync(path.join(root,item)));
++   if(!target)continue;if(query&&LOT.test(query.slice(2)))refs.add(target+'?'+query);
++   if(target!=='sw.js')queue.push(target);
++  }
++ }
++ return [...refs].sort();
++}
++const refs=graph('v3-connected.html');
++test('LF454 : les scripts de page corrigés portent la version du lot',()=>{
++ for(const name of ['fusions','report-download','portal-photo','theme','app-release','public-booking','screens'])assert.equal(refs.filter(ref=>ref.startsWith(`service-v3-${name}.js?`)).length,1,name);
++ for(const file of new Set(refs.map(ref=>ref.split('?')[0]))){
++  // Une seule URL par fichier depuis la page : deux versions chargeraient deux fois le même module.
++  const urls=[...read('v3-connected.html').matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]).filter(url=>url.split('?')[0]===file);assert.ok(urls.length<=1,file);
++ }
++});
++for(const scope of ['/','/RestoManager/'])test('LF454 : cache neuf, hors ligne et sans repli ancien sous '+scope,async()=>{
++ const origin='http://localhost',listeners=new Map(),stores=new Map();let offline=false,pending;
++ const key=item=>new URL(typeof item==='string'?item:item.url,origin).href;
++ const open=async name=>{if(!stores.has(name))stores.set(name,new Map());const store=stores.get(name);return {put:async(k,v)=>void store.set(key(k),v)}};
++ const match=async(k,o)=>{for(const [name,store] of stores)if((!o?.cacheName||o.cacheName===name)&&store.has(key(k)))return store.get(key(k))};
++ vm.runInNewContext(read('sw.js'),{URL,Response,caches:{open,match},self:{location:new URL(origin),registration:{scope:origin+scope},addEventListener:(n,f)=>listeners.set(n,f)},
++  fetch:async item=>{if(offline)throw Error('offline');const url=new URL(key(item));assert.ok(fs.existsSync(path.join(root,url.pathname.slice(scope.length))),url.pathname);return {ok:true,source:url.href,clone(){return this}}}});
++ listeners.get('install')({waitUntil:p=>{pending=p}});await pending;assert.equal(stores.size,1,'un seul cache neuf');offline=true;
++ const current=[...stores.values()][0];
++ const get=async url=>{listeners.get('fetch')({request:{url,method:'GET',mode:'cors'},respondWith:p=>{pending=p},waitUntil(){}});return pending};
++ assert.ok(refs.length>=12,'relevé des sources');
++ for(const ref of refs){
++  const url=origin+scope+ref;assert.equal((await get(url)).source,url,ref+' absente du précache');
++  // Version exacte retirée, ancienne version présente dans un autre cache et sous l'URL nue : refus, jamais l'ancienne.
++  const kept=current.get(url),bare=url.split('?')[0],old=new Map([[bare,{old:true}]]);current.delete(url);stores.set('restomanager-shell-ancien',old);
++  assert.equal((await get(url)).type,'error',ref+' servie depuis une ancienne version');current.set(url,kept);stores.delete('restomanager-shell-ancien');
++ }
++});
 diff --git a/tests/rm-05b-fullscreen-forms.test.cjs b/tests/rm-05b-fullscreen-forms.test.cjs
 index 47963ae..1036166 100644
 --- a/tests/rm-05b-fullscreen-forms.test.cjs
