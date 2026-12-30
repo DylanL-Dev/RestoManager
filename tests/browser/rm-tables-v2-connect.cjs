@@ -107,6 +107,24 @@ const scenarios = {
     await show(page, 'reservations'); await show(page); await ready(page);
     await done();
   },
+  async 'retour gestion mobile après synchronisation temporaire'(b, o) {
+    const { page, done } = await open(b, o, { width:390, height:844 }); await ready(page);
+    await page.locator('.mobileNavItem[data-nav=administration]').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='administration');
+    await page.locator('#navBackBtn').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='tables'); await ready(page);
+    await page.locator('.mobileNavItem[data-nav=administration]').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='administration');
+    await page.evaluate(()=>{window.RestoSharedDataLoaded=false;});
+    await page.locator('#navBackBtn').click();
+    await page.waitForFunction(()=>window.RestoScreens.current()==='tables' && RestoTablesV2.reason==='sync');
+    assert.equal(await page.locator('.rmtv-slot').count(),0,'pas de présentation V2 sans preuve de synchronisation');
+    await page.evaluate(()=>{window.RestoSharedDataLoaded=true;});
+    await page.clock.runFor(1500);
+    assert.equal(await page.locator('.rmtv-slot').count(),1,'restaurer V2 après retour même sans nouvel événement');
+    assert.equal(await page.locator('#tableGrid').isVisible(),false);
+    await done();
+  },
   async 'compte et établissement'(b, o) {
     const { page, b: s, push, done } = await open(b, o); await ready(page); await page.locator('.rmtv-open').first().click();
     // Instantané d'un autre établissement arrivé en retard : jamais affiché.
