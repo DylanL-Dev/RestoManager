@@ -47,7 +47,7 @@ async function exercise(browser, origin, width, height, touch, theme, venue) {
   const calls = [];
   const mentionRows = new Map();
 
-  const { page, context, errors } = await open(browser, origin, width, 'reception', {
+  const { page, context, errors } = await open(browser, origin, width, 'reception', { search:'?reception=historique',
     height, colorScheme: theme, isMobile: touch && width < 900, hasTouch: touch,
     restaurantId: venue, rpcNames, virtualDevOrigin: true,
     snapshot: () => { throw new Error('Restaurant snapshot requested from Reception'); },

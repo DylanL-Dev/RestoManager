@@ -58,7 +58,7 @@ async function openPage({width,height=width<700?740:950,role='fb_admin',theme='l
  await page.exposeFunction('__menuWrite',name=>writes.push(name));
  await page.exposeFunction('__menuRead',name=>reads.push(name));
  await page.clock.setFixedTime(new Date(ops05.clock));
- await page.goto(pageOrigin+'/v3-connected.html?tables=historique');
+ await page.goto(pageOrigin+'/v3-connected.html?tables=historique&reception=historique');
  if(dedicatedReception){
   await page.waitForFunction(()=>Boolean(window.RestoReceptionSpace)&&!document.getElementById('integrationLoading'));
   await page.locator('#rmConnectedReception').waitFor({state:'visible'});

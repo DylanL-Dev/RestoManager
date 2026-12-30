@@ -104,7 +104,7 @@ async function tips(browser, origin, width) {
 }
 
 async function reception(browser, origin) {
-  const v = await fixture.open(browser, origin, 834, 'reception'), { page } = v; page.setDefaultTimeout(8000); await help(page);
+  const v = await fixture.open(browser, origin, 834, 'reception',{search:'?reception=historique'}), { page } = v; page.setDefaultTimeout(8000); await help(page);
   assert.deepEqual(await page.locator('[data-job]').evaluateAll(n => n.map(b => b.dataset.job)), ['reception']); assert.equal(await page.locator('.rmHubDemo').count(), 0);
   await page.locator('[data-job=reception]').click(); assert.doesNotMatch(await page.locator('.rmLearnContent').innerText(), /Coup de feu|Équipe et accès|Rangs/); await v.context.close();
   // Fichiers absents (déploiement partiel, cache ancien) : l'aide RM-016 reste complète.
@@ -116,7 +116,7 @@ async function receptionSpace(browser, origin) {
   const day = '2032-11-08', calls = [], capabilities = { reservation_edits: 4, booking_recovery: 1, snapshot: 1 };
   const rpcNames = ['service_sync_state_v1', 'reception_reservations_v1', 'reception_notifications_v1', 'reception_availability_v1', 'reception_confirm_booking_v1', 'reception_manage_booking_v1', 'reception_mark_notifications_read_v1', 'guest_mentions_read_v1', 'guest_mentions_write_v1', 'rm384_reception_slot_capacity_v1'];
   const row = { id: 'b-1', type: 'hotel', client: 'Client fictif', hotelRoom: '214', date: day, time: '12:30', guests: 2, status: 'reserved', editVersion: 'v1', details: '[RESTOMANAGER:HOTEL]' };
-  const v = await fixture.open(browser, origin, 390, 'reception', { virtualDevOrigin: true, restaurantId: 'A', rpcNames, snapshot: () => { throw new Error('Instantané Restaurant demandé'); }, rpc(name, args) {
+  const v = await fixture.open(browser, origin, 390, 'reception', { search:'?reception=historique', virtualDevOrigin: true, restaurantId: 'A', rpcNames, snapshot: () => { throw new Error('Instantané Restaurant demandé'); }, rpc(name, args) {
     calls.push(name); return { service_sync_state_v1: { data: { revision: '1', server_time: day + 'T09:00:00Z', capabilities } }, reception_reservations_v1: { data: [row] }, reception_notifications_v1: { data: [{ id: 'n1', kind: 'arrived', reservationId: 'b-1', createdAt: day + 'T09:30:00Z', reservation: row }] },
       reception_availability_v1: { data: (args?.p_starts ?? []).map(start => ({ start, state: 'available' })) } }[name] ?? { error: { code: 'PGRST202' } }; } });
   const { page } = v; page.setDefaultTimeout(8000); await page.evaluate(() => window.RestoScreens.show('tables')); await page.locator('#rmConnectedReception nav').waitFor(); await help(page);

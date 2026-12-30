@@ -29,7 +29,7 @@ function verify(m, name, dark) {
       }
       assert.deepEqual(missing, [], 'Aucun fichier manquant'); await context.close();
       for (const role of ['fb_admin', 'reception']) {
-        const v = await fixture.open(browser, origin, 1440, role, { colorScheme: theme, search:'?tables=historique' }); await v.page.evaluate(t => { document.documentElement.dataset.theme = t; window.RestoScreens.show('tables'); }, theme);
+        const v = await fixture.open(browser, origin, 1440, role, { colorScheme: theme, search:'?tables=historique&reception=historique' }); await v.page.evaluate(t => { document.documentElement.dataset.theme = t; window.RestoScreens.show('tables'); }, theme);
         for (const [width, height] of sizes) { await v.page.setViewportSize({ width, height }); await v.page.waitForTimeout(120); verify(await measure(v.page, 'header.top>.brand'), `en-tête ${role} ${width} ${theme}`, true); if (role === 'fb_admin') await v.page.screenshot({ path: path.join(out, `entete-${width}-${theme}.png`) }); }
         const link = v.page.getByRole('link', { name: /LiveFloor/ }).first(); assert.match(await link.getAttribute('href'), /^v3-connected\.html#tables$/); assert.ok((await link.boundingBox()).height >= 40);
         assert.deepEqual(v.errors, []); await v.context.close();
