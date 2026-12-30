@@ -44,7 +44,7 @@ alter table private.lf391_reception_exterior_slot_v1 enable row level security;
 revoke all on private.lf391_reception_exterior_slot_v1 from public, anon, authenticated, service_role;
 
 create function public.reception_exterior_command_v1(p_action text,p_key uuid default null)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   venue uuid := private.rm_reception_actor_v1();
   actor uuid := auth.uid();
@@ -87,7 +87,7 @@ begin
   if current_key is null then return '{"phase":"idle"}'; end if;
   return jsonb_build_object('phase',case when reservation is null then 'pending' else 'confirmed' end,
     'key',current_key,'reservationId',reservation);
-end $;
+end $$;
 revoke all on function public.reception_exterior_command_v1(text,uuid)
   from public, anon, authenticated, service_role;
 

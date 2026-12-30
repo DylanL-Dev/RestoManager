@@ -123,12 +123,18 @@ const scenarios = {
     const V = receptionService({ typed: true }), { page: p, done } = await open(br, V); await ready(p); await pane(p, 'book'); await p.locator('[data-key="type-exterieur"]').click();
     assert.equal(await p.locator('.rmrd-book [name="room"]').count(), 0); await p.getByText(/créneaux disponibles\./).waitFor(); const probe = V.calls.filter(c => c.name === 'reception_availability_v2').at(-1).args; assert.deepEqual([probe.p_type, probe.p_room], ['exterieur', null]);
     await slot(p, '21:00').click(); await confirm(p).click(); await p.getByText('Indiquez le nom du client.').waitFor(); assert.deepEqual(V.writes(), []); assert.equal(await p.evaluate(() => document.activeElement.name), 'name');
-    await book(p, { name: 'Ina Extérieur' }); V.lose = 'reception_confirm_booking_v2'; await confirm(p).click(); await b(p, 'Réessayer la confirmation').click(); await p.getByText('Réservation confirmée').waitFor(); assert.equal(V.rows.filter(r => r.client === 'Ina Extérieur').length, 1); assert.equal(V.row('Ina Extérieur').hotelRoom, null);
-    await b(p, 'Voir dans le suivi').click(); await res(p, 'Ina').getByText('Extérieur · 2 couverts').waitFor(); assert.equal(await res(p, 'Ina').getByRole('button').count(), 0, 'aucune action refusée par le serveur'); await res(p, 'Ina').getByText('appelez le restaurant').waitFor();
-    await p.reload(); await ready(p); await b(p, 'Nouvelle réservation', {exact:true}).first().click();
+    await book(p, { name: 'Ina Extérieur' }); V.lose = 'reception_confirm_booking_v2'; await confirm(p).click();
+    await b(p, 'Réessayer la confirmation').waitFor();
+    await p.reload(); await ready(p); await pane(p,'book');
     await p.getByText('Une demande extérieure a été confirmée sur ce compte.').waitFor();
     assert.equal(V.rows.filter(r => r.client === 'Ina Extérieur').length, 1);
-    await b(p, 'J’ai vérifié la réservation').click();
+    assert.equal(V.row('Ina Extérieur').hotelRoom, null);
+    assert.equal(V.count('reception_confirm_booking_v2'),1);
+    await b(p, 'Voir dans le suivi').click();
+    await res(p, 'Ina').getByText('Extérieur · 2 couverts').waitFor();
+    assert.equal(await res(p, 'Ina').getByRole('button').count(), 0);
+    await res(p, 'Ina').getByText('appelez le restaurant').waitFor();
+    await pane(p,'book'); await b(p, 'J’ai vérifié la réservation').click();
     await p.getByText('Une demande extérieure a été confirmée sur ce compte.').waitFor({state:'hidden'});
     assert.equal(await p.locator('.rmrd-res').count(), V.rows.length, 'aucun doublon entre v1 et v2'); V.typed = false; await sync(p); await p.waitForTimeout(100); await pane(p, 'book'); assert.equal(await p.locator('[data-act="type"]').count(), 0, 'contrat retiré'); await done();
   },
