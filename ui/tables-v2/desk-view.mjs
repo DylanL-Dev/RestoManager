@@ -5,7 +5,7 @@
 // lorsque le service renvoie un nouvel instantané. Un départ demande toujours deux gestes humains.
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 import { badgesHTML } from './tables-badges.mjs?v=rmtv1';
-import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk2';
+import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk3';
 import { buildTablesView, durationLabel, SORTS } from './tables-model.mjs?v=rmtv1';
 
 const ROOM_STATE = { reserve: 'En réserve', closed: 'Fermée', unknown: 'À vérifier' };
@@ -28,8 +28,9 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     <label class="rmdk-find">${icon('search')}<span class="rmdk-sr">Rechercher un client, une chambre ou une table</span><input type="search" name="desk-query" placeholder="Client, chambre, table" autocomplete="off"></label>
     <div class="rmdk-modes" data-r="modes" role="group" aria-label="Affichage du service"></div>
     <p class="rmdk-clock" data-r="clock"></p><p class="rmdk-sync" data-r="sync" role="status"></p><div class="rmdk-tools" data-r="tools"></div></header>
+   <div class="rmdk-modes rmdk-modes--low" data-r="low" role="group" aria-label="Affichage du service"></div>
    <div class="rmdk-body"><nav class="rmdk-side" data-r="side" aria-label="Principale"></nav>
-    <div class="rmdk-scroll" data-r="scroll"><h1 class="rmdk-sr" tabindex="-1">Tables du service</h1><div class="rmdk-modes rmdk-modes--low" data-r="low" role="group" aria-label="Affichage du service"></div>
+    <div class="rmdk-scroll" data-r="scroll"><h1 class="rmdk-sr" tabindex="-1">Tables du service</h1>
      <div class="rmtv rmdk-main"><div data-r="notice"></div><div class="rmtv-body" data-r="arrivals"></div><div class="rmtv-work"><div data-r="tables"></div><div class="rmtv-cols" data-r="cols"></div></div><div data-r="stats"></div>
       <dialog class="rmtv-sheet rmdk-sheet" aria-labelledby="rmdk-sheet-title"></dialog></div></div></div>
    <nav class="rmdk-tabs" data-r="tabs" aria-label="Principale"></nav><div class="rmdk-menu" data-r="menu" id="rmdk-menu" hidden></div><div class="rmdk-toast" data-r="toast" role="status"></div><p class="rmdk-sr" data-r="live" role="status"></p></div>`;

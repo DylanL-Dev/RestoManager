@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
   if (file === 'supabase-service-bridge.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bridge);
   fs.readFile(path.join(root, file), (error, data) => (error ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(data)));
 });
-const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk2"></script>';
+const SHIPPED = 'name="restomanager-tables-v2" content="desk"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk3"></script>';
 
 async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1, wide = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });
@@ -72,6 +72,16 @@ const scenarios = {
       if (desked) await ready(page); else if (old) await page.locator('.rmtv-slot .rmtv-tb').first().waitFor(); else await legacy(page);
       const loaded = name => Number(files.includes('/ui/tables-v2/' + name));
       assert.deepEqual([loaded('tables-connect.mjs'), loaded('desk-connect.mjs')], [old, desked], flag + query); assert.deepEqual(V.writes(), []); await done();
+    }
+  },
+  async 'navigation persistante après défilement'(b) {
+    for(const [width,height] of [[390,844],[834,1112],[844,390]]){
+      const V=deskService(),{page,done}=await open(b,V,{width,height});await ready(page);
+      await page.locator('.rmdk-scroll').evaluate(e=>e.scrollTop=e.scrollHeight);
+      const rush=page.locator('.rmdk-modes:visible [data-act="rush"]');
+      const reachable=await rush.evaluate(e=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.top>=0&&r.bottom<=innerHeight&&e.contains(hit)});
+      assert.equal(reachable,true,'navigation always physically accessible '+width+'×'+height);
+      await rush.click();await page.locator('#rmExpress').waitFor({state:'visible'});await done();
     }
   },
   async 'maquette : bandeau, navigation et retour'(b) {
