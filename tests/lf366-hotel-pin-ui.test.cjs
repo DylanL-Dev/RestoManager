@@ -113,11 +113,32 @@ test('Hotel booking never answers a new identical request with a booking cancell
   assert.deepEqual(actions(),['create','settle','settle','create']);
 });
 
-test('Hotel booking says so, and sends nothing, when the server no longer holds the proof', async () => {
-  const storage=memory(), {desk,settled,actions}=await bookingDesk(storage,[lost,reply({ok:true,state:'unknown'}),reply({ok:true,reservation:saved})]);
-  await assert.rejects(desk.gateway.confirm(demand));
-  await assert.rejects(desk.gateway.confirm(demand),{code:'UNAVAILABLE'},'issue annoncée avant toute nouvelle demande');
-  assert.deepEqual([actions(),settled[0].state,storage.dump()],[['create','settle'],'unknown','[]']);
+test('Hotel booking stays blocked after an unproven outcome, across reloads and tabs, until its own profile acknowledges', async () => {
+  const storage=memory(), unknown=reply({ok:true,state:'unknown'}), one=await bookingDesk(storage,[lost,unknown]);
+  await assert.rejects(one.desk.gateway.confirm(demand));
+  const key=one.sent[0].key;
+  for(let i=0;i<3;i++)await assert.rejects(one.desk.gateway.confirm({...demand,room:String(110+i)}),{code:'UNAVAILABLE'});
+  assert.deepEqual([one.actions(),one.settled[0].state,one.desk.unproven()],[['create','settle'],'unknown',[key]],'rien de renvoyé');
+  assert.equal(storage.dump(),JSON.stringify([['lf366-hotel-pending-v1:'+key,scopeTag+':unknown']]),'clé, repère et mention seulement');
+  // Rechargement ou second onglet : toujours bloqué. Un collègue n'est pas bloqué et ne peut pas acquitter.
+  const reloaded=await bookingDesk(storage,[reply({ok:true,reservation:saved})]);
+  assert.equal(await reloaded.desk.verify(),true);
+  await assert.rejects(reloaded.desk.gateway.manage('cancel',{id:'r',editVersion:'v'}),{code:'UNAVAILABLE'});
+  assert.equal(reloaded.sent.length,0);
+  const colleague=await bookingDesk(storage,[reply({ok:true,reservation:saved})],{context:{scope_tag:'b'.repeat(64)}});
+  assert.deepEqual([colleague.desk.unproven(),colleague.desk.elsewhere()],[[],true]);
+  colleague.desk.acknowledge([key]); await colleague.desk.gateway.confirm(demand);
+  reloaded.desk.acknowledge([]); reloaded.desk.acknowledge([uuidOf(999)]);
+  assert.deepEqual(reloaded.desk.unproven(),[key],'seulement ce qui a été montré');
+  reloaded.desk.acknowledge([key]);
+  assert.equal(storage.dump(),'[]');
+  assert.equal((await reloaded.desk.gateway.confirm(demand)).reservation.id,'r1');
+  // Mention impossible à garder : la trace d'origine reste et rien n'est débloqué.
+  const stuck=memory(), set=stuck.setItem; const two=await bookingDesk(stuck,[lost,unknown]);
+  await assert.rejects(two.desk.gateway.confirm(demand));
+  stuck.setItem=()=>{throw Error('plein');};
+  await assert.rejects(two.desk.gateway.confirm(demand),{code:'UNAVAILABLE'});
+  assert.equal(stuck.dump().includes(two.sent[0].key),true); stuck.setItem=set;
 });
 
 test('Hotel booking settles after reload, keeps another profile apart and clears only certain refusals', async () => {
@@ -159,7 +180,7 @@ test('Two tabs keep both traces, never settle a write in flight and never repeat
   const { createPendingOperations }=await import('../ui/reception-hotel/hotel-reception-pending.mjs');
   const [x,y]=[createPendingOperations(storage),createPendingOperations(storage)];
   x.add(uuidOf(901),scopeTag); y.add(uuidOf(902),'b'.repeat(64)); x.remove(uuidOf(901));
-  assert.deepEqual(y.all(),[{key:uuidOf(902),scope:'b'.repeat(64)}]);
+  assert.deepEqual(y.all(),[{key:uuidOf(902),scope:'b'.repeat(64),unknown:false}]);
 });
 
 test('Hotel station reports a write interrupted by a lock as unknown, never as refused', async () => {

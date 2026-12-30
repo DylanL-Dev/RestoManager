@@ -552,7 +552,7 @@ begin
     ('private.rm384_arrival_window_v1(uuid,timestamptz)',false,'69fd52d3e394c691b6bed49e4894da1d'),
     ('private.rm384_shift_window_v1(uuid,date,text)',false,'7778ef86b79924fdf081e3e57f242b5a'),
     ('private.rm384_open_tables_v1(uuid,date,text)',false,'9ac7ff48922bf780ba57f65d8bf1f1b9'),
-    ('private.rm_reception_state_v1(text,text,text)',false,'3e91bdc57227d41fd6d1c8357e0736cc'),
+    ('private.rm_reception_state_v1(text,text,text)',false,'ced02694dd8a491ab20ec68545f93270'), -- après #416
     ('private.rm_reception_notes_v1(text)',false,'e66e582aa7d680f2a40c1450635fb459'),
     ('private.rm_reception_journal_v1()',true,'277cd0230658d0934c5f3fbe7d314bf9')
   ), seen as (

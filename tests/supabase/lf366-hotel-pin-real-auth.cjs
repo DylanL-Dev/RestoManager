@@ -345,6 +345,12 @@ async function main() {
   sql(source(proposals + 'rm-service-rooms/room-state-contract.PROPOSAL.sql'));
   sql('drop table private.rm_reception_events_v1;');
   sql(source(proposals + 'rm-reception-370/reception-gateway-v1.PROPOSAL.sql'));
+  // #416 : cette base n'a pas les contrats #405 exigés par la migration entière. Son remplacement exact est
+  // appliqué à la seule fonction utilisée ici, puis comparé à l'empreinte relevée sur DEV.
+  const swap = source(migrations + '20261228140000_lfops_deterministic_conflicts.sql').match(/\$old\$(p_code in [^$]+)\$old\$, \$new\$([^$]+)\$new\$/);
+  assert.ok(swap, 'remplacement #416');
+  sql(`do $x$ begin execute replace(pg_get_functiondef('private.rm_reception_state_v1(text,text,text)'::regprocedure),${literal(swap[1])},${literal(swap[2])}); end $x$;`);
+  assert.equal(sql("select md5(prosrc) from pg_proc where oid='private.rm_reception_state_v1(text,text,text)'::regprocedure"), 'ced02694dd8a491ab20ec68545f93270');
 
   stage = 'Hotel PIN booking with real manager sessions';
   sql(readFileSync(join(proposal, 'hotel-reception-booking-v1.PROPOSAL.sql'), 'utf8'));

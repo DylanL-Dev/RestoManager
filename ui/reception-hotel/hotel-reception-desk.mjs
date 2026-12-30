@@ -12,12 +12,12 @@ const NAMES = { create:'la réservation envoyée', edit:'la modification envoyé
 const CLOSED = 'Les réservations ont été fermées pour ce profil. Rouvrez-le : le suivi reste consultable.';
 // Issue vérifiée d'une opération restée sans réponse. Ni nom ni chambre.
 function settledText({ state, operation, reservation }) {
-  if (state === 'unknown') return UNVERIFIED;
   if (state !== 'recorded') return 'Vérifié : l’opération restée sans réponse n’a pas été enregistrée. Contrôlez le suivi avant de la refaire.';
   const when = reservation ? ' (' + dayName.format(new Date(reservation.date + 'T12:00:00Z')) + ' à ' + reservation.time + ')' : '';
   return 'Vérifié : ' + (NAMES[operation] ?? 'l’opération envoyée') + ' avant la coupure est bien enregistrée' + when + '.';
 }
 const UNVERIFIED = 'Une opération restée sans réponse n’a pas pu être vérifiée. Voyez avec le restaurant avant de la refaire.';
+const BLOCKED = 'Une opération envoyée plus tôt n’a plus de preuve : elle a peut-être été enregistrée. Contrôlez le suivi avec le restaurant. Vos réservations sont bloquées jusque-là.';
 const ELSEWHERE = 'Une opération d’un autre profil est restée sans réponse : seul ce profil peut la vérifier. Contrôlez le suivi avant de la refaire.';
 const forbidden = () => Object.assign(new Error('Accès Réception Hôtel indisponible.'), { code:'42501' });
 
@@ -67,11 +67,21 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     // Droits confirmés par le serveur, repris par la feuille de style. Le serveur les revérifie à chaque écriture.
     const showRights = () => {
       for (const right of ['create','edit','cancel']) surface.toggleAttribute('data-can-' + right,!suspended && booking?.can(right) === true);
-      root.querySelector(':scope > [role="status"]').textContent = (suspended ? 'Réservations momentanément indisponibles : consultation seule.'
+      root.querySelector(':scope > [role="status"]').textContent = (suspended === 'unproven' ? BLOCKED : suspended ? 'Réservations momentanément indisponibles : consultation seule.'
         : booking ? 'Vos réservations sont enregistrées à votre nom.' : 'Consultation personnelle.') +
         ' La lecture des notifications est commune à la Réception.' + (notice ? ' ' + notice : '');
     };
-    root.append(switchButton,surface);
+    // Seul ce geste, après contrôle, permet de réserver de nouveau. Il ne vaut que pour ce qui est affiché.
+    const checked = add('button','Contrôle fait avec le restaurant : reprendre');
+    checked.type = 'button'; checked.hidden = true;
+    let shown = [];
+    checked.addEventListener('click',() => {
+      if (!alive || stage !== current || !booking) return;
+      booking.acknowledge(shown);
+      review(booking,false);
+      void desk?.refresh();
+    });
+    root.append(switchButton,checked,surface);
     async function read(action) {
       const reply = await station.deskRead(action);
       if (!alive || stage !== current || !station.identity || !reply.ok) throw forbidden();
@@ -84,13 +94,22 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       suspended = value; showRights();
       if (value) desk?.show('follow');
     };
+    /** État d'écriture : opération sans preuve d'abord, puis panne. */
+    const review = (armed, down) => {
+      shown = armed.unproven();
+      checked.hidden = !shown.length;
+      suspend(shown.length ? 'unproven' : down ? 'down' : false);
+    };
     // Écriture fermée en cours de session : écran effacé, session close, puis réouverture en consultation.
     // Service en panne : le suivi continue sans aucune action, et revient de lui-même.
     function guarded(armed) {
       const denied = error => { if (error?.code === '42501' && alive && stage === current) void chooseAgain(CLOSED); throw error; };
       const act = work => async (...values) => {
         if (suspended) throw Object.assign(new Error('Réservations indisponibles.'), { code:'UNAVAILABLE' });
-        try { return await work(...values); } catch (error) { return denied(error); }
+        try { return await work(...values); } catch (error) {
+          if (alive && stage === current && armed.unproven().length) review(armed,false);
+          return denied(error);
+        }
       };
       const write = work => act(async (...values) => {
         const result = await work(...values);
@@ -108,10 +127,12 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
           } catch (error) {
             if (error?.code === '42501') return denied(error);
             rows ??= await read('reservations');
-            if (stage === current) suspend(true);
+            if (stage === current) review(armed,true);
             return rows.map(({ editVersion, ...row }) => row);
           }
-          if (stage === current) { suspend(false); if (!notice && armed.elsewhere()) { notice = ELSEWHERE; showRights(); } }
+          if (stage === current) review(armed,false);
+          if (suspended) return rows.map(({ editVersion, ...row }) => row);
+          if (stage === current) { if (!notice && armed.elsewhere()) { notice = ELSEWHERE; showRights(); } }
           return rows;
         },
         notifications:() => read('notifications'),
@@ -135,7 +156,11 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
               ctx.notificationsWrite !== false) throw forbidden();
           // Module d'écriture absent, désarmé ou sans droit personnel : la consultation reste inchangée.
           const armed = await openHotelBooking(station,{ encode:encodeBookingDetails,
-            onSettled(issue) { if (alive && stage === current) { notice = settledText(issue); showRights(); } } });
+            onSettled(issue) {
+              if (!alive || stage !== current) return;
+              if (issue.state === 'unknown') { if (booking) review(booking,false); }
+              else { notice = settledText(issue); showRights(); }
+            } });
           if (!alive || stage !== current || closing || !station.identity) throw forbidden();
           booking = armed; suspended = false;
           if (!armed && hasPendingOperations()) notice = UNVERIFIED;

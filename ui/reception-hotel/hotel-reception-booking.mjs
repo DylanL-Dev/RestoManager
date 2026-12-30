@@ -53,7 +53,11 @@ export async function openHotelBooking(station, { encode, storage, locks = globa
   }
   const read = async (action, input) => unwrap(await station.booking(action, input));
   // Les demandes de cette page y restent même si un autre onglet a déjà vérifié leur clé.
-  const uncertain = () => [...new Set([...pending.all().filter(entry => entry.scope === scope).map(entry => entry.key), ...signatures.keys()])];
+  const uncertain = () => [...new Set([...pending.all().filter(entry => entry.scope === scope && !entry.unknown).map(entry => entry.key), ...signatures.keys()])];
+
+  const unproven = () => pending.all().filter(entry => entry.scope === scope && entry.unknown).map(entry => entry.key);
+  // Preuve disparue : la clé n'écrira plus, mais rien ne dit si elle a écrit. Sans trace durable, rien ne change.
+  const hold = operation => { try { pending.hold(operation, scope); } catch { throw failure('UNAVAILABLE', ''); } };
 
   /** Un seul onglet à la fois. Attente bornée : au-delà, rien n'a été envoyé. */
   async function alone(work) {
@@ -67,29 +71,26 @@ export async function openHotelBooking(station, { encode, storage, locks = globa
     if (found?.ok !== true || !['recorded', 'void', 'unknown'].includes(found.state)) throw failure('UNAVAILABLE', '');
     return found;
   }
-  /** Vérifie chaque opération sans réponse de ce salarié. Lève une erreur si l'issue reste inconnue. */
+  /** Vérifie chaque opération sans réponse de ce salarié. Lève une erreur si le serveur ne répond pas. */
   async function settle() {
-    let unproven = false;
     for (const operation of uncertain()) {
       const found = await outcome(operation);
       const known = signatures.get(operation);
+      if (found.state === 'unknown') hold(operation); else pending.remove(operation);
       signatures.delete(operation);
       if (known !== undefined && found.state === 'recorded') outcomes.set(known, operation);
-      if (found.state === 'unknown') unproven = true;
-      pending.remove(operation);
       onSettled?.({ state: found.state, operation: found.operation ?? null, reservation: found.reservation ?? null });
     }
-    // Preuve disparue : la clé n'écrira plus, mais rien ne dit si elle a écrit. L'écran l'annonce d'abord.
-    if (unproven) throw failure('UNAVAILABLE', '');
   }
 
   const write = (action, input) => alone(async () => {
     const signature = JSON.stringify([action, input]);
     await settle();
+    if (unproven().length) throw failure('UNAVAILABLE', ''); // aucune écriture avant l'acquittement
     if (outcomes.has(signature)) {
-      const found = await outcome(outcomes.get(signature)); // état relu : la réservation a pu être annulée depuis
+      const operation = outcomes.get(signature), found = await outcome(operation); // état relu : la réservation a pu être annulée depuis
+      if (found.state !== 'recorded') { hold(operation); outcomes.delete(signature); throw failure('UNAVAILABLE', ''); }
       outcomes.delete(signature);
-      if (found.state !== 'recorded') throw failure('UNAVAILABLE', '');
       if (action !== 'create' || found.reservation && !['cancelled', 'no_show'].includes(found.reservation.status)) return found;
     }
     const { key: operation } = await read('ticket', {}) ?? {};
@@ -132,6 +133,10 @@ export async function openHotelBooking(station, { encode, storage, locks = globa
     can: right => rights.includes(right), engine, availability: globalThis.RestoAvailability,
     /** Vrai si une opération sans réponse vient d'un autre profil : lui seul peut la vérifier. */
     elsewhere: () => pending.all().some(entry => entry.scope !== scope),
+    /** Clés dont le serveur n'a plus la preuve : toute écriture de ce profil est bloquée. */
+    unproven,
+    /** Contrôle fait avec le restaurant : libère seulement ces clés, et seulement celles de ce profil. */
+    acknowledge(keys) { for (const operation of unproven()) if (keys.includes(operation)) pending.remove(operation); },
     /** Vérifie maintenant, jamais en même temps qu'une écriture. Faux si une issue reste inconnue. */
     async verify() {
       if (!uncertain().length) return true;

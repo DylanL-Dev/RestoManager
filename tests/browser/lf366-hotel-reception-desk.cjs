@@ -311,7 +311,7 @@ async function reserve(browser,width) {
     await lostCancel.arrived;
     const trace=await traces();
     assert.ok(trace.includes(sent('cancel')[0].key));
-    for(const secret of [post,...issued,code,employeeA,'1234','fictif','305','306','Arachides'])assert.equal(trace.includes(secret),false,'trace locale sans secret ni donnée client');
+    for(const secret of [post,...issued,code,employeeA,'1234','fictif','305','306','Arachides'])assert.equal(trace.replaceAll(sent('cancel')[0].key,'').includes(secret),false,'trace locale sans secret ni donnée client');
     await associate(employeeB,'8765');
     lostCancel.drop();
     // Même navigateur, autre salarié : prévenu, mais il ne vérifie pas l'opération d'un collègue.
@@ -363,6 +363,52 @@ async function reserve(browser,width) {
     await second.close();
     rows.pop(); // le reste du parcours repart d'un seul dossier
     await page.getByRole('button',{name:'Voir dans le suivi'}).click();
+    // Preuve disparue du serveur alors que la création a bien eu lieu : bloqué jusqu'au contrôle humain.
+    await book('413');
+    const vanished=retain('create'), created=sent('create').length+1;
+    await page.getByRole('button',{name:'Confirmer la réservation'}).click();
+    await vanished.arrived;
+    const goneKey=sent('create').at(-1).key;
+    tickets.delete(goneKey);
+    await associate(); vanished.drop();
+    const blocked=tab=>tab.getByText(/Vos réservations sont bloquées jusque-là/).waitFor(), resume=tab=>tab.getByRole('button',{name:/Contrôle fait avec le restaurant/});
+    const writable=tab=>tab.locator('nav [data-v="book"]:visible,[data-act="edit"]:visible,[data-act="cancel"]:visible,[data-act="confirm"]:visible').count();
+    await blocked(page);
+    assert.equal(await writable(page),0);
+    if(process.env.LF366_SHOTS)await page.screenshot({path:process.env.LF366_SHOTS+'/inconnue-'+width+'.png',fullPage:true});
+    await associate(); // nouveau rechargement : la mention survit
+    await blocked(page);
+    assert.equal(await writable(page),0);
+    const left=await traces();
+    assert.ok(left.includes(goneKey+'":"'+'e'.repeat(64)+':unknown'));
+    for(const secret of [post,...issued,code,employeeA,'1234','fictif','413'])assert.equal(left.replaceAll(goneKey,'').includes(secret),false,'mention sans secret ni donnée client');
+    // Collègue sur le même navigateur : averti, sans bouton, et la mention reste.
+    await page.getByRole('button',{name:'Changer de profil'}).click();
+    await enter(employeeB,'8765');
+    await page.getByText(/Une opération d’un autre profil est restée sans réponse/).waitFor();
+    assert.equal(await resume(page).isVisible(),false);
+    await page.getByRole('button',{name:'Changer de profil'}).click();
+    await enter(employeeA,'1234');
+    await blocked(page);
+    // Second onglet : bloqué aussi, puis libéré par l'acquittement du premier.
+    const other=await context.newPage();
+    await other.goto(origin+'/reception-hotel-dev.html');
+    await pair(other,employeeA,'1234');
+    await blocked(other);
+    assert.equal(await writable(other),0);
+    await resume(page).click();
+    await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
+    assert.equal(await resume(page).isVisible(),false);
+    assert.equal(await traces(),'[{},{},""]');
+    await traffic.idle();
+    await other.getByRole('button',{name:/Agent Hôtel Alpha/}).click();
+    await other.getByRole('button',{name:/Actualiser/}).click();
+    await other.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
+    await traffic.idle();
+    await other.close();
+    assert.equal(sent('create').length,created,'jamais renvoyée');
+    assert.equal(rows.filter(row=>row.hotelRoom==='413').length,1,'un seul dossier');
+    rows.pop();
     // Panne des réservations (503) : le suivi reste lisible, sans action trompeuse, puis tout revient.
     // Le serveur simulé ne change d'état qu'une fois les demandes précédentes servies.
     const refresh=async()=>{
@@ -412,7 +458,7 @@ async function reserve(browser,width) {
     await page.keyboard.press('Alt+n');
     assert.equal(await page.locator('[data-pane="book"]').isVisible(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement, deux onglets, changement de profil et droits personnels');
+    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, changement de profil et droits personnels');
     await traffic.idle();
   }catch(error){problem=error;}finally{await traffic.close(problem);}
 }

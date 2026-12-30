@@ -1,6 +1,6 @@
 # LF366 — Réserver, modifier et annuler avec le PIN Réception Hôtel
 
-Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2` et `5b6c6f02`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
+Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2`, `5b6c6f02` et `16b74c7c`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
 
 ## Pourquoi le moteur actuel refuse le PIN
 
@@ -47,7 +47,14 @@ Fichiers : `supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking
 - les neuf relations : propriétaire, RLS active, politiques exactes, aucune politique permissive plus large ;
 - les droits exacts des deux rôles sur toute la base, et ceux de chaque table et fonction du module.
 
-Les empreintes viennent du dépôt. **La base DEV réelle n’a pas été consultée** : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction.
+Les empreintes viennent du dépôt, migration #416 comprise (`20261228140000_lfops_deterministic_conflicts.sql`). La base de test rejoue cette migration entière et retrouve les deux empreintes que Victor a relevées sur DEV :
+
+| Fonction | Après #416 |
+|---|---|
+| `private.rm_reception_state_v1` (contrôlée) | `ced02694dd8a491ab20ec68545f93270` |
+| `public.booking_draft_v3` (parcours Restaurant, non utilisée par le PIN) | `67be78a8589afe3230d910d9740541e1` |
+
+État des 11 empreintes contrôlées, selon la relecture de Victor : 9 conformes sur DEV, 1 alignée ici sur #416, et **1 non mesurée sur DEV : `private.rm_reception_notes_v1`**. Sa valeur attendue (`e66e582a…`) vient du dépôt et reste à relever avant activation. Je n’ai pas consulté la base DEV : si elle diffère, l’installation refuse et nomme l’écart, à relire avant toute correction.
 
 **Reste à vérifier séparément sur DEV, avant activation.** Le contrôle ne calcule pas les droits effectifs de toute la base :
 
@@ -69,9 +76,10 @@ La maquette n’est pas modifiée. `hotel-reception-booking.mjs` traduit le cont
 | Réponse perdue | Issue demandée au serveur avant toute nouvelle écriture. La demande n’est jamais renvoyée sans cette vérification |
 | Page rechargée, nouvelle association | Le salarié qui a lancé l’opération voit « Vérifié : … enregistrée » ou « … n’a pas été enregistrée ». Un collègue est prévenu, sans pouvoir la vérifier |
 | Deux onglets | Un seul écrit ou vérifie à la fois. Un onglet attend l’écriture en vol dans l’autre, et une demande déjà vérifiée n’est pas renvoyée |
-| Vérification impossible | Aucune écriture, état incertain affiché |
+| Vérification impossible (serveur injoignable) | Aucune écriture, état incertain affiché, nouvelle vérification ensuite |
+| Preuve disparue du serveur | L’opération a peut-être été enregistrée. Toutes les écritures de ce profil sont bloquées sur ce navigateur, même après rechargement et dans les autres onglets. Seul ce salarié peut débloquer, avec « Contrôle fait avec le restaurant : reprendre » |
 
-Le navigateur garde seulement, par opération, une clé aléatoire et un repère opaque du profil, jusqu’à la vérification. Aucune preuve, aucun PIN, aucune donnée client. Chaque clé a son entrée : deux onglets ne peuvent pas s’effacer une trace. Si ce stockage ou le verrou entre onglets (Web Locks) manque, le poste reste en consultation.
+Le navigateur garde seulement, par opération, une clé aléatoire et un repère opaque du profil, jusqu’à la vérification. Si la preuve a disparu, la mention `unknown` s’y ajoute, jusqu’à l’acquittement. Aucune preuve, aucun PIN, aucune donnée client. Chaque clé a son entrée : deux onglets ne peuvent pas s’effacer une trace. Si ce stockage ou le verrou entre onglets (Web Locks) manque, le poste reste en consultation.
  « Prévenir » et l’accusé de lecture restent fermés.
 
 ## Dépendances
@@ -85,13 +93,13 @@ Le navigateur garde seulement, par opération, une clé aléatoire et un repère
 
 | Suite | Résultat |
 |---|---|
-| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 19 groupes réussis |
+| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 20 groupes réussis |
 | `tests/supabase/lf366-hotel-pin-real-auth.cjs` : GoTrue réel, deux responsables, deux postes, deux salariés | Réussi |
-| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, deux onglets, changement de salarié | 4 parcours réussis, y compris avec un serveur simulé ralenti jusqu’à 400 ms |
+| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, changement de salarié | 4 parcours réussis, y compris avec un serveur simulé ralenti jusqu’à 400 ms |
 | `lf366-hotel-reception-pin`, `lf366-optional-ranks`, `rm-reception-370` (PostgreSQL) | 4, 12 et 9 groupes réussis |
 | `npm test` | 1022 réussis, 2 ignorés, 0 échec |
 
-Couvert : 25 dérives du catalogue, établissement voisin, rôles non habilités, portail Web réel contre PIN, mauvaise preuve, preuves croisées, révocations, accès directs, deux postes sur la dernière table, PIN contre `booking_draft_v3`, même clé envoyée deux fois, panne d’audit, repli.
+Couvert : 26 dérives du catalogue (dont le corps d’avant #416), conflits `PT409` et `40001`, établissement voisin, rôles non habilités, portail Web réel contre PIN, mauvaise preuve, preuves croisées, révocations, accès directs, deux postes sur la dernière table, PIN contre `booking_draft_v3`, même clé envoyée deux fois, panne d’audit, repli.
 
 L’installation et le contrôle du catalogue ont aussi été vérifiés une fois avec un `postgres` non superutilisateur, comme sur un hébergement Supabase, sur base jetable.
 

@@ -45,6 +45,14 @@ async function main() {
     const reception = read('supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql');
     const mapper = reception.indexOf('create function private.rm_reception_state_v1('), afterMapper = reception.indexOf('-- Consignes :');
     await ok(reception.slice(0, mapper) + reception.slice(afterMapper));
+    for (const part of ['v2', 'sync-marker']) await ok(read(`supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-${part}.PROPOSAL.sql`)); // #405
+    // #416, dernière évolution de ces fonctions sur DEV : la vraie migration, puis les empreintes relevées sur DEV.
+    const conflicts = 'supabase/migrations/20261228140000_lfops_deterministic_conflicts.sql', body = signature => ok(`select md5(prosrc) from pg_proc where oid=${lit(signature)}::regprocedure`);
+    const stateMapper = 'private.rm_reception_state_v1(text,text,text)';
+    assert.equal(await body(stateMapper), '3e91bdc57227d41fd6d1c8357e0736cc', 'avant #416');
+    await ok(read(conflicts));
+    assert.equal(await body(stateMapper), 'ced02694dd8a491ab20ec68545f93270');
+    assert.equal(await body('public.booking_draft_v3(uuid,text,timestamptz,timestamptz,integer,uuid[],text,text,text)'), '67be78a8589afe3230d910d9740541e1');
     await ok(`create schema if not exists extensions;create extension if not exists pgcrypto with schema extensions;
       delete from public.reservations where restaurant_id in (${lit(venue)},${lit(otherVenue)});
       insert into auth.users(id) values(${lit(otherManager)});
@@ -180,6 +188,8 @@ async function main() {
       ['fonction divergente : ' + slotSignature.split('(')[0], `alter function ${slotSignature} security definer`],
       ['fonction divergente : ' + slotSignature.split('(')[0], `grant execute on function ${slotSignature} to public`],
       ['fonction divergente : private.rm384_open_tables_v1', `do $x$ begin execute replace(pg_get_functiondef('private.rm384_open_tables_v1(uuid,date,text)'::regprocedure),'and t.active',''); end $x$`],
+      // Corps d'avant #416, tel que sauvegardé par la migration : l'ancien catalogue est refusé lui aussi.
+      ['fonction divergente : ' + stateMapper.split('(')[0], `do $x$ begin execute (select original_definition from private.lfops_conflict_backup_v1 where signature=${lit(stateMapper)}); end $x$`],
       ['fonction absente : private.rm_reception_state_v1', 'alter function private.rm_reception_state_v1(text,text,text) rename to autre'],
       ['table du module ouverte', 'grant select on hotel_reception_private.booking_operations to service_role'],
       ['fonction du module divergente', `grant execute on function hotel_reception_private.booking_open_v1(public.reservations) to ${gateway}`],
@@ -213,7 +223,7 @@ async function main() {
     }
     const jump = await sql(`begin;set local role ${gateway};set local role authenticated;commit;`);
     assert.equal(await ok(`select pg_has_role('${gateway}','${writer}','MEMBER')`), 'f', jump.stderr);
-    pass(`contrat du catalogue : ${drifts.length} dérives nommées, armement et activation refusés, barrière d’établissement effective`);
+    pass(`contrat du catalogue, aligné sur #416 : ${drifts.length} dérives nommées, armement et activation refusés, barrière d’établissement effective`);
 
     /* ---------- Création ---------- */
     const ctx = await data(desk(a, 'context'));
@@ -364,6 +374,26 @@ async function main() {
     assert.equal(await state(a, 'create', booking(404, { start: soloStart })), 'fully_booked');
     await ok(`delete from private.rm384_room_states where restaurant_id=${lit(venue)}`);
     pass('concurrence PIN/PIN, même clé et PIN/Restaurant : aucune double attribution');
+
+    /* ---------- Conflits #416 ---------- */
+    assert.deepEqual(await db.json(`select jsonb_build_array(${[['40001', '', ''], ['PT409', '', ''], ['23P01', '', ''], ['PT409', '', 'ROOM_CONFLICT'], ['42501', '', '']]
+      .map(v => `private.rm_reception_state_v1(${v.map(lit).join(',')})`).join(',')})`), ['fully_booked', 'fully_booked', 'fully_booked', 'room_conflict', 'forbidden']);
+    // Conflit levé pendant l'écriture, ancien ou nouveau code : refus certain, rien d'écrit, clé encore utilisable.
+    const totals = () => ok(`select (select count(*) from public.reservations)||' '||(select count(*) from public.reservation_tables)||' '||(select count(*) from public.fb_reservation_alerts)||' '||(select count(*) from hotel_reception_private.booking_operations)`);
+    const conflictKey = await ticket(a), conflictInput = booking(406, { start: at('21:00') }), rowsBefore = await totals();
+    for (const code of ['PT409', '40001']) {
+      await ok(`create function hotel_reception_private.test_conflict() returns trigger language plpgsql as $$begin raise sqlstate '${code}' using message='Conflit fictif';end$$;
+        create trigger zz_test_conflict before insert on public.reservations for each row execute function hotel_reception_private.test_conflict();`);
+      assert.deepEqual(await data(desk(a, 'create', conflictInput, conflictKey)), { ok: false, state: 'fully_booked' }, code);
+      assert.equal(await totals(), rowsBefore, code);
+      await ok('drop function hotel_reception_private.test_conflict() cascade');
+    }
+    const kept406 = (await data(desk(a, 'create', conflictInput, conflictKey))).reservation.id, seen406 = await row(kept406);
+    const change406 = guests => data(desk(a, 'edit', { id: kept406, version: seen406.edit_version, name: 'Client 406', room: '406', guests }));
+    assert.equal((await change406(3)).ok, true);
+    assert.deepEqual(await change406(4), { ok: false, state: 'stale' }, 'version périmée : verdict inchangé');
+    assert.equal((await row(kept406)).party_size, 3);
+    pass('conflits #416 : PT409 et 40001 refusés sans écriture, version périmée inchangée');
 
     /* ---------- Hôtel et Extérieur contradictoires ---------- */
     for (const notes of ['[RESTOMANAGER:EXTERIEUR]', 'Baie\n[RESTOMANAGER:HOTEL]\n[RESTOMANAGER:EXTERIEUR]', '[ restomanager : exterieur ]', '[RESTOMANAGER:AUTRE]'])
