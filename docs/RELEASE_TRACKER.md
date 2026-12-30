@@ -24,6 +24,12 @@
 
 - Raccord du 26/12 sur DEV exact `dbda9a8` : conserver la garde capacité/seuil déjà intégrée par #395/#406, deux lignes d’affichage résiduelles corrigées, 38/38 tests ciblés locaux incluant cache et garde anti-repli ; CI et navigateur à confirmer. PR #400 brouillon, aucun déploiement, priorité #412 préservée. [Rapport actualisé](audits/RM-ADD-CLIENT-UX-LOT0_RACCORD_20261226.md).
 
+### LF-TABLES-UX — Tables V2 raccordé, drapeaux OFF — CANDIDAT DEV (27/12/2026)
+
+- PR #414 (brouillon) sur DEV exact `1535b1d`, maquettes #410. Écran Tables du Responsable en lecture seule et vue personnelle du poste employé, chacun derrière sa balise livrée `off`. Gestes employés existants (#405) repris avec relecture au clic ; actions Responsable neutralisées. État des salles non attesté : « État à vérifier », jamais « Libre » ; c'est le cas sur l'adresse actuelle du poste, tant qu'elle n'est pas autorisée pour #384. Aucun changement de moteur, SQL, Edge ni permission.
+- Tests locaux, données fictives : `npm test` 880/882 (2 ignorés), page Responsable 19/19, poste employé 18/18, composant 17/17. Aucune recette hébergée, activation, fusion ni publication. À fusionner après #413. [Rapport](audits/RM-UI-PILOT_TABLES-V2_20261226.md).
+- Raccord de branche brouillon le 29/12 sur DEV réellement publié `852ab7e` (#420/416) : projection salles et expiration conservées dans le poste PIN, fraîcheur combinée avec l’accompagnement, deux drapeaux restent OFF ; le cache `rmtv1` exige la ressource exacte (3/3 tests ciblés locaux, CI nouvelle à confirmer). Le registre conserve toutes les entrées. Aucun changement de SQL, Edge, droits, activation ou déploiement ; #413 reste prioritaire et décision distincte requise avant publication.
+
 ### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
 
 - PR #405 reprise sur DEV exact `c9a5dbb` après #406, #407, #408, sans reprendre les anciens contrats v1 non activables. Codex `58300bf` : proposition v2 inactive et rollback conservés octet pour octet ; 9 groupes isolés PostgreSQL rapportés réussis. Alfred : reprise session personnelle du même poste sans renouvellement, état inconnu/prise étrangère bloque les choix, lecture manager liée à la révision, garde de la cible et de toute permutation secondaire, aucune permission accordée côté UI. L’accompagnement se fait sur poste personnel appairé, pas depuis un compte partagé. Le marqueur de synchronisation ON est préparé hors migrations et ne change pas le contrat OFF.
