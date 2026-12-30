@@ -71,7 +71,7 @@ async function path_(browser, origin, reduced) {
   assert.match(await page.locator('.rmCheer').innerText(), /Guide terminé/); assert.equal(await page.evaluate(() => window.__party), reduced ? 0 : 3); await page.clock.runFor(20000);
   await page.evaluate(() => window.RestoTutorial.open()); await page.locator('[data-job=accueil]').click(); await page.locator('[data-item=service]').click(); await contrast(page, 'exercice'); await fits(page, 'exercice');
   const [[key, saved]] = await plus(page); assert.deepEqual(Object.keys(saved.seen).sort(), ['escort', 'pin', 'seat']); assert.ok(!/Martin|204/.test(JSON.stringify(saved)));
-  await page.reload(); await page.waitForFunction(() => window.RestoSupabaseReady === true); await help(page); assert.match(await page.locator('[data-job=accueil]').innerText(), /4 sur 10/);
+  await page.reload(); await page.waitForFunction(() => window.RestoSupabaseReady === true); await help(page); assert.match(await page.locator('[data-job=accueil]').innerText(), /4 sur 12/);
   await page.getByText('Astuces et animations', { exact: true }).click(); await page.getByLabel('Animer les réussites').uncheck(); assert.equal((await plus(page)).find(x => x[0] === key)[1].cheersOff, true);
   // Changement d'identité pendant une vue : tout se ferme, rien ne passe à la personne suivante.
   await page.locator('[data-job=serveur]').click(); await page.evaluate(() => { window.RestoNotificationContext = { userId: 'autre', restaurantId: 'autre', role: 'fb_admin' }; window.dispatchEvent(new Event('restomanager:notification-context')); });
