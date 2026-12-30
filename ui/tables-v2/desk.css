@@ -49,13 +49,14 @@ html:not(.rmdk-on) .rmdk-slot { display: none; }
 .rmdk.rmdk.rmdk.rmdk.rmdk .rmdk-ib { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--head-2); color: #fff; }
 .rmdk-ib b { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--mint); color: #10382f; font-size: .75rem; line-height: 20px; text-align: center; }
 .rmdk.rmdk.rmdk.rmdk.rmdk .rmdk-who { flex: none; display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 5px; border-radius: 22px; background: var(--head-2); color: #fff; text-align: left; font-size: .875rem; line-height: 1.15; }
-.rmdk-who i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #e8b86d; color: #12261f; font: 800 .8125rem/1 inherit; font-style: normal; }
+.rmdk-who i { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: #0b2a23; } .rmdk-who img { display: block; width: 100%; height: 100%; }
 .rmdk-who > span { display: none; } .rmdk-who small { display: block; font-size: .75rem; color: #cfe8dd; }
 
 /* Menu du compte */
 .rmdk-menu { position: absolute; z-index: 5; top: calc(68px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: min(320px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow: auto; padding: 8px; border-radius: 18px; border: 1px solid var(--rmds-border-strong, #b8cfc2); background: var(--rmds-surface, #fff); box-shadow: 0 24px 80px #102f2944; animation: rmdk-in 200ms cubic-bezier(.2, .8, .2, 1); }
 .rmdk-menu[hidden] { display: none; }
 .rmdk-menu > p { padding: 8px 12px 10px; border-bottom: 1px solid var(--rmds-border, #dce9e1); overflow-wrap: anywhere; }
+.rmdk-menu hr { margin: 6px 12px; border: 0; border-top: 1px solid var(--rmds-border, #dce9e1); }
 .rmdk-menu small { display: block; font-size: .8125rem; font-weight: 400; color: var(--rmds-text-muted, #496658); }
 .rmdk.rmdk.rmdk > .rmdk-menu button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 13px; text-align: left; }
 .rmdk.rmdk.rmdk > .rmdk-menu button:hover { background: var(--rmds-surface-soft, #edf5ef); }
@@ -170,3 +171,67 @@ html:not(.rmdk-on) .rmdk-slot { display: none; }
 @keyframes rmdk-in { from { opacity: 0; translate: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .rmdk *, .rmdk *::before, .rmdk *::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .rmdk [aria-current], .rmdk [aria-pressed="true"] { outline: 2px solid; outline-offset: -4px; } }
+
+/* ——— LF454 : en-tête, modes et colonne des autres écrans (Gestion, Réservations, Coup de feu…) ———
+ * Actif seulement avec l'écran Tables complet. Sans lui (Réception, `?tables=historique`), rien ne change. */
+.rmdk-pagemodes[hidden], html:not(.rmdk-nav) .rmdk-pagemodes { display: none; }
+html.rmdk-nav { --head: #113f35; --head-2: #1f5145; --modes: #0b2922; --side: #153e32; --mint: #a4e3bf; }
+html.rmdk-nav[data-theme="dark"] { --head: #0a1713; --head-2: #1a3329; --modes: #12261f; --side: #0f211b; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top.top { display: flex !important; flex-wrap: nowrap; justify-content: flex-start !important; gap: 12px !important; min-height: 64px !important; height: auto !important; padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)) !important; background: var(--head) !important; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .brand { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; min-height: 44px; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .brand img { width: auto !important; height: 27px !important; margin: 0 !important; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .brand small { display: none !important; }
+.rmdk-pagemodes { flex: none; display: flex; gap: 3px; padding: 3px; border-radius: 15px; background: var(--modes); }
+.rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button { width: auto; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px; background: none !important; box-shadow: none; color: #d5e6de; font: 700 .875rem/1.2 var(--rmds-font, Inter, system-ui, sans-serif); white-space: nowrap; cursor: pointer; }
+.rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button[aria-current] { background: #fff !important; color: #10382f; }
+.rmdk-pagemodes.rmdk-pagemodes button:disabled { opacity: .5; cursor: not-allowed; }
+.rmdk-pagemodes .rmtv-i { width: 20px; height: 20px; flex: none; display: block; }
+.rmdk-pagemodes [data-mode="rush"] .rmtv-i { color: #ffc861; }
+.rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .heading { flex: 1; min-width: 0; margin: 0; display: flex !important; align-items: center; justify-content: flex-end; gap: 10px; font-size: .875rem; white-space: nowrap; overflow: hidden; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .heading > b { display: none; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .headerQuickActions { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .headerQuickActions > button:not([hidden]) { height: 44px !important; min-height: 44px !important; min-width: 44px !important; margin: 0 !important; border: 0 !important; border-radius: 14px !important; background: var(--head-2) !important; color: #fff !important; box-shadow: none !important; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .headerQuickActions > button svg { width: 20px; height: 20px; color: inherit; stroke: currentColor; }
+html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .headerQuickActions :focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+/* Les modes de l'en-tête remplacent les lanceurs rangés dans la colonne et dans le menu du compte. */
+html.rmdk-nav :is(.sidebar, .mobileAccountMenu) :is(.rmExpressLaunch, .rmLiveFloorLaunch) { display: none !important; }
+/* « Tables » est dans les modes : le bouton du même effet dans Coup de feu ferait doublon. */
+html.rmdk-nav.rmExpressActive #rmExpress .rmExpressMode [data-action="close"], html.rmdk-nav.rmExpressActive #rmExpress header [data-action="close"] { display: none; }
+html.rmdk-nav .shell > .sidebar { background: var(--side); }
+@media (max-width: 1439px) { html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .heading { display: none !important; } }
+@media (min-width: 1280px) { html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .brand { width: 184px; } }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html.rmdk-nav:not(.rmExpressActive) .shell { grid-template-columns: 92px minmax(0, 1fr) !important; }
+  html.rmdk-nav .shell > .sidebar { width: 92px !important; min-width: 0 !important; padding: 12px 8px !important; }
+  html.rmdk-nav .shell > .sidebar > a { min-height: 60px; flex-direction: column; justify-content: center; gap: 4px; margin: 0 0 6px !important; padding: 4px 2px !important; border-radius: 14px; font-size: .75rem !important; font-weight: 600; line-height: 1.2; text-align: center; white-space: normal; }
+  html.rmdk-nav .shell > .sidebar > a svg { width: 20px; height: 20px; }
+  html.rmdk-nav .shell > .sidebar .rm-nav-keys { display: none; }
+  html.rmdk-nav .shell > .sidebar .rm-nav-badge { position: absolute; top: 4px; right: 8px; margin: 0; }
+  html.rmdk-nav .shell > .sidebar .sidebarEstablishment, html.rmdk-nav .shell > .sidebar .sidebarMeta > span { display: none; }
+  html.rmdk-nav .shell > .sidebar .sidebarFooter { margin-inline: 0; padding-inline: 0; }
+  html.rmdk-nav .shell > .sidebar :is(.sidebarConnection, .sidebarLogout) { flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 44px; padding: 6px 2px; font-size: .6875rem; line-height: 1.2; text-align: center; white-space: normal; }
+  html.rmdk-nav .shell > .sidebar .sidebarMeta { justify-content: center; font-size: .6875rem; text-align: center; }
+}
+@media (max-width: 1023px) {
+  html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top.top { flex-wrap: wrap !important; gap: 8px !important; }
+  html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .rmdk-pagemodes { order: 5; flex: 1 0 100%; }
+  .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button { flex: 1 1 auto; padding: 0 4px; }
+}
+/* Tablette portrait et téléphone : modes clairs sous le bandeau, comme sur Tables et Live Floor. */
+@media (max-width: 1023px) and (min-height: 501px), (max-width: 639px) {
+  html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top.top { padding-bottom: 6px !important; background: linear-gradient(var(--head), var(--head)) no-repeat 0 0 / 100% calc(100% - 62px) var(--page, #eef6f1) !important; }
+  html.rmdk-nav[data-theme="dark"]:is(:not(.rmdk-on), .rmExpressActive) body > header.top.top { background-color: #0d1512 !important; }
+  html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .rmdk-pagemodes { margin-top: 6px; border: 1px solid #dce9e1; background: #fff; }
+  html.rmdk-nav[data-theme="dark"]:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .rmdk-pagemodes { border-color: #2b4a3f; background: #16241f; }
+  .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button { color: #173c30; } html[data-theme="dark"] .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button { color: #e3f1e9; }
+  .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button[aria-current] { background: #17634b !important; color: #fff; } html[data-theme="dark"] .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button[aria-current] { background: #b8e6cb !important; color: #10382f; }
+  html:not([data-theme="dark"]) .rmdk-pagemodes button:not([aria-current])[data-mode="rush"] .rmtv-i { color: #b06c00; }
+  .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button:focus-visible { outline-color: #17634b; } html[data-theme="dark"] .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button:focus-visible { outline-color: var(--mint); }
+}
+@media (max-width: 599px) { html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .brand img { height: 22px !important; } .rmdk-pagemodes .rmtv-i { display: none; } }
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 500px) {
+  html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top.top { flex-wrap: nowrap !important; min-height: 52px !important; padding-block: 4px !important; }
+  html.rmdk-nav:is(:not(.rmdk-on), .rmExpressActive) body > header.top > .rmdk-pagemodes { order: 0; flex: 0 1 auto; } .rmdk-pagemodes.rmdk-pagemodes.rmdk-pagemodes button { padding: 0 11px; }
+}
+@media (forced-colors: active) { .rmdk-pagemodes [aria-current] { outline: 2px solid; outline-offset: -4px; } }

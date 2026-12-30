@@ -3,6 +3,8 @@ const serviceToolbar = $('#lfServiceToolbar');
 const serviceDialog = $('#lfServiceDialog');
 const finalExitParent = fullExit.parentNode;
 const finalRoomParent = fullRoom.parentNode;
+const modesNav = $('#modes'), modesParent = modesNav.parentNode, modesNext = modesNav.nextSibling;
+const meBox = $('.me'), meParent = meBox.parentNode;
 let toolbarSignature, searchExpanded = false;
 let passageFlow, mentionEdit, dialogTrigger;
 const currentZoom = () => svg.clientWidth / vb.w || 1;
@@ -12,8 +14,8 @@ function patchToolbar() {
   for (const control of serviceToolbar.querySelectorAll('[data-lfx-view]')) {
     control.setAttribute('aria-pressed', String(control.dataset.lfxView === (view === 'tl' ? 'planning' : 'plan')));
   }
-  serviceToolbar.querySelector('[data-lfx-zoom-value]').textContent = Math.round(currentZoom() * 100) + ' %';
-  serviceToolbar.querySelector('[data-lfx-welcome]').disabled = !passageAvailable();
+  fullWelcome.disabled = !passageAvailable();
+  lfEl.toggleAttribute('data-planning', view === 'tl');
 }
 
 function updateServiceToolbar() {
@@ -23,6 +25,9 @@ function updateServiceToolbar() {
     if (fullExit.parentNode !== finalExitParent) finalExitParent.append(fullExit);
     if (fullRoom.parentNode !== finalRoomParent) finalRoomParent.append(fullRoom);
     if (fullSearch.parentNode !== searchParent) searchParent.insertBefore(fullSearch, searchNext);
+    if (modesNav.parentNode !== modesParent) modesParent.insertBefore(modesNav, modesNext);
+    if (meBox.parentNode !== meParent) meParent.append(meBox);
+    lfEl.removeAttribute('data-planning');
     fullSearch.hidden = false;
     searchExpanded = false;
     toolbarSignature = null;
@@ -31,17 +36,26 @@ function updateServiceToolbar() {
   const layout = toolbarLayout(innerWidth, innerHeight);
   if (toolbarSignature !== layout) {
     const focused = root.activeElement === q;
-    serviceToolbar.innerHTML = toolbarHTML({layout, externalSearch:true});
+    const menuFocus = meBox.contains(root.activeElement);
+    // La barre emprunte les commandes existantes : une fonction n'a jamais deux boutons à l'écran.
+    serviceToolbar.innerHTML = toolbarHTML({layout, embedded:true});
     const center = serviceToolbar.querySelector('.lfx-bar-center');
     center.append(fullSearch);
     serviceToolbar.querySelector('[data-lfx-fullscreen]').replaceWith(fullExit);
-    serviceToolbar.querySelector('.lfx-room').replaceChildren(fullRoom);
-    center.insertAdjacentHTML('beforeend', `<button type="button" class="lfx-ibtn" data-lfx-search-open aria-label="Ouvrir la recherche" hidden>${lfxIcon('search')}</button>`);
+    serviceToolbar.querySelector('.lfx-room').append(fullRoom);
+    serviceToolbar.querySelector('[data-lfx-slot=modes]').replaceWith(modesNav);
+    serviceToolbar.querySelector('[data-lfx-slot=menu]').replaceWith(meBox);
+    if (menuFocus) $('#meBtn').focus({preventScroll:true});
     if (focused && !fullSearch.hidden) q.focus({preventScroll:true});
     toolbarSignature = layout;
   }
-  const compact = layout === 'phone-landscape' && !searchExpanded && !toolsOpen && !q.value;
-  serviceToolbar.querySelector('[data-lfx-search-open]').hidden = !compact;
+  const compact = layout.startsWith('phone') && !searchExpanded && !q.value;
+  const opener = serviceToolbar.querySelector('[data-lfx-search-open]');
+  opener.hidden = !layout.startsWith('phone');
+  opener.setAttribute('aria-expanded', String(!compact));
+  opener.setAttribute('aria-label', compact ? 'Ouvrir la recherche' : 'Fermer la recherche');
+  if (opener.dataset.open !== String(!compact)) { opener.dataset.open = String(!compact); opener.innerHTML = lfxIcon(compact ? 'search' : 'x'); }
+  serviceToolbar.firstElementChild.toggleAttribute('data-searching', layout.startsWith('phone') && !compact);
   fullSearch.hidden = compact;
   lfEl.style.setProperty('--lf-service-bar', serviceToolbar.offsetHeight + 'px');
   patchToolbar();
@@ -87,7 +101,7 @@ function closeServiceDialog() {
   if (serviceDialog.open) serviceDialog.close();
   serviceDialog.replaceChildren();
   const target = dialogTrigger?.isConnected && dialogTrigger.getClientRects().length ? dialogTrigger :
-    (planFull ? serviceToolbar.querySelector('[data-lfx-welcome]:not(:disabled)') || fullExit :
+    (planFull ? (fullWelcome.hidden || fullWelcome.disabled ? fullExit : fullWelcome) :
       $('#side [data-lfx-welcome]:not(:disabled)') || fullBtn);
   target?.focus({preventScroll:true});
   dialogTrigger = null;
@@ -212,6 +226,17 @@ root.addEventListener('click',async e => {
     else startPlace(row.id);
   }
   if (button.matches('[data-lfx-view]')) setView(button.dataset.lfxView === 'planning' ? 'tl' : 'plan');
-  if (button.matches('[data-lfx-zoom]')) (button.dataset.lfxZoom === '1' ? $('#zin') : $('#zout')).click();
-  if (button.matches('[data-lfx-search-open]')) { searchExpanded = true; updateServiceToolbar(); q.focus(); }
+  const wanted = button.closest('#legend [data-state]')?.dataset.state;
+  if (wanted) { stateF = stateF === wanted ? null : wanted; render(); layoutUI(); }
+  if (button.matches('[data-lfx-search-open]')) {
+    searchExpanded = fullSearch.hidden;
+    if (!searchExpanded) { q.value = ''; searchHits.clear(); sres.hidden = true; render(); }
+    updateServiceToolbar(); (searchExpanded ? q : button).focus({preventScroll:true});
+  }
+  if (button.matches('#bellBtn')) bridge.notifications?.();
+});
+// Téléphone : la recherche se replie dès qu'une table est trouvée ou que le champ est quitté vide.
+q.addEventListener('blur', event => {
+  if (event.relatedTarget?.matches?.('[data-lfx-search-open]')) return;
+  setTimeout(() => { if (searchExpanded && !q.value && root.activeElement !== q) { searchExpanded = false; updateServiceToolbar(); } }, 200);
 });

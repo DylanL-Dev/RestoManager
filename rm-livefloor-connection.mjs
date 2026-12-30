@@ -240,10 +240,29 @@ if (mount && allowsExpressSimulation(window)) {
   },
   async exit(express) {
    if (!await window.RestoScreens.request('tables')) return;
-   if (express && restaurant()) {
-    const button = [...document.querySelectorAll('.rmExpressLaunch')].find(el => !el.hidden && el.getClientRects().length);
-    button?.click();
-   }
+   if (!express || !restaurant()) return;
+   // L'écran Tables complet masque le menu historique : seule l'autorisation du lanceur compte, pas son affichage.
+   const button = document.querySelector('.sidebar .rmExpressLaunch');
+   if (button && !button.hidden) button.click();
+  },
+  go:id => window.RestoScreens.request(id),
+  unread() {
+   const badge = document.querySelector('#serviceBell .serviceBellCount');
+   return badge && !badge.hidden ? badge.textContent.trim() : '';
+  },
+  notifications() {
+   const panel = document.getElementById('serviceReminderPanel');
+   if (!panel || typeof window.RestoNotifications?.open !== 'function') return;
+   // Live Floor rend la page inerte : la fenêtre des notifications reste utilisable, le temps de son affichage.
+   const held = [];
+   for (let node = panel; node && node !== document.body; node = node.parentElement) if (node.inert) { node.inert = false; held.push(node); }
+   const restore = () => {
+    if (window.RestoScreens.current() !== 'live-floor') return;
+    for (const node of held) node.inert = true;
+    ui?.focusMenu?.();
+   };
+   window.RestoNotifications.open();
+   if (panel.open) panel.addEventListener('close', () => requestAnimationFrame(restore), {once:true}); else restore();
   },
   theme(value) {
    const picker = document.getElementById('themeMode');

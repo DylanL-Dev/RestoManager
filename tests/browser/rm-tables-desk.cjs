@@ -106,7 +106,7 @@ const scenarios = {
     assert.deepEqual(await page.locator('.rmdk-modes:visible button').allInnerTexts(), ['Tables', 'Live Floor', 'Coup de feu']);
     assert.deepEqual((await page.locator('.rmdk-side button > span:visible').allInnerTexts()).map(t => t.trim()), ['Tables', 'Réservations', 'Ajouter un client', 'Passages', 'Gestion']);
     await page.locator('.rmdk-modes:visible [data-act="rush"]').click(); await page.locator('#rmExpress').waitFor(); assert.equal(await desk(page).isVisible(), false);
-    await page.locator('#rmExpress [data-action="close"]').click(); await ready(page); assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'm-rush');
+    await page.locator('.rmdk-pagemodes [data-mode="tables"]').click(); await ready(page); assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'm-rush');
     await page.locator('.rmdk-modes:visible [data-act="floor"]').click(); await page.waitForFunction(() => RestoScreens.current() === 'live-floor'); assert.equal(await desk(page).isVisible(), false);
     await show(page, 'tables'); await ready(page);
     await page.locator('.rmdk [data-act="bell"]').click(); await page.locator('#serviceReminderPanel[open]').waitFor(); await page.locator('.rmdk [data-act="bell"][aria-expanded="true"]').waitFor(); await page.keyboard.press('Escape'); await page.locator('#serviceReminderPanel[open]').waitFor({ state: 'detached' }); await page.waitForFunction(()=>document.activeElement?.dataset.act==='bell');
