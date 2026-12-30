@@ -1,6 +1,6 @@
 # LF366 — Réserver, modifier et annuler avec le PIN Réception Hôtel
 
-Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2`, `5b6c6f02` et `16b74c7c`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
+Suite de [l’identité et la consultation au PIN](LF366_PIN_RECEPTION_HOTEL_20261230.md) (#447, `a4265490`), réalignée sur DEV `8859eceb`. Révisée après relectures indépendantes des commits `8ec9bba2`, `5b6c6f02`, `16b74c7c` et `ab50720c`. **Proposition inactive** : rien n’est appliqué, déployé ni activé. Aucune migration, aucune fonction partagée ni aucun écran existant modifiés.
 
 ## Pourquoi le moteur actuel refuse le PIN
 
@@ -79,7 +79,7 @@ La maquette n’est pas modifiée. `hotel-reception-booking.mjs` traduit le cont
 | Vérification impossible (serveur injoignable) | Aucune écriture, état incertain affiché, nouvelle vérification ensuite |
 | Preuve disparue du serveur | L’opération a peut-être été enregistrée. Toutes les écritures de ce profil sont bloquées sur ce navigateur, même après rechargement et dans les autres onglets. Seul ce salarié peut débloquer, avec « Contrôle fait avec le restaurant : reprendre » |
 
-Le navigateur garde seulement, par opération, une clé aléatoire et un repère opaque du profil, jusqu’à la vérification. Si la preuve a disparu, la mention `unknown` s’y ajoute, jusqu’à l’acquittement. Aucune preuve, aucun PIN, aucune donnée client. Chaque clé a son entrée : deux onglets ne peuvent pas s’effacer une trace. Si ce stockage ou le verrou entre onglets (Web Locks) manque, le poste reste en consultation.
+Le navigateur garde seulement, par opération, une clé aléatoire et un repère opaque du profil, jusqu’à la vérification. Si la preuve a disparu, la mention `unknown` s’y ajoute, jusqu’à l’acquittement. Le journal n’est cru qu’après deux lectures identiques : un autre profil qui modifie ses traces pendant la lecture ne peut pas masquer une opération. S’il reste instable, aucune écriture ne part. Aucune preuve, aucun PIN, aucune donnée client. Chaque clé a son entrée : deux onglets ne peuvent pas s’effacer une trace. Si ce stockage ou le verrou entre onglets (Web Locks) manque, le poste reste en consultation.
  « Prévenir » et l’accusé de lecture restent fermés.
 
 ## Dépendances
@@ -93,11 +93,11 @@ Le navigateur garde seulement, par opération, une clé aléatoire et un repère
 
 | Suite | Résultat |
 |---|---|
-| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 20 groupes réussis |
+| `tests/postgres/lf366-hotel-booking.cjs` : PostgreSQL 17 sans réseau, catalogue proche de DEV, vrai gestionnaire Edge | 24 groupes réussis |
 | `tests/supabase/lf366-hotel-pin-real-auth.cjs` : GoTrue réel, deux responsables, deux postes, deux salariés | Réussi |
-| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, changement de salarié | 4 parcours réussis, y compris avec un serveur simulé ralenti jusqu’à 400 ms |
+| `tests/browser/lf366-hotel-reception-desk.cjs` : 390 et 1280 px, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, replis du suivi et de l’identité, changement de salarié | 4 parcours réussis, y compris avec un serveur simulé ralenti jusqu’à 400 ms |
 | `lf366-hotel-reception-pin`, `lf366-optional-ranks`, `rm-reception-370` (PostgreSQL) | 4, 12 et 9 groupes réussis |
-| `npm test` | 1022 réussis, 2 ignorés, 0 échec |
+| `npm test` | 1023 réussis, 2 ignorés, 0 échec |
 
 Couvert : 26 dérives du catalogue (dont le corps d’avant #416), conflits `PT409` et `40001`, établissement voisin, rôles non habilités, portail Web réel contre PIN, mauvaise preuve, preuves croisées, révocations, accès directs, deux postes sur la dernière table, PIN contre `booking_draft_v3`, même clé envoyée deux fois, panne d’audit, repli.
 
@@ -111,7 +111,9 @@ L’installation et le contrôle du catalogue ont aussi été vérifiés une foi
 - Les alertes Restaurant existantes (`fb_reservation_alerts`, `reservation_change_alerts`) contiennent toujours nom et chambre, comme pour toute réservation. Ce lot ne les change pas.
 - L’empreinte de la demande est salée par sa clé, mais reste une donnée dérivée : la purge proposée l’efface en premier.
 - Le seuil d’arrivées du portail Web ne s’applique pas au PIN, comme pour la Réception actuelle.
-- Les fichiers `ROLLBACK` propres à #447 (identité et suivi) restent globaux. Ils ne sont pas modifiés ici ; à traiter dans #447.
+- Les replis globaux du suivi et de l’identité restent dans la branche #447, non modifiée. Ils sont remplacés ici : **ne pas utiliser ni fusionner #447 séparément**.
+- Un repli refuse un catalogue inattendu. Toute évolution d’une fonction du port, ou un nouveau module activable, demande donc de mettre à jour les scripts de repli.
+- Après un repli du suivi ou de l’identité, le poste affiche « Code incorrect » : le serveur ne dit pas à un poste si son établissement est fermé.
 - Une réservation au PIN n’est pas enregistrée comme « révisable » dans l’essai RM-RELEASE-05 : elle garde sa table, ce qui est prudent mais moins souple.
 - Un dossier dont les consignes dépassent 2000 caractères ne peut pas voir ses consignes changées au PIN.
 - Une opération sans réponse dont l’auteur ne revient jamais laisse un avertissement sur ce navigateur, jusqu’à l’effacement de ses données de site.
@@ -124,9 +126,19 @@ L’installation et le contrôle du catalogue ont aussi été vérifiés une foi
 
 ## Repli
 
-1. **Un établissement :** `set lf366.rollback_venue = '<uuid>';` puis `ROLLBACK.sql` dans la même session. Échec sans effet si l’établissement manque, est inconnu ou n’est pas activé. Les autres ne changent pas.
-2. **Coupure générale :** `bookingEnabled=false` dans l’Edge.
-3. Dans les deux cas, la consultation de #447, les réservations, l’audit et les droits personnels restent.
+Un seul établissement à la fois : `set lf366.rollback_venue = '<uuid>';`, puis le script voulu dans la même session.
+
+| Script `…ROLLBACK.sql` | Désarmé pour cet établissement | Reste actif |
+|---|---|---|
+| `hotel-reception-booking-v1` | Réservations au PIN | Consultation, identité |
+| `hotel-reception-desk-v1` | Suivi et réservations au PIN | Identité, sessions |
+| `hotel-reception-pin-v1` | Identité, suivi et réservations ; sessions et codes d’association expirés | — |
+
+- **Conservé dans tous les cas :** profils, postes et leurs preuves, réservations, reçus, audit, droits personnels et droits SQL partagés. Aucun `REVOKE`.
+- **Réactivation :** réarmer l’identité ou le suivi ne rallume jamais les modules qui en dépendent.
+- **Refus sans effet :** établissement absent, invalide, inconnu ou déjà désarmé (une seconde exécution est donc refusée), plus de 5 s d’attente. Les scripts suivi et identité refusent aussi un catalogue inattendu : fonction, propriétaire, droit, RLS, déclencheur ou module inconnu.
+- **Concurrence :** même verrou que l’association, l’ouverture, le suivi et l’écriture. Une écriture commencée aboutit ; une demande arrivée ensuite est refusée.
+- **Coupure générale :** décision distincte, par les interrupteurs de l’Edge (`bookingEnabled`, `deskEnabled`, `enabled`).
 
 ## Recette proposée, après autorisation séparée
 

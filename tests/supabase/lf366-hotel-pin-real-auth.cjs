@@ -435,15 +435,33 @@ async function main() {
   await station('session', { post: postA, token: replacement.token }, 403);
   await read(inputsA,'reservations',403);
   await read(inputsB,'reservations');
-  sql(readFileSync(join(proposal,'hotel-reception-desk-v1.ROLLBACK.sql'),'utf8'));
-  assert.equal(sql("select has_function_privilege('rm_hotel_reception_gateway','hotel_reception_private.desk_read_v1(bytea,bytea,text)','EXECUTE')"),'f');
-  await station('session', { post: postB, token: tokenB.token });
+  // Replis d'un seul établissement, postes réellement ouverts des deux côtés et vraies sessions Responsable.
+  stage = 'scoped rollbacks';
+  sql('update public.staff_profiles set active=true where user_id=' + literal(managerB.id) + ';update hotel_reception_private.booking_venues set enabled=true;');
+  const undo = (kind, tenant) => sql('set lf366.rollback_venue=' + literal(tenant) + ';' + readFileSync(join(proposal, 'hotel-reception-' + kind + '-v1.ROLLBACK.sql'), 'utf8'));
+  const flags = () => sql("select string_agg(concat_ws(':',v.enabled::text,d.enabled::text,b.enabled::text),',' order by v.restaurant_id=" + literal(tenants[0]) + ' desc) from hotel_reception_private.venues v join hotel_reception_private.desk_venues d using(restaurant_id) join hotel_reception_private.booking_venues b using(restaurant_id)');
+  const acl = () => sql("select md5(string_agg(oid::regprocedure||coalesce(proacl::text,''),',' order by oid)) from pg_proc where pronamespace='hotel_reception_private'::regnamespace");
+  const shared = acl(), managerA2 = await managerA.signIn(), managerB2 = await managerB.signIn();
+  const openedA = await station('open', { post: postA, employee: first.id, pin: '3468' });
+  const consultAs = (post, token, status) => read({ post, token }, 'reservations', status);
+  assert.equal(flags(), 'true:true:true,true:true:true');
+  await consultAs(postA, openedA.token); await consultAs(postB, tokenB.token);
+  undo('desk', tenants[0]);
+  assert.deepEqual([flags(), acl()], ['true:false:false,true:true:true', shared]);
+  await station('session', { post: postA, token: openedA.token });
+  await consultAs(postA, openedA.token, 403); await consultAs(postB, tokenB.token);
   assert.equal(sql('select count(*) from public.reservations'),'2');
-  console.log('PASS desk lock and independent rollback preserve the active PIN and source bookings');
-  sql(readFileSync(join(proposal, 'hotel-reception-pin-v1.ROLLBACK.sql'), 'utf8'));
-  await station('session', { post: postB, token: tokenB.token }, 503);
+  console.log('PASS repli du suivi : un établissement, identité et voisin intacts');
+  const waiting = (await manage(managerA2, 'issue-post', { label: 'Association en attente' })).pairCode;
+  undo('pin', tenants[0]);
+  assert.deepEqual([flags(), acl()], ['false:false:false,true:true:true', shared]);
+  await station('session', { post: postA, token: openedA.token }, 403);
+  await station('open', { post: postA, employee: first.id, pin: '3468' }, 403);
+  await station('pair', { code: waiting }, 403);
+  await manage(managerA2, 'list', {}, 403);
+  await manage(managerB2, 'list');
+  await station('session', { post: postB, token: tokenB.token }); await consultAs(postB, tokenB.token);
   assert.equal(sql('select count(*) from hotel_reception_private.profiles'), '2');
-  assert.equal(sql("select count(*) from hotel_reception_private.sessions where expires_at>clock_timestamp()"), '0');
   console.log('PASS session Auth expirée, logout réel, rôle retiré, fermeture isolée et repli');
 }
 

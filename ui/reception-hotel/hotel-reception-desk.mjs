@@ -77,7 +77,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     let shown = [];
     checked.addEventListener('click',() => {
       if (!alive || stage !== current || !booking) return;
-      booking.acknowledge(shown);
+      try { booking.acknowledge(shown); } catch { /* journal illisible : reste bloqué */ }
       review(booking,false);
       void desk?.refresh();
     });
@@ -96,7 +96,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     };
     /** État d'écriture : opération sans preuve d'abord, puis panne. */
     const review = (armed, down) => {
-      shown = armed.unproven();
+      try { shown = armed.unproven(); } catch { shown = []; down = true; } // journal illisible : consultation seule
       checked.hidden = !shown.length;
       suspend(shown.length ? 'unproven' : down ? 'down' : false);
     };
@@ -107,7 +107,9 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       const act = work => async (...values) => {
         if (suspended) throw Object.assign(new Error('Réservations indisponibles.'), { code:'UNAVAILABLE' });
         try { return await work(...values); } catch (error) {
-          if (alive && stage === current && armed.unproven().length) review(armed,false);
+          let blocked = true;
+          try { blocked = armed.unproven().length > 0; } catch { /* illisible : consultation seule */ }
+          if (blocked && alive && stage === current) review(armed,false);
           return denied(error);
         }
       };
@@ -132,7 +134,9 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
           }
           if (stage === current) review(armed,false);
           if (suspended) return rows.map(({ editVersion, ...row }) => row);
-          if (stage === current) { if (!notice && armed.elsewhere()) { notice = ELSEWHERE; showRights(); } }
+          if (stage === current && !notice) {
+            try { if (armed.elsewhere()) { notice = ELSEWHERE; showRights(); } } catch { /* relu à la prochaine actualisation */ }
+          }
           return rows;
         },
         notifications:() => read('notifications'),

@@ -180,15 +180,28 @@ async function main(){
     assert.equal(waited,true,'close waits for the scoped desk read to complete');
     assert.equal(JSON.parse(readResult.stdout.split('\n')[0]).data.booking,false);
     assert.equal((await call('desk_read_v1',[paired,proof,lit('context')])).ok,false);
-    await apply('hotel-reception-desk-v1.ROLLBACK.sql');
+    // Deux établissements armés, sans module de réservation : chaque repli n'en touche qu'un.
+    const flags=table=>ok(`select string_agg(enabled::text,',' order by restaurant_id=${lit(rid(1))} desc) from hotel_reception_private.${table}`);
+    const acl=()=>ok("select md5(string_agg(oid::regprocedure||coalesce(proacl::text,''),',' order by oid::regprocedure::text)) from pg_proc where pronamespace='hotel_reception_private'::regnamespace"), acls=await acl();
+    const rollback=(kind,target)=>ok('set lf366.rollback_venue='+lit(target)+';'+readFileSync(resolve(root,prefix+`hotel-reception-${kind}-v1.ROLLBACK.sql`),'utf8'));
+    await ok('insert into hotel_reception_private.desk_venues values('+lit(rid(1))+',true);');
+    const carol=(await valid(manage('create-profile',{label:'Réception Gamma',pin:oldPin}))).id, postA=await newPost('Poste fictif C');
+    const tokenA=(await valid(open(postA,carol))).token, tokenB=(await valid(open(postB,bob,newPin))).token;
+    const reading2=(post,token)=>call('desk_read_v1',[hash('post',post),hash('session',token),lit('context')]);
+    await rollback('desk',rid(1));
+    assert.deepEqual([await flags('venues'),await flags('desk_venues'),await acl()],['true,true','false,true',acls]);
+    assert.equal((await reading2(postA,tokenA)).ok,false); assert.equal((await reading2(postB,tokenB)).ok,true);
+    await valid(snapshot(postA,tokenA));
     const profiles=await ok('select count(*) from hotel_reception_private.profiles');
     console.log('PASS concurrent desk read and close preserve session order');
-    await apply('hotel-reception-pin-v1.ROLLBACK.sql');
-    assert.equal(await ok("select has_function_privilege('rm_hotel_reception_gateway','hotel_reception_private.session_state(bytea,bytea)','EXECUTE')"),'f');
+    await rollback('pin',rid(1));
+    assert.equal(await ok("select has_function_privilege('rm_hotel_reception_gateway','hotel_reception_private.session_state(bytea,bytea)','EXECUTE')"),'t');
     assert.equal(await ok('select count(*) from hotel_reception_private.profiles'),profiles);
-    assert.equal(await ok('select count(*) from hotel_reception_private.sessions where expires_at>clock_timestamp()'),'0');
-    assert.equal(await ok('select count(*) from hotel_reception_private.venues where enabled'),'0');
-    console.log('PASS independent rollback keeps identities and expires sessions');
+    assert.deepEqual([await flags('venues'),await flags('desk_venues'),await acl()],['false,true','false,true',acls]);
+    assert.equal(await ok('select count(*) from hotel_reception_private.sessions where expires_at>clock_timestamp() and restaurant_id='+lit(rid(1))),'0');
+    await refused(snapshot(postA,tokenA)); await refused(open(postA,carol)); await refused(manage('list'));
+    await valid(snapshot(postB,tokenB)); assert.equal((await reading2(postB,tokenB)).ok,true); await valid(manage('list',{},4));
+    console.log('PASS scoped desk and PIN rollbacks keep identities, shared rights and the other venue');
   }finally{await db.stop();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

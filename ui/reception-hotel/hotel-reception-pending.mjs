@@ -10,14 +10,28 @@ export function createPendingOperations(storage) {
     storage.setItem(SLOT + key, value);
     if (storage.getItem(SLOT + key) !== value) throw new Error('Journal indisponible.');
   }
+  function scan() {
+    if (!Number.isInteger(storage.length)) throw new Error('Journal illisible.');
+    const names = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+    const entries = names.filter(name => name?.startsWith(SLOT)).map(name => {
+        const value = storage.getItem(name) ?? '', unknown = value.endsWith(UNKNOWN);
+        return { key: name.slice(SLOT.length), scope: unknown ? value.slice(0, -UNKNOWN.length) : value, unknown };
+      }).filter(entry => KEY.test(entry.key) && SCOPE.test(entry.scope));
+    return { entries, seen: JSON.stringify([names, entries]) }; // tous les noms : un retrait étranger décale aussi
+  }
   return {
+    /**
+     * Un autre profil peut ajouter ou retirer ses traces pendant l'énumération et décaler les positions :
+     * une entrée serait sautée. Seules deux lectures identiques de suite font foi ; sinon, erreur.
+     */
     all() {
-      if (!Number.isInteger(storage.length)) throw new Error('Journal illisible.');
-      return Array.from({ length: storage.length }, (_, index) => storage.key(index))
-        .filter(name => name?.startsWith(SLOT)).map(name => {
-          const value = storage.getItem(name) ?? '', unknown = value.endsWith(UNKNOWN);
-          return { key: name.slice(SLOT.length), scope: unknown ? value.slice(0, -UNKNOWN.length) : value, unknown };
-        }).filter(entry => KEY.test(entry.key) && SCOPE.test(entry.scope));
+      let previous;
+      for (let turn = 0; turn < 6; turn++) {
+        const { entries, seen } = scan();
+        if (seen === previous) return entries;
+        previous = seen;
+      }
+      throw new Error('Journal instable.');
     },
     /** Lève une erreur si la trace ne peut pas être gardée : l'appelant n'envoie alors rien. */
     add(key, scope) {

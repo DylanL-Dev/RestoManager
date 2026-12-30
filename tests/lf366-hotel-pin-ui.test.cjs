@@ -141,6 +141,29 @@ test('Hotel booking stays blocked after an unproven outcome, across reloads and 
   assert.equal(stuck.dump().includes(two.sent[0].key),true); stuck.setItem=set;
 });
 
+test('Another profile editing its traces during the scan never hides an unproven operation', async () => {
+  const other='b'.repeat(64), slot='lf366-hotel-pending-v1:';
+  // Juste après la lecture d'une position, un autre onglet retire l'entrée déjà lue : les suivantes reculent.
+  const shifting=(entries,times)=>{const base=memory(); for(const [k,v] of entries)base.setItem(k,v); let left=times;
+    return Object.create(base,{length:{get:()=>base.length},key:{value:i=>{const name=base.key(i);if(left>0&&name&&!name.endsWith(uuidOf(1))){left--;base.removeItem(name);}return name;}},base:{value:base}});};
+  const mine=[slot+uuidOf(1),scopeTag+':unknown'], foreign=n=>[slot+uuidOf(700+n),other], alien=n=>['autre-'+n,'x'];
+  for(const before of [[foreign(1)],[foreign(1),foreign(2)],[alien(1),alien(2)],[alien(1),foreign(1)]]){
+    const storage=shifting([...before,mine],0), {desk,sent}=await bookingDesk(storage,[reply({ok:true,reservation:saved})]);
+    const live=shifting([...before,mine],before.length);
+    const {createPendingOperations}=await import('../ui/reception-hotel/hotel-reception-pending.mjs');
+    assert.deepEqual(createPendingOperations(live).all(),[{key:uuidOf(1),scope:scopeTag,unknown:true}]);
+    await assert.rejects(desk.gateway.confirm(demand),{code:'UNAVAILABLE'}); assert.equal(sent.length,0);
+  }
+  // Journal qui ne se stabilise jamais : rien ne part, rien n'est annoncé vérifié, aucun acquittement.
+  const base=memory(), {desk,sent}=await bookingDesk(base,[reply({ok:true,reservation:saved})]);
+  base.setItem(...mine); let n=0; const key=base.key;
+  base.key=i=>{if(i===0)base.setItem(slot+uuidOf(800+n++),other);return key(i);};
+  await assert.rejects(desk.gateway.confirm(demand),{code:'UNAVAILABLE'});
+  assert.equal(await desk.verify(),false); assert.throws(()=>desk.unproven(),{code:'UNAVAILABLE'}); assert.throws(()=>desk.acknowledge([uuidOf(1)]));
+  assert.equal(sent.length,0); base.key=key;
+  assert.deepEqual(desk.unproven(),[uuidOf(1)]);
+});
+
 test('Hotel booking settles after reload, keeps another profile apart and clears only certain refusals', async () => {
   const storage=memory(), first=await bookingDesk(storage,[lost]);
   const row={id:'r',editVersion:'v',date:'2030-01-02',time:'12:00'};

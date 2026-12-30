@@ -162,6 +162,7 @@ async function reserve(browser,width) {
   const rows = [], receipts = new Map(), wrote = [], errors = [];
   const issued = []; // une session par ouverture, comme le serveur
   const traffic = track(context), voided = new Set(), tickets = new Map(), live = new Map();
+  let deskOn = true, pinOn = true; // interrupteurs de l'établissement, comme après un repli
   let lose = false, version = 0, armed = true, down = false, retained = null, problem;
   const proof = async token => Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('lf366-hotel-session-v1:'+token))).toString('hex');
   // La réponse de cette action est retenue après écriture, jusqu'à `drop()` : elle n'arrivera jamais.
@@ -177,14 +178,14 @@ async function reserve(browser,width) {
   const handler = hotelReceptionHandler({ enabled:true,deskEnabled:true,bookingEnabled:true,managerOrigin:'https://dev.livefloor.fr',stationOrigin:origin,pepper:'1'.repeat(64),
     verifyManager:async()=>null, db:{
       pair:async()=>({ok:true,credential:post}), close:async(_,token)=>{live.delete(token);return {ok:true};},
-      open:async(_,employee)=>{const token=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex');issued.push(token);live.set(await proof(token),employee);return {ok:true,token};},
-      session:async(_,token)=>({ok:true,scope:'hotel_reception',employee:{id:live.get(token),label:live.get(token)===employeeA?'Agent Hôtel Alpha':'Agent Hôtel Bravo'},expiresAt:new Date(Date.now()+60000).toISOString(),rights:flags}),
-      desk:async(_,__,action)=>({ok:true,data:action==='context'?ctx:action==='reservations'?rows.map(({editVersion,...row})=>row):[]}),
+      open:async(_,employee)=>{if(!pinOn)return {ok:false};const token=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex');issued.push(token);live.set(await proof(token),employee);return {ok:true,token};},
+      session:async(_,token)=>!pinOn||!live.has(token)?{ok:false}:({ok:true,scope:'hotel_reception',employee:{id:live.get(token),label:live.get(token)===employeeA?'Agent Hôtel Alpha':'Agent Hôtel Bravo'},expiresAt:new Date(Date.now()+60000).toISOString(),rights:flags}),
+      desk:async(_,token,action)=>!pinOn||!deskOn||!live.has(token)?{ok:false}:({ok:true,data:action==='context'?ctx:action==='reservations'?rows.map(({editVersion,...row})=>row):[]}),
       booking:async(_,token,action,key,input)=>{
         const active=live.get(token);
         if(down)throw Error('service indisponible');
         const own=rights[active];
-        if(!armed||!own||['create','edit','cancel'].includes(action)&&!own.includes(action))return {ok:false};
+        if(!pinOn||!deskOn||!armed||!own||['create','edit','cancel'].includes(action)&&!own.includes(action))return {ok:false};
         if(action==='context')return {ok:true,data:{version:1,scope:'hotel_reception',scope_tag:(active===employeeA?'e':'f').repeat(64),booking:true,rights:own,placement:false,tables:false,
           hours:{duration:90,weeklySchedule:null,shifts:{lunch:open,dinner:{enabled:true,start:'19:00',end:'21:30'}}}}};
         if(action==='reservations')return {ok:true,data:rows};
@@ -240,12 +241,13 @@ async function reserve(browser,width) {
     await page.goto(origin+'/reception-hotel-dev.html');
     await page.getByLabel('Code d’association').fill(code);
     await page.getByRole('button',{name:'Associer le poste'}).click();
-    const enter=async(employee,value,page=first)=>{
+    const enter=async(employee,value,page=first,refused=false)=>{
       await page.getByLabel('Référence fournie par le responsable').fill(employee);
       await page.getByRole('button',{name:'Ouvrir le choix du PIN'}).click();
       await page.getByRole('button',{name:/Profil Réception/}).click();
       for(const digit of value)await page.locator('.rmemp-keys [data-digit="'+digit+'"]').click();
-      await page.getByRole('heading',{name:'Réservations',exact:true}).waitFor();
+      if(refused)await page.getByText('Code incorrect. Réessayez.').waitFor();
+      else await page.getByRole('heading',{name:'Réservations',exact:true}).waitFor();
     };
     await enter(employeeA,'1234');
     await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
@@ -457,8 +459,36 @@ async function reserve(browser,width) {
     assert.equal(await page.locator('[data-v="book"]:visible').count(),0);
     await page.keyboard.press('Alt+n');
     assert.equal(await page.locator('[data-pane="book"]').isVisible(),false);
+    // Replis du suivi, puis de l'identité, sur un poste ouvert : écran effacé, aucun accès ni faux succès, puis retour.
+    armed=true;
+    const locked=async()=>{
+      assert.equal(await page.getByText('Client fictif').count(),0);
+      assert.equal(await page.getByText('Réservation confirmée').count(),0);
+      await page.getByLabel('Référence fournie par le responsable').waitFor();
+    };
+    for(const cut of ['suivi','identité']){
+      await page.getByRole('button',{name:'Changer de profil'}).click();
+      await enter(employeeA,'1234');
+      await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
+      await book('412');
+      await traffic.idle();
+      const stored=rows.length;
+      if(cut==='suivi')deskOn=false; else {pinOn=false;live.clear();}
+      await page.getByRole('button',{name:'Confirmer la réservation'}).click();
+      await locked();
+      assert.equal(rows.length,stored);
+      await enter(employeeA,'1234',page,true);
+      assert.equal(await page.getByText('Client fictif').count(),0);
+      if(process.env.LF366_SHOTS)await page.screenshot({path:process.env.LF366_SHOTS+'/repli-'+cut+'-'+width+'.png',fullPage:true});
+      await traffic.idle();
+      deskOn=pinOn=true;
+    }
+    await page.getByRole('button',{name:'Changer de profil'}).click();
+    await enter(employeeA,'1234');
+    await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
+    assert.equal(await traces(),'[{},{},""]');
     assert.deepEqual(errors,[]);
-    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, changement de profil et droits personnels');
+    console.log('PASS Hôtel Chromium '+width+' px : réserver, modifier, annuler, réponse perdue, rechargement, panne, désarmement, deux onglets, preuve disparue, replis du suivi et de l’identité, changement de profil et droits personnels');
     await traffic.idle();
   }catch(error){problem=error;}finally{await traffic.close(problem);}
 }

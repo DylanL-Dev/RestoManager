@@ -645,6 +645,156 @@ async function main() {
     assert.equal(await count("hotel_room='801'"), '1', 'aucune recréation');
     assert.equal(await ok(`select count(*) from hotel_reception_private.booking_operations o where not exists (select 1 from hotel_reception_private.booking_tickets t where t.operation_key=o.operation_key)`), '0');
     pass('purge proposée : durées obligatoires, plancher technique, un seul établissement, ancienne clé toujours refusée');
+
+    /* ---------- Replis du suivi et de l'identité PIN, un seul établissement ---------- */
+    const H = 'hotel_reception_private.', at2 = (kind, target) => (target === undefined ? '' : `set lf366.rollback_venue=${lit(target)};`) + read(prefix + `hotel-reception-${kind}-v1.ROLLBACK.sql`);
+    const undo = (kind, target) => sql(at2(kind, target));
+    const names = JSON.parse(await ok(`select jsonb_agg(relname order by relname) from pg_class where relnamespace='hotel_reception_private'::regnamespace and relkind='r'`));
+    // Lignes exactes d'un établissement, toutes tables du lot, et réservations.
+    const rowsOf = async (target, skip = []) => JSON.parse(await ok('select jsonb_build_object(' + [...names.filter(name => !skip.includes(name)).map(name =>
+      `'${name}',(select jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text) from ${H}${name} t where to_jsonb(t)->>'restaurant_id'=${lit(target)})`),
+      `'reservations',(select jsonb_agg(to_jsonb(t) order by t.id) from public.reservations t where t.restaurant_id=${lit(target)})`].join(',') + ')'));
+    const rights = () => ok(`select md5(coalesce((select string_agg(oid::regprocedure::text||proowner::text||coalesce(proacl::text,''),',' order by oid) from pg_proc where pronamespace='hotel_reception_private'::regnamespace),'')
+      ||(select string_agg(relname::text||relowner::text||coalesce(relacl::text,''),',' order by oid) from pg_class where relnamespace='hotel_reception_private'::regnamespace)||(select nspacl::text from pg_namespace where nspname='hotel_reception_private'))`);
+    const flagsOf = target => ok(`select concat_ws(',',(select enabled::text from ${H}venues where restaurant_id=${lit(target)}),(select enabled::text from ${H}desk_venues where restaurant_id=${lit(target)}),(select enabled::text from ${H}booking_venues where restaurant_id=${lit(target)}))`);
+    const arm = flags => ok(['venues', 'desk_venues', 'booking_venues'].map((name, n) => `update ${H}${name} set enabled=${flags[n]} where restaurant_id=${lit(venue)};`).join(''));
+    const consult = proof => station('desk', { ...proof, action: 'reservations' }), whoami = proof => station('session', proof);
+    const newCode = async (label, actor) => (await good(manage('issue-post', { label }, actor))).pairCode;
+    await ok(`update ${H}posts set issued_at=issued_at-interval '2 hours'`); // plafond horaire d'associations, déjà testé
+    const postR = await newPost('Repli A'), codeB = await newCode('Repli B', otherManager);
+    let codeA = await newCode('Repli A en attente'), live = await open(postR, alice, '1357');
+    const nb = await open(postB, bob, '9753');
+    assert.deepEqual([await flagsOf(venue), await flagsOf(otherVenue)], ['true,true,true', 'true,true,true']);
+    const grants = await rights();
+
+    // Refus explicites : rien ne change, dans aucun établissement.
+    let stateA = await rowsOf(venue), stateB = await rowsOf(otherVenue);
+    const unchanged = async why => { assert.deepEqual([await rowsOf(venue), await rowsOf(otherVenue)], [stateA, stateB], why); };
+    for (const kind of ['desk', 'pin']) for (const [target, reason] of [[undefined, /non précisé/], ['', /non précisé/], ['pas-un-uuid', /22P02/], [randomUUID(), /état inattendu/]]) {
+      const run = await undo(kind, target);
+      assert.ok(run.code !== 0 && reason.test(run.stderr), kind + ' ' + run.stderr);
+      await unchanged(kind + target);
+    }
+    // Catalogue divergent : refus nommé. Chaque dérive est annulée avec sa transaction.
+    const swaps = [
+      ['fonction : pair(bytea)', `grant execute on function ${H}pair(bytea) to authenticated`],
+      ['fonction : open_session(bytea,uuid,bytea)', `alter function ${H}open_session(bytea,uuid,bytea) security invoker`],
+      ['fonction : session_state(bytea,bytea)', `create or replace function ${H}session_state(p_post bytea,p_token bytea) returns jsonb language sql stable security definer set search_path='' as $f$select '{"ok":true}'::jsonb$f$`],
+      ['fonction : desk_read_v1(bytea,bytea,text)', `drop function ${H}desk_read_v1(bytea,bytea,text)`],
+      ['fonction : close_session(bytea,bytea)', `alter function ${H}close_session(bytea,bytea) owner to rm_hotel_reception_writer`],
+      ['table : sessions', `alter table ${H}sessions disable row level security`],
+      ['déclencheur : zz_unexpected', `create trigger zz_unexpected before update on ${H}posts for each row execute function ${H}booking_activation_v1()`],
+      ['module inconnu : mentions_venues', `create table ${H}mentions_venues(restaurant_id uuid,enabled boolean)`],
+    ];
+    for (const kind of ['desk', 'pin']) for (const [label, change] of swaps) {
+      const run = await sql(`begin;${change};` + at2(kind, venue).replace('begin;', ''));
+      assert.ok(run.code !== 0 && run.stderr.includes('catalogue inattendu') && run.stderr.includes(label), label + ' ' + run.stderr);
+    }
+    // Opérateur soumis à la RLS : refus, jamais un repli partiel silencieux.
+    await ok(`create role lf366_limited nologin; grant usage on schema hotel_reception_private to lf366_limited; grant select,update on all tables in schema hotel_reception_private to lf366_limited;`);
+    const limited = await sql(at2('pin', venue).replace('begin;', 'begin;set local role lf366_limited;'));
+    assert.ok(limited.code !== 0 && /catalogue inattendu/.test(limited.stderr), limited.stderr);
+    await ok('drop owned by lf366_limited; drop role lf366_limited');
+    await unchanged('catalogue');
+    assert.equal(await rights(), grants);
+
+    pass(`replis #447 : UUID, état et ${swaps.length} dérives du catalogue refusés sans effet`);
+
+    // Effet exact du repli du suivi : deux interrupteurs de A, rien d'autre.
+    const only = (before, after, changes) => { const expected = structuredClone(before); for (const [name, apply] of changes) expected[name] = expected[name].map(apply); assert.deepEqual(after, expected); };
+    const off = line => ({ ...line, enabled: false });
+    let run2 = await undo('desk', venue);
+    assert.equal(run2.code, 0, run2.stderr);
+    let after = await rowsOf(venue);
+    only(stateA, after, [['desk_venues', off], ['booking_venues', off]]);
+    assert.deepEqual(await rowsOf(otherVenue), stateB);
+    assert.equal(await rights(), grants);
+    await good(whoami(live)); await refused(consult(live)); await refused(desk(live, 'context'));
+    await good(consult(nb)); await data(desk(nb, 'context'));
+    await arm([true, true, false]); // suivi réarmé seul : les réservations ne reviennent pas d'elles-mêmes
+    await good(consult(live)); await refused(desk(live, 'context'));
+    await arm([true, true, true]);
+
+    // Effet exact du repli de l'identité : interrupteurs, échéances de sessions et de codes en attente de A.
+    stateA = await rowsOf(venue);
+    run2 = await undo('pin', venue);
+    assert.equal(run2.code, 0, run2.stderr);
+    after = await rowsOf(venue);
+    const stampOf = (name, key, field) => line => ({ ...line, [field]: after[name].find(x => x[key] === line[key])[field] });
+    only(stateA, after, [['venues', off], ['desk_venues', off], ['booking_venues', off], ['sessions', stampOf('sessions', 'post_id', 'expires_at')], ['posts', stampOf('posts', 'id', 'pair_expires_at')]]);
+    assert.ok(after.sessions.every(line => Date.parse(line.expires_at) <= Date.now() + 1000) && after.posts.every(line => !line.pair_expires_at || Date.parse(line.pair_expires_at) <= Date.now() + 1000));
+    assert.deepEqual(await rowsOf(otherVenue), stateB);
+    assert.equal(await rights(), grants);
+    for (const attempt of [() => whoami(live), () => consult(live), () => desk(live, 'context'), () => station('open', { post: postR, employee: alice, pin: '1357' }), () => station('pair', { code: codeA }), () => manage('list')]) await refused(attempt());
+    await good(whoami(nb)); await good(consult(nb)); await data(desk(nb, 'context'));
+    const newB = (await good(station('pair', { code: codeB }))).credential;
+    await good(whoami(await open(newB, bob, '9753')));
+    const again3 = await undo('pin', venue);
+    assert.ok(again3.code !== 0 && /état inattendu/.test(again3.stderr), 'seconde exécution refusée');
+    // Identité réarmée seule : anciennes sessions et anciens codes morts, postes et profils conservés, enfants éteints.
+    await arm([true, false, false]);
+    await refused(whoami(live)); await refused(station('pair', { code: codeA }));
+    live = await open(postR, alice, '1357');
+    await good(whoami(live)); await refused(consult(live)); await refused(desk(live, 'context'));
+    pass('replis #447 : effet exact sur un établissement, voisin et droits partagés identiques, aucun enfant réactivé');
+
+    // Courses. La transaction tenue ouverte signale qu'elle a le verrou, puis valide après un délai.
+    const hold = async (body, seconds) => {
+      let ready; const taken = new Promise(done => { ready = done; }), started2 = Date.now();
+      const done = sql(`${body}select 'EN COURS';select pg_sleep(${seconds});commit;`, out => { if (out.includes('EN COURS')) ready(); }).then(result => ({ ...result, ended: Date.now(), took: Date.now() - started2 }));
+      const early = await Promise.race([taken.then(() => null), done]);
+      assert.equal(early, null, early?.stderr);
+      return { done };
+    };
+    const timed = async promise => ({ reply: await promise, at: Date.now() });
+    const morning = n => booking(n, { start: new Date(Date.parse(at('05:00')) + ((n - 811) % 7 + 1) * 86400000).toISOString() }); // un jour par essai : jamais complet
+    const proofs = who => `${hash('post', who.post)},${hash('session', who.token)}`;
+    for (const kind of ['desk', 'pin']) {
+      await arm([true, true, true]);
+      live = await open(postR, alice, '1357');
+      codeA = await newCode('Course A ' + kind);
+      const spare = await newPost('Course ouverture ' + kind), codeB2 = await newCode('Course B ' + kind, otherManager);
+      const keyA = await ticket(live), keyB = await ticket(nb), room2 = kind === 'desk' ? 811 : 821;
+      // 1. Le repli tient le verrou : A attend puis reçoit le nouvel état ; B passe sans attendre.
+      const held = await hold(at2(kind, venue).replace(/commit;\s*$/, ''), 3);
+      const [pairA, openA, readA, writeA, ...besideB] = await Promise.all([station('pair', { code: codeA }), station('open', { post: spare, employee: alice, pin: '1357' }),
+        consult(live), desk(live, 'create', morning(room2), keyA),
+        station('pair', { code: codeB2 }), station('open', { post: newB, employee: bob, pin: '9753' }), consult(nb), desk(nb, 'create', morning(room2 + 1), keyB)].map(timed));
+      const ended = await held.done;
+      assert.equal(ended.code, 0, ended.stderr);
+      for (const { reply, at: when } of besideB) { assert.equal(reply.status, 200, JSON.stringify(reply)); assert.ok(when < ended.ended, 'voisin sans attente'); }
+      assert.equal(besideB[3].reply.data.ok, true, JSON.stringify(besideB[3].reply));
+      assert.deepEqual([pairA, openA, readA, writeA].map(x => x.reply.status), kind === 'desk' ? [200, 200, 403, 403] : [403, 403, 403, 403], kind);
+      assert.equal(await count(`hotel_room='${room2}'`), '0');
+      assert.deepEqual([await flagsOf(venue), await flagsOf(otherVenue)], [kind === 'desk' ? 'true,false,false' : 'false,false,false', 'true,true,true']);
+      // 2. Une écriture de A tient le verrou : le repli attend, l'écriture aboutit et reste.
+      await arm([true, true, true]);
+      live = await open(postR, alice, '1357');
+      const key2 = await ticket(live);
+      const writing2 = await hold(`begin;set local role ${gateway};select ${H}desk_booking_v1(${proofs(live)},'create',${lit(key2)},${lit(JSON.stringify(morning(room2 + 2)))}::jsonb);`, 2);
+      const pending2 = undo(kind, venue).then(result => ({ ...result, at: Date.now() }));
+      const wrote2 = await writing2.done, undone = await pending2;
+      assert.equal(JSON.parse(wrote2.stdout.split('\n')[0]).data.ok, true, wrote2.stdout);
+      assert.equal(undone.code, 0, undone.stderr);
+      assert.ok(undone.at >= wrote2.ended - 500, 'le repli attend l’écriture');
+      assert.equal(await count(`hotel_room='${room2 + 2}'`), '1');
+      await refused(desk(live, 'context'));
+    }
+    pass('replis #447 : association, ouverture, suivi et écriture sérialisés chez A, sans attente chez B');
+
+    // Attente bornée, et anomalie en plein milieu (sessions verrouillées après les interrupteurs) : tout revient.
+    await arm([true, true, true]);
+    live = await open(postR, alice, '1357');
+    for (const [kind, body] of [['desk', `begin;select pg_advisory_xact_lock(hashtextextended('hotel-reception-pin-v1:'||${lit(venue)},0));`], ['pin', `begin;select 1 from ${H}sessions where restaurant_id=${lit(venue)} for update;`]]) {
+      stateA = await rowsOf(venue); stateB = await rowsOf(otherVenue);
+      const blocker = await hold(body, 6.5), late2 = await undo(kind, venue);
+      assert.ok(late2.code !== 0 && /55P03/.test(late2.stderr), late2.stderr);
+      await unchanged('délai ' + kind);
+      await blocker.done;
+    }
+    await good(consult(live)); await data(desk(live, 'context'));
+    assert.equal(await rights(), grants);
+    pass('replis #447 : délai de 5 s et anomalie en cours de repli, retour complet à l’état initial');
   } finally { await db.stop(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
