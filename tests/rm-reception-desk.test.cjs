@@ -33,7 +33,7 @@ test('Extérieur : reçu serveur récupéré après rechargement et isolé par c
   function rpc(account) {
     return async (name, args) => {
       if (down) return { error:{ code:'08006' } };
-      if (name === 'reception_reservations_v2') return { data:[] };
+      if (name === 'reception_reservations_v3') return { data:[] };
       if (name === 'reception_exterior_command_v1') {
         if (missing) return { error:{ code:'PGRST202' } };
         const current = slots.get(account) ?? empty;

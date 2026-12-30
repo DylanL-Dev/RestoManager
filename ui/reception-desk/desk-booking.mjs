@@ -2,13 +2,13 @@
 //
 //   Hôtel      contrat v1 en service (server-gateway.mjs) : chambre obligatoire, nom facultatif.
 //   Extérieur  contrat v2 (#445) : nom obligatoire, aucune chambre. Proposé SEULEMENT si le serveur répond à
-//              reception_reservations_v2. Sans cette preuve, le choix n'existe pas à l'écran.
+//              reception_reservations_v3. Sans cette preuve, le choix n'existe pas à l'écran.
 // Aucune table, aucune capacité et aucun verdict ne sont calculés ici. La confirmation revérifie tout.
 import { isForbidden, MAX_RECEPTION_GUESTS, receptionBookingRequest } from '../reception/booking-flow.mjs';
 
 export { isForbidden, MAX_RECEPTION_GUESTS };
 export const TYPES = Object.freeze({ hotel: 'Client de l’hôtel', exterieur: 'Client extérieur' });
-export const TYPED_RPC = Object.freeze({ availability: 'reception_availability_v2', confirm: 'reception_confirm_booking_v2', reservations: 'reception_reservations_v2', command: 'reception_exterior_command_v1' });
+export const TYPED_RPC = Object.freeze({ availability: 'reception_availability_v2', confirm: 'reception_confirm_booking_v2', reservations: 'reception_reservations_v3', command: 'reception_exterior_command_v1' });
 
 const ANONYMOUS = new Set(['client extérieur', 'client exterieur', 'sans nom', 'anonyme']); // mêmes refus que le serveur
 const STATES = new Set(['available', 'fully_booked', 'room_conflict', 'out_of_service', 'invalid', 'error']);

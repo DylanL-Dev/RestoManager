@@ -6,8 +6,8 @@ select p.oid::regprocedure as signature, pg_get_userbyid(p.proowner) as owner,
        has_function_privilege('anon',p.oid,'EXECUTE') as anon_exec,
        md5(pg_get_functiondef(p.oid)) as definition_md5
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-where (n.nspname='public' and p.proname in ('booking_draft_v3','reception_reservations_v1','reception_manage_booking_v1','reception_availability_v2','reception_confirm_booking_v2','reception_reservations_v2','reception_exterior_command_v1','reception_manage_exterior_v1'))
-   or (n.nspname='private' and p.proname in ('rm_reception_actor_v1','rm_reception_state_v1','lock_restaurant_mutation_v1','lf391_reception_room_v2','lf391_reception_notes_v2'))
+where (n.nspname='public' and p.proname in ('booking_draft_v3','reception_reservations_v1','reception_manage_booking_v1','reception_availability_v2','reception_confirm_booking_v2','reception_reservations_v2','reception_reservations_v3','reception_exterior_command_v1','reception_manage_exterior_v1'))
+   or (n.nspname='private' and p.proname in ('rm_reception_actor_v1','rm_reception_state_v1','lock_restaurant_mutation_v1','lf391_reception_room_v2','lf391_reception_notes_v2','reception_availability_v2','reception_confirm_booking_v2','reception_reservations_v2','reception_reservations_v3','reception_exterior_command_v1'))
 order by n.nspname,p.proname,p.oid;
 select c.oid::regclass as relation, pg_get_userbyid(c.relowner) as owner, c.relrowsecurity,
        c.relforcerowsecurity, c.relacl, po.polname, po.polcmd

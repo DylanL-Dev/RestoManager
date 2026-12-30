@@ -95,7 +95,7 @@ const scenarios = {
     await page.locator('.rmrd-find input').fill('305'); assert.equal(await page.locator('.rmrd-res').count(), 1); await page.locator('.rmrd-find input').fill('zzz'); await page.getByText('Aucun client trouvé').waitFor(); await b(page, 'Effacer la recherche').click();
     await page.locator('[data-key="filter-tomorrow"]').click(); assert.deepEqual(await page.locator('.rmrd-res h4').allInnerTexts(), ['Sacha Exemple']);
     for (const name of ['follow', 'book', 'availability', 'notifications']) { await pane(page, name); await page.waitForTimeout(150); assert.doesNotMatch(await page.locator('.rmrd').first().innerText(), FORBIDDEN, name); }
-    assert.equal(await page.evaluate(() => window.RestoScreens.request('live-floor')), false); assert.deepEqual(V.writes(), []); assert.equal(V.count('reception_reservations_v2') <= 1, true, 'contrat Extérieur absent : une seule question'); await done();
+    assert.equal(await page.evaluate(() => window.RestoScreens.request('live-floor')), false); assert.deepEqual(V.writes(), []); assert.equal(V.count('reception_reservations_v3') <= 1, true, 'contrat Extérieur absent : une seule question'); await done();
   },
   async 'réserver pour l’hôtel : chambre d’abord, une seule écriture'(br) {
     const V = receptionService(), one = await open(br, V), two = await open(br, V, { width: 820, height: 1180 }), p = one.page; await ready(p); await ready(two.page); await pane(p, 'book');

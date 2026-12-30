@@ -67,7 +67,7 @@ function receptionService({ typed = false, seats = true, moods = true } = {}) {
       }
       return receipt ? { phase:'confirmed', key:V.outstanding, reservationId:receipt.id } : { phase:'pending', key:V.outstanding };
     },
-    reception_reservations_v2: () => (V.typed ? V.rows.map(project) : no('PGRST202')),
+    reception_reservations_v3: () => (V.typed ? V.rows.map(project) : no('PGRST202')),
     reception_availability_v2: a => (!V.typed ? no('PGRST202') : a.p_type === 'exterieur' && a.p_room ? no('22023', '', 'INVALID_INPUT') : a.p_starts.map(start => ({ start, state: verdict(a.p_type, a.p_room, start) }))),
     reception_confirm_booking_v2: a => (V.typed ? book(a, a.p_type) : no('PGRST202')),
   };

@@ -19,7 +19,7 @@ function confirm(key,type,{name='Client fictif LF391',room=null,time='20:00',gue
     guests,at(time),90,lit(notes)].join(',')+');';
 }
 const command = (action,key=null) => "select public.reception_exterior_command_v1("+lit(action)+","+lit(key)+");";
-const projection = "select coalesce(jsonb_agg(x),'[]'::jsonb) from public.reception_reservations_v2("+tomorrow+",1) x;";
+const projection = "select coalesce(jsonb_agg(x),'[]'::jsonb) from public.reception_reservations_v3("+tomorrow+",1) x;";
 
 async function main(){
   const db = await start();
@@ -43,12 +43,16 @@ async function main(){
     await apply('supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql');
     await apply('supabase/migrations/20261113015700_john_exterior_guest_required_dev.sql');
     await apply(basedIn+'PROPOSAL.sql');
-    await refuse(3,availability('exterieur',null),'42501');
-    await refuse(3,confirm(1,'exterieur'),'42501');
-    await refuse(3,projection,'42501');
+    await refuse(3,availability('exterieur',null),'42883');
+    await refuse(3,confirm(1,'exterieur'),'42883');
+    await refuse(3,projection,'42883');
     await refuse(3,"select private.lf391_reception_room_v2('exterieur',null);",'42501');
-    await refuse(3,command('status'),'42501');
+    await refuse(3,command('status'),'42883');
+    await ok('alter function private.reception_reservations_v3(date,integer) rename to reception_reservations_v2;');
+    await apply(basedIn+'UPGRADE.PROPOSAL.sql');
+    await refuse(3,'select public.reception_reservations_v2(null,62);','42883');
     await apply(basedIn+'ARM.PROPOSAL.sql');
+    await refuse(3,'select public.reception_reservations_v2(null,62);','42883');
     await ok("insert into public.staff_profiles(user_id,restaurant_id,display_name,role,active) values ("+
       [lit(uid(6)),lit(rid(2)),lit('Réception fictive B'),lit('reception'),'true'].join(',')+');');
 
@@ -143,10 +147,10 @@ async function main(){
     const beforeDisarm = await contents();
     const pendingBeforeDisarm = await run(6,command('status'));
     await apply(basedIn+'ROLLBACK.sql');
-    await refuse(3,availability('exterieur',null),'42501');
-    await refuse(3,confirm(99,'exterieur'),'42501');
-    await refuse(6,command('status'),'42501');
-    await refuse(3,projection,'42501');
+    await refuse(3,availability('exterieur',null),'42883');
+    await refuse(3,confirm(99,'exterieur'),'42883');
+    await refuse(6,command('status'),'42883');
+    await refuse(3,projection,'42883');
     const v1 = await run(3,'select public.reception_availability_v1(2,'+lit('221')+',array['+at('20:00')+'],90);');
     assert.deepEqual(state(v1),['available']);
     await refuse(3,"select private.lf391_reception_notes_v2('exterieur',null);",'42501');

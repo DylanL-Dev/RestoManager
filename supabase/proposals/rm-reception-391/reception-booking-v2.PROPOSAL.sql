@@ -1,4 +1,5 @@
--- #391 — proposition additive DEV. Installer uniquement après recette et autorisation. Installation désarmée.
+-- #391 — proposition additive DEV. Installation désarmée dans private : PostgREST ne voit aucun nouveau RPC.
+-- La négociation v3 est différente du client historique v2.
 begin;
 set local search_path = pg_catalog;
 
@@ -43,7 +44,7 @@ alter table private.lf391_reception_exterior_slot_v1 owner to postgres;
 alter table private.lf391_reception_exterior_slot_v1 enable row level security;
 revoke all on private.lf391_reception_exterior_slot_v1 from public, anon, authenticated, service_role;
 
-create function public.reception_exterior_command_v1(p_action text,p_key uuid default null)
+create function private.reception_exterior_command_v1(p_action text,p_key uuid default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   venue uuid := private.rm_reception_actor_v1();
@@ -88,7 +89,7 @@ begin
   return jsonb_build_object('phase',case when reservation is null then 'pending' else 'confirmed' end,
     'key',current_key,'reservationId',reservation);
 end $$;
-revoke all on function public.reception_exterior_command_v1(text,uuid)
+revoke all on function private.reception_exterior_command_v1(text,uuid)
   from public, anon, authenticated, service_role;
 
 create function private.lf391_reception_room_v2(p_type text, p_room text)
@@ -121,7 +122,7 @@ $$;
 revoke all on function private.lf391_reception_room_v2(text,text),
   private.lf391_reception_notes_v2(text,text) from public, anon, authenticated, service_role;
 
-create function public.reception_availability_v2(
+create function private.reception_availability_v2(
   p_type text, p_guests integer, p_room text, p_starts timestamptz[], p_duration_minutes integer
 ) returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
@@ -170,7 +171,7 @@ begin
   return slots;
 end $$;
 
-create function public.reception_confirm_booking_v2(
+create function private.reception_confirm_booking_v2(
   p_key uuid, p_type text, p_name text, p_room text, p_guests integer,
   p_start timestamptz, p_duration_minutes integer, p_notes text
 ) returns jsonb language plpgsql security definer set search_path='' as $$
@@ -262,7 +263,7 @@ end $$;
 
 -- Réutilise la projection Hôtel et ajoute seulement les Extérieurs confirmés
 -- dans cette passerelle. Les Extérieurs créés par Restaurant restent hors lot.
-create function public.reception_reservations_v2(p_from date,p_days integer)
+create function private.reception_reservations_v3(p_from date,p_days integer)
 returns setof jsonb language plpgsql stable security definer set search_path='' as $$
 declare
   venue uuid := private.rm_reception_actor_v1();
@@ -289,10 +290,10 @@ begin
   order by result.item->>'date',result.item->>'time',result.item->>'id';
 end $$;
 
-alter function public.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text) owner to postgres;
-alter function public.reception_reservations_v2(date,integer) owner to postgres;
-revoke all on function public.reception_availability_v2(text,integer,text,timestamptz[],integer),
-  public.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text),
-  public.reception_reservations_v2(date,integer) from public, anon, authenticated, service_role;
+alter function private.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text) owner to postgres;
+alter function private.reception_reservations_v3(date,integer) owner to postgres;
+revoke all on function private.reception_availability_v2(text,integer,text,timestamptz[],integer),
+  private.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text),
+  private.reception_reservations_v3(date,integer) from public, anon, authenticated, service_role;
 
 commit;
