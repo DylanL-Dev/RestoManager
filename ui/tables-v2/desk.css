@@ -87,6 +87,8 @@ html:not(.rmdk-on) .rmdk-slot { display: none; }
 @media (hover: hover) { .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-tb:hover { box-shadow: 0 8px 24px #102f2920; } }
 .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-kp { padding-top: 0; border-top: 0; margin: 0 0 0 auto; gap: 4px 18px; }
 
+.rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-tb :is(.rmtv-claim, .rmtv-sb, .rmtv-btn, .rmtv-st) { overflow-wrap: anywhere; } /* police de repli large, texte agrandi */
+
 /* Colonne et statistiques */
 .rmdk.rmdk.rmdk.rmdk.rmdk .rmdk-next { margin-top: 6px; }
 .rmdk.rmdk.rmdk.rmdk.rmdk .rmdk-next button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--rmds-border, #dce9e1); text-align: left; }

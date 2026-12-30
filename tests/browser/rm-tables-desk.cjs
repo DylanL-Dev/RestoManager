@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
 });
 const SHIPPED = 'name="restomanager-tables-v2" content="on"', TAG = '<script type="module" src="ui/tables-v2/desk-entry.mjs?v=lf414desk1"></script>';
 
-async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1 } = {}) {
+async function open(browser, V, { width = 1440, height = 900, theme = 'light', flag = 'desk', broken = null, query = '', motion = 'reduce', text = 1, wide = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1200, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });
   const page = await context.newPage(), errors = [], files = [];
   page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(e.message));
@@ -41,12 +41,13 @@ async function open(browser, V, { width = 1440, height = 900, theme = 'light', f
   await page.exposeFunction('__snapshot', () => V.snapshot()); await page.exposeFunction('__rpc', V.rpc);
   await page.exposeFunction('__ranks', async () => { V.rankReads = (V.rankReads ?? 0) + 1; return V.ranks === 'error' ? { data: null, error: { code: '42501' } } : { data: V.ranks, error: null }; });
   // Date décalée, temps réel conservé : l'horloge simulée de Playwright ferait reculer performance.now(), base des prises en charge.
-  await page.addInitScript(({ theme, text, clock }) => {
+  await page.addInitScript(({ theme, text, clock, wide }) => {
     const Real = Date; let shift = clock - Real.now(); window.__later = ms => { shift += ms; };
     window.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [Real.now() + shift])); } static now() { return Real.now() + shift; } };
     try { localStorage.setItem('restomanager_v3_theme', theme); } catch { /* stockage refusé */ }
+    if (wide) document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.rmdk, .rmdk *{font-family:"DejaVu Sans",Verdana,sans-serif!important}' }))); // Inter absente : police de repli plus large
     if (text !== 1) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = text * 100 + '%'; });
-  }, { theme, text, clock: ops05.clock });
+  }, { theme, text, clock: ops05.clock, wide });
   V.pages.add(page); page.on('close', () => V.pages.delete(page));
   await page.goto(ORIGIN + '/v3-connected.html' + query);
   await page.waitForFunction(() => window.RestoSharedDataLoaded === true && window.RestoSyncState === 'ok' && !!window.RestoPlacement);
@@ -218,11 +219,11 @@ for (const broken of ['desk-connect.mjs', 'desk-view.mjs', 'desk-actions.mjs', '
 const SIZES = [[360, 740], [390, 844], [430, 932], [768, 1024], [820, 1180], [1024, 768], [1180, 820], [1280, 800], [1440, 900], [1920, 1080], [844, 390]];
 for (const theme of ['light', 'dark']) scenarios['formats ' + theme] = async b => {
   const V = deskService(); V.claims.add(V.row('Permutation fictive').id); V.ranks = { revision: 1, sections: [{ id: 'r', name: 'Rang A', color: '#e8b86d', tables: ['00000000-0000-4000-8000-000000000101'] }] };
-  for (const text of [1, 1.25]) {
-    const { page: p, done } = await open(b, V, { theme, text }); await ready(p); await p.addScriptTag({ content: fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') }).catch(() => {});
+  for (const [text, wide] of [[1, false], [1.25, false], [1.25, true]]) {
+    const { page: p, done } = await open(b, V, { theme, text, wide }); await ready(p); await p.addScriptTag({ content: fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') }).catch(() => {});
     const axe = async at => { if (!await p.evaluate(() => !!window.axe)) await p.evaluate(fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')); const bad = await p.evaluate(async () => (await window.axe.run('.rmdk', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })).violations.map(v => [v.id, v.nodes.slice(0, 3).map(n => n.target.join(' ') + ' ' + n.failureSummary.slice(0, 160))])); assert.deepEqual(bad, [], at); };
     for (const [width, height] of SIZES) {
-      await p.setViewportSize({ width, height }); await p.locator('.rmdk-scroll').evaluate(e => { e.scrollTop = 0; }); const at = `${width}×${height} ${theme} ${text}`;
+      await p.setViewportSize({ width, height }); await p.locator('.rmdk-scroll').evaluate(e => { e.scrollTop = 0; }); const at = `${width}×${height} ${theme} ${text}${wide ? ' police large' : ''}`;
       const geometry = () => p.evaluate(() => {
         const shown = e => e.getClientRects().length > 0, box = e => e.getBoundingClientRect(), html = document.documentElement;
         return {
