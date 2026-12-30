@@ -166,10 +166,10 @@ async function main(){
     await refuse(1,manage('cancel'),'42501');
     await refuse(6,manage('cancel'),'P0002');
     await refuse(3,manage('edit',outside[0].editVersion,",p_name=>'Anonyme'"),'22023','NAME_REQUIRED');
-    assert.equal(await run(3,manage('edit',outside[0].editVersion,",p_name=>'Extérieur fictif modifié'")),true);
+    assert.equal(await ok(ctx(3,manage('edit',outside[0].editVersion,",p_name=>'Extérieur fictif modifié'"))),'t');
     await refuse(3,manage('cancel'),'PT409','STALE_VERSION');
     const version = await ok('select edit_version from public.reservations where id='+lit(outside[0].id));
-    assert.equal(await run(3,manage('cancel',version)),true);
+    assert.equal(await ok(ctx(3,manage('cancel',version))),'t');
     const cancelled = await json("select jsonb_build_array(status,hotel_room,guest_name) from public.reservations where id="+lit(outside[0].id));
     assert.deepEqual(cancelled,['cancelled',null,'Extérieur fictif modifié']);
     assert.deepEqual((await contents()).receipts,beforeDisarm.receipts);
