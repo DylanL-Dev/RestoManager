@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {BACKEND,TENANT}=require('./guard.cjs');
+const {createRestGuard}=require('./rest-guard-manager.cjs');
+const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const actor=id(1),rooms=[id(2),id(3)],tables=Array.from({length:40},(_,i)=>id(i+10));
+const config={authUserId:actor,role:'fb_admin',fixtureTenant:TENANT,baselineVerified:true,restaurantName:'RestoManager — Laboratoire QA',fixtureReservations:[id(60)],tableIds:tables,roomIds:rooms,rankDays:['2026-12-31','2026-12-30']};
+test('manager exact authenticated role and scoped rank reads only',()=>{
+ const g=createRestGuard(config),req=(path,method='GET',role='fb_admin')=>({url:BACKEND+path,method,authUserId:actor,role});
+ const rank=day=>'/rest/v1/live_floor_service_ranks?'+new URLSearchParams({select:'revision,sections',restaurant_id:'eq.'+TENANT,service_day:'eq.'+day,service_key:'eq.lunch'});
+ assert.equal(g.classify(req(rank('2026-12-31'))),null);
+ assert.equal(g.validateResponse(g.classify(req('/auth/v1/user')),{id:actor,is_anonymous:false}),true);
+ const profile='/rest/v1/staff_profiles?'+new URLSearchParams({select:'role,active,display_name,restaurant_id',user_id:'eq.'+actor});
+ assert.equal(g.validateResponse(g.classify(req(profile)),{role:'fb_admin',active:true,display_name:'QA',restaurant_id:TENANT}),true);
+ const decision=g.classify(req(rank('2026-12-31')));assert.equal(decision.type,'rank-read');
+ assert.equal(g.validateResponse(decision,{revision:1,sections:[{name:'Fictif',tables:[tables[0]]}]}),true);
+ assert.equal(g.validateResponse(decision,{revision:1,sections:[{name:'Fictif',tables:[id(999)]}]}),false);
+ assert.equal(g.classify(req(rank('2026-12-29'))),null);assert.equal(g.classify(req(rank('2026-12-31'),'POST')),null);assert.equal(g.classify(req(rank('2026-12-31'),'GET','reception')),null);
+ assert.equal(g.classify(req('/functions/v1/rm-hotel-reception','POST')),null);
+});

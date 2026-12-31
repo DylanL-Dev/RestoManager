@@ -1,0 +1,86 @@
+name: LF445_OFF - recette protégée OFF UI DEV exacte
+on:
+  push:
+    branches: [alfred/lf445-protected-off-20261231]
+    paths: [.github/workflows/lf445-protected-off-20261231.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf445-off-protected-exact-20261231
+  cancel-in-progress: false
+jobs:
+  protected-ui:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/lf445-protected-off-20261231' &&
+      github.event_name == 'push' &&
+      github.event.created == true &&
+      github.run_attempt == 1 &&
+      github.event.head_commit.message == 'test(qa): LF445_OFF protected OFF exact 20261231'
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: a2f6d031cee46617748cb1bec525d0eefd812277
+          path: qa-run/candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify the exact candidate and harness before access
+        id: preflight
+        run: |
+          set -euo pipefail
+          test "$(git -C qa rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C qa cat-file -p HEAD | sed -n 's/^parent //p')" = 'a2f6d031cee46617748cb1bec525d0eefd812277'
+          # Only QA registry artifacts, never product files or other workflows.
+          python3 - <<'PYCODE'
+          import subprocess,pathlib
+          root=pathlib.Path('qa')
+          entries=(root/'tools/lf445-off-native-qa/FILES.sha256').read_text().splitlines()
+          expected={'.github/workflows/lf445-protected-off-20261231.yml','tools/lf445-off-native-qa/FILES.sha256'}
+          for row in entries:
+              _,rel=row.split('  ',1)
+              assert rel.startswith('./') and '..' not in rel.split('/')
+              expected.add('tools/lf445-off-native-qa/'+rel[2:])
+          actual=set(subprocess.check_output(['git','-C','qa','ls-tree','-r','--name-only','HEAD'],text=True).splitlines())
+          assert actual==expected
+          PYCODE
+          test "$(git -C qa-run/candidate rev-parse HEAD)" = 'a2f6d031cee46617748cb1bec525d0eefd812277'
+          test "$(git -C qa-run/candidate rev-parse 'HEAD^{tree}')" = 'd318434907ce826c321d5ba67171537b9bfef010'
+          (cd qa/tools/lf445-off-native-qa && printf '%s\n' 'f94f266374039c676d00dfc23e9223bd8e810f2e5289853b52d7890414522631  FILES.sha256' | sha256sum -c - && sha256sum -c FILES.sha256)
+          while IFS= read -r -d '' file; do node --check "$file"; done < <(find qa/tools/lf445-off-native-qa -name '*.cjs' -print0)
+          node --test qa/tools/lf445-off-native-qa/lease.test.cjs qa/tools/lf445-off-native-qa/work-window.test.cjs qa/tools/lf445-off-native-qa/reception/lf440-read.test.cjs qa/tools/lf445-off-native-qa/reception/hotel-off-policy.test.cjs qa/tools/lf445-off-native-qa/reception/manager-rest-guard.test.cjs qa/tools/lf445-off-native-qa/reception/exterior-off-policy.test.cjs
+          (cd qa-run && node ../qa/tools/lf445-off-native-qa/reception/hosted-ui.cjs --self-test)
+          (cd qa-run/candidate && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright install chromium)
+      - name: Bind one-shot authorization window to exact run after preflight
+        id: lease
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const {assertLease,AUTH_UNTIL}=require('./qa/tools/lf445-off-native-qa/lease.cjs');
+          const now=Date.now();
+          const env={...process.env,LF445_OFF_QA_LEASE_FROM_MS:String(now),LF445_OFF_QA_LEASE_UNTIL_MS:String(Math.min(now+1200000,AUTH_UNTIL)),LF445_OFF_QA_LEASE_RUN:process.env.GITHUB_RUN_ID+'-1'};
+          assertLease(env,now);
+          for(const k of ['LF445_OFF_QA_LEASE_FROM_MS','LF445_OFF_QA_LEASE_UNTIL_MS','LF445_OFF_QA_LEASE_RUN'])fs.appendFileSync(process.env.GITHUB_ENV,k+'='+env[k]+'\n');
+          NODE
+      - name: Exact LF445_OFF Reception new/historical, manager and exterior OFF on PC tablet mobile, read-only
+        id: reception
+        working-directory: qa-run
+        timeout-minutes: 15
+        env:
+          LF445_OFF_QA_LIVE: '1'
+          LF445_OFF_SHA: a2f6d031cee46617748cb1bec525d0eefd812277
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node ../qa/tools/lf445-off-native-qa/reception/hosted-ui.cjs
