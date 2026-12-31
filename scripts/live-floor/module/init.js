@@ -76,7 +76,7 @@ let lastView = null;
 function keepView() {
   if (!S || !REAL || !bridge.scope() || !snapshot) return;
   const cinema = planFull;
-  lastView = {scope:bridge.scope(), service:SV.key, day:SV.day, role:S.role, room:roomF, view, state:stateF, layers:{...LAY}, full:cinema,
+  lastView = {scope:bridge.scope(), service:SV.key, day:SV.day, role:S.role, room:roomF, view, state:stateF, layers:{...LAY}, full:cinema, native:Boolean(screenOwner?.active),
     sel:live() ? sel : null, manual:viewManual, scale:currentZoom(), center:[vb.x + vb.w / 2, vb.y + vb.h / 2]};
 }
 function restoreView() {
@@ -87,7 +87,7 @@ function restoreView() {
   stateF = kept.state; LAY = kept.layers;
   $('#lRangs').setAttribute('aria-pressed', LAY.rangs); $('#lAlert').setAttribute('aria-pressed', LAY.alert);
   if (kept.day === SV.day && kept.service === SV.key && TABLES(S).some(t => t.id === kept.sel)) sel = kept.sel;
-  if (kept.full) setFull(true);
+  if (screenOwner?.active || screenOwner?.retained || kept.full && !kept.native) setFull(true, !screenOwner); // natif : l'état réel décide ; poste salarié inchangé
   setView(kept.view);
   after(); popRender();
   requestAnimationFrame(() => {
@@ -169,7 +169,9 @@ function open() {
   observer = new MutationObserver(() => { theme(); render(); });
   observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
   $('[data-nav=floor]').focus({preventScroll:true});
-  if (!restoreView()) requestAnimationFrame(() => { if (!host.hidden) fit(false); });
+  const restored = restoreView();
+  if (screenOwner?.active || screenOwner?.retained) setFull(true); // déjà ouvert : adopté sans demande ; retenu : Quitter visible
+  if (!restored) requestAnimationFrame(() => { if (!host.hidden) fit(false); });
 }
 function showExpress(value) {
   if (host.hidden || (value ? !planFull || mode !== 'serve' : !host.hasAttribute('data-express'))) return false;

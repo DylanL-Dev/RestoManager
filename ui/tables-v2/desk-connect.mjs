@@ -8,7 +8,8 @@ import { managerAccess } from './tables-access.mjs?v=rmtv1';
 import { managerSnapshot } from './tables-sources.mjs?v=rmtv1';
 import { createDeskActions } from './desk-actions.mjs?v=lf414desk5';
 import { createDeskRanks } from './desk-ranks.mjs?v=lf414desk5';
-import { mountDesk } from './desk-view.mjs?v=lf414desk5';
+import { mountDesk } from './desk-view.mjs?v=lf414desk5-lf454fs1';
+import { fullscreenOwner } from '../fullscreen/native-fullscreen.mjs?v=lf454fs1';
 import { deskIcon } from './desk-icons.mjs?v=lf414desk5';
 
 const SCREEN = 'tables', ON = 'rmdk-on', NAV = 'rmdk-nav';
@@ -26,7 +27,7 @@ function pageHost(source, leave) {
   const doc = source.document, $ = s => doc.querySelector(s), text = s => $(s)?.textContent.trim() ?? '';
   const launch = () => { const b = $('.sidebar .rmExpressLaunch'); return b && !b.hidden ? b : null; }; // celui du menu mobile ouvrirait aussi ce menu
   return {
-    go: id => void source.RestoScreens.request(id),
+    go: id => void source.RestoScreens.request(id), fullscreen: fullscreenOwner(source),
     canFloor: () => source.RestoLiveFloor?.access() === true, floor: () => void source.RestoLiveFloor.open(),
     canRush: () => Boolean(launch()), rush: () => launch()?.click(),
     canHelp: () => typeof source.RestoTutorial?.open === 'function', help: () => source.RestoTutorial.open(),
@@ -87,7 +88,7 @@ function pageModes(source, host) {
 export async function connectDesk(source, { plan } = {}) {
   const doc = source.document, root = doc.documentElement, section = doc.querySelector(`.appScreen[data-screen="${SCREEN}"]`);
   if (!section || !source.RestoScreens) throw new Error('tables-desk: écran absent');
-  await styles(doc, './tables-v2.css?v=rmtv1'); await styles(doc, './desk.css?v=lf414desk5'); // sans styles, l'écran historique reste
+  await styles(doc, './tables-v2.css?v=rmtv1'); await styles(doc, './desk.css?v=lf414desk5-lf454fs1'); // sans styles, l'écran historique reste
 
   let desk = null, slot = null, owner = null, actions = null, ranks = null, chosen = false, broken = false;
   const modes = pageModes(source, pageHost(source, () => {}));

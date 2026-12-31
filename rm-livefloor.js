@@ -1908,6 +1908,8 @@ const dispositionLayout = matchMedia('(min-width:1024px) and (min-height:600px) 
 const phoneLayout = matchMedia('(max-width:599px), (pointer:coarse) and (max-height:599px)');
 const phoneMenuQuery = matchMedia('(max-width:599px), (pointer:coarse) and (max-width:1000px) and (max-height:599px)');
 let nativeFull = false;
+const screenOwner = bridge.fullscreen ?? null; // absent sur le poste salarié, qui garde sa propre commande
+const managedScreen = () => Boolean(screenOwner?.managed); // compte Restaurant ; la Réception garde le chemin local
 const mayUseFullEditor = () => dispositionLayout.matches && REAL && canEdit() && S?.role === 'resp';
 const compactQueries = [
   matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)'),
@@ -1967,7 +1969,10 @@ function setDrawer(open, focus = true) {
   if (open) requestAnimationFrame(() => ($('#side [role=tab][aria-selected=true]') || $('#side')).focus({preventScroll:true}));
   else drawerBtn.focus({preventScroll:true});
 }
-function setFull(on) {
+/** Une fenêtre modale est ouverte, dans la page ou dans le plan (service, rangs, publication) : le focus y reste. */
+const behindModal = () => Boolean(screenOwner) && [...document.querySelectorAll('dialog[open], [aria-modal="true"]'), ...root.querySelectorAll('dialog[open]')].some(node => node.getClientRects().length);
+/** requestNative : clic sur le bouton seulement. Rouvrir ou restaurer la vue adopte l'état réel, sans appel natif. */
+function setFull(on, requestNative = false) {
   on = Boolean(on);
   if (on === planFull) return layoutUI();
   if (on && mode !== 'serve') return;
@@ -1981,7 +1986,8 @@ function setFull(on) {
     roomsRender();
     fit(false);
   }
-  if (on && document.fullscreenEnabled && !document.fullscreenElement && fullRoot.requestFullscreen) {
+  if (on && requestNative && managedScreen()) screenOwner.enter();
+  else if (on && requestNative && document.fullscreenEnabled && !document.fullscreenElement && fullRoot.requestFullscreen) {
     // Coup de feu and its existing dialogs must remain inside the native fullscreen tree.
     nativeFull = true;
     fullRoot.requestFullscreen({navigationUI:'hide'}).then(() => {
@@ -1992,16 +1998,18 @@ function setFull(on) {
   if (!on && !compactLayout()) drawerOpen = false;
   sideRender();
   layoutUI();
-  requestAnimationFrame(() => { if (!host.hidden) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
+  requestAnimationFrame(() => { if (!host.hidden && (!screenOwner || planFull === on) && !behindModal()) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
 }
 function exitNativeFloor() {
+  // Une sortie refusée survit au changement de rôle : Quitter la réessaie, sans rien donner d'autre au nouveau compte.
+  if (!nativeFull && (managedScreen() || screenOwner?.retained)) return screenOwner.exit();
   const ownsFullscreen = nativeFull;
   nativeFull = false;
   if (ownsFullscreen && document.fullscreenElement === fullRoot) void document.exitFullscreen().catch(() => {});
 }
 function resetTabletUI() {
   if ($('#fullPublish').open) $('#fullPublish').close('cancel');
-  exitNativeFloor();
+  if (nativeFull) exitNativeFloor(); // chemin local ; le plein écran partagé, lui, survit à la sortie du plan
   planFull = drawerOpen = toolsOpen = false; viewManual = false; viewSize = null;
   updateServiceToolbar();
   for (const attr of ['data-full','data-cinema','data-tools','data-disposition']) lfEl.removeAttribute(attr);
@@ -2018,7 +2026,7 @@ function wrapResized() {
   viewSize = [W, H]; render();
 }
 drawerBtn.onclick = () => setDrawer(!drawerOpen);
-fullBtn.onclick = () => setFull(!planFull);
+fullBtn.onclick = () => setFull(!planFull, true);
 fullExit.onclick = () => setFull(false);
 fullDisposition.onclick = () => {
   if (!mayUseFullEditor() || !planFull || mode !== 'serve') return;
@@ -2044,6 +2052,8 @@ for (const query of [...compactQueries, wideNav, tabletFocus, dispositionLayout,
 document.addEventListener('fullscreenchange', () => {
   if (planFull && nativeFull && document.fullscreenElement !== fullRoot) setFull(false);
 });
+// Échap, bouton global ou changement de compte. Si la sortie échoue, la vue agrandie et son bouton Quitter reviennent.
+screenOwner?.subscribe(({closed, retained}) => { if (!host.hidden && S && (closed ? planFull : retained)) setFull(!closed); });
 root.addEventListener('click', e => {
   if (e.target.closest('[data-drawer-close]')) return setDrawer(false);
 
@@ -2549,7 +2559,7 @@ let lastView = null;
 function keepView() {
   if (!S || !REAL || !bridge.scope() || !snapshot) return;
   const cinema = planFull;
-  lastView = {scope:bridge.scope(), service:SV.key, day:SV.day, role:S.role, room:roomF, view, state:stateF, layers:{...LAY}, full:cinema,
+  lastView = {scope:bridge.scope(), service:SV.key, day:SV.day, role:S.role, room:roomF, view, state:stateF, layers:{...LAY}, full:cinema, native:Boolean(screenOwner?.active),
     sel:live() ? sel : null, manual:viewManual, scale:currentZoom(), center:[vb.x + vb.w / 2, vb.y + vb.h / 2]};
 }
 function restoreView() {
@@ -2560,7 +2570,7 @@ function restoreView() {
   stateF = kept.state; LAY = kept.layers;
   $('#lRangs').setAttribute('aria-pressed', LAY.rangs); $('#lAlert').setAttribute('aria-pressed', LAY.alert);
   if (kept.day === SV.day && kept.service === SV.key && TABLES(S).some(t => t.id === kept.sel)) sel = kept.sel;
-  if (kept.full) setFull(true);
+  if (screenOwner?.active || screenOwner?.retained || kept.full && !kept.native) setFull(true, !screenOwner); // natif : l'état réel décide ; poste salarié inchangé
   setView(kept.view);
   after(); popRender();
   requestAnimationFrame(() => {
@@ -2642,7 +2652,9 @@ function open() {
   observer = new MutationObserver(() => { theme(); render(); });
   observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
   $('[data-nav=floor]').focus({preventScroll:true});
-  if (!restoreView()) requestAnimationFrame(() => { if (!host.hidden) fit(false); });
+  const restored = restoreView();
+  if (screenOwner?.active || screenOwner?.retained) setFull(true); // déjà ouvert : adopté sans demande ; retenu : Quitter visible
+  if (!restored) requestAnimationFrame(() => { if (!host.hidden) fit(false); });
 }
 function showExpress(value) {
   if (host.hidden || (value ? !planFull || mode !== 'serve' : !host.hasAttribute('data-express'))) return false;
