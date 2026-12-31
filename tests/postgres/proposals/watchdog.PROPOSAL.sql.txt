@@ -1,0 +1,218 @@
+-- LOCAL PROPOSITION ONLY, NOT A MIGRATION. No schedule/ARM or tenant data inserted.
+BEGIN;
+SET LOCAL search_path=pg_catalog;
+-- Mandatory external manifest pins existing inherent superuser names before any DDL.
+-- Default placeholder deliberately refuses installation. Never create or grant a role to satisfy it.
+DO $install_preflight$
+DECLARE
+ expected_superusers text[] := ARRAY['__VERIFIED_EXISTING_SUPERUSER_ROLES__'];
+ observed_superusers text[];
+BEGIN
+ IF current_user <> 'postgres' THEN RAISE EXCEPTION 'LF445-WATCHDOG: exact owner only'; END IF;
+ SELECT coalesce(array_agg(rolname::text ORDER BY rolname),'{}'::text[]) INTO observed_superusers FROM pg_roles WHERE rolsuper;
+ IF expected_superusers IS DISTINCT FROM observed_superusers THEN RAISE EXCEPTION 'LF445-WATCHDOG: existing superuser manifest mismatch'; END IF;
+END $install_preflight$;
+CREATE TABLE private.lf445_watchdog_ledger (
+ singleton boolean PRIMARY KEY CHECK(singleton), run_token uuid UNIQUE NOT NULL,
+ candidate_sha text NOT NULL CHECK(candidate_sha ~ '^[0-9a-f]{40}$'), manifest_sha text NOT NULL CHECK(manifest_sha ~ '^[0-9a-f]{64}$'),
+ tenant uuid NOT NULL, actor uuid NOT NULL, fixture_ids uuid[] NOT NULL CHECK(cardinality(fixture_ids)=8),
+ paris_day date NOT NULL, close_at timestamptz NOT NULL, deadline timestamptz NOT NULL,
+ executor_pid integer NOT NULL CHECK(executor_pid>0), executor_start timestamptz NOT NULL,
+ baseline_catalog jsonb NOT NULL, baseline_data jsonb NOT NULL, armed_catalog jsonb,
+ phase text NOT NULL CHECK(phase IN ('PREPARED','ARMED','CLOSED','DISARMED','QUARANTINED')),
+ ticks integer NOT NULL DEFAULT 0, heartbeat timestamptz, closure_xid xid8, closed_at timestamptz,
+ CHECK(close_at <= deadline AND deadline<=close_at+interval '10 minutes')
+);
+REVOKE ALL ON TABLE private.lf445_watchdog_ledger FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION private.lf445_watchdog_catalog(include_public boolean) RETURNS jsonb LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('oid',p.oid,'name',p.oid::regprocedure::text,'owner',p.proowner,'acl',p.proacl,'definer',p.prosecdef,'config',p.proconfig,'body',md5(pg_get_functiondef(p.oid)),'comment',obj_description(p.oid,'pg_proc')) ORDER BY n.nspname,p.oid),'[]'::jsonb)
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE
+ (n.nspname='private' AND p.proname IN ('reception_availability_v2','reception_confirm_booking_v2','reception_reservations_v2','reception_reservations_v3','reception_exterior_command_v1','lf391_reception_room_v2','lf391_reception_notes_v2')) OR
+ (include_public AND n.nspname='public' AND p.proname IN ('reception_availability_v2','reception_confirm_booking_v2','reception_reservations_v2','reception_reservations_v3','reception_exterior_command_v1'));
+$$;
+CREATE FUNCTION private.lf445_watchdog_data(t uuid, ids uuid[]) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' SET bytea_output='hex' AS $$
+DECLARE seen uuid[]; r jsonb; m jsonb; slots jsonb; receipts jsonb;
+BEGIN
+ SELECT array_agg(id ORDER BY id),jsonb_build_array(count(*),md5(coalesce(string_agg(to_jsonb(x)::text,E'\n' ORDER BY id),''))) INTO seen,r FROM public.reservations x WHERE restaurant_id=t;
+ IF seen IS DISTINCT FROM ids THEN RAISE EXCEPTION 'LF445-WATCHDOG: fixture identity drift'; END IF;
+ SELECT jsonb_build_array(count(*),md5(coalesce(string_agg(to_jsonb(x)::text,E'\n' ORDER BY id),''))) INTO m FROM private.rm015_mail x WHERE restaurant_id=t;
+ IF (m->>0)::integer <> 0 THEN RAISE EXCEPTION 'LF445-WATCHDOG: nonempty fixture outbox'; END IF;
+ -- All exterior command slots for THIS dedicated fixture tenant must be absent.
+ -- A confirmed-but-unacknowledged slot is outstanding too; never delete or acknowledge it here.
+ SELECT jsonb_build_array(count(*),encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(x) ORDER BY command_id),'[]'::jsonb)::text,'UTF8')),'hex'))
+   INTO slots FROM private.lf391_reception_exterior_slot_v1 x WHERE restaurant_id=t;
+ IF (slots->>0)::bigint <> 0 THEN RAISE EXCEPTION 'LF445-WATCHDOG: outstanding fixture exterior command'; END IF;
+ -- Receipts survive business deletion/modification. Include every row and column, not just linked fixture IDs.
+ SELECT jsonb_build_array(count(*),encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(x) ORDER BY command_id),'[]'::jsonb)::text,'UTF8')),'hex'))
+   INTO receipts FROM private.lf391_reception_receipts_v2 x WHERE restaurant_id=t;
+ RETURN jsonb_build_object('reservations',r,'mail',m,'exterior_slots',slots,'exterior_receipts',receipts);
+END $$;
+CREATE FUNCTION private.lf445_watchdog_admit(token uuid, expiry timestamptz) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE w private.lf445_watchdog_ledger%ROWTYPE;
+BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RETURN false; END IF;
+ IF NOT pg_try_advisory_xact_lock_shared(hashtextextended('lf445-readonly-qa-wrapper',0)) THEN RETURN false; END IF;
+ SELECT * INTO w FROM private.lf445_watchdog_ledger WHERE singleton;
+ RETURN coalesce(w.phase='ARMED' AND w.run_token=token AND w.deadline=expiry AND w.heartbeat BETWEEN clock_timestamp()-interval '65 seconds' AND clock_timestamp() AND clock_timestamp()<least(w.close_at,w.deadline) AND (clock_timestamp() AT TIME ZONE 'Europe/Paris')::date=w.paris_day,false);
+END $$;
+CREATE FUNCTION private.lf445_watchdog_tick() RETURNS text LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $tick$
+DECLARE w private.lf445_watchdog_ledger%ROWTYPE;
+BEGIN
+ IF current_user <> 'postgres' OR current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'LF445-WATCHDOG: owner/read committed only'; END IF;
+ IF NOT pg_try_advisory_xact_lock(hashtextextended('lf445-readonly-qa-wrapper',0)) THEN RETURN 'BUSY'; END IF;
+ SELECT * INTO w FROM private.lf445_watchdog_ledger WHERE singleton FOR UPDATE;
+ IF NOT FOUND THEN RETURN 'INERT'; END IF;
+ IF w.phase IN ('DISARMED','QUARANTINED') THEN RETURN w.phase; END IF;
+ IF w.phase IN ('PREPARED','ARMED') THEN
+  IF clock_timestamp()>=least(w.close_at,w.deadline) OR (clock_timestamp() AT TIME ZONE 'Europe/Paris')::date<>w.paris_day THEN
+   UPDATE private.lf445_watchdog_ledger SET phase='CLOSED',closure_xid=pg_current_xact_id(),closed_at=clock_timestamp() WHERE singleton;
+   RETURN 'CLOSED'; -- only stage A; caller must COMMIT separately
+  END IF;
+  IF w.phase='PREPARED' THEN
+   BEGIN
+    IF w.baseline_data IS DISTINCT FROM private.lf445_watchdog_data(w.tenant,w.fixture_ids) THEN RAISE EXCEPTION 'prepared data drift'; END IF;
+   EXCEPTION WHEN OTHERS THEN
+    UPDATE private.lf445_watchdog_ledger SET phase='QUARANTINED' WHERE singleton;
+    RETURN 'QUARANTINED';
+   END;
+  END IF;
+  UPDATE private.lf445_watchdog_ledger SET ticks=ticks+1,heartbeat=clock_timestamp() WHERE singleton;
+  RETURN w.phase;
+ END IF;
+ IF w.phase <> 'CLOSED' OR w.closure_xid IS NULL OR w.closure_xid=pg_current_xact_id() THEN RETURN 'WAIT_COMMIT'; END IF;
+ PERFORM pg_stat_clear_snapshot();
+ IF EXISTS(SELECT FROM pg_stat_activity WHERE pid=w.executor_pid AND backend_start=w.executor_start) THEN RETURN 'WAIT_EXECUTOR_EXIT'; END IF;
+ -- stage B: prior closure was committed, exclusive lock excludes successful wrappers.
+ BEGIN
+  IF w.baseline_data IS DISTINCT FROM private.lf445_watchdog_data(w.tenant,w.fixture_ids) THEN RAISE EXCEPTION 'data drift'; END IF;
+  IF private.lf445_watchdog_catalog(true)=w.baseline_catalog THEN
+   -- safe pristine or previously committed rollback; never grant or reopen.
+   NULL;
+  ELSE
+   IF w.armed_catalog IS NULL OR private.lf445_watchdog_catalog(true) IS DISTINCT FROM w.armed_catalog THEN RAISE EXCEPTION 'catalogue drift'; END IF;
+   -- exact QA09 rollback inner block follows
+DECLARE
+  n integer;
+  f oid;
+  marker text;
+  suffix text;
+  prefix constant text := 'LF445_READONLY_QA_734f1186:'||w.run_token::text||':renamed=';
+  specs constant text[] := ARRAY[
+    'public.reception_reservations_v3(date,integer)',
+    'public.reception_exterior_command_v1(text,uuid)',
+    'public.reception_availability_v2(text,integer,text,timestamptz[],integer)'
+  ];
+  spec text;
+  private_v2 oid;
+  private_v3 oid;
+BEGIN
+  IF current_user <> 'postgres' OR w.run_token::text !~ '^[a-f0-9-]{36}$' THEN
+    RAISE EXCEPTION 'LF445-QA: invalid operator or marker'; END IF;
+
+  private_v2 := to_regprocedure('private.reception_reservations_v2(date,integer)');
+  private_v3 := to_regprocedure('private.reception_reservations_v3(date,integer)');
+  SELECT count(*) INTO n FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
+   WHERE ns.nspname='public' AND p.proname IN ('reception_reservations_v3','reception_exterior_command_v1','reception_availability_v2',
+     'reception_reservations_v2','reception_confirm_booking_v2');
+  IF (private_v2 IS NULL) = (private_v3 IS NULL)
+    OR (SELECT count(*) FROM pg_proc p JOIN pg_namespace ns ON ns.oid=p.pronamespace
+      WHERE ns.nspname='private' AND p.proname IN ('reception_availability_v2',
+        'reception_confirm_booking_v2','reception_reservations_v2','reception_reservations_v3','reception_exterior_command_v1')) <> 4
+  THEN RAISE EXCEPTION 'LF445-QA: private state mismatch; no automatic drop'; END IF;
+  FOREACH f IN ARRAY ARRAY[
+      to_regprocedure('private.reception_availability_v2(text,integer,text,timestamptz[],integer)')::oid,
+      to_regprocedure('private.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text)')::oid,
+      coalesce(private_v2,private_v3),
+      to_regprocedure('private.reception_exterior_command_v1(text,uuid)')::oid,
+      to_regprocedure('private.lf391_reception_room_v2(text,text)')::oid,
+      to_regprocedure('private.lf391_reception_notes_v2(text,text)')::oid
+    ] LOOP
+    IF f IS NULL OR NOT EXISTS(SELECT FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
+      WHERE p.oid=f AND r.rolname='postgres'
+      AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE')
+      AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+      AND NOT has_function_privilege('service_role',p.oid,'EXECUTE')
+      AND NOT EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+          WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE'))
+    THEN RAISE EXCEPTION 'LF445-QA: unknown private ACL, no automatic drop'; END IF;
+  END LOOP;
+  IF n=0 THEN
+    RAISE EXCEPTION 'LF445-WATCHDOG: no wrappers despite armed catalogue';
+  END IF;
+  IF n<>3 OR private_v2 IS NOT NULL OR private_v3 IS NULL
+    OR to_regprocedure('private.reception_exterior_command_v1(text,uuid)') IS NULL
+    OR to_regprocedure('private.reception_availability_v2(text,integer,text,timestamptz[],integer)') IS NULL
+    OR to_regprocedure('private.reception_confirm_booking_v2(uuid,text,text,text,integer,timestamptz,integer,text)') IS NULL
+  THEN RAISE EXCEPTION 'LF445-QA: unexpected state, no automatic drop'; END IF;
+  FOREACH spec IN ARRAY specs LOOP
+    f := to_regprocedure(spec);
+    IF f IS NULL OR NOT EXISTS(SELECT FROM pg_proc p JOIN pg_roles r ON r.oid=p.proowner
+      WHERE p.oid=f AND r.rolname='postgres' AND p.prosecdef)
+    THEN RAISE EXCEPTION 'LF445-QA: wrong owner or missing temporary wrapper'; END IF;
+    marker := obj_description(f,'pg_proc');
+    IF marker IS NULL OR marker NOT IN (prefix||'yes',prefix||'no')
+      OR (suffix IS NOT NULL AND marker IS DISTINCT FROM prefix||suffix)
+    THEN RAISE EXCEPTION 'LF445-QA: ownership marker mismatch, no automatic drop'; END IF;
+    suffix := substr(marker,length(prefix)+1);
+  END LOOP;
+  -- Exact names/owners/comments were verified above; DROP defaults RESTRICT (never CASCADE).
+  FOREACH spec IN ARRAY specs LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role',spec);
+    EXECUTE format('DROP FUNCTION %s RESTRICT',spec);
+  END LOOP;
+  IF suffix='yes' THEN
+    ALTER FUNCTION private.reception_reservations_v3(date,integer) RENAME TO reception_reservations_v2;
+  END IF;
+END;  END IF;
+  IF private.lf445_watchdog_catalog(true) IS DISTINCT FROM w.baseline_catalog OR private.lf445_watchdog_data(w.tenant,w.fixture_ids) IS DISTINCT FROM w.baseline_data THEN RAISE EXCEPTION 'postcondition mismatch'; END IF;
+  UPDATE private.lf445_watchdog_ledger SET phase='DISARMED' WHERE singleton;
+  PERFORM pg_notify('pgrst','reload schema');
+  RETURN 'DISARMED';
+ EXCEPTION WHEN OTHERS THEN
+  -- subtransaction rolls back DDL; the earlier committed CLOSED fence survives.
+  UPDATE private.lf445_watchdog_ledger SET phase='QUARANTINED' WHERE singleton;
+  RETURN 'QUARANTINED';
+ END;
+END $tick$;
+REVOKE ALL ON FUNCTION private.lf445_watchdog_catalog(boolean),private.lf445_watchdog_data(uuid,uuid[]),private.lf445_watchdog_admit(uuid,timestamptz),private.lf445_watchdog_tick() FROM PUBLIC,anon,authenticated,service_role;
+-- Verify *effective* privileges and ACL after default grants have materialized; before COMMIT.
+-- Only postgres runs the cron command. Existing superusers are inherent and were independently pinned.
+-- Two PostgreSQL predefined NOLOGIN global data roles are inherent, never grantable by this package.
+-- Every other non-superuser (including NOLOGIN group roles) must lack membership/effective access.
+DO $install_acl$
+DECLARE
+ owner_oid oid := 'postgres'::regrole::oid;
+ ledger_oid oid := 'private.lf445_watchdog_ledger'::regclass::oid;
+ f oid; r record; a record;
+ funcs oid[] := ARRAY[
+   'private.lf445_watchdog_catalog(boolean)'::regprocedure::oid,
+   'private.lf445_watchdog_data(uuid,uuid[])'::regprocedure::oid,
+   'private.lf445_watchdog_admit(uuid,timestamptz)'::regprocedure::oid,
+   'private.lf445_watchdog_tick()'::regprocedure::oid];
+ expected_superusers text[] := ARRAY['__VERIFIED_EXISTING_SUPERUSER_ROLES__'];
+ observed_superusers text[];
+BEGIN
+ IF current_user <> 'postgres' THEN RAISE EXCEPTION 'LF445-WATCHDOG: exact owner only'; END IF;
+ SELECT coalesce(array_agg(rolname::text ORDER BY rolname),'{}'::text[]) INTO observed_superusers FROM pg_roles WHERE rolsuper;
+ IF expected_superusers IS DISTINCT FROM observed_superusers THEN RAISE EXCEPTION 'LF445-WATCHDOG: existing superuser manifest mismatch'; END IF;
+ IF NOT EXISTS(SELECT FROM pg_class c WHERE c.oid=ledger_oid AND c.relowner=owner_oid AND c.relkind='r') THEN RAISE EXCEPTION 'LF445-WATCHDOG: ledger owner mismatch'; END IF;
+ IF EXISTS(SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(CASE WHEN cardinality(c.relacl)=0 AND coalesce(array_ndims(c.relacl),0)<=1 THEN NULL::aclitem[] ELSE coalesce(c.relacl,acldefault('r',c.relowner)) END) x WHERE c.oid=ledger_oid AND (x.grantee<>owner_oid OR x.grantor<>owner_oid)) OR
+    EXISTS(SELECT FROM pg_attribute c CROSS JOIN LATERAL aclexplode(CASE WHEN cardinality(c.attacl)=0 AND coalesce(array_ndims(c.attacl),0)<=1 THEN NULL::aclitem[] ELSE c.attacl END) x WHERE c.attrelid=ledger_oid AND (x.grantee<>owner_oid OR x.grantor<>owner_oid)) THEN RAISE EXCEPTION 'LF445-WATCHDOG: ledger default/column ACL exposure'; END IF;
+ FOREACH f IN ARRAY funcs LOOP
+  IF NOT EXISTS(SELECT FROM pg_proc p WHERE p.oid=f AND p.proowner=owner_oid AND NOT p.prosecdef) OR
+     EXISTS(SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(CASE WHEN cardinality(p.proacl)=0 AND coalesce(array_ndims(p.proacl),0)<=1 THEN NULL::aclitem[] ELSE coalesce(p.proacl,acldefault('f',p.proowner)) END) x WHERE p.oid=f AND (x.grantee<>owner_oid OR x.grantor<>owner_oid)) THEN RAISE EXCEPTION 'LF445-WATCHDOG: helper owner/default ACL exposure'; END IF;
+ END LOOP;
+ FOR r IN SELECT oid,rolname,rolcanlogin FROM pg_roles WHERE oid<>owner_oid AND NOT rolsuper LOOP
+  -- Built-in roles have implicit database-wide powers even without a grant on this ledger.
+  -- They are not login principals; never exclude any role/member merely by name prefix.
+  IF r.rolname IN ('pg_read_all_data','pg_write_all_data') AND NOT r.rolcanlogin AND r.oid<16384 THEN CONTINUE; END IF;
+  IF pg_has_role(r.oid,owner_oid,'MEMBER') OR
+     pg_has_role(r.oid,'pg_read_all_data'::regrole::oid,'MEMBER') OR pg_has_role(r.oid,'pg_write_all_data'::regrole::oid,'MEMBER') OR
+     has_table_privilege(r.oid,ledger_oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') OR
+     has_any_column_privilege(r.oid,ledger_oid,'SELECT,INSERT,UPDATE,REFERENCES') THEN RAISE EXCEPTION 'LF445-WATCHDOG: effective ledger access outside approved owner'; END IF;
+  FOREACH f IN ARRAY funcs LOOP
+   IF has_function_privilege(r.oid,f,'EXECUTE') THEN RAISE EXCEPTION 'LF445-WATCHDOG: effective helper access outside approved owner'; END IF;
+  END LOOP;
+ END LOOP;
+END $install_acl$;
+COMMIT;
