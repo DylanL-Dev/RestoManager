@@ -170,11 +170,12 @@ async function enterFull(page,floor,mobile){
  await settle(page);
 }
 async function openTableAction(page,floor,name,action){
- await floor.locator('#toolsBtn').click();
+ const open=floor.locator('[data-lfx-search-open]');
+ if(await open.isVisible()&&await open.getAttribute('aria-expanded')!=='true')await open.click();
  await floor.getByRole('searchbox',{name:'Rechercher'}).fill(name);
  await floor.getByRole('searchbox',{name:'Rechercher'}).press('Enter');
- await floor.locator('#toolsBtn').click();
  await floor.getByRole('button',{name:new RegExp('^'+name+' · ')}).press('Enter');
+ await floor.locator('#plan').evaluate(async el=>{for(let last='';last!==el.getAttribute('viewBox');){last=el.getAttribute('viewBox');await new Promise(r=>setTimeout(r,120));}});
  const framing=await floor.locator('#plan').getAttribute('viewBox');
  await floor.getByRole('button',{name:action,exact:true}).click();
  return framing;
@@ -190,7 +191,7 @@ async function scenario(view){
   const fullBefore=await page.evaluate(()=>Boolean(document.fullscreenElement));
   await tableSilhouettes(floor,tag+' plan');
   for(const zoom of ['#zin','#zin','#zout']){
-   await floor.locator('#toolsBtn').click();await floor.locator(zoom).click();await floor.locator('#toolsBtn').click();
+   await floor.locator(zoom).click();
    await tableSilhouettes(floor,tag+' zoom '+zoom);
   }
   await page.screenshot({path:path.join(out,tag+'-plan.png'),animations:'disabled'});
@@ -397,13 +398,13 @@ async function connectedPassage(){
    await toolbar.locator('[data-lfx-view=planning]').click();
    await floor.locator('#tl').waitFor();
    await toolbar.locator('[data-lfx-view=plan]').click();
-   await toolbar.locator('[data-lfx-zoom="1"]').click();
+   await floor.locator('#zin').click();
    const viewport=await floor.locator('#plan').getAttribute('viewBox');
    const room=await toolbar.locator('#fullRoom').inputValue();
    await floor.locator('#drawerBtn').click();
    await floor.getByRole('heading',{name:/Réservations attendues/}).waitFor();
    await floor.getByRole('heading',{name:/Clients sans réservation/}).waitFor();
-   await toolbar.locator('[data-lfx-welcome]').click();
+   await floor.locator('[data-lfx-welcome]:visible').click();
    const sheet=floor.locator('#lfServiceDialog');
    await sheet.locator('[data-lfx-guests="2"]').click();
    assert.equal(await express.isVisible(),false);
@@ -412,7 +413,7 @@ async function connectedPassage(){
    assert.equal(await floor.locator('#plan').getAttribute('viewBox'),viewport);
    assert.equal(await toolbar.locator('#fullRoom').inputValue(),room);
    if(view.name==='pc'){
-    await toolbar.locator('[data-lfx-welcome]').click();
+    await floor.locator('[data-lfx-welcome]:visible').click();
     await sheet.locator('[data-lfx-guests="2"]').click();
     await sheet.locator('[data-lfx-pass-name]').fill('Passage fictif sans bascule');
     await sheet.locator('[data-lfx-pass-confirm]').evaluate(button=>{button.click();button.click();});

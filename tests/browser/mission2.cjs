@@ -1,11 +1,6 @@
 'use strict';
 const fs=require('node:fs');const path=require('node:path');const http=require('node:http');const crypto=require('node:crypto');
-const assert=require('node:assert/strict');
-// Diagnostic : trafic protocole dans un fichier temporaire, à demander avant de charger Playwright. Seules ses erreurs sont relues.
-const trace=process.env.DEBUG||process.env.DEBUG_FILE?null:path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(),'mission2-')),'protocole.log');
-if(trace)Object.assign(process.env,{DEBUG:'pw:protocol',DEBUG_FILE:trace});
-const {chromium}=require('playwright');
-if(trace){delete process.env.DEBUG;delete process.env.DEBUG_FILE;}
+const assert=require('node:assert/strict');const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..'),out=process.env.BROWSER_ARTIFACTS;
 const decoder=import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path.join(root,'reservation-details.js'))).toString('base64'));
 let sequence=0,records=[],calls=[],passed=0,lostResponse=false;const day=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
@@ -36,43 +31,6 @@ async function rpc(role,name,args){
  if(lostResponse){lostResponse=false;return {data:null,error:{code:'NETWORK',message:'Response lost after commit'}}}
  return {data:role==='reception'?{tables:['table-'+(records.indexOf(r)+1)],edit_version:r.edit_version}:r.edit_version,error:null};
 }
-// Diagnostic seul : aucune vérification n'en dépend, aucune erreur n'est rattrapée pour continuer.
-// Playwright annonce « Execution context was destroyed » pour toute erreur de protocole inconnue :
-// le journal garde l'erreur brute de Chromium et dit si le document a vraiment changé.
-const journal=[],watched=[],started=Date.now();let opened=0;
-const clean=text=>String(text).replace(/https?:\/\/[^\s/"']+/g,'').replace(/\?[^\s#"')]*/g,'?…').slice(0,240);
-const note=(who,what)=>{journal.push(new Date().toISOString().slice(11,23)+' +'+(Date.now()-started)+'ms '+who+' '+what);if(journal.length>400)journal.shift()};
-// Horodatage, puis message d'origine de Chromium pour chaque réponse en erreur, sans contenu de page.
-const rawErrors=()=>!trace||!fs.existsSync(trace)?['trafic protocole non disponible']:fs.readFileSync(trace,'utf8').split('\n')
- .filter(line=>line.includes('RECV')&&line.includes('"error":{')).slice(-20)
- .map(line=>(line.match(/\d{4}-\d\d-\d\dT([\d:.]+)Z/)?.[1]||'')+' '+clean(line.slice(line.indexOf('"error":{'))));
-async function watch(context,page,role){
- const who=role+'#'+(++opened),state={who,page,settled:false};watched.push(state);
- page.on('framenavigated',frame=>{if(frame===page.mainFrame())note(who,'framenavigated '+clean(frame.url()))});
- page.on('pageerror',error=>note(who,'pageerror '+clean(error.message)));
- page.on('console',message=>{if(['error','warning'].includes(message.type()))note(who,'console '+message.type()+' '+clean(message.text()))});
- page.on('crash',()=>note(who,'CRASH'));page.on('close',()=>note(who,'close'));
- const cdp=await context.newCDPSession(page);
- cdp.on('Network.requestWillBeSent',event=>{
-  if(event.type!=='Document')return;
-  const from=event.initiator,frames=(from.stack?.callFrames||[]).slice(0,4).map(f=>f.functionName+'@'+clean(f.url)+':'+(f.lineNumber+1)).join(' < ');
-  note(who,(state.settled?'NOUVEAU DOCUMENT ':'document initial ')+clean(event.request.url)+' initiateur='+from.type+' '+frames);
- });
- cdp.on('Page.frameRequestedNavigation',event=>note(who,'navigation demandée '+event.reason+' '+clean(event.url)));
- cdp.on('Page.frameNavigated',event=>{if(!event.frame.parentId)note(who,(state.settled?'DOCUMENT REMPLACÉ ':'document chargé ')+clean(event.frame.url))});
- cdp.on('Page.navigatedWithinDocument',event=>note(who,'même document '+clean(event.url)));
- await cdp.send('Page.enable');await cdp.send('Network.enable');
- return state;
-}
-// Appelé après l'échec, avant la fermeture : l'erreur d'origine reste celle qui fait échouer le test.
-async function report(error){
- note('test','ÉCHEC '+clean(error.message.split('\n')[0]));
- for(const {who,page} of watched)if(!page.isClosed()){
-  const seen=await Promise.race([page.evaluate(()=>({marqueur:window.__mission2Document||'ABSENT',adresse:location.pathname+location.hash,pret:document.readyState,formulaire:document.getElementById('editForm')?.hidden===false,brouillon:document.getElementById('editNotes')?.value})),new Promise(resolve=>setTimeout(()=>resolve('sans réponse'),3000))]).catch(reason=>'illisible '+clean(reason.message.split('\n')[0]));
-  note(who,'état après échec '+JSON.stringify(seen));
- }
- console.error('DIAGNOSTIC mission2\n'+journal.join('\n')+'\nERREURS BRUTES CHROMIUM\n'+(rawErrors().join('\n')||'aucune'));
-}
 async function open(browser,url,role){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(role=>{window.__mission2Role=role},role);
@@ -85,9 +43,7 @@ async function open(browser,url,role){
   return route.continue();
  });
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const state=await watch(context,page,role);
  await page.goto(url+'/v3-connected.html');await page.waitForFunction(()=>window.RestoSupabaseReady===true);
- await page.evaluate(who=>{window.__mission2Document=who},state.who);state.settled=true;note(state.who,'marqueur posé');
  // Real first-visit tutorial must be dismissed before clicking reservations.
  const welcome=page.locator('#restoTourWelcome');
  await welcome.waitFor({state:'visible',timeout:1500}).catch(()=>{});
@@ -165,7 +121,6 @@ const server=http.createServer((req,response)=>{
    await b.page.locator('#editClient').fill('Saisie non enregistrée B');await b.page.locator('#editNotes').fill('Brouillon B conservé');
    await a.page.locator('#editAllergies').fill('Arachide ajoutée par A');await submit(a.page);await saved(a.page);
    // A fresh shared snapshot must NOT replace B's captured editor version or inputs.
-   note('test','actualisation '+pair[1]);
    await b.page.evaluate(()=>window.RestoRefreshSharedService());await b.page.locator('#editConflict').waitFor({state:'visible'});
    assert.equal(await b.page.locator('#editNotes').inputValue(),'Brouillon B conservé');
    await b.context.setOffline(true);await b.page.waitForFunction(()=>window.RestoSupabaseReady===false);
@@ -185,6 +140,5 @@ const server=http.createServer((req,response)=>{
    passed+=3;console.log('PASS '+pair.join(' / ')+': conflict, reconnect preserving draft/version, explicit review/reload then save');
   }
   console.log(JSON.stringify({passed,failed:0,backend:'in-memory mock; external network blocked',roles:['fb_admin','reception']}));
- }catch(error){await report(error);throw error;
- }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));if(trace)fs.rmSync(path.dirname(trace),{recursive:true,force:true});}
+ }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1});

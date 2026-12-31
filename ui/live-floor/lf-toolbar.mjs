@@ -1,8 +1,9 @@
 // RM-LIVEFLOOR-UX-FINAL (RM-RELEASE-05B) — barre plein écran de Live Floor.
 //
-// Trois zones équilibrées : [Quitter, Plan/Planning] · recherche CENTRÉE · [Salle, zoom, Accueillir].
-// Le plan reste prioritaire : barre d'une seule ligne de 56 px en tablette/PC ; deux lignes
-// compactes en téléphone portrait ; ligne unique avec recherche repliable en téléphone paysage.
+// Plein écran : [Quitter, modes du service] · recherche CENTRÉE · [Salle, Plan/Planning, menu].
+// Une fonction = une commande : zoom, Arrivées et Accueillir flottent sur le plan (hôte), pas ici.
+// Une seule ligne sur PC, tablette paysage et téléphone paysage ; deux lignes en portrait ;
+// recherche repliable sur téléphone.
 // Aucune logique de service ici : la barre émet des intentions (data-lfx-*), l'hôte décide.
 
 import {esc, lfxIcon} from './lf-icons.mjs?v=rm05b-lf382';
@@ -51,6 +52,17 @@ export function toolbarHTML(state) {
     .map(r => `<option value="${esc(r.id)}"${String(r.id) === String(s.room) ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
   const seg = (v, label, icon) => `<button type="button" class="lfx-seg-b" data-lfx-view="${v}" aria-pressed="${s.view === v}">${lfxIcon(icon)}<span>${label}</span></button>`;
   const pct = Math.round(clampZoom(s.zoom) * 100);
+  // `embedded` : l'hôte Live Floor place ses propres commandes dans les emplacements nommés.
+  if (s.embedded) return `<header class="lfx-bar lfx-bar--host" data-layout="${esc(s.layout)}" data-fullscreen="true">
+ <div class="lfx-bar-start"><button type="button" data-lfx-fullscreen></button><span data-lfx-slot="modes"></span></div>
+ <div class="lfx-bar-center" role="search"></div>
+ <div class="lfx-bar-end">
+  <label class="lfx-room"><span class="lfx-sr">Salle affichée</span></label>
+  <div class="lfx-seg" role="group" aria-label="Affichage">${seg('plan', 'Plan', 'map')}${seg('planning', 'Planning', 'calendar-clock')}</div>
+  <button type="button" class="lfx-ibtn" data-lfx-search-open aria-label="Ouvrir la recherche" hidden>${lfxIcon('search')}</button>
+  <span data-lfx-slot="menu"></span>
+ </div>
+</header>`;
   return `<header class="lfx-bar" data-layout="${esc(s.layout)}" data-fullscreen="${s.fullscreen}">
  <div class="lfx-bar-start">
   <button type="button" class="lfx-ibtn" data-lfx-fullscreen aria-pressed="${s.fullscreen}" aria-label="${s.fullscreen ? 'Quitter le plein écran' : 'Plein écran'}">${lfxIcon(s.fullscreen ? 'minimize' : 'maximize')}</button>

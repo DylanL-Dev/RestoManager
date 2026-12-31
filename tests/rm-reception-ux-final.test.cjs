@@ -97,7 +97,7 @@ test('mentions : aucune persistance simulée tant que les RPC privées ne sont p
   assert.equal(gateway.available, null);
   await assert.rejects(gateway.load(['r1']), { code: 'MENTIONS_NOT_PERSISTED' });
   assert.equal(gateway.available, false);
-  await assert.rejects(gateway.write('r1', null, { vip: true }), { code: 'MENTIONS_NOT_PERSISTED' });
+  await assert.rejects(gateway.write('r1', null, { vip: true }, 0), { code: 'MENTIONS_NOT_PERSISTED' });
   assert.deepEqual(gateway.entry('r1'), { revision: 0, mentions: { vip: false, regular: false, occasion: null, occasionNote: '' }, known: false });
   assert.deepEqual(calls, ['guest_mentions_read_v1'], 'Aucune écriture tentée sans contrat actif');
 });
@@ -120,14 +120,14 @@ test('mentions : lecture, création, modification, suppression versionnées et r
   await a.load(['r1']);
   await b.load(['r1']);
   assert.equal(a.available, true);
-  assert.deepEqual(await a.write('r1', null, { vip: true, regular: true }), { changed: true, revision: 1 });
+  assert.deepEqual(await a.write('r1', null, { vip: true, regular: true }, 0), { changed: true, revision: 1 });
   assert.deepEqual(sent.at(-1)[1], { p_id: 'r1', p_revision: 0, p_mentions: { v: 1, vip: true, regular: true, occasion: null } });
-  await assert.rejects(b.write('r1', null, { occasion: 'birthday' }), { code: 'RM001' }, 'Second poste : révision périmée, rien écrasé');
+  await assert.rejects(b.write('r1', null, { occasion: 'birthday' }, 0), { code: 'RM001' }, 'Second poste : révision périmée, rien écrasé');
   await b.load(['r1']);
   assert.equal(b.entry('r1').mentions.vip, true, 'Après actualisation, le second poste voit VIP + Habitué');
-  assert.equal((await b.write('r1', b.entry('r1').mentions, { occasion: 'other', occasionNote: 'Fiançailles fictives', birthdate: '2000-01-01' })).revision, 2);
+  assert.equal((await b.write('r1', b.entry('r1').mentions, { occasion: 'other', occasionNote: 'Fiançailles fictives', birthdate: '2000-01-01' }, 1)).revision, 2);
   assert.deepEqual(server.get('r1').mentions, { v: 1, vip: false, regular: false, occasion: 'other', occasion_note: 'Fiançailles fictives' });
-  assert.deepEqual(await b.write('r1', b.entry('r1').mentions, b.entry('r1').mentions), { changed: false, revision: 2 });
-  assert.equal((await b.write('r1', null, {})).revision, 0, 'Suppression : contrat null');
+  assert.deepEqual(await b.write('r1', b.entry('r1').mentions, b.entry('r1').mentions, 2), { changed: false, revision: 2 });
+  assert.equal((await b.write('r1', null, {}, 2)).revision, 0, 'Suppression : contrat null');
   assert.equal(server.has('r1'), false);
 });

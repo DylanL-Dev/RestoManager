@@ -1,7 +1,7 @@
 import { RM384_ROOM_STATE_RACCORD, RM393_MENTIONS_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 import { createReceptionServerGateway } from './server-gateway.mjs';
-import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1-lfrecfix1';
-import { createMentionsGateway } from './mentions-gateway.mjs';
+import { mountReceptionSpace } from './reception-space.mjs?v=rm395-refresh1-lfrecfix1-lfrecmentions1';
+import { createMentionsGateway } from './mentions-gateway.mjs?v=lfrecmentions1';
 import { createCapacityGateway } from './capacity-gateway.mjs';
 import { publishReceptionArrival, clearReceptionArrival } from '../service-rooms/arrival-basis-host.mjs?v=rm-design-01-raccord2-rec1';
 
@@ -128,7 +128,7 @@ export async function connectReception({ supabase, profile, readServiceState, ca
   // Nouvelle présentation, sur décision explicite. Tout échec laisse l'espace actuel en place, avec les mêmes options.
   let space = null;
   if (document.querySelector('meta[name="restomanager-reception-desk"]')?.content === 'on') try {
-    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk2');
+    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk3-lfrecmentions1');
     if (desk.receptionDeskRequested(window)) space = await desk.openReceptionDesk(window, root, options, contract);
   } catch (error) { window.RestoErrors?.diagnostic('reception-desk', error); }
   if (!ownContext()) { space?.destroy(); return null; }

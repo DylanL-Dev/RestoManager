@@ -5,7 +5,7 @@
 // lorsque le service renvoie un nouvel instantané. Un départ demande toujours deux gestes humains.
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 import { badgesHTML } from './tables-badges.mjs?v=rmtv1';
-import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk4';
+import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk5';
 import { buildTablesView, durationLabel, SORTS } from './tables-model.mjs?v=rmtv1';
 
 const ROOM_STATE = { reserve: 'En réserve', closed: 'Fermée', unknown: 'À vérifier' };
@@ -21,7 +21,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   const doc = slot.ownerDocument, win = doc.defaultView;
   const options = { roomId: null, filter: 'all', sort: 'number', query: '' };
   const ui = { open: null, step: null, pick: null, shown: null, more: false, error: '', conflict: null, form: null, menu: false, find: false, all: false, full: false, stats: false };
-  let view = null, snapshot = null, access = null, visible = false, running = false, destroyed = false, states = new Map(), opener = null, toast = null, toastTimer = null, settleTimer = null, scroll = 0, cached = null, unsettled = null, charge = '', native = false;
+  let view = null, snapshot = null, access = null, visible = false, running = false, destroyed = false, states = new Map(), opener = null, toast = null, toastTimer = null, settleTimer = null, scroll = 0, cached = null, unsettled = null, charge = '';
 
   slot.innerHTML = `<div class="rmdk">
    <header class="rmdk-top"><a class="rmdk-logo" href="v3-connected.html#tables" aria-label="LiveFloor"><img src="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg" width="1141" height="256" alt=""></a>
@@ -66,7 +66,10 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   }
   function menuHTML() {
     const [, label] = syncLabel(), item = (act, ic, title, note = '') => `<button type="button" data-act="${act}" data-key="${act}">${icon(ic)}<span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
-    return `<p><b>${esc(host.venue() || 'Service partagé')}</b><small>Compte Responsable partagé</small></p>` + item('refresh', 'refresh-cw', 'Actualiser les données', `${label}${view.updatedAt ? ', ' + hour(view.updatedAt) : ''}`)
+    // En plein écran, la colonne et la barre basse s'effacent : le menu garde l'accès aux autres écrans.
+    const leave = ui.full ? [['reservations', 'calendar-days', 'Réservations'], ['reservationForm', 'user-plus', 'Ajouter un client'], ['passages', 'utensils-crossed', 'Passages'], ['administration', 'settings', 'Gestion']]
+      .map(([id, ic, title]) => `<button type="button" data-act="go" data-v="${id}" data-key="menu-${id}">${icon(ic)}<span><b>${title}</b></span></button>`).join('') + '<hr>' : '';
+    return `<p><b>${esc(host.venue() || 'Service partagé')}</b><small>Compte Responsable partagé</small></p>` + leave + item('refresh', 'refresh-cw', 'Actualiser les données', `${label}${view.updatedAt ? ', ' + hour(view.updatedAt) : ''}`)
       + (host.canArrivalSettings() ? item('arrival-settings', 'settings', 'Régler la limite des arrivées') : '') + item('theme', host.dark() ? 'sun' : 'moon', host.dark() ? 'Thème clair' : 'Thème sombre') + item('help', 'help', 'Aide et entraînement') + item('legacy', 'arrow-left', 'Écran précédent', 'Revient à la prochaine visite') + item('logout', 'log-out', 'Se déconnecter');
   }
   function chrome() {
@@ -76,7 +79,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     paint(R('sync'), `<i data-on="${state === 'on'}"></i><span>${label}</span>`);
     paint(R('tools'), tool('find', 'search', 'Rechercher', ` aria-expanded="${ui.find}"`) + tool('full', ui.full ? 'minimize' : 'maximize', ui.full ? 'Quitter le plein écran' : 'Plein écran', ` aria-pressed="${ui.full}"`)
       + (host.canHelp() ? tool('help', 'help', 'Aide') : '') + tool('bell', 'bell', unread ? `Notifications, ${unread} non lues` : 'Notifications', ` aria-haspopup="dialog" aria-controls="serviceReminderPanel" aria-expanded="${host.notificationsOpen()}"`, unread ? `<b aria-hidden="true">${esc(unread)}</b>` : '')
-      + `<button type="button" class="rmdk-who" data-act="menu" data-key="menu" aria-expanded="${ui.menu}" aria-controls="rmdk-menu" aria-label="Compte : Service partagé, Responsable"><i aria-hidden="true">RS</i><span><b>Service partagé</b><small>Responsable</small></span></button>`);
+      + `<button type="button" class="rmdk-who" data-act="menu" data-key="menu" aria-expanded="${ui.menu}" aria-controls="rmdk-menu" aria-label="Compte : Service partagé, Responsable"><i aria-hidden="true"><img src="asset/brand/favicon.svg" width="34" height="34" alt=""></i><span><b>Service partagé</b><small>Responsable</small></span></button>`);
     paint(R('menu'), ui.menu ? menuHTML() : ''); R('menu').hidden = !ui.menu;
     root.toggleAttribute('data-full', ui.full); root.toggleAttribute('data-find', ui.find);
   }
@@ -301,9 +304,10 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   }
   const attempt = token => ui.last?.(token);
   function start(make) { ui.last = token => perform(() => make(token)); attempt(null); }
-  async function toggleFull() {
-    ui.full = !ui.full; draw();
-    try { if (ui.full && doc.documentElement.requestFullscreen) { await doc.documentElement.requestFullscreen(); native = true; } else if (native && doc.fullscreenElement) { native = false; await doc.exitFullscreen(); } } catch { /* iPhone : la vue agrandie suffit */ }
+  function toggleFull() {
+    ui.full = !ui.full;
+    if (ui.full) host.fullscreen?.enter(); else host.fullscreen?.exit(); // iPhone : la vue agrandie suffit
+    draw();
   }
   const click = {
     go: v => { if (v === 'tables') { R('scroll').scrollTo({ top: 0 }); return; } closeSheet({ focus: false }); host.go(v); },
@@ -312,7 +316,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     refresh: async () => { ui.menu = false; draw(); try { await host.refresh(); draw(); } catch { say('Actualisation impossible. Vérifiez la connexion.'); } },
     reports: () => { host.go('administration'); win.RestoManagementCategories?.open('manageReports'); },
     find: () => { ui.find = !ui.find; draw(); if (ui.find) input.focus(); else if (input.value) { input.value = options.query = ''; draw(); } },
-    full: () => void toggleFull(), all: () => { ui.all = !ui.all; draw(); }, stats: () => { ui.stats = !ui.stats; draw(); },
+    full: toggleFull, all: () => { ui.all = !ui.all; draw(); }, stats: () => { ui.stats = !ui.stats; draw(); },
     room: v => { options.roomId = v; draw(); }, filter: v => { options.filter = v; draw(); }, reset: () => { Object.assign(options, { filter: 'all', query: '', roomId: 'all' }); input.value = ''; draw(); },
     card: (v, key) => { const c = view.allCards.find(x => x.key === v); if (c) openSheet(c.guest ? 'guest' : 'table', c.guest?.id ?? v, key); },
     table: (v, key) => openSheet('table', v, key), guest: (v, key) => openSheet('guest', v, key), close: () => closeSheet(),
@@ -342,10 +346,10 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   const onChange = event => { if (event.target.name === 'desk-sort') { options.sort = event.target.value; draw(); } };
   const onCancel = event => { event.preventDefault(); if (!running) closeSheet(); };
   const onKey = event => { if (event.key === 'Escape' && !sheet.open) { if (ui.menu) { ui.menu = false; draw(); root.querySelector('[data-key="menu"]').focus(); } else if (ui.find && event.target === input) click.find(); } };
-  const onFull = () => { if (native && !doc.fullscreenElement) { native = false; ui.full = false; draw(); } };
+  const offFull = host.fullscreen?.subscribe(({ closed, retained }) => { if (closed ? ui.full : retained && visible) { ui.full = !closed; draw(); } });
   const onVisible = () => { if (doc.visibilityState === 'visible') draw(); };
   root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('keydown', onKey); sheet.addEventListener('cancel', onCancel);
-  doc.addEventListener('fullscreenchange', onFull); doc.addEventListener('visibilitychange', onVisible);
+  doc.addEventListener('visibilitychange', onVisible);
   R('scroll').addEventListener('scroll', () => { if (visible) scroll = R('scroll').scrollTop; }, { passive: true });
   const timer = win.setInterval(() => { if (doc.visibilityState === 'visible') draw(); }, TICK); // durées affichées, sans appel réseau
 
@@ -353,14 +357,13 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     refresh: draw, focus: () => root.querySelector('h1').focus({ preventScroll: true }), get view() { return view; },
     show(next) {
       if (next === visible) return;
-      if (!next) { ui.menu = false; closeSheet({ focus: false }); visible = false; if (native && doc.fullscreenElement && !doc.documentElement.classList.contains('rmExpressActive')) void doc.exitFullscreen().catch(() => {}); return; }
-      const top = scroll; visible = true; draw(); R('scroll').scrollTop = top;
+      if (!next) { ui.menu = false; closeSheet({ focus: false }); visible = false; return; }
+      const top = scroll; visible = true; if (host.fullscreen?.active || host.fullscreen?.retained) ui.full = true; draw(); R('scroll').scrollTop = top;
     },
     destroy() {
       if (destroyed) return;
       closeSheet({ focus: false }); destroyed = true; visible = false; win.clearInterval(timer); win.clearTimeout(toastTimer); win.clearTimeout(settleTimer);
-      if (native && doc.fullscreenElement) void doc.exitFullscreen().catch(() => {});
-      doc.removeEventListener('fullscreenchange', onFull); doc.removeEventListener('visibilitychange', onVisible); slot.replaceChildren();
+      offFull?.(); doc.removeEventListener('visibilitychange', onVisible); slot.replaceChildren();
     },
   });
 }

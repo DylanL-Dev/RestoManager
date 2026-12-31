@@ -219,6 +219,16 @@ for (const broken of ['tables-station.mjs', 'tables-view.mjs', 'tables-v2.css'])
   await page.getByText(/Utilisez le plan/).waitFor(); await page.getByRole('button', { name: 'Ouvrir le plan Live Floor' }).click(); await page.locator('#rmLiveFloor').waitFor();
   assert.equal(await page.locator('.rmtv-station').count(), 0); await done();
 };
+// Live Floor est partagé avec le Restaurant : sur le poste, ni Gestion, ni Coup de feu, ni cloche, ni simulation.
+for (const [name, width, height] of [['telephone', 390, 844], ['tablette', 820, 1180], ['pc', 1440, 900]]) scenarios[`plan partagé ${name}`] = async (b, o) => {
+  const { G, page, done } = await open(b, o, { width, height }); await login(page, 'Alpha');
+  await page.getByRole('button', { name: 'Ouvrir le plan Live Floor' }).click(); const floor = page.locator('#rmLiveFloor'); await floor.locator('#plan [data-id]').first().waitFor();
+  const forbidden = async label => { for (const s of ['[data-page]', '[data-nav=rush]', '[data-nav=edit]', '#bellBtn', '[data-sp=source]', '[data-sp=manage]', '[data-sp=edit]', '[data-sp=rooms]', '[data-sp=bell]', '[data-prof]']) assert.equal(await floor.locator(s + ':visible').count(), 0, `${label} ${s}`); };
+  await floor.locator('#meBtn').click(); await forbidden('menu'); assert.match(await floor.locator('#meBtn').getAttribute('aria-label'), /Serveur/); await page.keyboard.press('Escape');
+  await floor.locator('#zfull').click(); await floor.locator('#fullExit').waitFor(); await floor.locator('#meBtn').click(); await forbidden('plein écran'); await page.keyboard.press('Escape'); await floor.locator('#fullExit').click();
+  await floor.locator('[data-nav=quit]').filter({ hasText: 'Retour au poste' }).click(); await floor.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Ouvrir le plan Live Floor' }).waitFor(); assert.deepEqual(G.calls.filter(c => c[0] === 'action'), [], 'aucune écriture'); await done();
+};
 for (const [name, width, height] of [['telephone', 390, 844], ['telephone-paysage', 844, 390], ['tablette', 820, 1180], ['pc', 1440, 900]]) for (const theme of ['light', 'dark']) scenarios[`format ${name} ${theme}`] = async (b, o) => {
   const { page, done } = await open(b, o, { width, height, theme, motion: theme === 'dark' ? 'no-preference' : 'reduce' });
   await login(page, 'Alpha'); await enter(page); await page.waitForTimeout(500);

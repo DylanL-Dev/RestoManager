@@ -8,21 +8,28 @@ const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullE
 const toolsBtn = $('#toolsBtn'), fullSearch = $('.search'), searchParent = fullSearch.parentNode,
   searchNext = fullSearch.nextSibling, fullRoot = document.documentElement;
 const fullDisposition = $('#fullDisposition'), fullService = $('#fullService');
-const planList = $('#fullList'), planView = $('#fullPlan'), fullRoom = $('#fullRoom');
+const fullRoom = $('#fullRoom'), fullWelcome = $('#fullWelcome');
 const tabletFocus = matchMedia('(any-pointer:coarse) and (orientation:landscape) and (min-width:900px) and (max-width:1440px) and (min-height:600px)');
 const focusRooms = () => cinemaLayout();
 let roomOptions = '';
+/* Nom entier de la salle ; seul un état inhabituel (réserve, fermée, à vérifier) est ajouté. */
+function roomLabel(r) {
+  const state = REAL && mode === 'serve' ? bridge.roomStateLabel?.(snapshot, r.id) : '';
+  return state && state !== 'Ouverte' ? `${r.name} · ${state}` : r.name;
+}
+/* Liste du plein écran : un état inhabituel vient en premier, il reste lisible même si le nom est long. */
+const roomOption = r => { const label = roomLabel(r); return label === r.name ? label : `${label.slice(r.name.length + 3)} · ${r.name}`; };
 function syncFullRooms() {
   const available = S?.rooms ?? [];
   fullRoom.hidden = !focusRooms() || !available.length;
   if (fullRoom.hidden) return;
-  const label = r => { const state=REAL&&mode==='serve' ? bridge.roomStateLabel?.(snapshot,r.id) : ''; return state?`${r.name} · ${state}`:r.name; };
-  const key = JSON.stringify(available.map(r => [r.id,label(r)]));
+  const key = JSON.stringify(available.map(r => [r.id,roomOption(r)]));
   if (key !== roomOptions) {
-    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(label(r),r.id)));
+    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(roomOption(r),r.id)));
     roomOptions = key;
   }
   fullRoom.value = available.some(r => r.id===roomF) ? roomF : 'all';
+  fullRoom.title = fullRoom.selectedOptions[0]?.text ?? '';
 }
 fullRoom.onchange = () => {
   const value = fullRoom.value;
@@ -35,6 +42,8 @@ const dispositionLayout = matchMedia('(min-width:1024px) and (min-height:600px) 
 const phoneLayout = matchMedia('(max-width:599px), (pointer:coarse) and (max-height:599px)');
 const phoneMenuQuery = matchMedia('(max-width:599px), (pointer:coarse) and (max-width:1000px) and (max-height:599px)');
 let nativeFull = false;
+const screenOwner = bridge.fullscreen ?? null; // absent sur le poste salarié, qui garde sa propre commande
+const managedScreen = () => Boolean(screenOwner?.managed); // compte Restaurant ; la Réception garde le chemin local
 const mayUseFullEditor = () => dispositionLayout.matches && REAL && canEdit() && S?.role === 'resp';
 const compactQueries = [
   matchMedia('(any-pointer:coarse) and (min-width:600px) and (max-width:1366px)'),
@@ -70,9 +79,8 @@ function layoutUI() {
   fullService.hidden = !planFull || mode !== 'edit';
   lfEl.toggleAttribute('data-disposition', !fullService.hidden);
   if (fullService.hidden && $('#fullPublish').open) $('#fullPublish').close('cancel');
-  planList.hidden = planView.hidden = !cinema || !phoneLayout.matches;
-  planList.setAttribute('aria-pressed', String(drawerOpen));
-  planView.setAttribute('aria-pressed', String(!drawerOpen));
+  fullWelcome.hidden = !cinema || drawerOpen; // panneau ouvert : la même commande y figure déjà
+  fullWelcome.disabled = !passageAvailable();
   fullBtn.setAttribute('aria-pressed', String(planFull));
   fullBtn.setAttribute('aria-label', planFull ? 'Quitter le plein écran du plan' : 'Plan en plein écran');
   fullExit.hidden = !planFull;
@@ -82,6 +90,7 @@ function layoutUI() {
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
+  $('#bellBtn').hidden = !bellAllowed();
   updateServiceToolbar();
 }
 function setDrawer(open, focus = true) {
@@ -94,7 +103,10 @@ function setDrawer(open, focus = true) {
   if (open) requestAnimationFrame(() => ($('#side [role=tab][aria-selected=true]') || $('#side')).focus({preventScroll:true}));
   else drawerBtn.focus({preventScroll:true});
 }
-function setFull(on) {
+/** Une fenêtre modale est ouverte, dans la page ou dans le plan (service, rangs, publication) : le focus y reste. */
+const behindModal = () => Boolean(screenOwner) && [...document.querySelectorAll('dialog[open], [aria-modal="true"]'), ...root.querySelectorAll('dialog[open]')].some(node => node.getClientRects().length);
+/** requestNative : clic sur le bouton seulement. Rouvrir ou restaurer la vue adopte l'état réel, sans appel natif. */
+function setFull(on, requestNative = false) {
   on = Boolean(on);
   if (on === planFull) return layoutUI();
   if (on && mode !== 'serve') return;
@@ -108,7 +120,8 @@ function setFull(on) {
     roomsRender();
     fit(false);
   }
-  if (on && document.fullscreenEnabled && !document.fullscreenElement && fullRoot.requestFullscreen) {
+  if (on && requestNative && managedScreen()) screenOwner.enter();
+  else if (on && requestNative && document.fullscreenEnabled && !document.fullscreenElement && fullRoot.requestFullscreen) {
     // Coup de feu and its existing dialogs must remain inside the native fullscreen tree.
     nativeFull = true;
     fullRoot.requestFullscreen({navigationUI:'hide'}).then(() => {
@@ -119,17 +132,20 @@ function setFull(on) {
   if (!on && !compactLayout()) drawerOpen = false;
   sideRender();
   layoutUI();
-  requestAnimationFrame(() => { if (!host.hidden) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
+  requestAnimationFrame(() => { if (!host.hidden && (!screenOwner || planFull === on) && !behindModal()) (on ? fullExit : fullBtn).focus({preventScroll:true}); });
 }
 function exitNativeFloor() {
+  // Une sortie refusée survit au changement de rôle : Quitter la réessaie, sans rien donner d'autre au nouveau compte.
+  if (!nativeFull && (managedScreen() || screenOwner?.retained)) return screenOwner.exit();
   const ownsFullscreen = nativeFull;
   nativeFull = false;
   if (ownsFullscreen && document.fullscreenElement === fullRoot) void document.exitFullscreen().catch(() => {});
 }
 function resetTabletUI() {
   if ($('#fullPublish').open) $('#fullPublish').close('cancel');
-  exitNativeFloor();
+  if (nativeFull) exitNativeFloor(); // chemin local ; le plein écran partagé, lui, survit à la sortie du plan
   planFull = drawerOpen = toolsOpen = false; viewManual = false; viewSize = null;
+  updateServiceToolbar();
   for (const attr of ['data-full','data-cinema','data-tools','data-disposition']) lfEl.removeAttribute(attr);
 }
 /* Une rotation, l'ouverture d'un bandeau ou le plein écran changent la taille du plan :
@@ -144,7 +160,7 @@ function wrapResized() {
   viewSize = [W, H]; render();
 }
 drawerBtn.onclick = () => setDrawer(!drawerOpen);
-fullBtn.onclick = () => setFull(!planFull);
+fullBtn.onclick = () => setFull(!planFull, true);
 fullExit.onclick = () => setFull(false);
 fullDisposition.onclick = () => {
   if (!mayUseFullEditor() || !planFull || mode !== 'serve') return;
@@ -156,8 +172,6 @@ fullService.onclick = () => {
   setMode('serve');
   (fullDisposition.hidden ? fullExit : fullDisposition).focus({preventScroll:true});
 };
-planList.onclick = () => setDrawer(true);
-planView.onclick = () => { setView('plan'); setDrawer(false,false); };
 function setTools(on) {
   if (!cinemaLayout()) return;
   if (on && drawerOpen) setDrawer(false, false);
@@ -166,19 +180,17 @@ function setTools(on) {
   if (!on) toolsBtn.focus({preventScroll:true});
 }
 toolsBtn.onclick = () => setTools(!toolsOpen);
-for (const query of [...compactQueries, tabletFocus, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
+for (const query of [...compactQueries, wideNav, tabletFocus, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
   if (!host.hidden && S) { layoutUI(); render(); popRender(); }
 });
 document.addEventListener('fullscreenchange', () => {
   if (planFull && nativeFull && document.fullscreenElement !== fullRoot) setFull(false);
 });
+// Échap, bouton global ou changement de compte. Si la sortie échoue, la vue agrandie et son bouton Quitter reviennent.
+screenOwner?.subscribe(({closed, retained}) => { if (!host.hidden && S && (closed ? planFull : retained)) setFull(!closed); });
 root.addEventListener('click', e => {
   if (e.target.closest('[data-drawer-close]')) return setDrawer(false);
-  // Une arrivée choisie depuis le panneau : on dégage le plan pour montrer les propositions.
-  if (drawerOpen && place && overlayDrawer() && e.target.closest('#side [data-g]')) {
-    setDrawer(false, false);
-    requestAnimationFrame(() => ($('#arrival:not([hidden]) button') || drawerBtn).focus({preventScroll:true}));
-  }
+
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || host.hidden || serviceDialog.open || $('#fullPublish').open || !$('#menu').hidden) return;

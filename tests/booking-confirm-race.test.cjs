@@ -4,6 +4,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const errors=require('../resto-errors.js');
 const source=fs.readFileSync(require.resolve('../booking-draft.js'),'utf8').replace(/^import[^\n]+\n/,'').replace('export function','(function')+')';
+const BOOKING='aa000000-0000-4000-8000-000000000001';
 const STORE='restomanager_pending_booking_v1';
 const settle=async()=>{for(let i=0;i<20;i++)await new Promise(resolve=>setImmediate(resolve))};
 /** Serveur : une clé par opération, l'état fait foi. Chaque réponse attend answer(action). */
@@ -13,9 +14,9 @@ function server(){
   hold:key=>{operations.set(key,'pending');return {data:{tables:['table-a'],holds:['hold-'+key],seconds:180}}},
   confirm:key=>{
    if(operations.get(key)==='pending'){operations.set(key,'committed');bookings.push(key)}
-   return operations.get(key)==='committed'?{data:{state:'committed',reservation_id:'fiction'}}:{error:{code:'RM001',message:'expired'}}},
+   return operations.get(key)==='committed'?{data:{state:'committed',reservation_id:BOOKING}}:{error:{code:'RM001',message:'expired'}}},
   release:key=>{if(operations.get(key)==='committed')return {data:{state:'committed'}};operations.set(key,'expired');return {data:{state:'released'}}},
-  status:key=>({data:{state:operations.get(key)||'missing'}})
+  status:key=>({data:{state:operations.get(key)||'missing',...(operations.get(key)==='committed'?{reservation_id:BOOKING}:{})}})
  };
  return {operations,bookings,calls,count:action=>calls.filter(c=>c===action).length,waiting,
   rpc(name,args){
@@ -38,7 +39,7 @@ function open(backend,storage=new Map()){
  const window={RestoSupabaseReady:true,RestoErrors:errors,RestoScreens:{current:()=>'reservationForm'},RestoDraftHolds:[],sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},addEventListener(k,f){events[k]=f},dispatchEvent(){}};
  const api=vm.runInNewContext(source,{window,navigator,document,Date,Event,crypto:{randomUUID:()=>'operation-'+ ++uuid},encodeBookingDetails:()=>'',TableStore:{get:()=>({tables:[{id:'table-a',number:2}]})},ReservationEngine:{getDefaultDuration:()=>45},setTimeout:()=>1,clearTimeout(){},setInterval(){}})(backend,(d,t)=>d+'T'+t+':00.000Z');
  const candidate={client:'Invité fictif',type:'exterieur',date:'2032-11-06',time:'19:30',guests:2,notes:'',allergies:''};
- const confirm=()=>{const state={};state.done=api.confirm(candidate).then(()=>{state.verdict='ok'},error=>{state.verdict=error});return state};
+ const confirm=()=>{const state={};state.done=api.confirm(candidate).then(receipt=>{state.receipt=receipt;state.verdict='ok'},error=>{state.verdict=error});return state};
  return {api,storage,events,documentEvents,element,navigator,window,candidate,confirm,snapshot:()=>events['restomanager:supabase-snapshot'](),message:()=>element('bookingDraft').hidden?'':element('draftMessage').textContent};
 }
 function closed(t,backend){
@@ -112,4 +113,23 @@ test('page rechargée avant la réponse : reprise conservée, aucune seconde dem
  assert.equal(JSON.parse(t.storage.get(STORE)).phase,'confirming');
  const again=open(b,t.storage);await settle();b.answer('status');await settle();
  assert.equal(again.api.recoveryState(),'committed');assert.match(again.message(),/déjà été enregistrée/);assert.equal(b.count('confirm'),1);assert.equal(b.bookings.length,1);
+});
+
+test('direct server confirmation carries only the authoritative booking id',async()=>{
+ const b=server(),t=open(b),c=t.confirm();await settle();b.answer('confirm');await c.done;
+ assert.equal(c.receipt?.id,BOOKING);closed(t,b);
+});
+test('confirmation proved by same-operation status yields the authoritative id',async()=>{
+ const b=server(),t=open(b),c=t.confirm();await settle();const answer=b.process('confirm');t.snapshot();await settle();b.answer('status');await c.done;
+ assert.equal(c.receipt?.id,BOOKING);b.deliver(answer);await settle();closed(t,b);
+});
+test('lost answer recovered by same-operation status yields the authoritative id',async()=>{
+ const b=server(),t=open(b),c=t.confirm();await settle();b.lose(b.process('confirm'));await settle();b.answer('status');await c.done;
+ assert.equal(c.receipt?.id,BOOKING);closed(t,b);
+});
+test('malformed or conflicting response ids never authorize follow-up writes',async()=>{
+ for(const data of [{booking:'not-uuid'},{booking:BOOKING,reservation_id:'aa000000-0000-4000-8000-000000000002'}]){
+  const b=server(),t=open(b),c=t.confirm();await settle();const answer=b.process('confirm');answer.result={data};b.deliver(answer);await c.done;
+  assert.equal(c.verdict,'ok');assert.equal(c.receipt?.id,undefined);closed(t,b);
+ }
 });

@@ -14,9 +14,9 @@ import { addDays, formatDay, receptionReservationsView } from '../reception/rese
 import { defaultServiceKey, serviceOf, servicesForDate, serviceSlots } from '../reception/service-slots.mjs';
 import { createSlotEvaluator } from '../reception/slot-board.mjs';
 import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
-import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
+import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
-import { createDeskConfirmation, deskRequest, isForbidden, manageFailure, MAX_RECEPTION_GUESTS, missingForSlots, TYPES } from './desk-booking.mjs?v=lf391desk2';
+import { createDeskConfirmation, deskRequest, isForbidden, manageFailure, MAX_RECEPTION_GUESTS, missingForSlots, TYPES } from './desk-booking.mjs?v=lf391desk3-lfrecmentions1';
 
 const PANES = [['follow', 'clipboard-list', 'Suivi', 'Suivi'], ['book', 'calendar-plus', 'Nouvelle réservation', 'Réserver'], ['availability', 'calendar-days', 'Disponibilités', 'Places'], ['notifications', 'bell', 'Notifications', 'Alertes']];
 const FILTERS = [['today', 'Aujourd’hui'], ['tomorrow', 'Demain'], ['upcoming', 'À venir'], ['all', 'Tout']];
@@ -38,7 +38,8 @@ export function mountReceptionDesk(root, {
   const doc = root.ownerDocument, win = doc.defaultView;
   let gateway = initialGateway, typed = initialTyped, mentions = initialMentions, capacity = initialCapacity, profile = null, gate = null;
   let pane = 'follow', filter = 'today', query = '', notesTab = 'unread', rows = [], kinds = new Map(), feed = [], available = false, stopped = false, denied = false, problem = '', lastSync = null, pending = null, timer = null, visible = true, menu = false, focusRow = null, toast = null, toastTimer = null;
-  const blank = () => ({ type: 'hotel', name: '', room: '', guests: 2, date: today(), service: null, time: '', allergies: '', notes: '' });
+  const blank = () => ({ type: 'hotel', name: '', room: '', guests: 2, date: today(), service: null, time: '', allergies: '', notes: '', mentions: EMPTY_MENTIONS });
+  let recoveryBusy = false, recoveryError = '';
   let draft = blank(), wish = '', errors = {}, done = null, board = { key: null, result: null }, boardRun = 0, typing = null;
   let look = { date: today(), guests: 2 }, seats = { date: null, result: null }, seatsRun = 0, verdicts = { key: null, map: new Map() }, verdictsRun = 0;
 
@@ -108,7 +109,7 @@ export function mountReceptionDesk(root, {
   function badges(row) {
     if (!row) return '';
     const allergy = details ? details.decode(row.details, row.hotelRoom).allergies : '';
-    return badgesHTML(mentionsReady() ? mentions.entry(row.id).mentions : EMPTY_MENTIONS, { allergy });
+    return badgesHTML(typeOf(row.id) === 'hotel' && mentionsReady() ? mentions.entry(row.id).mentions : EMPTY_MENTIONS, { allergy });
   }
   function cardHTML(i) {
     const row = rowOf(i.id), type = typeOf(i.id), off = !writable(), say = label => `${label}, ${i.name}${i.room ? `, chambre ${i.room}` : ''}`, notes = row && details ? details.decode(row.details, row.hotelRoom).notes : '';
@@ -136,12 +137,21 @@ export function mountReceptionDesk(root, {
     hide(R('booking'), Boolean(done));
     paint(R('done'), done ? `<section class="rmrd-card rmrd-ok" role="status">${icon('check')}<h3>Réservation confirmée</h3><p><b>${esc(done.time)}</b>, ${esc(formatDay(done.date))}<br>${esc(who(done.name || 'Client de l’hôtel', done.room, done.type))}, ${plural(done.guests, 'couvert')}</p>${done.note ? `<p class="rmrd-note">${esc(done.note)}</p>` : ''}<div>${btn('rmrd-btn--main', 'again', 'Nouvelle réservation', { ic: 'plus' })}${btn('', 'see', 'Voir dans le suivi', { ic: 'clipboard-list' })}</div></section>` : '');
     if (done) return;
-    paint(R('who'), (outside() ? seg('type', Object.entries(TYPES), draft.type, 'Type de client') : '')
+    const receipt = typed?.recovery;
+    const receiptPanel = outside() && !flow.locked && receipt?.phase === 'confirmed'
+      ? '<p role="status">Une demande extérieure a été confirmée sur ce compte.</p>' + btn('', 'seereceipt', 'Voir dans le suivi', { ic: 'clipboard-list' }) + btn('', 'ackreceipt', 'J’ai vérifié la réservation', { off: recoveryBusy || !writable() })
+      : outside() && !flow.locked && receipt?.phase === 'pending' && !typed.canConfirm
+        ? '<p role="status">Une demande extérieure reste à vérifier sur ce compte.</p>' + btn('', 'dropreceipt', 'Abandonner la demande non confirmée', { off: recoveryBusy || !writable() })
+        : '';
+    paint(R('who'), receiptPanel + (recoveryError ? '<p role="alert">' + esc(recoveryError) + '</p>' : '') + (outside() ? seg('type', Object.entries(TYPES), draft.type, 'Type de client') : '')
       + `<div class="rmrd-two">${hotel ? field('room', 'Chambre', { value: draft.room, max: 40, required: true, off: locked }) : ''}${field('name', 'Nom du client', { value: draft.name, max: 160, required: !hotel, off: locked })}</div>${outside() ? '' : '<p class="rmrd-note">Pour un client extérieur à l’hôtel, appelez le restaurant.</p>'}`);
     paint(R('when'), `<fieldset${locked ? ' disabled' : ''}><legend>Couverts</legend>${guestsHTML('guests', draft.guests)}</fieldset><fieldset${locked ? ' disabled' : ''}><legend>Jour</legend>${daysHTML('day', draft.date)}</fieldset><fieldset${locked ? ' disabled' : ''}><legend>Service</legend><div class="rmrd-services" role="group" aria-label="Service">${services.map(s => `<button type="button" data-act="service" data-v="${s.key}" data-key="service-${s.key}" aria-pressed="${s.key === draft.service}"${s.enabled ? '' : ' disabled'}>${icon(s.icon)}<span><b>${s.label}</b><small>${s.enabled ? `${s.start} à ${s.end}` : 'Fermé'}</small></span></button>`).join('')}</div></fieldset>`);
     paint(R('slots'), slotsHTML(locked));
     paint(R('extras'), field('allergies', 'Allergies et intolérances', { value: draft.allergies, area: true, max: 200, hint: 'Affichées en premier au restaurant.', off: locked }) + field('notes', 'Consignes', { value: draft.notes, area: true, max: 440, off: locked }));
-    mentionsBox(R('mentions'), EMPTY_MENTIONS, 'rmrd-new', locked);
+    const d = draft, port = mentions;
+    mentionsBox(R('mentions'), d.mentions, 'rmrd-new', locked, m => {
+      if (!stopped && draft === d && mentions === port && mentionsReady() && writable() && !flow.locked && d.type === 'hotel') d.mentions = m;
+    }, hasMentions(d.mentions), d, port, hotel);
     paint(R('sum'), sumHTML());
   }
   function slotsHTML(locked) {
@@ -158,11 +168,21 @@ export function mountReceptionDesk(root, {
   function sumHTML() {
     const { phase, message } = flow.state, retry = phase === 'retry', busy = phase === 'confirming', hotel = draft.type === 'hotel', line = (label, value, empty) => `<div${value ? '' : ' data-empty'}><dt>${label}</dt><dd>${value ? esc(value) : empty}</dd></div>`;
     const facts = line('Client', hotel ? [draft.room.trim() && `Chambre ${draft.room.trim()}`, draft.name.trim()].filter(Boolean).join(', ') : draft.name.trim(), 'À renseigner') + line('Couverts', Number(draft.guests) ? String(draft.guests) : '', 'À renseigner') + line('Jour', cap(formatDay(draft.date)), '') + line('Heure', chosen() || flow.locked ? draft.time : '', 'À choisir') + (draft.allergies.trim() ? line('Allergies', draft.allergies.trim(), '') : '');
-    return `<h3>Récapitulatif</h3><dl>${facts}</dl>${retry ? '<p class="rmrd-alert" role="alert">La réponse du restaurant n’est pas arrivée. Réessayez : la réservation ne sera pas créée deux fois.</p>' : phase === 'refused' ? `<p class="rmrd-alert" role="alert">${esc(message)}</p>` : ''}${btn('rmrd-btn--main rmrd-go', 'confirm', busy ? 'Confirmation…' : retry ? 'Réessayer la confirmation' : 'Confirmer la réservation', { ic: 'check', off: busy || !writable() || !(retry || chosen()) })}<p class="rmrd-note">Le restaurant revérifie la place au moment de confirmer.</p>`;
+    return `<h3>Récapitulatif</h3><dl>${facts}</dl>${retry ? '<p class="rmrd-alert" role="alert">La réponse du restaurant n’est pas arrivée. Réessayez : la réservation ne sera pas créée deux fois.</p>' : phase === 'refused' ? `<p class="rmrd-alert" role="alert">${esc(message)}</p>` : ''}${btn('rmrd-btn--main rmrd-go', 'confirm', busy ? 'Confirmation…' : retry ? 'Réessayer la confirmation' : 'Confirmer la réservation', { ic: 'check', off: busy || !writable() || !hotel && !retry && !typed?.canConfirm || !(retry || chosen()) })}<p class="rmrd-note">Le restaurant revérifie la place au moment de confirmer.</p>`;
   }
-  function mentionsBox(node, value, prefix, locked) {
-    if (!mentionsReady()) { paint(node, ''); return; } // contrat absent : aucun champ qui ne s'enregistrerait pas
-    if (paint(node, mentionsFieldsetHTML(node.querySelector('[data-lfx-mentions]') ? readMentionsFieldset(node) : value, { idPrefix: prefix, disabled: locked }))) bindMentionsFieldset(node.querySelector('[data-lfx-mentions]'));
+  const mentionsOwners = new WeakMap();
+  function mentionsBox(node, value, prefix, locked, onChange, pending = false, owner, port, hotel = true) {
+    const prior = mentionsOwners.get(node);
+    if (!prior || prior.owner !== owner || prior.port !== port || prior.hotel !== hotel) {
+      painted.delete(node);
+      mentionsOwners.set(node, { owner, port, hotel });
+    }
+    if (!hotel) { paint(node, prefix === 'rmrd-new' ? '<p class="rmrd-note">Les mentions VIP, habitués et occasions des clients extérieurs sont à transmettre au restaurant.</p>' : ''); return; }
+    const ready = mentionsReady();
+    if (!ready && !pending) { paint(node, ''); return; }
+    if (paint(node, mentionsFieldsetHTML(value, { idPrefix: prefix, disabled: locked || !ready, note: ready ? '' : 'Informations client non confirmées. Vérifiez la fiche de la réservation.' }))) {
+      bindMentionsFieldset(node.querySelector('[data-lfx-mentions]'), { onChange });
+    }
   }
   function settleDraft() {
     if (draft.date < today()) draft.date = today();
@@ -195,20 +215,24 @@ export function mountReceptionDesk(root, {
   const later = () => { win.clearTimeout(typing); typing = win.setTimeout(() => void checkSlots(), TYPING); };
   function change(values) { Object.assign(draft, values); errors = {}; if (['refused', 'confirmed'].includes(flow.state.phase)) flow.reset(); }
   async function confirm() {
-    if (!writable()) return;
+    if (!writable() || draft.type === 'exterieur' && flow.state.phase !== 'retry' && !typed?.canConfirm) return;
     if (flow.state.phase !== 'retry') {
       const parsed = deskRequest(draft);
       if (!parsed.ok) { errors = parsed.errors; draw(); shell.querySelector('[data-bad] :is(input, textarea)')?.focus(); return; }
       if (!chosen()) return;
-      draft.request = parsed.request; draft.mentions = mentionsReady() ? readMentionsFieldset(R('mentions')) : EMPTY_MENTIONS;
+      draft.request = parsed.request;
     }
-    const wanted = draft, state = await flow.confirm(draft.request);
-    if (stopped) return;
+    const wanted = draft, port = mentions, state = await flow.confirm(draft.request);
+    if (stopped || draft !== wanted) return;
     if (state.phase === 'denied') { refuse(state.error); return; }
     if (state.phase === 'refused') { draft.time = ''; await checkSlots({ force: true }); return; }
     if (state.phase !== 'confirmed') return;
     let note = '';
-    if (hasMentions(wanted.mentions) && mentionsReady() && state.reservation?.id) try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, wanted.mentions); } catch (error) { if (isForbidden(error)) { refuse(error); return; } note = 'Les informations client n’ont pas été enregistrées. Ajoutez-les depuis « Modifier ».'; }
+    if (wanted.type === 'hotel' && hasMentions(wanted.mentions)) {
+      note = 'Réservation enregistrée ; informations client non confirmées. Vérifiez la fiche de la réservation.';
+      if (wanted.type === 'hotel' && mentions === port && mentionsReady() && typeof state.reservation?.id === 'string' && state.reservation.id) try { await port.write(state.reservation.id, EMPTY_MENTIONS, wanted.mentions, 0); note = ''; } catch (error) { if (stopped || draft !== wanted) return; if (mentions === port && isForbidden(error)) { refuse(error); return; } }
+    }
+    if (stopped || draft !== wanted) return;
     done = { ...state.request, id: state.reservation?.id ?? null, note }; draft = blank(); wish = ''; board = { key: null, result: null }; painted.delete(R('mentions')); R('mentions').replaceChildren(); flow.reset();
     draw(); R('done').querySelector('[data-act="again"]')?.focus(); await reload();
   }
@@ -258,9 +282,10 @@ export function mountReceptionDesk(root, {
   /* ---------- Fiches : modifier, prévenir, annuler ---------- */
   let edit = null, editOpener = null;
   function openAction(kind, id, key) {
-    const row = rowOf(id); if (!writable() || !row?.editVersion || edit) return;
+    const row = rowOf(id); if (!writable() || typeOf(id) !== 'hotel' || !row?.editVersion || edit) return;
     const decoded = details ? details.decode(row.details, row.hotelRoom) : null;
-    edit = { kind, row, decoded, busy: false, error: '', mentions: kind === 'edit' && mentionsReady() ? mentions.entry(row.id).mentions : EMPTY_MENTIONS, service: serviceOf(row.date, row.time, engine) ?? 'dinner', draft: { room: row.hotelRoom ?? '', name: row.client ?? '', guests: row.guests, date: row.date, time: row.time, allergies: decoded?.allergies ?? '', notes: decoded?.notes ?? '' } };
+    const mentionEntry = kind === 'edit' && kinds.get(row.id) !== 'exterieur' && mentionsReady() ? mentions.entry(row.id) : null;
+    edit = { kind, row, decoded, busy: false, error: '', mentions: mentionEntry?.mentions ?? EMPTY_MENTIONS, mentionsIntent: mentionEntry?.mentions ?? EMPTY_MENTIONS, mentionsRevision: mentionEntry?.known ? mentionEntry.revision : null, service: serviceOf(row.date, row.time, engine) ?? 'dinner', draft: { room: row.hotelRoom ?? '', name: row.client ?? '', guests: row.guests, date: row.date, time: row.time, allergies: decoded?.allergies ?? '', notes: decoded?.notes ?? '' } };
     editOpener = key; errors = {}; painted.delete(dialog); drawEdit(); dialog.showModal(); dialog.querySelector('h2').focus();
   }
   function closeEdit() {
@@ -279,28 +304,36 @@ export function mountReceptionDesk(root, {
     const facts = `<p class="rmrd-recap"><b>${esc(row.time)}</b>, ${esc(formatDay(row.date))}<br>${esc(row.client || 'Client de l’hôtel')}${row.hotelRoom ? `, chambre ${esc(row.hotelRoom)}` : ''}, ${plural(row.guests, 'couvert')}</p>`;
     const body = kind === 'cancel' ? facts + '<p>Le restaurant est informé et la place redevient disponible.</p>' : kind === 'notify' ? facts + '<p>Le restaurant reçoit une alerte sur cette réservation. Rien d’autre ne change.</p>'
       : `<div class="rmrd-two">${field('room', 'Chambre', { value: d.room, max: 40, required: true, off: busy })}${field('name', 'Nom du client', { value: d.name, max: 160, off: busy })}</div><fieldset${busy ? ' disabled' : ''}><legend>Couverts</legend>${guestsHTML('eguests', d.guests)}</fieldset><fieldset${busy ? ' disabled' : ''}><legend>Jour</legend>${daysHTML('eday', d.date)}</fieldset><fieldset${busy ? ' disabled' : ''}><legend>Heure</legend>${seg('eservice', servicesForDate(d.date, engine).filter(s => s.enabled || d.date === row.date).map(s => [s.key, s.label]), edit.service, 'Service')}<div class="rmrd-slots" role="group" aria-label="Heure">${editTimes().map(time => { const same = d.date === row.date && time === row.time; return `<button type="button" data-act="etime" data-v="${time}" data-key="etime-${time}" data-tone="${same ? 'ok' : 'none'}" aria-pressed="${time === d.time}"><b>${time}</b>${same ? '<small>Actuelle</small>' : ''}</button>`; }).join('') || '<p class="rmrd-note">Aucune heure ouverte ce jour.</p>'}</div>${d.time && (d.time !== row.time || d.date !== row.date) ? '<p class="rmrd-note">La nouvelle heure est vérifiée par le restaurant à l’enregistrement.</p>' : ''}</fieldset>${edit.decoded ? field('allergies', 'Allergies et intolérances', { value: d.allergies, area: true, max: 200, off: busy }) + field('notes', 'Consignes', { value: d.notes, area: true, max: 440, off: busy }) : ''}<div data-r="emoods"></div>`;
-    const kept = dialog.querySelector('[data-r="emoods"] [data-lfx-mentions]') ? readMentionsFieldset(dialog.querySelector('[data-r="emoods"]')) : edit.mentions;
-    if (paint(dialog, `<div class="rmrd-form"><header><h2 id="rmrd-dialog-t" tabindex="-1">${title}</h2><button type="button" class="rmrd-ib" data-act="eclose" data-key="eclose" aria-label="Fermer"${busy ? ' disabled' : ''}>${icon('x')}</button></header>${body}${error ? `<p class="rmrd-alert" role="alert">${esc(error)}</p>` : ''}<footer>${btn('', 'eclose', kind === 'cancel' ? 'Garder la réservation' : 'Retour', { key: 'eback', off: busy })}${btn(kind === 'cancel' ? 'rmrd-btn--danger' : 'rmrd-btn--main', 'esave', busy ? 'Envoi…' : { edit: 'Enregistrer', cancel: 'Oui, annuler', notify: 'Prévenir le restaurant' }[kind], { ic: 'check', off: busy || !writable() })}</footer></div>`) && kind === 'edit') mentionsBox(dialog.querySelector('[data-r="emoods"]'), kept, 'rmrd-edit', busy);
+    paint(dialog, `<div class="rmrd-form"><header><h2 id="rmrd-dialog-t" tabindex="-1">${title}</h2><button type="button" class="rmrd-ib" data-act="eclose" data-key="eclose" aria-label="Fermer"${busy ? ' disabled' : ''}>${icon('x')}</button></header>${body}${error ? `<p class="rmrd-alert" role="alert">${esc(error)}</p>` : ''}<footer>${btn('', 'eclose', kind === 'cancel' ? 'Garder la réservation' : 'Retour', { key: 'eback', off: busy })}${btn(kind === 'cancel' ? 'rmrd-btn--danger' : 'rmrd-btn--main', 'esave', busy ? 'Envoi…' : { edit: 'Enregistrer', cancel: 'Oui, annuler', notify: 'Prévenir le restaurant' }[kind], { ic: 'check', off: busy || !writable() })}</footer></div>`);
+    if (kind === 'edit') {
+      const e = edit, port = mentions, pending = JSON.stringify(normalizeMentions(e.mentionsIntent)) !== JSON.stringify(normalizeMentions(e.mentions));
+      mentionsBox(dialog.querySelector('[data-r="emoods"]'), e.mentionsIntent, 'rmrd-edit', busy, m => {
+        if (!stopped && edit === e && mentions === port && mentionsReady() && writable() && !e.busy && kinds.get(e.row.id) !== 'exterieur') e.mentionsIntent = m;
+      }, pending, e, port, kinds.get(row.id) !== 'exterieur');
+    }
   }
   async function saveEdit() {
-    const e = edit; if (!e || e.busy || !writable()) return;
+    const e = edit, port = mentions; if (!e || e.busy || !writable()) return;
     const { kind, row, decoded, draft: d } = e; let request = null, wanted = e.mentions;
     const texts = decoded && (d.allergies !== decoded.allergies || d.notes !== decoded.notes);
     if (kind === 'edit') {
       const parsed = deskRequest({ ...d, type: 'hotel' }); if (!parsed.ok) { errors = parsed.errors; e.error = Object.values(parsed.errors)[0]; drawEdit(); return; }
-      request = parsed.request; wanted = mentionsReady() ? readMentionsFieldset(dialog.querySelector('[data-r="emoods"]')) : e.mentions;
+      request = parsed.request; wanted = e.mentionsIntent;
       // Consignes transmises seulement si elles changent : une ligne ancienne n'est jamais réécrite par erreur.
       if (texts) try { request.details = details.encode({ type: 'hotel', notes: details.validate(decoded, 'notes', d.notes), allergies: details.validate(decoded, 'allergies', d.allergies) }); } catch (error) { e.error = error.message; drawEdit(); return; }
     }
-    const moods = kind === 'edit' && JSON.stringify(normalizeMentions(wanted)) !== JSON.stringify(normalizeMentions(e.mentions));
+    const moods = kind === 'edit' && kinds.get(row.id) !== 'exterieur' && JSON.stringify(normalizeMentions(wanted)) !== JSON.stringify(normalizeMentions(e.mentions));
     const record = kind !== 'edit' || texts || String(row.hotelRoom ?? '') !== d.room || String(row.client ?? '') !== d.name || Number(row.guests) !== Number(d.guests) || row.date !== d.date || row.time !== d.time;
     if (!record && !moods) { closeEdit(); return; }
     e.busy = true; e.error = ''; errors = {}; drawEdit();
     let message = { edit: 'Réservation modifiée.', cancel: 'Réservation annulée.', notify: 'Restaurant prévenu.' }[kind];
     try {
       if (record) await gateway.manage(kind, row, request);
-      if (stopped) return;
-      if (moods) try { await mentions.write(row.id, e.mentions, wanted); } catch (error) { if (isForbidden(error)) throw error; message = `${record ? message + ' ' : ''}Les informations client n’ont pas été enregistrées.`; }
+      if (stopped || edit !== e) return;
+      if (moods && (mentions !== port || !mentionsReady())) {
+        message = (record ? message + ' ' : '') + (hasMentions(wanted) ? 'Informations client non confirmées.' : 'Effacement des mentions non confirmé.') + ' Vérifiez la fiche de la réservation.';
+      } else if (moods) try { await port.write(row.id, e.mentions, wanted, e.mentionsRevision); } catch (error) { if (stopped || edit !== e) return; if (mentions === port && isForbidden(error)) throw error; message = error?.code === 'RM001' ? `${record ? message + ' ' : ''}Les informations client ont changé sur un autre poste. Rouvrez la réservation.` : `${record ? message + ' ' : ''}Les informations client n’ont pas été enregistrées.`; }
+      if (stopped || edit !== e) return;
       closeEdit(); say(message); await reload();
     } catch (error) {
       if (stopped || edit !== e) return;
@@ -311,6 +344,7 @@ export function mountReceptionDesk(root, {
   }
 
   /* ---------- Rendu, lecture, cycle de vie ---------- */
+  function clearToast() { win.clearTimeout(toastTimer); toastTimer = null; toast = null; painted.delete(R('toast')); R('toast').replaceChildren(); }
   function say(text) { win.clearTimeout(toastTimer); toast = text; paint(R('toast'), `<p>${icon('check')}<span>${esc(text)}</span></p>`); toastTimer = win.setTimeout(() => { toast = null; paint(R('toast'), ''); }, TOAST); }
   function draw() {
     if (!visible || gate) return;
@@ -324,7 +358,7 @@ export function mountReceptionDesk(root, {
   function refuse(error) {
     problem = isForbidden(error) ? DENIED : error?.code === 'RECEPTION_SERVER_MISSING' ? error.message : 'Données non actualisées. Nouvel essai automatique.';
     if (!isForbidden(error)) { draw(); return; }
-    denied = true; rows = []; kinds = new Map(); feed = []; draft = blank(); done = null; query = search.value = ''; closeEdit(); stop();
+    clearToast(); denied = true; rows = []; kinds = new Map(); feed = []; draft = blank(); done = null; query = search.value = ''; closeEdit(); stop();
     for (const name of ['hero', 'filters', 'list', 'done', 'who', 'when', 'slots', 'extras', 'mentions', 'sum', 'look', 'services', 'notes']) { painted.delete(R(name)); R(name).replaceChildren(); }
     chrome(); for (const control of shell.querySelectorAll('.rmrd-main :is(button, input, textarea)')) control.disabled = true;
   }
@@ -337,10 +371,10 @@ export function mountReceptionDesk(root, {
       if (stopped || source !== gateway) return;
       // v2 complète v1 : les réservations Hôtel gardent leur projection d'origine.
       const extra = (all ?? []).filter(r => r?.type === 'exterieur' && typeof r.id === 'string' && !hotel.some(h => h.id === r.id)), next = [...hotel, ...extra];
-      if (mentions) try { await mentions.load(next.map(r => r.id)); } catch (error) { if (isForbidden(error)) throw error; }
+      if (mentions) try { await mentions.load(hotel.map(r => r.id)); } catch (error) { if (isForbidden(error)) throw error; }
       if (stopped || source !== gateway) return;
       const first = !available; rows = next; kinds = new Map(next.map(r => [r.id, r.type === 'exterieur' ? 'exterieur' : 'hotel'])); feed = notes; lastSync = Date.now(); available = true; problem = '';
-      if (draft.type === 'exterieur' && !outside() && !flow.locked) draft.type = 'hotel';
+      if (draft.type === 'exterieur' && !outside() && !flow.locked) { const hadMentions = hasMentions(draft.mentions); Object.assign(draft, { type: 'hotel', mentions: EMPTY_MENTIONS }); if (hadMentions) say('Type de client modifié : informations client non conservées.'); }
       draw(); onRefresh?.();
       if (pane === 'book') await checkSlots({ force: first }); if (pane === 'availability') await readSeats({ force: first });
     } catch (error) { if (stopped || source !== gateway) return; available = false; refuse(error); onRefresh?.(error); }
@@ -355,11 +389,31 @@ export function mountReceptionDesk(root, {
     if (focus) shell.querySelector(`[data-pane="${pane}"] h2`)?.focus({ preventScroll: true });
     if (pane === 'book') void checkSlots(); if (pane === 'availability') void readSeats();
   }
+  async function resolveExterior(action) {
+    if (recoveryBusy || !writable() || !typed?.recovery?.key) return false;
+    const source = typed;
+    recoveryBusy = true; recoveryError = '';
+    try {
+      await source.resolve(action);
+      return !stopped && typed === source;
+    } catch (error) {
+      if (stopped || typed !== source) return false;
+      if (isForbidden(error)) { refuse(error); return false; }
+      recoveryError = 'La demande a changé. Vérifiez le suivi avant de recommencer.';
+      await reload();
+      return false;
+    } finally { if (!stopped && typed === source) { recoveryBusy = false; draw(); } }
+  }
+  function followReceipt(id) {
+    filter = 'all'; query = search.value = ''; done = null; show('follow', { focus: true }); reveal(id);
+  }
   const act = {
     pane: v => show(v, { focus: true }), menu: () => { menu = !menu; draw(); if (menu) R('menu').querySelector('button')?.focus(); }, help: () => { menu = false; draw(); host.help(); }, sync: () => { menu = false; draw(); void reload(); }, hours: () => { menu = false; draw(); host.go('administration'); }, theme: () => { host.theme(); draw(); }, news: () => { menu = false; draw(); host.news(); }, logout: () => host.logout(), lock: () => void lock(),
     filter: v => { filter = v; focusRow = null; draw(); }, clear: () => { query = search.value = ''; draw(); search.focus(); }, edit: (v, k) => openAction('edit', v, k), cancel: (v, k) => openAction('cancel', v, k), notify: (v, k) => openAction('notify', v, k),
-    type: v => { if (flow.locked) return; change({ type: v, time: '' }); void checkSlots(); }, guests: v => { change({ guests: Number(v) }); void checkSlots(); }, day: v => { change({ date: v, time: '' }); void checkSlots(); }, service: v => { change({ service: v, time: '' }); void checkSlots(); }, time: v => { change({ time: v }); draw(); }, recheck: () => void checkSlots({ force: true }), confirm: () => void confirm(),
-    again: () => { done = null; show('book'); (R('who').querySelector('input') ?? shell).focus(); }, see: () => { const id = done?.id; filter = 'all'; query = search.value = ''; done = null; show('follow', { focus: true }); reveal(id); },
+    type: v => { if (flow.locked || !outside() || !Object.hasOwn(TYPES, v) || v === draft.type) return; const hadMentions = hasMentions(draft.mentions); change({ type: v, time: '', mentions: EMPTY_MENTIONS }); draw(); if (hadMentions) say('Type de client modifié : informations client non conservées.'); void checkSlots(); }, guests: v => { change({ guests: Number(v) }); void checkSlots(); }, day: v => { change({ date: v, time: '' }); void checkSlots(); }, service: v => { change({ service: v, time: '' }); void checkSlots(); }, time: v => { change({ time: v }); draw(); }, recheck: () => void checkSlots({ force: true }), confirm: () => void confirm(),
+    again: async () => { const source = typed; if (done?.type === 'exterieur' && (!await resolveExterior('ack') || stopped || typed !== source)) return; done = null; show('book'); (R('who').querySelector('input') ?? shell).focus(); },
+    see: () => followReceipt(done?.id), seereceipt: () => followReceipt(typed?.recovery?.reservationId),
+    ackreceipt: () => void resolveExterior('ack'), dropreceipt: () => void resolveExterior('abandon'),
     lookday: v => { look.date = v; void readSeats(); }, lookguests: v => { look.guests = Number(v); void readSeats(); }, wish: v => { const [service, time] = v.split(' '); if (flow.locked) { show('book', { focus: true }); return; } done = null; wish = time; change({ date: look.date, service, time: '', ...(outside() ? { guests: look.guests } : {}) }); show('book', { focus: true }); if (missingForSlots(draft) === 'room') R('who').querySelector('input')?.focus(); },
     tab: v => { notesTab = v; draw(); }, read: v => void markRead([v]), readall: () => void markRead(unread().map(n => n.id)), opennote: v => { const n = receptionNotifications(feed).items.find(x => x.id === v); if (!n) return; filter = 'all'; query = search.value = ''; show('follow', { focus: true }); reveal(n.reservationId); if (!n.read) void markRead([v]); },
     eclose: () => closeEdit(), esave: () => void saveEdit(), eguests: v => { edit.draft.guests = Number(v); drawEdit(); }, eday: v => { Object.assign(edit.draft, { date: v, time: v === edit.row.date ? edit.row.time : '' }); if (!servicesForDate(v, engine).some(s => s.key === edit.service && s.enabled)) edit.service = servicesForDate(v, engine).find(s => s.enabled)?.key ?? edit.service; drawEdit(); }, eservice: v => { edit.service = v; if (!editTimes().includes(edit.draft.time)) edit.draft.time = ''; drawEdit(); }, etime: v => { edit.draft.time = v; drawEdit(); },
@@ -386,14 +440,14 @@ export function mountReceptionDesk(root, {
   function stop() { stopped = true; available = false; win.clearInterval(timer); win.clearTimeout(typing); }
 
   /* ---------- Futur accès par profil : inactif sans port serveur ---------- */
-  function purge() { closeEdit(); rows = []; kinds = new Map(); feed = []; draft = blank(); done = null; wish = ''; query = search.value = ''; lastSync = null; available = false; board = { key: null, result: null }; seats = { date: null, result: null }; verdicts = { key: null, map: new Map() }; boardRun++; seatsRun++; verdictsRun++; flow.reset(); for (const node of shell.querySelectorAll('[data-r]')) if (!['main', 'booking'].includes(node.dataset.r) && !node.matches('[role="alert"], [role="status"]')) { painted.delete(node); node.replaceChildren(); } }
+  function purge() { clearToast(); closeEdit(); recoveryBusy = false; recoveryError = ''; rows = []; kinds = new Map(); feed = []; draft = blank(); done = null; wish = ''; query = search.value = ''; lastSync = null; available = false; board = { key: null, result: null }; seats = { date: null, result: null }; verdicts = { key: null, map: new Map() }; boardRun++; seatsRun++; verdictsRun++; flow.reset(); for (const node of shell.querySelectorAll('[data-r]')) if (!['main', 'booking'].includes(node.dataset.r) && !node.matches('[role="alert"], [role="status"]')) { painted.delete(node); node.replaceChildren(); } }
   async function openGate() {
-    const { mountReceptionProfiles } = await import('./desk-profiles.mjs?v=lf391desk2');
+    purge(); profile = null; gateway = typed = mentions = capacity = null; shell.hidden = true; gateBox.hidden = false; gate = { destroy() {} };
+    const { mountReceptionProfiles } = await import('./desk-profiles.mjs?v=lf391desk3-lfrecmentions1');
     if (stopped) return;
-    purge(); profile = null; gateway = typed = mentions = capacity = null; shell.hidden = true; gateBox.hidden = false;
     gate = mountReceptionProfiles(gateBox, { port: profiles, icon, onOpen: ({ profile: who, session }) => { gate.destroy(); gate = null; ({ gateway, typed = null, mentions = null, capacity = null } = session); profile = who; gateBox.hidden = true; shell.hidden = false; show('follow'); void refresh(); } });
   }
-  async function lock() { if (!profile) return; menu = false; const closing = profiles.close(); await openGate(); await closing; }
+  async function lock() { if (!profile) return; menu = false; clearToast(); const closing = profiles.close(); await openGate(); await closing; }
 
   const guarded = profiles?.capability === 1;
   if (guarded) gate = { destroy() {} }; else show('follow');
@@ -404,7 +458,7 @@ export function mountReceptionDesk(root, {
     /** L'hôte masque l'espace pendant la consultation des horaires, sans le détruire. */
     setVisible(value) { visible = value; if (value) { painted.delete(R('top')); draw(); } else { menu = false; closeEdit(); } },
     setOnline() { if (stopped || gate) return; if (!online()) { available = false; boardRun++; seatsRun++; verdictsRun++; } draw(); if (online()) return refresh(); },
-    isDirty: () => !stopped && (Boolean(edit) || flow.locked || Boolean(draft.room || draft.name || draft.allergies || draft.notes || draft.time)),
+    isDirty: () => !stopped && (Boolean(edit) || flow.locked || Boolean(draft.room || draft.name || draft.allergies || draft.notes || draft.time || hasMentions(draft.mentions))),
     discardDraft() { closeEdit(); if (flow.locked) return; draft = blank(); wish = ''; board = { key: null, result: null }; draw(); },
     destroy() { closeEdit(); stop(); gate?.destroy(); gate = { destroy() {} }; rows = []; feed = []; doc.removeEventListener('keydown', onKey); win.removeEventListener('restomanager:hours', onHours); win.clearTimeout(toastTimer); root.replaceChildren(); },
   };

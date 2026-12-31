@@ -19,13 +19,13 @@ test('RM-ADD-CLIENT raccord: shipped ON, DEV channel only, no URL activation', a
 
 test('RM-ADD-CLIENT raccord: one version everywhere, all of it cached by the DEV worker', () => {
   const html = read('v3-connected.html'), worker = read('sw.js');
-  assert.match(html, /<script type="module" src="ui\/add-client\/add-client-entry\.mjs\?v=rmac5"><\/script>/);
+  assert.match(html, /<script type="module" src="ui\/add-client\/add-client-entry\.mjs\?v=rmac7"><\/script>/);
   for (const file of files) {
-    assert.ok(worker.includes(`"ui/add-client/${file}?v=rmac5"`), file);
+    assert.ok(worker.includes(`"ui/add-client/${file}?v=rmac7"`), file);
     if (file.endsWith('.css')) continue;
-    for (const [, name, version] of read('ui/add-client/' + file).matchAll(/'\.\/([\w-]+\.(?:mjs|css))(\?v=[\w-]+)?'/g)) { assert.ok(files.includes(name), name); assert.equal(version, '?v=rmac5', file + ' → ' + name); }
+    for (const [, name, version] of read('ui/add-client/' + file).matchAll(/'\.\/([\w-]+\.(?:mjs|css))(\?v=[\w-]+)?'/g)) { assert.ok(files.includes(name), name); assert.equal(version, '?v=rmac7', file + ' → ' + name); }
   }
-  assert.match(worker, /const CACHE='restomanager-shell-[^']*-rmac5-/, 'nouveau cache : aucune version mélangée');
+  assert.match(worker, /const CACHE='restomanager-shell-[^']*-rmac7-/, 'nouveau cache : aucune version mélangée');
 });
 
 test('RM-ADD-CLIENT raccord: the guard wraps the very client used by booking-draft.js', () => {
@@ -189,4 +189,51 @@ test('RM-ADD-CLIENT receipts: a lost tab asks its own account to check, without 
   const a = await reopen(g, 'u'); assert.equal(a.guard.review, 'lost');
   assert.equal((await a.client.rpc('booking_draft_v3', { p_action: 'hold', p_key: 'k2' })).error.code, 'REVIEW_REQUIRED'); assert.deepEqual(a.sent, [], 'aucune clé rejouée');
   a.guard.reviewed('lost'); assert.deepEqual([a.guard.review, local.size], [null, 0]);
+});
+
+test('private initial mentions use same session and cannot dispatch unrelated RPC',async()=>{
+ const g=await guarded();
+ assert.equal((await g.guard.mentionsRpc('guest_mentions_read_v1',{p_ids:[]})).data,'ok');
+ assert.equal((await g.guard.mentionsRpc('unrelated_rpc',{})).error.code,'42501');
+ g.state.user='other';
+ assert.equal((await g.guard.mentionsRpc('guest_mentions_write_v1',{})).error.code,'42501');
+ assert.equal(g.sent.length,1);
+});
+test('private mentions receipt from a revoked account is discarded',async()=>{
+ const g=await guarded();let answer;g.state.reply=()=>new Promise(r=>answer=r);
+ const pending=g.guard.mentionsRpc('guest_mentions_write_v1',{});while(!answer)await new Promise(setImmediate);
+ g.source.RestoNotificationContext=null;g.listeners['restomanager:notification-context']();
+ answer({data:{revision:1},error:null});
+ const r=await pending;assert.equal(r.data,null);assert.equal(r.error.code,'42501');
+});
+
+test('private initial mentions reuse existing DEV-only flag; browser fixture stays loopback-only',()=>{
+ const connect=read('ui/add-client/add-client-connect.mjs');
+ assert.match(connect,/RM393_MENTIONS_RACCORD\?createBookingMentionsPort/);
+ assert.match(connect,/if\(mounted&&mentions\)void mentions\.probe/);
+ const fixture=read('tests/supabase/browser-tests.cjs');
+ assert.match(fixture,/if\(addClientQA&&pathname==='\/service-rooms\/placement-scope\.mjs'\)/);
+ assert.match(fixture,/assert\.equal\(new URL\(appUrl\)\.hostname,'127\.0\.0\.1'\)/);
+ assert.match(fixture,/const exact='export const RM393_MENTIONS_RACCORD=activateDevRelease\(true\);'/);
+});
+
+test('confirmation visible puis rechargement immédiat : solder le seul reçu connu sans attendre les minuteries', async () => {
+  const g = await guarded({ setTimeout: () => 0, setInterval: () => 0 });
+  const foreign = g.PENDING_KEY + ':["r","a"]:foreign';
+  g.store.set(foreign, entry('foreign'));
+  g.state.recovery = 'confirming'; g.store.set(g.PENDING_KEY, entry('own'));
+  await g.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'own' });
+  assert.equal(g.store.size, 2);
+  // Aucune conclusion, même si quelqu'un appelle le raccord: reçu conservé.
+  g.guard.settleKnown(); assert.equal(g.store.size, 2);
+  g.state.recovery = null;
+  g.guard.settleKnown(); // callback synchrone avant confirmation visible
+  assert.deepEqual([...g.store.keys()], [foreign], 'seul le reçu de cette page déjà connu se solde');
+  assert.equal(g.sent.length, 1, 'aucune nouvelle RPC');
+  const gone = await guarded({ setTimeout: () => 0, setInterval: () => 0 });
+  gone.state.recovery = 'confirming'; gone.store.set(gone.PENDING_KEY, entry('late'));
+  await gone.client.rpc('booking_draft_v3', { p_action: 'confirm', p_key: 'late' });
+  gone.source.RestoNotificationContext = null; gone.state.recovery = null;
+  gone.guard.settleKnown(); assert.equal(gone.store.size, 1, 'compte révoqué : reçu conservé');
+  assert.match(read('ui/add-client/add-client-connect.mjs'), /onSaved: \(\) => \{ guard\.settleKnown\(\); source\.RestoScreens\.markBookingSaved/);
 });

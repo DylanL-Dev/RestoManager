@@ -604,7 +604,7 @@ function openReservation(id) {
 
 async function openFloor() {
   const expected = generation;
-  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1');
+  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1-lf440future1-lf454fs1');
   if (olderResponse(expected) || !employeeWorkScopeKey(snapshot) || !readServerRights(snapshot?.rights).defaultScope || mode !== 'floor') return;
   floor ??= createEmployeeFloor({
     read:()=>snapshot ? {...snapshot, ...model(snapshot), fresh:escortFresh()} : null,
@@ -673,7 +673,7 @@ const emptyRush = ()=>({
 
 async function openRush() {
   const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1-lf366-policy1');
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1-lf366-policy1-lfexpressfocus1');
   if (olderResponse(expected) || !employeeWorkScopeKey(snapshot) || !readServerRights(snapshot?.rights).defaultScope || mode !== 'rush') return;
   rush ??= mountExpress(document.body,null,{employee:{
     empty:emptyRush,

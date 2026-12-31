@@ -1,0 +1,196 @@
+diff --git a/sw.js b/sw.js
+index afa422d..d580980 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,5 +1,5 @@
+ /* RM-014: shell only; never cache Auth/REST, release checks, or a candidate update as published. */
+-const CACHE='restomanager-shell-20261126-rmsec0304b-lf454ux1-lf391desk2-rmac3-rmac3on1-rmac4-lfmobile1-paxmotion1-rmtv1-lf414desk4-lftableson1-lfreturn2-lf411-lfrecfix1-lfredirect1-lfdash1-lfcontrast1-rmuxpack11fix2-startup1-lfboot3-lfbrand1-coupdefeu2027-4-devonly1-safety1-service1-roomguard1-b3-ops04-arrivals-sheet1-feedback1-ops051-firstseat1-minuit3-livefloor-lf19-design02l2-passage3-menu1-arr1-rm-release-05-cache1-cfux1-gestiondark1-employee2-dev-region1-sess2-recux2-rm05bff1-menualias1-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1';
++const CACHE='restomanager-shell-20261126-rmsec0304b-lf366resp1-lf454ux1-lf391desk2-rmac3-rmac3on1-rmac4-lfmobile1-paxmotion1-rmtv1-lf414desk4-lftableson1-lfreturn2-lf411-lfrecfix1-lfredirect1-lfdash1-lfcontrast1-rmuxpack11fix2-startup1-lfboot3-lfbrand1-coupdefeu2027-4-devonly1-safety1-service1-roomguard1-b3-ops04-arrivals-sheet1-feedback1-ops051-firstseat1-minuit3-livefloor-lf19-design02l2-passage3-menu1-arr1-rm-release-05-cache1-cfux1-gestiondark1-employee2-dev-region1-sess2-recux2-rm05bff1-menualias1-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1';
+ const ROOT=new URL('./',self.registration.scope).pathname;
+ const SHELL=["rm-boot.css", "rm-boot.js", "ui/brand/livefloor-brand.css", "asset/brand/livefloor-horizontal-couleur-fond-sombre.svg", "asset/brand/favicon.svg", "asset/brand/favicon-32.png", "asset/brand/apple-touch-icon.png", "asset/brand/icon-192.png", "asset/brand/icon-512.png", "asset/brand/maskable-512.png", "rm-ux-pack.css", "rm-ux-pack.js", "rm-coupdefeu.css", "rm-coupdefeu.js", "asset/img/logo.png", "asset/img/restomanager-chef-white.svg", "booking-availability.js", "booking-draft.js", "index.html", "lucide-local.js", "manifest.json", "placement-express-adapter.mjs", "placement-gateway.js", "pwa-icon.svg", "reception-service-overview.js", "reservation-details.js", "reservation-edit.js", "reservation-engine.js", "resto-errors.js", "restomanager-env.js", "service-snapshot.js", "service-sync.js", "service-v3-add-choice.js", "service-v3-app-release.js", "service-v3-arrival-preview.css", "service-v3-arrival-preview.js", "service-v3-booking-director-choices.js", "service-v3-calendar-picker.css", "service-v3-calendar-picker.js", "service-v3-closure.js", "service-v3-closeout.css", "service-v3-closeout-model.js", "service-v3-closeout.js", "service-v3-confirm.js", "service-v3-dialogs.js", "service-v3-express-data.mjs", "service-rooms/placement-scope.mjs", "service-v3-express.css", "service-v3-express.mjs", "service-v3-fb-alerts.js", "service-v3-feedback.js", "service-v3-fusion-builder.css", "service-v3-fusions.js", "service-v3-history.js", "service-v3-kpi-detail.js", "service-v3-lucide.js", "service-v3-motion.js", "service-v3-management-categories.css", "service-v3-notification-model.js", "service-v3-notifications.css", "service-v3-passage-cards.css", "service-v3-passage-cards.js", "vendor/qrcode-generator-1.4.4.js", "service-v3-publication-model.js", "service-v3-publication.js", "service-v3-public-booking.js", "service-v3-portal-photo.js", "service-v3-portal-profile.js", "public-restaurant-profile.mjs", "service-v3-public-booking.css", "service-v3-quick-release.js", "service-v3-refresh.js", "service-v3-reminders.js", "service-v3-report-download.js", "service-v3-report-metrics.js", "service-v3-reservation-fields.css", "service-v3-reservation-list-rm005.css", "service-v3-reservations.js", "service-v3-room-choices.js", "service-v3-screens.js", "service-v3-select-picker.js", "service-v3-shared-closure.js", "service-v3-shifts.js", "service-v3-slot-capacity.js", "service-v3-table-admin.js", "service-v3-table-choices.js", "service-v3-table-pressure.js", "service-v3-table-store.js", "service-v3-theme.js", "service-v3-time-picker.js", "service-v3-tutorial.css", "service-v3-tutorial.js", "service-v3-tutorial-model.js", "service-v3-tutorial-training.js", "service-v3-walkin-fast.js", "service-v3-weekly-schedule.css", "service-v3-weekly-schedule.js", "service-v3.css", "service-v3.html", "service-v3.js", "smart-placement-engine.js", "supabase-service-bridge.js", "ui/booking-slot-cards.css", "ui/tokens.css", "v3-connected-auth.js", "v3-connected.html", "v3-supabase-booking.js", "vendor/supabase-js.mjs", "vendor/supabase-js-2.119.0.umd.js", "v3-quick-actions.js", "v3-booking-type-visual.js", "redirect-v3-connected.js"].map(path=>ROOT+path);
+ // The production package uses a -main cache version, including when served on loopback for review.
+@@ -9,6 +9,9 @@ const cacheSimulation=!CACHE.endsWith('-main')&&
+  (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(self.location.hostname)||self.location.origin==='https://dev.livefloor.fr');
+ // Cache exact URLs for the DEV update so a failed network fetch cannot select a prior release.
+ const DEV_RELEASE_IMPORTS=[
++ "ui/reception-hotel/hotel-reception-manager.mjs?v=lf366resp1",
++ "ui/reception-hotel/hotel-post-names.mjs?v=lf366resp1",
++ "ui/reception-hotel/hotel-reception-manager.css?v=lf366resp1",
+  "ui/reception-desk/desk-host.mjs?v=lf391desk2",
+  "ui/reception-desk/reception-desk.mjs?v=lf391desk2",
+  "ui/reception-desk/desk-booking.mjs?v=lf391desk2",
+@@ -32,7 +35,7 @@ const DEV_RELEASE_IMPORTS=[
+  "ui/learning/tips.mjs?v=20261228-lf411",
+  "ui/learning/milestones.mjs?v=20261228-lf411",
+  "ui/learning/learning.css?v=20261228-lf411",
+- "v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1",
++ "v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1",
+  "ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk2",
+  "ui/reception/reception-space.mjs?v=rm395-refresh1-lfrecfix1",
+  "ui/reception/notifications.mjs?v=lfrecfix1",
+@@ -308,7 +311,7 @@ self.addEventListener('fetch',event=>{
+  }).catch(async()=>{
+   const shell={cacheName:CACHE};
+   const exact=await caches.match(request,shell)||await caches.match(request);
+-  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|-rm406rec1|^rm-design-01-raccord2-rec1|^rm-design-01-raccord[12]|-rm366-(?:nav1|return1|lock1)|^rm366-nav1|^sess2-rm366|-hours-save1|(?:^|-)lf405-claim1|(?:^|-)lf366-policy1|-lot0fix1|-lfdash1|-lfcontrast1|-lfhold1|-lfconfirm1|(?:^|-)paxmotion1|^rmac3|^rmac4|-lfmobile1|^rmtv1(?:-lfreturn2)?|(?:^|-)lf414desk4|(?:^|-)lf414desk3|-lf411|(?:^|-)lfrecfix1|-lfdeskguide1|(?:^|-)lf391desk2|(?:^|-)lf391desk1|(?:^|-)lf414desk5|-lf454ux1|(?:^|-)lfrecdoc1)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
++  if(/(?:-lf382|-rm384r[234]|-mentions2|^rm384r2|^rm384-placement2|^rm384-host3|-roomsraccord2|-rm406rec1|^rm-design-01-raccord2-rec1|^rm-design-01-raccord[12]|-rm366-(?:nav1|return1|lock1)|^rm366-nav1|^sess2-rm366|-hours-save1|(?:^|-)lf405-claim1|(?:^|-)lf366-policy1|-lot0fix1|-lfdash1|-lfcontrast1|-lfhold1|-lfconfirm1|(?:^|-)paxmotion1|^rmac3|^rmac4|-lfmobile1|^rmtv1(?:-lfreturn2)?|(?:^|-)lf414desk4|(?:^|-)lf414desk3|-lf411|(?:^|-)lfrecfix1|-lfdeskguide1|(?:^|-)lf391desk2|(?:^|-)lf391desk1|(?:^|-)lf414desk5|-lf454ux1|(?:^|-)lfrecdoc1|(?:^|-)lf366resp1)$/.test(url.searchParams.get('v')||''))return exact||Response.error();
+   return exact||await caches.match(url.pathname,shell)||await caches.match(url.pathname)
+    ||(request.mode==='navigate'?await caches.match(ROOT+'v3-connected.html',shell)||await caches.match(ROOT+'v3-connected.html'):null)
+    ||Response.error();
+diff --git a/tests/lf405-cache.test.cjs b/tests/lf405-cache.test.cjs
+index 855ee80..c381ec1 100644
+--- a/tests/lf405-cache.test.cjs
++++ b/tests/lf405-cache.test.cjs
+@@ -2,13 +2,13 @@
+ const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const root=path.resolve(__dirname,'..'),read=name=>fs.readFileSync(path.join(root,name),'utf8');
+ const sources=['v3-connected.html','employee-station.html','v3-connected-auth.js','v3-supabase-booking.js','service-sync.js','supabase-service-bridge.js','placement-gateway.js','placement-express-adapter.mjs','service-v3-express.mjs','service-v3-express-data.mjs','rm-livefloor-connection.mjs','rm-livefloor.js','rm-livefloor-data.mjs','service-v3-express-simulation.mjs','service-v3-screens.js','service-v3-closeout.js','service-v3-fb-alerts.js','service-v3-public-booking.js','service-v3-shared-closure.js','ui/employee/rm-employee-station.mjs','ui/employee/rm-employee-floor.mjs','ui/employee/rm-employee-ui.mjs','ui/employee/rm-employee-manager.mjs','ui/employee/rm-employee-session.mjs','ui/live-floor/lf-passage.mjs','ui/service-rooms/room-manager-host.mjs','ui/service-rooms/rooms-quick-access.mjs'];
+-const refs=()=>[...new Set(sources.flatMap(file=>[...read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=(?:[\w.-]+-lf405-claim1(?:-lf366-policy1)?(?:-lfhold1)?(?:-lfconfirm1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1)?)?)?(?:-lf454ux1)?|[\w.-]*lf366-policy1(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1)?)?)?(?:-lf454ux1)?))['"]/g)].map(m=>file.endsWith('.html')?m[1]:path.posix.normalize(path.posix.join(path.posix.dirname(file),m[1])))))];
++const refs=()=>[...new Set(sources.flatMap(file=>[...read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=(?:[\w.-]+-lf405-claim1(?:-lf366-policy1)?(?:-lfhold1)?(?:-lfconfirm1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1(?:-lf366resp1)?)?)?)?(?:-lf454ux1)?|[\w.-]*lf366-policy1(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1(?:-lf366resp1)?)?)?)?(?:-lf454ux1)?))['"]/g)].map(m=>file.endsWith('.html')?m[1]:path.posix.normalize(path.posix.join(path.posix.dirname(file),m[1])))))];
+ test('current claim assets exact in manager cache and scoped station package',async()=>{
+  const paths=refs(),worker=read('sw.js');assert.equal(paths.length,36);assert.match(worker,/const CACHE='[^']+-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1'/);
+  for(const ref of paths){assert.ok(worker.includes(JSON.stringify(ref)),ref);assert.ok(fs.existsSync(path.join(root,ref.split('?')[0])),ref);}
+  const {ASSETS}=require('../scripts/build-rm366-station.cjs');
+  for(const file of ASSETS.filter(f=>/\.(?:js|mjs|html)$/.test(f))){
+-  for(const [,ref] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=(?:[\w.-]+-lf405-claim1(?:-lf366-policy1)?(?:-lfhold1)?(?:-lfconfirm1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1)?)?)?(?:-lf454ux1)?|[\w.-]*lf366-policy1(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1)?)?)?(?:-lf454ux1)?))['"]/g)){
++  for(const [,ref] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=(?:[\w.-]+-lf405-claim1(?:-lf366-policy1)?(?:-lfhold1)?(?:-lfconfirm1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1(?:-lf366resp1)?)?)?)?(?:-lf454ux1)?|[\w.-]*lf366-policy1(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1(?:-lf366resp1)?)?)?)?(?:-lf454ux1)?))['"]/g)){
+    const target=path.posix.normalize(path.posix.join(path.posix.dirname(file),ref.split('?')[0]));assert.ok(ASSETS.includes(target),file+' → '+target);
+   }
+  }
+diff --git a/tests/reception-weekly-readonly.test.cjs b/tests/reception-weekly-readonly.test.cjs
+index 6979959..5a9f2e8 100644
+--- a/tests/reception-weekly-readonly.test.cjs
++++ b/tests/reception-weekly-readonly.test.cjs
+@@ -15,5 +15,5 @@ test('Reception can see weekly hours without editing the restaurant schedule',()
+  assert.doesNotMatch(auth.slice(auth.indexOf('const receptionManagement='),auth.indexOf(" window.RestoSharedReservations=[]")),/RestoSaveSharedHours|supabase\.from\('restaurant_hours'\)\.update/);
+  assert.match(css,/\.rmReceptionWeeklyReadonly/);
+  assert.match(css,/@media\(max-width:700px\)/);
+- assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1"><\/script>/);
++ assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1"><\/script>/);
+ });
+diff --git a/tests/rm-reception-desk.test.cjs b/tests/rm-reception-desk.test.cjs
+index 65b2475..dc6382f 100644
+--- a/tests/rm-reception-desk.test.cjs
++++ b/tests/rm-reception-desk.test.cjs
+@@ -13,7 +13,7 @@ test('choix de l’écran : balise DEV seulement, repli par adresse, dépôt DEV
+   // Sans raccord : aucune trace. Avec : balise éteinte, repli présent, versions exactes en cache et refus d'une version absente.
+   const [html, host, worker] = ['v3-connected.html', 'ui/reception/connected.mjs', 'sw.js'].map(read), on = /reception-desk/.test(host);
+   assert.equal(/reception-desk/.test(html), on); assert.equal(/reception-desk/.test(worker), on); if (!on) return;
+-  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk2|') && worker.includes('|(?:^|-)lfrecdoc1)$'));
++  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk2|') && worker.includes('|(?:^|-)lfrecdoc1|') && worker.includes('|(?:^|-)lf366resp1)$'));
+   for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk2"`), file);
+ });
+ test('demandes : chambre pour l’hôtel, nom pour un extérieur, jamais les deux', async () => {
+diff --git a/tests/rm-release-05-cache.test.cjs b/tests/rm-release-05-cache.test.cjs
+index 88c4ad6..423cb60 100644
+--- a/tests/rm-release-05-cache.test.cjs
++++ b/tests/rm-release-05-cache.test.cjs
+@@ -63,7 +63,7 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
+   const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
+   assert.ok(refs.length, name);
+   assert.equal(new Set(refs).size,1,name+' : preload et import doivent rester alignés');
+-  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1$/:/-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1$/);
++  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1$/:/-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1$/);
+   assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
+  }
+  assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=recux2/);
+@@ -86,7 +86,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
+  for(const file of sources){
+   for(const [,value] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=[\w.-]+)['"]/g)){
+    const joined=file.endsWith('.html')?value:path.posix.normalize(path.posix.join(path.posix.dirname(file),value));
+-   const oldLot=joined.replace(/-lf454ux1$/,'').replace(/-lfrecdoc1$/,'').replace(/-lf391desk2$/,'').replace(/-lfdeskguide1$/,'').replace(/-lfrecfix1$/,'').replace(/-lf411$/,'').replace(/-lfdash1$/,'').replace(/-lot0fix1$/,'').replace(/-lf405-claim1(?:-lf366-policy1)?$/,'');
++   const oldLot=joined.replace(/-lf454ux1$/,'').replace(/-lf366resp1$/,'').replace(/-lfrecdoc1$/,'').replace(/-lf391desk2$/,'').replace(/-lfdeskguide1$/,'').replace(/-lfrecfix1$/,'').replace(/-lf411$/,'').replace(/-lfdash1$/,'').replace(/-lot0fix1$/,'').replace(/-lf405-claim1(?:-lf366-policy1)?$/,'');
+    if(!oldLot.endsWith('-lf382')&&!oldLot.endsWith('-lf382-rm384r2')&&!oldLot.endsWith('-lf382-rm384r3')&&!oldLot.endsWith('-lf382-rm384r4')&&!oldLot.endsWith('-lf382-mentions2')&&!oldLot.endsWith('-roomsraccord2')&&!oldLot.endsWith('-roomsraccord2-rm406rec1-rm366-nav1-hours-save1'))continue;
+    const name=joined.split('?')[0];
+    assert.ok(names.includes(name),name);
+@@ -169,7 +169,7 @@ test('RM406: every connected room asset is cached by exact version, with no stal
+  assert.match(html,/<meta name="restomanager-arrival-basis" content="required">/);
+  assert.equal(JSON.parse(read('app-release.json')).currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
+  const roomFiles=['room-manager-host.mjs','rooms-board-flag.mjs','rooms-quick-access.mjs','arrival-basis-host.mjs','arrival-basis.mjs','rooms-board.mjs','rooms-board-model.mjs','rooms-board.css','room-manager.mjs','room-manager.css'].map(f=>'ui/service-rooms/'+f+'?v=rm-design-01-raccord2'+(f==='arrival-basis-host.mjs'?'-rec1':'')+(['room-manager-host.mjs','rooms-quick-access.mjs'].includes(f)?'-lf405-claim1':''));
+- const entries=[...new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-roomsraccord2(?:-rm406rec1-rm366-nav1-hours-save1)?(?:-lf405-claim1(?:-lf366-policy1)?)?(?:-lot0fix1)?(?:-lfdash1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1)?)?)?(?:-lf454ux1)?)"/g)].map(m=>m[1])),read('rm-livefloor-connection.mjs').match(/\.\/(rm-livefloor\.js\?v=[^']+-roomsraccord2-lf405-claim1-lf366-policy1(?:-lf454ux1)?)/)[1],...roomFiles,'ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk2'];
++ const entries=[...new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-roomsraccord2(?:-rm406rec1-rm366-nav1-hours-save1)?(?:-lf405-claim1(?:-lf366-policy1)?)?(?:-lot0fix1)?(?:-lfdash1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1(?:-lf366resp1)?)?)?)?(?:-lf454ux1)?)"/g)].map(m=>m[1])),read('rm-livefloor-connection.mjs').match(/\.\/(rm-livefloor\.js\?v=[^']+-roomsraccord2-lf405-claim1-lf366-policy1(?:-lf454ux1)?)/)[1],...roomFiles,'ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk2'];
+  assert.equal(entries.length,15);
+  for(const p of entries){assert.ok(worker.includes('"'+p+'"'),p);assert.ok(fs.existsSync(path.join(root,p.split('?')[0])),p)}
+  for(const scope of ['/','/RestoManager/']){
+diff --git a/tests/rm003-hours-save.test.cjs b/tests/rm003-hours-save.test.cjs
+index b22c0bc..8c27eb6 100644
+--- a/tests/rm003-hours-save.test.cjs
++++ b/tests/rm003-hours-save.test.cjs
+@@ -55,7 +55,7 @@ test('hours release: exact versions, readback fix cannot use stale unversioned a
+  const html=fs.readFileSync(path.join(dir,'v3-connected.html'),'utf8'),sw=fs.readFileSync(path.join(dir,'sw.js'),'utf8');
+  const release=JSON.parse(fs.readFileSync(path.join(dir,'app-release.json'),'utf8'));
+  assert.equal(release.currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
+- const refs=[...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-hours-save1(?:-lf405-claim1(?:-lf366-policy1)?)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1)?)?)?)"/g)].map(m=>m[1]);
++ const refs=[...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-hours-save1(?:-lf405-claim1(?:-lf366-policy1)?)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk2(?:-lfrecdoc1(?:-lf366resp1)?)?)?)?)"/g)].map(m=>m[1]);
+  assert.equal(refs.length,3);
+  const exact=[...new Set(refs)];assert.equal(exact.length,2);
+  for(const entry of exact)assert.ok(sw.includes(JSON.stringify(entry)),entry);
+diff --git a/tests/rm010-shared-threshold-sync.test.cjs b/tests/rm010-shared-threshold-sync.test.cjs
+index 584f7a6..b699126 100644
+--- a/tests/rm010-shared-threshold-sync.test.cjs
++++ b/tests/rm010-shared-threshold-sync.test.cjs
+@@ -29,8 +29,8 @@ test('RM-010 Recéption receives missed updates via visible-tab reconciliation',
+ });
+ test('RM-010 JS asset refresh invalidates old code across browser and PWA',()=>{
+  assert.match(html,/service-v3\.js\?v=20261116-rm013a1/);
+- assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1"><\/script>/);
+- assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1">/);
++ assert.match(html,/<script type="module" src="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1"><\/script>/);
++ assert.match(html,/<link rel="modulepreload" href="v3-connected-auth\.js\?v=2027\.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1">/);
+  assert.match(auth,/supabase-service-bridge\.js\?v=20261117-rm012-rm05c1-mentions2-lf405-claim1['"]/);
+  for(const asset of ['v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1',
+   'supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2',
+diff --git a/v3-connected-auth.js b/v3-connected-auth.js
+index fad21d2..dda1c3b 100644
+--- a/v3-connected-auth.js
++++ b/v3-connected-auth.js
+@@ -239,6 +239,11 @@ try{
+     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
+   void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1-lf366-policy1').then(({mountEmployeeManagement})=>
+    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
++  if(document.querySelector('meta[name="restomanager-hotel-reception"]')?.content==='on'){
++   const listed=document.querySelector('meta[name="restomanager-hotel-post"]')?.content==='on';
++   void import('./ui/reception-hotel/hotel-reception-manager.mjs?v=lf366resp1').then(({mountHotelReceptionManagement})=>
++    mountHotelReceptionManagement(establishmentBody,supabase,authUser.id,{listed})).catch(()=>{});
++  }
+  }
+ 
+ 
+@@ -393,8 +398,9 @@ try{
+   const permittedCloseout=!window.RestoReception&&window.RestoServiceCapabilities?.service_regularization===1&&form?.id==='rm012ConfirmationForm';
+   const permittedWeb=!window.RestoReception&&window.RestoServiceCapabilities?.public_booking===1&&form?.id==='rm015WebSettings';
+   const permittedEmployees=!window.RestoReception&&form?.dataset?.employeeOperation&&form.closest('#manageEmployees');
+-  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees);
+-  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
++  const permittedHotel=!window.RestoReception&&form?.dataset?.form&&form.closest('#manageHotelReception');
++  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees||permittedHotel);
++  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees&&!permittedHotel))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
+   if(e.type==='click'){
+    const btn=target.closest?.('button');
+    if(!btn||btn===logout||btn.id==='reportIssueSubmit')return;
+diff --git a/v3-connected.html b/v3-connected.html
+index ea13de4..56e77c4 100644
+--- a/v3-connected.html
++++ b/v3-connected.html
+@@ -1009,9 +1009,11 @@ html[data-theme="dark"] #rushDashboard .rmLiveCompactCount{color:#bbf6d5}
+ html.reception #rmImmediateAvailability{display:none!important}
+ </style>
+ <meta name="restomanager-tables-v2" content="desk">
++<meta name="restomanager-hotel-reception" content="off">
++<meta name="restomanager-hotel-post" content="off">
+ <link rel="stylesheet" href="ui/tokens.css?v=rmdesign02l2">
+ <link rel="stylesheet" href="rm-ux-pack.css?v=rmdesign02l2-lfmobile1-paxmotion1">
+-<link rel="modulepreload" href="v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1">
++<link rel="modulepreload" href="v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1">
+ <link rel="stylesheet" href="rm-coupdefeu.css?v=2027.4-minuit3-lfcontrast1">
+ <link rel="stylesheet" href="rm-boot.css?v=3">
+ <link rel="stylesheet" href="ui/brand/livefloor-brand.css?v=lfbrand1">
+@@ -1035,7 +1037,7 @@ html.reception #rmImmediateAvailability{display:none!important}
+ <a href="#administration" class="mobileNavItem" data-nav="administration"><span class="mobileNavIcon" aria-hidden="true"><i data-lucide="settings" class="navSvgIcon" aria-hidden="true"></i></span><span>Gestion</span></a>
+ </nav>
+ <script src="resto-errors.js?v=20261112-weekend-closures1"></script><script src="reservation-engine.js?v=2027.4-minuit3"></script><script src="service-v3-table-store.js?v=20261106-messages"></script><script src="service-v3-dialogs.js?v=20261108-tables-display-cfux1"></script><script src="service-v3-confirm.js?v=20261104-occupied1"></script><script src="service-v3-table-pressure.js?v=2027.4-minuit3"></script><script src="booking-availability.js?v=20261108-tables-display"></script><script src="service-v3-kpi-detail.js?v=20261109-director-feedback1"></script><script src="service-v3.js?v=20261116-rm013a1-rmux02.2d-rm05c1-roomsraccord2-lot0fix1-lfdash1"></script><script src="smart-placement-engine.js?v=2027.4-minuit3-passage1-rm05c1"></script><script src="reservation-edit.js?v=20261120-rm0158"></script><script src="service-v3-reservations.js?v=20261120-rm0159-rmux02.1c-rmux02.2d-rm05c1"></script><script src="service-v3-walkin-fast.js?v=20261113-weekly-walkin1"></script><script src="service-v3-quick-release.js?v=2027.4"></script><script src="service-v3-table-choices.js?v=20261109-reception-readonly1"></script>
+-<script src="service-v3-passage-cards.js?v=20261111-rooms-fusions4"></script><script src="v3-quick-actions.js?v=20261125-rmsec04"></script><script src="v3-booking-type-visual.js?v=20261125-rmsec04"></script><script src="service-v3-table-admin.js?v=20261116-rm013a1"></script><script src="service-v3-room-choices.js?v=20261116-rm013a1"></script><script src="service-v3-screens.js?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1"></script><script src="service-v3-fusions.js?v=20261112-management-layout1-lf454ux1"></script><script src="service-v3-report-metrics.js?v=20261106-metrics-audit1"></script><script src="service-v3-history.js?v=20261106-metrics-audit1"></script><link rel="stylesheet" href="service-v3-weekly-schedule.css?v=20261113-tablet-layout2"><script src="service-v3-shifts.js?v=20261112-weekly1-hours-save1"></script><script src="service-v3-weekly-schedule.js?v=20261113-tablet-icons2"></script><script src="service-v3-closure.js?v=20261106-shared-closure-guard1"></script><script src="service-v3-shared-closure.js?v=20261117-rm012-rm05c1-lf405-claim1"></script><link rel="stylesheet" href="service-v3-closeout.css?v=20261117-rm012"><script src="service-v3-closeout-model.js?v=20261117-rm012-policy1"></script><script src="service-v3-closeout.js?v=20261126-rmux11.1-rm05c1-lf405-claim1"></script><script src="service-v3-report-download.js?v=20261106-metrics-audit1-lf454ux1"></script><link rel="stylesheet" href="service-v3-notifications.css?v=20261117-rm016-newsbutton1-rmux02.2b"><script src="service-v3-notification-model.js?v=20261116-rm014-swipe1-rec1"></script><script src="service-v3-reminders.js?v=20261116-rm014-swipe1-rmux02.2b"></script><link rel="stylesheet" href="service-v3-public-booking.css?v=20261120-rm0158"><script src="vendor/qrcode-generator-1.4.4.js?v=1.4.4"></script><script src="service-v3-publication-model.js?v=20261122-rm01513"></script><script src="service-v3-publication.js?v=20261121-rm01510"></script><script src="service-v3-portal-profile.js?v=20261120-rm0158"></script><script src="service-v3-portal-photo.js?v=20261120-rm0158-lf454ux1"></script><script src="service-v3-public-booking.js?v=20261122-rm01513-hotel-icon-rm05c1-lf405-claim1-lf454ux1"></script><script src="service-v3-fb-alerts.js?v=20261116-rm014-rm05c1-lf405-claim1"></script><script src="service-v3-add-choice.js?v=20261108-nav01-back1"></script><script src="service-v3-time-picker.js?v=20261107-minute-default1"></script><script src="service-v3-slot-capacity.js?v=20261113-seats1"></script><link rel="stylesheet" href="service-v3-arrival-preview.css?v=20261114-main-advisory1"><script src="service-v3-booking-director-choices.js?v=20261113-real-tables1"></script><script src="service-v3-arrival-preview.js?v=20261114-rm008-closed1"></script><script src="service-v3-calendar-picker.js?v=20261120-rm0159"></script><script src="service-v3-theme.js?v=20261107-custom-trigger1-lf454ux1"></script><script src="service-v3-refresh.js?v=20261118-rm0152-lf4"></script><script src="service-v3-app-release.js?v=20261117-rm016-newsbutton1-lf454ux1"></script><script src="service-v3-select-picker.js?v=20261120-rm0158"></script><script src="reception-service-overview.js?v=20261112-sync-clarity1-rmux02.2d"></script><script src="service-v3-tutorial-model.js?v=20261228-lf411-lfdeskguide1-lfrecdoc1-passage3"></script><script src="service-v3-tutorial-training.js?v=20261117-rm016"></script><script type="module" src="ui/add-client/add-client-entry.mjs?v=rmac4"></script><script type="module" src="v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1"></script><script type="module" src="v3-supabase-booking.js?v=2027.4-minuit3-passage1-rm05c1-rm384r2-lf405-claim1-lfhold1-lfconfirm1"></script><style id="receptionTableCaptionFix">
++<script src="service-v3-passage-cards.js?v=20261111-rooms-fusions4"></script><script src="v3-quick-actions.js?v=20261125-rmsec04"></script><script src="v3-booking-type-visual.js?v=20261125-rmsec04"></script><script src="service-v3-table-admin.js?v=20261116-rm013a1"></script><script src="service-v3-room-choices.js?v=20261116-rm013a1"></script><script src="service-v3-screens.js?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-menualias1-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1"></script><script src="service-v3-fusions.js?v=20261112-management-layout1-lf454ux1"></script><script src="service-v3-report-metrics.js?v=20261106-metrics-audit1"></script><script src="service-v3-history.js?v=20261106-metrics-audit1"></script><link rel="stylesheet" href="service-v3-weekly-schedule.css?v=20261113-tablet-layout2"><script src="service-v3-shifts.js?v=20261112-weekly1-hours-save1"></script><script src="service-v3-weekly-schedule.js?v=20261113-tablet-icons2"></script><script src="service-v3-closure.js?v=20261106-shared-closure-guard1"></script><script src="service-v3-shared-closure.js?v=20261117-rm012-rm05c1-lf405-claim1"></script><link rel="stylesheet" href="service-v3-closeout.css?v=20261117-rm012"><script src="service-v3-closeout-model.js?v=20261117-rm012-policy1"></script><script src="service-v3-closeout.js?v=20261126-rmux11.1-rm05c1-lf405-claim1"></script><script src="service-v3-report-download.js?v=20261106-metrics-audit1-lf454ux1"></script><link rel="stylesheet" href="service-v3-notifications.css?v=20261117-rm016-newsbutton1-rmux02.2b"><script src="service-v3-notification-model.js?v=20261116-rm014-swipe1-rec1"></script><script src="service-v3-reminders.js?v=20261116-rm014-swipe1-rmux02.2b"></script><link rel="stylesheet" href="service-v3-public-booking.css?v=20261120-rm0158"><script src="vendor/qrcode-generator-1.4.4.js?v=1.4.4"></script><script src="service-v3-publication-model.js?v=20261122-rm01513"></script><script src="service-v3-publication.js?v=20261121-rm01510"></script><script src="service-v3-portal-profile.js?v=20261120-rm0158"></script><script src="service-v3-portal-photo.js?v=20261120-rm0158-lf454ux1"></script><script src="service-v3-public-booking.js?v=20261122-rm01513-hotel-icon-rm05c1-lf405-claim1-lf454ux1"></script><script src="service-v3-fb-alerts.js?v=20261116-rm014-rm05c1-lf405-claim1"></script><script src="service-v3-add-choice.js?v=20261108-nav01-back1"></script><script src="service-v3-time-picker.js?v=20261107-minute-default1"></script><script src="service-v3-slot-capacity.js?v=20261113-seats1"></script><link rel="stylesheet" href="service-v3-arrival-preview.css?v=20261114-main-advisory1"><script src="service-v3-booking-director-choices.js?v=20261113-real-tables1"></script><script src="service-v3-arrival-preview.js?v=20261114-rm008-closed1"></script><script src="service-v3-calendar-picker.js?v=20261120-rm0159"></script><script src="service-v3-theme.js?v=20261107-custom-trigger1-lf454ux1"></script><script src="service-v3-refresh.js?v=20261118-rm0152-lf4"></script><script src="service-v3-app-release.js?v=20261117-rm016-newsbutton1-lf454ux1"></script><script src="service-v3-select-picker.js?v=20261120-rm0158"></script><script src="reception-service-overview.js?v=20261112-sync-clarity1-rmux02.2d"></script><script src="service-v3-tutorial-model.js?v=20261228-lf411-lfdeskguide1-lfrecdoc1-passage3"></script><script src="service-v3-tutorial-training.js?v=20261117-rm016"></script><script type="module" src="ui/add-client/add-client-entry.mjs?v=rmac4"></script><script type="module" src="v3-connected-auth.js?v=2027.4-minuit3-lf3-emp3-sess2-rm05c1-recux2-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lf366resp1"></script><script type="module" src="v3-supabase-booking.js?v=2027.4-minuit3-passage1-rm05c1-rm384r2-lf405-claim1-lfhold1-lfconfirm1"></script><style id="receptionTableCaptionFix">
+ /* Reception only: override the compact editor's display:grid!important label rules. */
+ html.reception #editForm.editFormModern > label:has(#editTable),
+ html.reception #bookingForm label:has(#bookingTable),

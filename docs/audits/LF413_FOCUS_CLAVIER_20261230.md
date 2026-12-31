@@ -70,3 +70,36 @@ Les fichiers du module s'importent par version exacte : `rmac4` devient `rmac5` 
 - Le contour de focus du champ date dépend de `:focus-visible` et peut manquer en Maj+Tab. Déjà vrai sur DEV, non modifié.
 
 Retour arrière : annuler la fusion. Aucune donnée à reprendre.
+
+---
+
+## Reprise du 31/12/2026 sur DEV `45d2ed90`
+
+Tout ce qui précède décrit #458 sur son ancienne base et reste tel quel. #458 (`003062e1`) n'est plus fusionnable : DEV a reçu entre-temps les mentions, les reçus et `rmac6`. Le correctif est reporté sur la base exacte `45d2ed903de3c771cb3342f0c3fe73b3530c7dd3`, en local, sans publication.
+
+**Repris.** Le seul bloc focus de `add-client-view.mjs`, identique ligne pour ligne à #458, et `stopKeeping()` à la fermeture. Les mentions, la construction de la demande, le récapitulatif, les reçus, les droits et les appels privés de DEV ne changent pas.
+
+**Non repris.** Les trois tests PostgreSQL, déjà couverts sur DEV, et le diagnostic ajouté à `mission2.cjs`. La cause de l'ancien échec CI n'est pas établie.
+
+**Versions.** `rmac6` devient `rmac7` dans le module, dans dix ressources de `sw.js` et dans une balise de `v3-connected.html`. Le nom du cache et le refus d'une version absente gardent `rmac5` et `rmac6`. La section « Versions et raccord » ci-dessus, avec `rmac5`, est historique.
+
+**Zone mentions.** Elle est reconstruite quand l'accès arrive ou disparaît. Quatre cas ajoutés :
+
+- page réelle, 390×844 et 844×390 : accès reçu pendant une saisie, zone parcourue au Tab, au Maj+Tab et en rafale, aucun maintien ni appel supplémentaire ;
+- vue seule, souris puis toucher : contrôle actif retiré avec la zone sans défilement, zone retrouvée ensuite, aucun saut au clic, même après reconstruction.
+
+| Contrôle (données fictives) | DEV `45d2ed90` | Candidat |
+|---|---|---|
+| Assertion d'origine, CPU×6, 10 essais | 8 échecs | 0 échec |
+| Cinq cas clavier d'origine | 4 en échec, 360 sombre réussi | 5 réussis |
+| Souris et toucher d'origine | 2 en échec (saut au clic) | 2 réussis |
+| Mentions, vue seule, 5 essais | 5 échecs sur 5 (saut au clic) | 5 réussites sur 5 |
+| Mentions, page réelle | réussis | réussis |
+
+Les deux cas mentions en page réelle protègent d'une régression ; ils ne démontrent pas le défaut. Pendant l'essai complet sur DEV, « cadrage sombre » a aussi échoué (créneau caché de 60 px).
+
+`npm test` : 1138 réussis, 0 échec, 2 ignorés, puis 18/18. Mission2 normale : 14/14, navigateur 13/13. Réussis aussi : chaîne « Ajouter un client », mission3, reprise d'accompagnement, confirmation concurrente, ouverture du maintien, cohérence, plein écran (1 cas ignoré : touche Échap réelle) et Réception Hôtel. Le banc mobile et mission2 passent aussi avec Chromium 141.
+
+**Réserve hors lot.** `lf366-hotel-post-journey.cjs` dépasse son délai de 8 s quand la machine est chargée, sur DEV comme ici ; seul, il réussit des deux côtés. Il ne charge aucun fichier modifié.
+
+Les limites ci-dessus restent valables : aucun appareil réel, Safari, Firefox ni environnement hébergé. Retour arrière : annuler la fusion, aucune donnée à reprendre. Si `rmac7` a déjà été servi, republier l'ancien contenu sous une version nouvelle plutôt que réutiliser `rmac6`.

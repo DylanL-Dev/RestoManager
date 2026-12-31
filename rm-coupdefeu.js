@@ -315,23 +315,21 @@
       return;
     }
     if (e.key === 'Enter' && tgt === $('.rmExpressSearch input', ex) && !e.isComposing) {
-      const first = $$('[data-arrivals] button[data-action=select], [data-arrivals] button[data-action=inspect-table]', ex).find(visible);
-      if (first) { e.preventDefault(); first.click(); requestAnimationFrame(() => { const t = $('.rmExpressOptions > .rmExpressTile', ex); (t && visible(t) ? t : first).focus({ preventScroll: true }); }); }
+      const first = $$('[data-arrivals] button[data-action=select], [data-arrivals] button[data-action=inspect-table]', ex).find(b => !b.disabled && visible(b));
+      if (first) {
+        e.preventDefault(); first.click();
+        // La sélection applique son rendu synchroniquement : ne pas reprendre le focus après une autre touche.
+        if (visible(ex)) {
+          const t = $$('.rmExpressOptions > .rmExpressTile[data-action=choose]', ex).find(b => !b.disabled && !b.closest('[hidden]') && visible(b));
+          t?.focus({ preventScroll: true });
+        }
+      }
       return;
     }
     if ((e.key === '1' || e.key === '2') && !typing) {
       const t = $$('.rmExpressOptions > .rmExpressTile', ex)[+e.key - 1];
       if (t && visible(t)) { e.preventDefault(); t.click(); } // raccourci : même effet qu'un clic de l'utilisateur
     }
-  }, true);
-  // Une table choisie (clic, toucher ou touche 1/2) : le curseur passe sur « Installer », Entrée valide
-  // (écoute en phase de capture : l'app arrête la propagation du clic ; on attend la fin de son redessin,
-  //  car elle replace elle-même le focus sur la table choisie)
-  document.addEventListener('click', e => {
-    if (!e.target.closest?.('#rmExpress .rmExpressOptions .rmExpressTile, #rmExpress [data-all-tables] .rmExpressTile')) return;
-    let n = 0;
-    const go = () => { const b = $('#rmExpress [data-install]:not([hidden]) .rmExpressPrimary'); if (b && visible(b)) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); } if (++n < 3) setTimeout(go, 120); };
-    setTimeout(go, 120);
   }, true);
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.target.closest?.('#rmExpress .rmExpressArrival, #rmExpress button.rmExpressTile')) buzz(); }, { passive: true });
 

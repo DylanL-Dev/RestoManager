@@ -48,11 +48,15 @@ export function createMentionsGateway({ rpc }) {
       return cache;
     },
     /** Écriture versionnée. Renvoie { changed, revision }. Refus RM001 si un autre poste a modifié. */
-    async write(id, before, after) {
+    async write(id, before, after, expectedRevision) {
       if (available !== true) throw Object.assign(new Error('Mentions client non enregistrables pour le moment.'), { code: 'MENTIONS_NOT_PERSISTED' });
-      const entry = cache.get(id) ?? { revision: 0, mentions: EMPTY_MENTIONS };
-      if (sameMentions(before ?? entry.mentions, after)) return { changed: false, revision: entry.revision };
-      const data = await call(MENTIONS_RPC.write, { p_id: id, p_revision: entry.revision, p_mentions: toStorage(normalizeMentions(after)) });
+      const entry = cache.get(id);
+      // Revision captured when the form opened, or 0 for an authoritative new booking.
+      if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || (entry && entry.revision !== expectedRevision)) {
+        throw Object.assign(new Error('Les informations client ont changé. Rouvrez la réservation.'), { code: 'RM001' });
+      }
+      if (sameMentions(before ?? entry?.mentions ?? EMPTY_MENTIONS, after)) return { changed: false, revision: expectedRevision };
+      const data = await call(MENTIONS_RPC.write, { p_id: id, p_revision: expectedRevision, p_mentions: toStorage(normalizeMentions(after)) });
       if (data?.id !== id || !Number.isInteger(data.revision)) throw new Error('Enregistrement des mentions non confirmé.');
       cache.set(id, { revision: data.revision, mentions: fromStorage(data.mentions), known: true });
       return { changed: true, revision: data.revision };

@@ -8,6 +8,7 @@ const {employeeDatabase, token, hash, manager, receiver, venue, otherVenue,
   table, room, guest, lit, root} = require('./rm-employee-service-support.cjs');
 const {uid} = require('./rm012-support.cjs');
 
+const {withFinalPinCatalogue,verifyPinCapacityNight} = require('./pin-capacity-guard.cjs');
 const contract = 'supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-v2.';
 const proposals = 'supabase/proposals/';
 const marker = 'supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-sync-marker.';
@@ -379,11 +380,15 @@ async function optionalScenarios(db,{stationWalkin=false}={}){
   // rm012_now fixture clock, restoring it before continuing PIN assertions.
   const booking = await db.json(`select row_to_json(r) from (select starts_at,ends_at,edit_version,status from public.reservations where id=${lit(target)}) r`);
   const eligibleNow = await db.ok(`select private.rm_release05_same_service_v1(${lit(venue)},${lit(booking.starts_at)},${lit(booking.ends_at)},clock_timestamp())`) === 't';
-  if (!eligibleNow) {
+  // Only a real promise carries this denial. Without one, managers may also
+  // install after the planned end: see pin-capacity-guard.cjs for both cases.
+  if (!eligibleNow) await withFinalPinCatalogue(db, async () => {
+    await db.ok(`insert into ${capTable}(reservation_id,kind,promised_tables) values (${lit(target)},'promised',${seats()});`);
     assertCode(await act(pa,target,'install'),'conflict','installation hors service capacité refusée');
     assert.deepEqual(await db.json(`select row_to_json(r) from (select starts_at,ends_at,edit_version,status from public.reservations where id=${lit(target)}) r`),booking);
     assert.equal(await db.ok(`select count(*)::text from ${pinSchema}.lf405_live_claim(${lit(target)},clock_timestamp())`),'1');
-  }
+  });
+  if (!stationWalkin) await verifyPinCapacityNight(db,{staff});
   try {
     if (!eligibleNow) await db.clock(new Date(booking.starts_at).toISOString().replace(/\.\d{3}Z$/,'Z'));
     assert.deepEqual(await act(pa,target,'install'),ok);
@@ -459,7 +464,8 @@ async function main(){
  await run(stationOnly);
  if(!stationOnly&&!process.argv.includes('--postgrest')&&!process.argv.includes('--unpatched-conflicts'))await run(true);
 }
-main().catch(e=>{
+module.exports={installBaseline};
+if(require.main===module)main().catch(e=>{
   console.error(e.message.split('\n')[0]);
   // Print only this disposable test's stack locations, never its data or credentials.
   for(const frame of String(e.stack||'').split('\n').filter(line=>/^\s+at /.test(line)&&/lf366-(optional-ranks|station-walkin|station-auth-boundary)\.cjs/.test(line))) console.error(frame.trim());

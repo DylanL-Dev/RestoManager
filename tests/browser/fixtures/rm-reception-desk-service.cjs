@@ -32,10 +32,11 @@ function receptionService({ typed = false, seats = true, moods = true } = {}) {
   function book(a, type) {
     const key = a.p_key, room = type === 'hotel' ? a.p_room.trim() : null, digest = JSON.stringify([type, a.p_name, room, a.p_guests, a.p_start, a.p_notes]), old = V.receipts.get(key);
     if (old) return old.digest === digest || type === 'hotel' ? { ok: true, reservation: { id: old.id, type } } : no('PT409', 'Demande changée', 'COMMAND_CHANGED');
+    if (type === 'exterieur' && key !== V.outstanding) return no('PT409', 'Demande changée', 'COMMAND_STATE_CHANGED');
     if (type === 'hotel' && !room) return no('22023', 'Chambre requise', 'ROOM_REQUIRED'); if (type === 'exterieur' && !String(a.p_name ?? '').trim()) return no('22023', 'Nom requis', 'NAME_REQUIRED');
     const state = verdict(type, room, a.p_start); if (state !== 'available') return { ok: false, state };
     const p = paris(Date.parse(a.p_start)), r = row(type, a.p_name || 'Chambre ' + room, room, p.date, p.time, a.p_guests, 'reserved', a.p_notes); V.receipts.set(key, { digest, id: r.id }); if (type === 'hotel') event('created', r);
-    return { ok: true, reservation: { id: r.id, date: p.date, time: p.time, status: r.status } };
+    return { ok: true, reservation: { id: r.id, type, date: p.date, time: p.time, status: r.status } };
   }
   const RPC = {
     service_sync_state_v1: () => ({ revision: '1', server_time: new Date(CLOCK).toISOString(), capabilities: { reservation_edits: 4, booking_recovery: 1, snapshot: 1 } }),
@@ -52,10 +53,25 @@ function receptionService({ typed = false, seats = true, moods = true } = {}) {
       if (a.p_start) { const state = verdict('hotel', a.p_room, a.p_start, r.id); if (state !== 'available') return no('23P01', 'Refus', { room_conflict: 'ROOM_CONFLICT', out_of_service: 'OUTSIDE_SERVICE' }[state] ?? 'NO_COMPATIBLE_TABLE'); const p = paris(Date.parse(a.p_start)); Object.assign(r, { date: p.date, time: p.time, changed: false }); }
       Object.assign(r, { client: a.p_name || 'Chambre ' + a.p_room, hotelRoom: a.p_room, guests: a.p_guests, ...(a.p_details === undefined || a.p_details === null ? {} : { details: a.p_details }) }); bump(r); return true;
     },
-    guest_mentions_read_v1: a => (V.moods ? a.p_ids.filter(id => V.mentions.has(id)).map(id => ({ id, ...V.mentions.get(id) })) : no('PGRST202')),
+    guest_mentions_read_v1(a) {
+      if (!V.moods) return no('PGRST202');
+      if (!Array.isArray(a.p_ids) || a.p_ids.length > 200) return no('22023', '', 'INVALID_INPUT');
+      return V.rows.filter(r => a.p_ids.includes(r.id) && stamp(r.date, r.time) + 90 * 60_000 >= (V.now?.() ?? CLOCK) - 24 * 3600_000 && (String(r.hotelRoom ?? '').trim() || String(r.details ?? '').includes('[RESTOMANAGER:HOTEL]'))).sort((a, b) => a.id.localeCompare(b.id)).map(r => ({ id: r.id, ...(V.mentions.get(r.id) ?? { revision: 0, mentions: null }) }));
+    },
     guest_mentions_write_v1: a => { if (!V.moods) return no('PGRST202'); const old = V.mentions.get(a.p_id)?.revision ?? 0; if (old !== a.p_revision) return no('RM001'); V.mentions.set(a.p_id, { revision: old + 1, mentions: a.p_mentions }); return { id: a.p_id, revision: old + 1, mentions: a.p_mentions }; },
     rm384_reception_slot_capacity_v1: a => (V.seats ? a.p_starts.map((start, i) => ({ start, status: V.unknownSeats ? 'unknown' : 'known', openSeats: 56, freeSeats: V.full.has(Object.values(paris(Date.parse(start))).join(' ')) ? 0 : Math.max(6, 48 - i * 5), observedAt: new Date(V.now?.() ?? CLOCK).toISOString() })) : no('PGRST202')),
-    reception_reservations_v2: () => (V.typed ? V.rows.map(project) : no('PGRST202')),
+    reception_exterior_command_v1(a) {
+      if (!V.typed) return no('PGRST202');
+      if (!V.outstanding && a.p_action === 'begin') { V.outstanding = uuid(9000 + ++n); return { phase:'pending', key:V.outstanding, acquired:true }; }
+      if (!V.outstanding) return { phase:'idle' };
+      const receipt = V.receipts.get(V.outstanding);
+      if (['ack','abandon'].includes(a.p_action)) {
+        if (a.p_key !== V.outstanding || Boolean(receipt) !== (a.p_action === 'ack')) return no('PT409','Demande changée','COMMAND_STATE_CHANGED');
+        V.outstanding = null; return { phase:'idle' };
+      }
+      return receipt ? { phase:'confirmed', key:V.outstanding, reservationId:receipt.id } : { phase:'pending', key:V.outstanding };
+    },
+    reception_reservations_v3: () => (V.typed ? V.rows.map(project) : no('PGRST202')),
     reception_availability_v2: a => (!V.typed ? no('PGRST202') : a.p_type === 'exterieur' && a.p_room ? no('22023', '', 'INVALID_INPUT') : a.p_starts.map(start => ({ start, state: verdict(a.p_type, a.p_room, start) }))),
     reception_confirm_booking_v2: a => (V.typed ? book(a, a.p_type) : no('PGRST202')),
   };
@@ -89,7 +105,7 @@ function raccord(file, text) {
   // Nouvelle présentation, sur décision explicite. Tout échec laisse l'espace actuel en place, avec les mêmes options.
   let space = null;
   if (document.querySelector('meta[name="restomanager-reception-desk"]')?.content === 'on') try {
-    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk2');
+    const desk = await import('../reception-desk/desk-host.mjs?v=lf391desk3');
     if (desk.receptionDeskRequested(window)) space = await desk.openReceptionDesk(window, root, options, contract);
   } catch (error) { window.RestoErrors?.diagnostic('reception-desk', error); }
   if (!ownContext()) { space?.destroy(); return null; }

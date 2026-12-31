@@ -19,14 +19,22 @@ function srcUI() {
   const b = $('#srcBtn'), label = sourceStatus(), mobile = $('#mobileSourceState');
   b.dataset.real = REAL;
   b.innerHTML = I(REAL ? IC.check : IC.layers) + '<span>' + esc(label) + '</span>';
-  b.title = bridge.restaurant() ? (REAL ? 'Ouvrir la simulation fictive' : 'Revenir au service réel') : (bridge.employee ? 'Poste employé' : 'Consultation Réception');
-  b.setAttribute('aria-disabled',String(!bridge.restaurant()));
+  b.title = 'Source affichée : ' + label;
   host.setAttribute('aria-busy', String(REAL && !snapshot));
   mobile.hidden = REAL && Boolean(snapshot?.fresh) && !stalePublication;
   mobile.toggleAttribute('data-sim', !REAL);
   if (mobile.textContent !== label) mobile.textContent = label;
   $('#demo').hidden = REAL;
   $('#navEdit').hidden = !canEdit();
+  bellUI();
+}
+/* La cloche agit sur les vraies notifications : elle n'existe pas dans la simulation. */
+const bellAllowed = () => Boolean(REAL && bridge.notifications && bridge.restaurant());
+function openBell() { if (bellAllowed()) bridge.notifications(); }
+function bellUI() {
+  const unread = bellAllowed() && bridge.unread?.() || '', count = $('#bellN');
+  count.hidden = !unread; count.textContent = unread;
+  $('#bellBtn').setAttribute('aria-label', unread ? `Notifications, ${unread} non lues` : 'Notifications');
 }
 function after() {
   if (!S) return;
@@ -42,6 +50,7 @@ function resetInteractions() {
   stopPlay();
   clearInterval(demoT); demoT = null; $('#demo').setAttribute('aria-pressed', 'false'); $('#feed').hidden = true;
   place = moveRes = sel = selE = hoverId = dragG = tld = gd = act = null;
+  stateF = null;
   pts.clear();
   hist.length = fut.length = 0;
   q.value = ''; sOut = []; searchHits.clear(); sres.replaceChildren(); sres.hidden = true;
@@ -61,7 +70,37 @@ function setSource(real) {
   if (real && bridge.restaurant()) { startPersistence(); refreshRanks(); }
   return true;
 }
-$('#srcBtn').onclick = () => setSource(!REAL);
+/* Dernière vue réelle, gardée en mémoire pour ce compte : Gestion, Tables ou Coup de feu y ramènent.
+   Rien n'est écrit sur l'appareil ; la simulation n'est jamais rouverte d'elle-même. */
+let lastView = null;
+function keepView() {
+  if (!S || !REAL || !bridge.scope() || !snapshot) return;
+  const cinema = planFull;
+  lastView = {scope:bridge.scope(), service:SV.key, day:SV.day, role:S.role, room:roomF, view, state:stateF, layers:{...LAY}, full:cinema, native:Boolean(screenOwner?.active),
+    sel:live() ? sel : null, manual:viewManual, scale:currentZoom(), center:[vb.x + vb.w / 2, vb.y + vb.h / 2]};
+}
+function restoreView() {
+  const kept = lastView; lastView = null;
+  if (!kept || kept.scope !== bridge.scope() || !S || !snapshot) return false;
+  if (S.waiters.some(w => w.id === kept.role)) { S.role = kept.role; roleUI(); focusW = W_(S.role) ? S.role : null; }
+  if (kept.room === 'all' || S.rooms.some(r => r.id === kept.room)) roomF = kept.room;
+  stateF = kept.state; LAY = kept.layers;
+  $('#lRangs').setAttribute('aria-pressed', LAY.rangs); $('#lAlert').setAttribute('aria-pressed', LAY.alert);
+  if (kept.day === SV.day && kept.service === SV.key && TABLES(S).some(t => t.id === kept.sel)) sel = kept.sel;
+  if (screenOwner?.active || screenOwner?.retained || kept.full && !kept.native) setFull(true, !screenOwner); // natif : l'état réel décide ; poste salarié inchangé
+  setView(kept.view);
+  after(); popRender();
+  requestAnimationFrame(() => {
+    if (host.hidden || !S) return;
+    fit(false);
+    if (!kept.manual || !svg.clientWidth) return;
+    const w = svg.clientWidth / kept.scale, h = svg.clientHeight / kept.scale;
+    vb = {x:kept.center[0] - w / 2, y:kept.center[1] - h / 2, w, h};
+    viewManual = true; viewSize = [svg.clientWidth, svg.clientHeight];
+    render(); popRender();
+  });
+  return true;
+}
 
 function refresh(event) {
   if (host.hidden || !REAL || !bridge.scope()) return;
@@ -129,8 +168,10 @@ function open() {
   window.addEventListener('offline', syncNetwork);
   observer = new MutationObserver(() => { theme(); render(); });
   observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
-  $(phoneMenuQuery.matches ? '#meBtn' : '#srcBtn').focus({preventScroll:true});
-  requestAnimationFrame(() => { if (!host.hidden) fit(false); });
+  $('[data-nav=floor]').focus({preventScroll:true});
+  const restored = restoreView();
+  if (screenOwner?.active || screenOwner?.retained) setFull(true); // déjà ouvert : adopté sans demande ; retenu : Quitter visible
+  if (!restored) requestAnimationFrame(() => { if (!host.hidden) fit(false); });
 }
 function showExpress(value) {
   if (host.hidden || (value ? !planFull || mode !== 'serve' : !host.hasAttribute('data-express'))) return false;
@@ -145,7 +186,9 @@ function close({purge = false} = {}) {
     if (purge) captureDraft(); else suspendPersistence();
     window.removeEventListener('online', syncNetwork);
     window.removeEventListener('offline', syncNetwork);
+    if (purge) lastView = null; else keepView();
     resetTabletUI();
+    stateF = null;
     host.removeAttribute('data-express');
     host.inert = false;
     host.hidden = true;
@@ -161,10 +204,15 @@ function close({purge = false} = {}) {
     if (previousFocus?.getClientRects().length) previousFocus.focus({preventScroll:true});
     previousFocus = null;
   }
-  if (purge) { stopPersistence(); clearPrivateState(); }
+  if (purge) { lastView = null; roomF = 'all'; stopPersistence(); clearPrivateState(); }
 }
 function updateState() {
   const state=persistence?.state;
   return {dirty:Boolean(state?.dirty || (REAL && mode==='edit' && act) || serviceDialog.open), busy:Boolean(state?.busy || mentionEdit?.busy || passageFlow?.state().step==='saving')};
 }
-return {open, close, setSource, updateState, focusService, showExpress, layout:() => LAYOUTP ? clone(LAYOUTP) : null};
+function focusMenu() {
+  if (host.hidden) return;
+  const bell = $('#bellBtn');
+  (bell.getClientRects().length ? bell : $('#meBtn')).focus({preventScroll:true});
+}
+return {open, close, focusMenu, bell:bellUI, setSource, updateState, focusService, showExpress, layout:() => LAYOUTP ? clone(LAYOUTP) : null};

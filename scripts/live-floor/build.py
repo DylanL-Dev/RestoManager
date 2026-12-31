@@ -37,7 +37,6 @@ css += '''
 .marks span{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-weight:800;font-size:11px;vertical-align:-4px}
 .legend kbd{font:600 11px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 .lf [hidden]{display:none!important}
-.search{min-width:190px}@media(max-width:1440px){.demo span{display:none}}
 .srcchip{display:flex;align-items:center;gap:6px;border:1px dashed var(--brass);color:light-dark(#7a4f0a,#f3cf94);background:color-mix(in srgb,var(--brass) 12%,transparent);border-radius:12px;padding:0 12px;min-height:42px;font-weight:700;white-space:nowrap}
 .srcchip[data-real=true]{border-style:solid;border-color:var(--free);color:var(--free);background:color-mix(in srgb,var(--free) 10%,transparent)}
 .unplaced{display:flex;flex-wrap:wrap;gap:6px}
@@ -71,16 +70,34 @@ css += '''
 '''
 
 # ---------------- HTML ----------------
-html = R(html, '''    <button class="nav" data-nav="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></button>
-    <button class="nav" data-nav="resa"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg><span>Réservations</span></button>
-''', '''    <button class="nav" data-nav="quit"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Retour à l’app</span></button>
-''')
-html = R(html, '''    <button class="nav" data-nav="full"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Mode complet</span></button>
-''', '')
-html = R(html, '''      <div class="grow"></div>''', '''      <button class="srcchip" id="srcBtn" data-real="false" title="Basculer entre le service réel et une simulation"></button>
-      <div class="grow"></div>''')
-html = R(html, '<button class="ghostbtn demo" id="demo"', '<button class="ghostbtn demo" id="demo" hidden')
-html = '<div class="lf lfx-root" id="lf"><div class="app">' + html[html.index('<div class="app">')+len('<div class="app">'):] + '</div>'
+# En-tête, modes et navigation : même identité que l'écran Tables (scripts/live-floor/shell.html).
+ROOT = Path(BASE).parent.parent
+MARK = re.sub(r' width="256" height="256"><title>LiveFloor</title>', ' aria-hidden="true">', (ROOT / 'asset/brand/favicon.svg').read_text(encoding='utf-8').strip(), count=1)
+LOGO = re.sub(r' width="1141" height="256"><title>LiveFloor</title>', ' aria-hidden="true">', (ROOT / 'asset/brand/livefloor-horizontal-couleur-fond-sombre.svg').read_text(encoding='utf-8').strip(), count=1)
+assert 'aria-hidden' in MARK and 'aria-hidden' in LOGO
+ICONS = {
+    # Tracés Lucide (ISC) déjà utilisés par ui/tables-v2 et ui/live-floor.
+    'layout-grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+    'map': '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+    'zap': '<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/>',
+    'bell': '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+    'calendar-days': '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+    'user-plus': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+    'utensils-crossed': '<path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/>',
+    'settings': '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+    'ruler': '<path d="M3 21h6"/><path d="M14.5 4.5l5 5L9 20H4v-5z"/>',
+    'search': '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+    'trend': '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    'devices': '<rect x="3" y="4" width="12" height="16" rx="2"/><rect x="15" y="8" width="6" height="12" rx="1.5"/>',
+}
+shell = (Path(BASE) / 'shell.html').read_text(encoding='utf-8').replace('@@LOGO@@', LOGO)
+for name, path in ICONS.items():
+    shell = shell.replace('@@' + name + '@@', '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>')
+assert '@@' not in shell
+a = html.index('<div class="app">'); z = html.index('    </header>\n') + len('    </header>\n')
+html = '<div class="lf lfx-root" id="lf">' + shell + html[z:].rstrip()
+i = html.rindex('<div class="toast" id="toast"')
+html += '</div>'
 
 # ---------------- JS ----------------
 # section B: data + state init
@@ -157,7 +174,7 @@ s = R(s, "function bounds() { if (roomF === 'all') return {x:0, y:-36, w:1880, h
 s = R(s, "  h += `<rect x=\"1240\" y=\"0\" width=\"40\" height=\"760\" fill=\"var(--corr)\" data-bg=\"1\"/>`;\n", "")
 s = R(s, "if (lay.bg) h += `<image href=\"${lay.bg.src}\" x=\"0\" y=\"0\" width=\"1880\" height=\"760\"", "const ex = extents(lay.rooms); if (lay.bg) h += `<image href=\"${lay.bg.src}\" x=\"${ex.x}\" y=\"${ex.y}\" width=\"${ex.w}\" height=\"${ex.h}\"")
 s = R(s, "  for (const rm of lay.rooms) h += roomSVG(rm);", "  for (const rm of lay.rooms) { h += roomSVG(rm); if (!TABLES(lay).some(t => t.room === rm.id)) h += `<text x=\"${rm.x + rm.w / 2}\" y=\"${rm.y + rm.h / 2}\" text-anchor=\"middle\" class=\"emptyroom\">Aucune table dans cette salle</text>`; }")
-s = R(s, "esc(innerWidth < 600 ? r.name.split(' ')[0] : r.name)", "esc(innerWidth < 600 ? (r.name.replace(/^Salle\\s+/i, '') || r.name) : r.name) + (REAL&&mode==='serve'&&bridge.roomStateLabel?.(snapshot,r.id)?' · '+esc(bridge.roomStateLabel(snapshot,r.id)):'')")
+s = R(s, "esc(innerWidth < 600 ? r.name.split(' ')[0] : r.name)", "esc(roomLabel(r))")
 
 s = R(s, "function render() {\n", "function render() {\n  if (!S || host.hidden) return;\n")
 s = R(s, "const fit = anim => fitTo(bounds(), anim);", "const fit = anim => { if (S && !host.hidden) fitTo(bounds(), anim); };")
@@ -261,7 +278,12 @@ s = R(s, "  return {k:'free', next};", """  if (REAL && bridge.employee) {
 s = R(s, "    const ri = recIdx.get(it.id)", "    if (st.roomLabel) sub = st.roomLabel;\n    if (REAL && bridge.employee && st.k === 'free') sub = 'Sans client';\n    const ri = recIdx.get(it.id)")
 s = R(s, "const c = {free:0, booked:0, seated:0, over:0}", "const c = {free:0, booked:0, seated:0, over:0, unavailable:0}")
 s = R(s, "[['free', 'Libre'], ['booked'", "[['free', REAL&&bridge.employee?'Sans client déclaré':'Libre'], ['booked'")
-s = R(s, "['over', 'À vérifier']].map", "['over', 'À vérifier'], ...(c.unavailable ? [['unavailable', 'Disponibilité de salle bloquée']] : [])].map")
+s = R(s, "['over', 'À vérifier']].map", "['over', 'À vérifier'], ...(c.unavailable || stateF === 'unavailable' ? [['unavailable', 'Disponibilité de salle bloquée']] : [])].map")
+s = R(s, "`<span><i style=\"border-color:var(--${k})\"></i>${l} <b>${c[k]}</b></span>`).join('')", "`<button type=\"button\" data-state=\"${k}\" aria-pressed=\"${stateF === k}\"><i style=\"border-color:var(--${k})\"></i>${l} <b>${c[k]}</b></button>`).join('')")
+s = R(s, "  $('#legend').innerHTML = [['free'", "  const held = root.activeElement?.closest?.('#legend [data-state]')?.dataset.state;\n  $('#legend').innerHTML = [['free'")
+s = R(s, "Recommandée</span>` : '');", "Recommandée</span>` : '');\n  if (held) $(`#legend [data-state=\"${held}\"]`)?.focus({preventScroll:true});")
+s = R(s, "focusW && it.wt !== focusW ? 'dim' : ''", "focusW && it.wt !== focusW || !edit && stateF && !place && !moveRes && (st.k === 'late' ? 'booked' : st.k) !== stateF ? 'dim' : ''")
+s = R(s, "let mode = 'serve', view = 'plan', T0 = NOW, roomF = 'all',", "let mode = 'serve', view = 'plan', T0 = NOW, roomF = 'all', stateF = null,")
 s = R(s, "  const P = {free:['var(--free)', 'Libre']", "  const P = {unavailable:['var(--unavailable)', st.roomLabel], free:REAL&&bridge.employee?['var(--unavailable)', 'Sans client déclaré']:['var(--free)', 'Libre']")
 s = R(s, "  } else {\n    const fu = freeUntil(tb, T0);", """  } else if (st.roomLabel) {
     b = '<div class="g">Aucune nouvelle installation</div>';
@@ -301,59 +323,14 @@ css += """
   [data-service], [data-service-booking], [data-rec] { min-height:var(--rmds-tap,44px); }
 }
 @media (min-width:901px) {
-  .me .menu { translate:var(--lf-menu-shift,0px) 0; max-height:var(--lf-menu-height,none); overflow:auto; overscroll-behavior:contain; }
+}
 }
 @media (max-width:900px) {
-  .top { position:sticky; top:0; z-index:12; }
   .avbtn { min-height:44px; }
-  /* The wrapped header moves .me to the left on phones: do not anchor
-     the wide popup to its right edge. Keep every action within the viewport. */
-  .me .menu {
-    position:fixed; top:auto;
-    left:max(8px,env(safe-area-inset-left)); right:max(8px,env(safe-area-inset-right));
-    bottom:max(8px,env(safe-area-inset-bottom)); width:auto; max-width:440px; margin-inline:auto;
-    max-height:calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
-    overflow:auto; overscroll-behavior:contain;
-  }
   .stabs { position:static; }
   .stage { scroll-margin-block-start:155px; }
 }
 """
-html = R(html, 'id="srcBtn" data-real="false"', 'id="srcBtn" data-real="true"')
-html = R(html, '<button class="avbtn" id="meBtn"', '<button class="avbtn" id="meBtn" aria-label="Menu Live Floor"')
-html = R(html, '    </header>', '      <p id="mobileSourceState" role="status" hidden></p>\n    </header>')
-css += """
-.lf header.top #mobileSourceState,.lf .me .menu .phone-source{display:none}
-.lf[data-phone-menu]:not([data-full]) header.top{
-  position:sticky;top:0;z-index:12;display:grid;grid-template-columns:minmax(0,1fr) auto auto;
-  padding:6px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));gap:6px;
-  background:var(--ground);border-bottom:1px solid var(--line);isolation:isolate
-}
-.lf[data-phone-menu] header.top :is(#srcBtn,#demo,.grow){display:none}
-.lf[data-phone-menu] header.top .mode{grid-column:1;grid-row:1;justify-self:start;max-width:100%;padding:2px}
-.lf[data-phone-menu] header.top .mode button{min-height:44px;min-width:0;padding:0 7px;gap:4px;font-size:13px}
-.lf[data-phone-menu] header.top .mode svg.i{width:15px;flex-shrink:0}
-.lf[data-phone-menu] header.top #themeBtn{grid-column:2;grid-row:1;min-width:44px;min-height:44px;justify-content:center;padding:0}
-.lf[data-phone-menu] header.top .me{grid-column:3;grid-row:1;position:static}
-.lf[data-phone-menu] header.top .avbtn{gap:4px;padding-right:6px}
-.lf[data-phone-menu] header.top .search{grid-column:1/-1;min-width:0;width:100%;max-width:none}
-.lf[data-phone-menu] header.top .search kbd{display:none}
-.lf[data-phone-menu] header.top #mobileSourceState{
-  display:block;grid-column:1/-1;margin:0;font-size:12px;font-weight:700;color:var(--ink-2)
-}
-.lf[data-phone-menu] header.top #mobileSourceState[data-sim]{color:light-dark(#754400,#f3cf94)}
-.lf[data-phone-menu] header.top .me .menu{
-  position:absolute;top:calc(100% + 4px);bottom:auto;left:auto;right:max(8px,env(safe-area-inset-right));
-  width:min(340px,calc(100% - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right))));
-  margin:0;max-height:var(--lf-menu-height,max(54px,calc(100dvh - 130px)));
-  background:var(--panel);overflow:auto;overscroll-behavior:contain
-}
-.lf[data-phone-menu] .me .menu .phone-source{display:flex}
-.lf[data-phone-menu]:not([data-full]) .stage{scroll-margin-block-start:118px}
-"""
-
-html = R(html, 'Retour à l’app</span>', 'Mode complet</span>')
-
 s = R(s, "let uid = 500; const nid = p => p + (++uid);", "const nid = p => p + crypto.randomUUID();")
 
 s = R(s, "sd.innerHTML = editorHTML(); return;", "sd.innerHTML = editorHTML(); updateFloorControls(); return;")
@@ -364,9 +341,15 @@ s = R(s, "c.id = nid('x'); c.x += 30; c.y += 30;", "c.id = nid('d'); moveDraftIt
 IC_USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
 IC_MAX = '<path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/>'
 IC_MIN = '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>'
+IC_FILTER = '<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/>'
 IC_X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
-html = R(html, '<div class="water" id="water" hidden>', '<div class="ovr" id="ovr"><button class="ovbtn" id="drawerBtn" type="button" aria-controls="side" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_USERS + '</svg><span>Arrivées</span><b id="drawerN">0</b></button><button class="ovbtn" id="toolsBtn" type="button" aria-controls="ov planFooter" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Outils du plan</span></button><button class="ovbtn exit" id="fullExit" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MIN + '</svg><span>Quitter le plein écran</span></button></div>\n          <div class="water" id="water" hidden>')
-html = R(html, '<div class="ovr" id="ovr">', '<div class="ovr" id="ovr"><select id="fullRoom" aria-label="Salle affichée" hidden></select><button class="ovbtn" id="fullDisposition" type="button" aria-label="Disposition du plan" hidden>Disposition</button><button class="ovbtn" id="fullService" type="button" hidden>Retour au service</button><button class="ovbtn" id="fullPlan" type="button" aria-pressed="true" hidden>Plan</button><button class="ovbtn" id="fullList" type="button" aria-pressed="false" aria-controls="side" hidden>Liste</button>')
+html = R(html, '<div class="water" id="water" hidden>', '<div class="ovr" id="ovr"><select id="fullRoom" aria-label="Salle affichée" hidden></select>'
+         '<button class="ovbtn" id="fullService" type="button" hidden>Retour au service</button>'
+         '<button class="ovbtn" id="drawerBtn" type="button" aria-controls="side" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_USERS + '</svg><span>Arrivées</span><b id="drawerN">0</b></button>'
+         '<button class="ovbtn" id="fullWelcome" type="button" data-lfx-welcome aria-label="Accueillir un client sans réservation" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS['user-plus'] + '</svg><span>Accueillir</span></button>'
+         '<button class="ovbtn" id="toolsBtn" type="button" aria-controls="planFooter" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_FILTER + '</svg><span>États et repères</span></button>'
+         '<button class="ovbtn" id="fullDisposition" type="button" aria-label="Disposition du plan" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS['ruler'] + '</svg><span>Disposition</span></button>'
+         '<button class="ovbtn exit" id="fullExit" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MIN + '</svg><span>Quitter le plein écran</span></button></div>\n          <div class="water" id="water" hidden>')
 html = R(html, '<div class="water" id="water" hidden>', '<div id="fullContext" role="status" hidden></div><div class="water" id="water" hidden>')
 html = R(html, '<div class="body">', '<div id="lfServiceToolbar" hidden></div><dialog id="lfServiceDialog" aria-labelledby="lfx-pass-h"></dialog><div class="body">')
 html = R(html, '<button id="zin" aria-label="Zoomer">+</button></div>', '<button id="zin" aria-label="Zoomer">+</button><button id="zfull" type="button" aria-pressed="false" aria-label="Plan en plein écran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC_MAX + '</svg></button></div>')
@@ -404,19 +387,7 @@ css += """
 .lf[data-lay=compact] :is(.mode button,.ghostbtn,.srcchip,.stabs button,.water button,.toast button){min-height:44px}
 /* Tablette tactile (600–1366 px) : plan prioritaire, bandeau compact */
 .lf[data-lay=compact]{overflow:hidden}
-.lf[data-lay=compact] .app{grid-template-columns:64px minmax(0,1fr);height:100%;min-height:0}
-.lf[data-lay=compact] .rail{display:flex;padding-inline:6px}
-.lf[data-lay=compact] .nav span,.lf[data-lay=compact] .who span{display:none}
 .lf[data-lay=compact] .main{grid-template-rows:auto auto minmax(0,1fr);min-height:0}
-.lf[data-lay=compact] .top{position:relative;padding:8px 10px;gap:8px}
-.lf[data-lay=compact] .svc small{display:none}
-.lf[data-lay=compact] .search{order:0;flex:1 1 170px;max-width:360px;min-width:150px}
-.lf[data-lay=compact] .search kbd{display:none}
-.lf[data-lay=compact] .srcchip span{max-width:13ch;overflow:hidden;text-overflow:ellipsis}
-.lf[data-lay=compact] .thl,.lf[data-lay=compact] .avbtn span{display:none}
-.lf[data-lay=compact] .search{flex-basis:140px}
-@media (max-width:1100px){.lf[data-lay=compact] .svc{display:none}}
-@media (max-width:900px){.lf[data-lay=compact] .srcchip span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.lf[data-lay=compact] .search{flex-basis:120px;min-width:120px}}
 .lf[data-lay=compact] .kpis{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;padding:0 10px 8px}
 .lf[data-lay=compact] .kpi{flex:1 0 auto;min-width:0;padding:6px 12px;border-radius:12px}
 .lf[data-lay=compact] .kpi svg.i{display:none}
@@ -426,8 +397,6 @@ css += """
 .lf[data-lay=compact] .body{padding:0 10px 10px}
 .lf[data-lay=compact] .stage{height:100%;min-height:0;border-radius:16px}
 .lf[data-lay=compact] .stage>.wrap{height:auto;min-height:0}
-.lf[data-lay=compact] .legend span:nth-child(n+5){display:none}
-@media (max-width:900px){.lf[data-lay=compact] .svc{display:none}.lf[data-lay=compact] .demo span,.lf[data-lay=compact] .thl{display:none}}
 /* Panneau de service en surimpression : il ne réduit plus le plan */
 .lf:is([data-drawer=open],[data-drawer=closed]) .body{grid-template-columns:minmax(0,1fr);position:relative;gap:0;overflow:hidden}
 .lf:is([data-drawer=open],[data-drawer=closed]) .side{position:absolute;top:0;bottom:10px;right:10px;z-index:20;width:min(380px,calc(100% - 64px));overflow:auto;overscroll-behavior:contain;padding:10px;background:var(--ground);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 60px -24px rgba(0,0,0,.55);transition:transform .26s cubic-bezier(.2,.9,.3,1),visibility 0s linear 0s}
@@ -442,6 +411,7 @@ css += """
 /* Plein écran du plan (API native si disponible, sinon affichage plein cadre) */
 .lf[data-full] .app{grid-template-columns:minmax(0,1fr);height:100%;min-height:0}
 .lf[data-full] .rail,.lf[data-full] header.top,.lf[data-full] .kpis{display:none}
+.lf[data-full] .sub{display:none}
 .lf[data-full] .main{grid-template-rows:minmax(0,1fr);min-height:0}
 .lf[data-full] .body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .lf[data-full] .stage{height:100%;min-height:0;border:0;border-radius:0}
@@ -452,37 +422,23 @@ css += """
 .lf[data-cinema] .stage>.wrap{grid-row:1/-1}
 .lf[data-cinema] .stage>.arrival{position:absolute;z-index:7;inset:auto 0 0;max-height:40%;overflow:auto}
 .lf[data-cinema] .stage>.arrival[hidden]{display:none}
-.lf[data-cinema] .sfoot{position:absolute;z-index:5;inset:auto 12px 12px;max-width:calc(100% - 24px)}
-.lf[data-cinema] .sfoot .foot{border:1px solid var(--line);border-radius:14px}
-.lf[data-cinema]:not([data-tools]) :is(#ov,.sfoot:has(.timebar[hidden]),.sfoot .foot){display:none}
-.lf[data-cinema] #ov{z-index:5}
-.lf[data-cinema] .ovbtn.exit{pointer-events:auto}
 .lf[data-cinema][data-drawer=open] .side{top:66px}
-@media (max-width:599px){.ovbtn.exit span{display:none}.ovbtn.exit::after{content:"Quitter"}}
 :host([data-express]){visibility:hidden;pointer-events:none}
 .lf[data-full] .app{min-height:0}
 .lf[data-full] .stage>.wrap{min-height:0}
-.lf[data-cinema] #fullContext{position:absolute;z-index:4;bottom:12px;left:12px;padding:6px 10px;border-radius:10px;background:var(--panel);color:var(--ink);font-weight:700}
 .lf[data-cinema] .main{grid-template-rows:minmax(0,1fr)}
 .lf[data-cinema] .main>.body,.lf[data-cinema] #lfServiceToolbar{grid-area:1/1}
 .lf[data-cinema] #lfServiceToolbar{align-self:start}
-.lf[data-cinema] .ovr{top:calc(var(--lf-service-bar,56px) + 10px)}
-.lf[data-cinema] #ov{top:calc(var(--lf-service-bar,56px) + 58px)}
 .lf[data-cinema] #tl{margin-top:var(--lf-service-bar,56px)}
 .lf[data-disposition] .body{padding-top:64px}
 .lf[data-disposition] .stage{border:2px solid #a66300}
 .lf[data-disposition] .ovr{top:8px;isolation:isolate}
 .lf[data-disposition] #fullService{background:#965800;color:#fff;border-color:transparent}
-.lf[data-cinema] .ovr{max-width:calc(100% - 24px)}
 #fullRoom:not([hidden]){min-height:44px;min-width:120px;max-width:205px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-weight:700;pointer-events:auto}
 #fullRoom:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
-.lf[data-cinema] #fullPlan[aria-pressed=true],.lf[data-cinema] #fullList[aria-pressed=true]{border-color:var(--ink)}
 @media(max-width:599px), (pointer:coarse) and (max-height:599px){
  .lf[data-full] .body{min-height:0}
- .lf[data-full] .ovr{gap:4px;right:max(6px,env(safe-area-inset-right));max-width:calc(100% - 12px);flex-wrap:wrap;justify-content:flex-end}
  .lf[data-full] .ovbtn{min-width:44px;padding-inline:8px;font-size:13px}
- .lf[data-full] #toolsBtn span,.lf[data-full] #drawerBtn span,.lf[data-full] #fullExit span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- .lf[data-full] #fullExit::after{content:none}
  .lf[data-full] #drawerN{min-width:22px;padding-inline:4px;font-size:12px}
  .lf[data-cinema][data-drawer=open] .side{top:auto;bottom:0;right:0;width:100%;max-height:65%;border-radius:16px 16px 0 0}
  .lf[data-cinema][data-drawer=closed] .side{top:auto;bottom:0;right:0;width:100%;max-height:65%;transform:translateY(calc(100% + 24px))}
@@ -512,6 +468,54 @@ css += """
 .rank-line,.rank-tables{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .rank-tables label{display:grid;gap:2px;min-width:120px}
 """
+
+# LF440: future allocated table marks are informational only, in existing manager scope.
+# A suggestion is never converted into a table assignment.
+s = R(s, 'function badges(it, st) {', """function canPreviewGuestMentions(row) {
+  const scope = bridge.scope();
+  return Boolean(REAL && LAY.alert && mode === 'serve' && live() && !bridge.employee &&
+    bridge.restaurant() && scope && snapshot?.scope === scope && snapshot.fresh &&
+    row?.inService && splitArrivals([row],{now:NOW,...rankContext()}).expected.some(item => item.id === row.id));
+}
+function futureMentionRow(st) {
+  const row = st.k === 'free' && !st.r ? st.next : null;
+  return canPreviewGuestMentions(row) && (row.mentions?.vip || row.mentions?.regular || row.mentions?.occasion) ? row : null;
+}
+function previewMentions(row) { return {...row.mentions, occasionNote:''}; }
+function futureMentionText(st) {
+  const row = futureMentionRow(st);
+  if (!row) return '';
+  const m = row.mentions, labels = [m.vip?'VIP':'',m.regular?'Habitué':'',
+    ({birthday:'Anniversaire',wedding:'Anniversaire de mariage',other:'Autre occasion'})[m.occasion]].filter(Boolean);
+  return ' · À venir ' + hm(row.time) + ' : ' + labels.join(', ');
+}
+function badges(it, st) {""")
+s = R(s, "  if (LAY.alert && mode === 'serve' && st.r) {", """  const future = futureMentionRow(st);
+  if (future) {
+    const marks = planMarksHTML(previewMentions(future));
+    return o + (marks ? `<foreignObject x="${-bx - 13}" y="${-by - 41}" width="92" height="45" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" class="lfx-svg-marks lfx-future-marks" aria-label="À venir · ${hm(future.time)}"><span class="lfx-future-time">À venir · ${hm(future.time)}</span>${marks}</div></foreignObject>` : '');
+  }
+  if (LAY.alert && mode === 'serve' && st.r) {""")
+# Close the overlay at successful selection, before pointerup can replace the source row.
+s = R(s, "  place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();", """  place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();
+  if (drawerOpen && overlayDrawer()) {
+    setDrawer(false,false);
+    const close = $('#arrival:not([hidden]) [data-x]:not(:disabled)');
+    (close?.getClientRects().length ? close : drawerBtn).focus({preventScroll:true});
+  }""")
+s = R(s, '  const g = place, rk = rank(g);', """  const g = place, rk = rank(g);
+  const current = S.res.find(row => row.id === g.id);
+  const preview = canPreviewGuestMentions(current) ? badgesHTML(previewMentions(current)) : '';""")
+s = R(s, '${g.guests} couverts</strong>${rec ?', '${g.guests} couverts</strong>${preview}${rec ?')
+s = R(s, "[st.k] || 'Plan'}\" transform=", "[st.k] || 'Plan'}${esc(futureMentionText(st))}\" transform=")
+css += """
+.arrival [data-service-booking] { margin-top:8px; background:var(--panel);color:var(--ink);border-color:var(--panel); }
+.arrival [data-service-booking]:focus-visible { outline:2px solid var(--brass);outline-offset:3px; }
+.arrival .lfx-badges {margin-top:6px}
+.lfx-future-marks .lfx-future-time {display:table; white-space:nowrap; padding:1px 3px; border-radius:4px; background:var(--panel);color:var(--ink);font:700 10px/13px Inter,sans-serif;}
+.lfx-future-marks .lfx-marks {margin-top:2px}
+"""
+
 DATA = open(os.path.join(BASE, 'module', 'data.js')).read()
 SERVICE = open(os.path.join(BASE, 'module', 'service.js')).read()
 EDITOR = open(os.path.join(BASE, 'module', 'plan-editor.js')).read() + open(os.path.join(BASE, 'module', 'editor.js')).read()
@@ -519,7 +523,8 @@ MODES = open(os.path.join(BASE, 'module', 'modes.js')).read()
 INIT = open(os.path.join(BASE, 'module', 'init.js')).read()
 TABLET = open(os.path.join(BASE, 'module', 'tablet.js')).read()
 FINAL = (Path(BASE) / 'module' / 'final.js').read_text(encoding='utf-8')
-css += (Path(BASE).parent.parent / 'ui/live-floor/lf-final.css').read_text(encoding='utf-8')
+css += (ROOT / 'ui/live-floor/lf-final.css').read_text(encoding='utf-8')
+css += (ROOT / 'ui/live-floor/lf-shell.css').read_text(encoding='utf-8')
 # Le champ historique est déplacé dans la barre plein écran ; garder un seul focus
 # visible, porté par la forme arrondie du composant et non par son input.
 css += """
@@ -533,7 +538,7 @@ from pathlib import Path
 import sys
 version = '2027.5-lf19'
 out = f"/* RestoManager · Live Floor — v{version}. Generated by scripts/live-floor/build.py. */\n"
-out += """import {toolbarHTML,toolbarLayout,searchFloor} from './ui/live-floor/lf-toolbar.mjs?v=rm05b-lf382';
+out += """import {toolbarHTML,toolbarLayout,searchFloor} from './ui/live-floor/lf-toolbar.mjs?v=rm05b-lf382-lf454ux1';
 import {expectedPanelHTML,splitArrivals} from './ui/live-floor/lf-expected-panel.mjs?v=rm05b-lf382';
 import {createPassageFlow,passageSheetHTML} from './ui/live-floor/lf-passage.mjs?v=rm05b-lf382-rm384r2-lf405-claim1';
 import {createMentionsStore} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
@@ -543,7 +548,7 @@ import {lfxIcon} from './ui/live-floor/lf-icons.mjs?v=rm05b-lf382';
 out += (Path(BASE) / 'module' / 'persistence.mjs').read_text(encoding='utf-8') + "\n"
 out += (Path(BASE) / "module" / "ranks.mjs").read_text(encoding="utf-8") + "\n"
 out += f"export const LIVE_FLOOR_VERSION = {json.dumps(version)};\n"
-out += "export function mountLiveFloor(bridge) {\nconst LF_CSS = " + json.dumps(css) + ";\nconst LF_HTML = " + json.dumps(html) + ";\n" + s.strip().lstrip('{') + "\n}\n"
+out += "export function mountLiveFloor(bridge) {\nconst LF_CSS = " + json.dumps(css) + ";\nconst LF_HTML = " + json.dumps(html) + ";\nconst LF_MARK = " + json.dumps(MARK) + ";\n" + s.strip().lstrip('{') + "\n}\n"
 target = Path(BASE).parent.parent / 'rm-livefloor.js'
 if '--check' in sys.argv:
     if target.read_text(encoding='utf-8') != out:

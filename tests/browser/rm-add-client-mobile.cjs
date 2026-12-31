@@ -36,9 +36,9 @@ function engine() {
   });
 }
 
-async function openForm(browser, origin, width, options = {}) {
-  const e = engine();
-  const v = await fixture.open(browser, origin, width, 'fb_admin', { virtualDevOrigin: true, time: NOW, configure: e.configure, snapshot: e.snapshot, query: e.query, rpc: e.rpc,
+async function openForm(browser, origin, width, { wrap = x => x, ...options } = {}) {
+  const e = engine(), served = wrap(e);
+  const v = await fixture.open(browser, origin, width, 'fb_admin', { virtualDevOrigin: true, time: NOW, configure: e.configure, snapshot: e.snapshot, query: e.query, rpc: served.rpc,
     rpcNames: ['booking_draft_v3', 'booking_draft_status_v1', 'rm384_room_states_v1'], ...options });
   await v.page.evaluate(() => RestoScreens.show('reservationForm'));
   await v.page.waitForFunction(() => window.RestoAddClient?.mounted && document.querySelector('.rmac-slot:not(:disabled)'));
@@ -309,6 +309,101 @@ async function pointer(browser, origin, [width, height], touch) {
   await v.context.close();
 }
 
+/** Zone mentions, page réelle : l'accès arrive après l'ouverture et reconstruit la zone pendant une saisie. */
+async function mentions(browser, origin, [width, height], zooms) {
+  const calls = []; let grant; const granted = new Promise(r => { grant = r; });
+  const wrap = e => ({ ...e, rpc: async (name, a) => { calls.push(name + (a?.p_action ? ':' + a.p_action : '')); if (name === 'guest_mentions_read_v1') { await granted; return { data: [], error: null }; } return e.rpc(name, a); } });
+  const v = await openForm(realClock(browser), origin, width, { height, wrap, rpcNames: ['booking_draft_v3', 'booking_draft_status_v1', 'rm384_room_states_v1', 'guest_mentions_read_v1', 'guest_mentions_write_v1'] }), { page, engine: e } = v, where = `mentions ${width}×${height}`;
+  await page.locator('.rmac input[name=room]').fill('204'); await page.locator('.rmac-slot').nth(3).click(); await page.getByText('Table maintenue pour vous').waitFor();
+  if (await page.locator('.rmac-info-toggle').getAttribute('aria-expanded') !== 'true') await page.locator('.rmac-info-toggle').click();
+  await page.evaluate(() => {
+    document.head.insertAdjacentHTML('beforeend', '<style id="zoom"></style>');
+    window.__rest = async () => {
+      for (let y = -1, still = 0; still < 8;) { await new Promise(r => requestAnimationFrame(r)); if (scrollY === y) still++; else { still = 0; y = scrollY; } }
+      const el = document.activeElement, box = el.getBoundingClientRect(), recap = document.querySelector('.rmac-recap').getBoundingClientRect(), beside = box.left >= recap.right || box.right <= recap.left, over = beside ? 0 : box.bottom - recap.top;
+      return { form: Boolean(el.closest('.rmac-form')), mention: Boolean(el.closest('[data-lfx-mentions]')), clear: box.top > -1 && (over <= 1 || box.top <= 1 && box.height + 12 > recap.top), over: Math.round(over), name: el.dataset.mentionFlag || el.value || el.name || '' };
+    };
+  });
+  const rest = () => page.evaluate(() => __rest()), flag = page.locator('[data-mention-flag=vip]');
+  assert.equal(await flag.isDisabled(), true, 'zone fermée avant la réponse');
+  // Saisie en cours dans un champ voisin : la zone s'ouvre, le focus et le texte restent en place, le champ reste visible.
+  await page.locator('.rmac [name=allergies]').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await page.keyboard.type('noix'); await rest();
+  await page.evaluate(() => { window.__field = document.activeElement; });
+  const holds = e.holds; grant(); await page.waitForFunction(() => !document.querySelector('[data-mention-flag=vip]').disabled);
+  const kept = await rest();
+  assert.equal(await page.evaluate(() => document.activeElement === __field && __field.value), 'noix', where); assert.ok(kept.clear, `champ actif après ouverture de la zone, recouvert de ${kept.over} px, ${where}`);
+  const before = calls.length, bad = [];
+  for (const zoom of zooms) {
+    await page.evaluate(z => { document.getElementById('zoom').textContent = `html{font-size:${z}%}`; }, zoom);
+    for (const [key, from] of [['Tab', '.rmac-info-toggle'], ['Shift+Tab', '.rmac-submit']]) {
+      await page.evaluate(from => { scrollTo({ top: from === '.rmac-submit' ? document.body.scrollHeight : 0, behavior: 'instant' }); document.querySelector(from).focus({ preventScroll: true }); }, from);
+      const seen = new Set();
+      for (let i = 0; i < 14; i++) { await page.keyboard.press(key); const at = await rest(); if (at.form && !at.clear) bad.push(`${zoom} % ${key} : ${at.name} recouvert ${at.over}`); if (at.mention) seen.add(at.name); }
+      assert.ok(seen.has('vip') && seen.has('regular') && seen.size >= 3, `zone atteinte au clavier (${key}) : ${[...seen]}`);
+    }
+    // Rafale : seule la dernière position compte.
+    for (const count of [3, 5, 6]) {
+      await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('.rmac-info-toggle').focus({ preventScroll: true }); });
+      await Promise.all(Array.from({ length: count }, () => page.keyboard.press('Tab'))); const at = await rest(); if (at.form && !at.clear) bad.push(`${zoom} % rafale de ${count} : ${at.name} recouvert ${at.over}`);
+    }
+  }
+  assert.deepEqual(bad, [], where);
+  await flag.focus(); await page.keyboard.press('Space'); assert.equal(await flag.getAttribute('aria-pressed'), 'true');
+  assert.equal(e.holds, holds, 'aucun maintien supplémentaire');
+  assert.deepEqual(calls.slice(before).filter(n => !n.startsWith('rm384_room_states_v1')), [], 'aucun appel supplémentaire au clavier');
+  assert.equal(calls.includes('guest_mentions_write_v1'), false, 'aucune écriture de mentions');
+  assert.deepEqual(v.errors, []); await v.context.close();
+}
+
+/** Zone mentions, vue seule : accès retiré ou rendu pendant que son contrôle a le focus, puis souris ou toucher. */
+async function mentionsRefresh(browser, origin, touch) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...(touch ? { hasTouch: true, isMobile: true } : {}) }), page = await context.newPage(), errors = [], where = touch ? 'toucher' : 'souris';
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/lf413-mentions.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="fr"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui/tokens.css"><link rel="stylesheet" href="/ui/add-client/add-client.css"><main id="host"></main></html>' }));
+  await page.goto(origin + '/lf413-mentions.html');
+  await page.evaluate(async () => {
+    const { mountAddClient } = await import('/ui/add-client/add-client-view.mjs'), t = window.t = { ready: true, moves: 0, holds: 0 }, own = window.scrollBy.bind(window);
+    window.scrollBy = (...a) => { t.moves++; own(...a); }; t.scroll = own;
+    t.view = mountAddClient(document.getElementById('host'), { today: '2026-12-30', roomDelay: 0, initial: { room: '204' }, adapter: {
+      services: () => [{ key: 'dinner', label: 'Dîner', enabled: true }], slotTimes: () => ['20:00'], evaluateSlots: async () => [{ time: '20:00', state: 'available' }],
+      holdTable: async () => { t.holds++; return { label: 'Table 1 · 4 places' }; }, isHeld: () => true, releaseTable: async () => {}, submit: async () => ({ ok: true }),
+      get mentions() { return t.ready ? { available: true, reason: '' } : { available: false, reason: 'Mentions indisponibles.' }; } } });
+    t.recap = () => document.querySelector('.rmac-recap').getBoundingClientRect(); t.vip = () => document.querySelector('[data-mention-flag=vip]');
+    t.rest = async () => { for (let y = -1, still = 0; still < 8;) { await new Promise(r => requestAnimationFrame(r)); if (scrollY === y) still++; else { still = 0; y = scrollY; } } };
+    // Contrôle placé en partie sous le récapitulatif.
+    t.half = async el => { t.scroll({ top: el().getBoundingClientRect().bottom - 20 - t.recap().top, behavior: 'instant' }); await t.rest(); t.moves = 0; const r = el().getBoundingClientRect(); return [r.left + r.width / 2, r.top + 7]; };
+    t.clear = () => { const r = document.activeElement.getBoundingClientRect(); return r.top > -1 && r.bottom <= t.recap().top + 1; };
+    t.set = ready => { t.ready = ready; t.view.refreshMentions(); };
+  });
+  const run = (f, a) => page.evaluate(f, a), rest = () => run(() => t.rest()), grow = px => run(px => { document.querySelector('.rmac-recap').style.paddingTop = px ? px + 'px' : ''; }, px), moves = () => run(() => t.moves);
+  if (await page.locator('.rmac-info-toggle').getAttribute('aria-expanded') !== 'true') await page.locator('.rmac-info-toggle').click();
+  await page.locator('.rmac-slot:not(:disabled)').waitFor(); await rest(); const holds = await run(() => t.holds);
+  const reach = async () => { await run(() => t.half(() => document.querySelector('.rmac-info-toggle'))); await page.locator('.rmac-info-toggle').focus(); for (let i = 0; i < 8 && !await run(() => document.activeElement === t.vip()); i++) await page.keyboard.press('Tab'); await rest(); assert.equal(await run(() => document.activeElement === t.vip()), true, 'VIP atteint'); assert.equal(await run(() => t.clear()), true, 'VIP visible, ' + where); };
+  // Accès retiré sous le focus : la zone se ferme, le focus la quitte, l'écran ne bouge plus, même si le récapitulatif grandit.
+  await reach(); const old = await page.evaluateHandle(() => t.vip()); await run(() => { t.moves = 0; t.set(false); }); await rest();
+  assert.deepEqual(await run(o => [o.isConnected, t.vip().disabled, Boolean(document.activeElement.closest('[data-lfx-mentions]'))], old), [false, true, false], 'focus retiré avec la zone');
+  await grow(80); await rest(); assert.equal(await moves(), 0, 'aucun défilement pour un contrôle retiré, ' + where); await grow(0); await rest();
+  // Accès rendu : la zone est de nouveau atteinte, visible et suivie.
+  await run(() => t.set(true)); await reach(); await grow(60); await rest(); assert.equal(await run(() => t.clear()), true, 'suivi après retour de la zone, ' + where); await grow(0); await rest();
+  // Même état relu : ni reconstruction, ni perte du focus.
+  assert.equal(await run(() => { const n = t.vip(); t.view.refresh(); return n === t.vip() && document.activeElement === n; }), true, 'zone inchangée conservée');
+  // Pointeur sur un bouton puis sur une occasion en partie cachés : aucun saut, ni au geste, ni quand le récapitulatif grandit, ni si la zone est reconstruite.
+  const tap = at => (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+  for (const what of ['[data-mention-flag=vip]', '.lfx-occ:has([value=other])', '.lfx-occ-note input']) {
+    await run(() => document.activeElement.blur()); const pressed = await run(() => t.vip().getAttribute('aria-pressed'));
+    await tap(await run(s => t.half(() => document.querySelector(s)), what)); await rest(); assert.equal(await moves(), 0, `activation ${what}, ${where}`);
+    if (what.includes('vip')) assert.notEqual(await run(() => t.vip().getAttribute('aria-pressed')), pressed, 'bascule prise en compte');
+    if (what.includes('other')) assert.equal(await page.locator('.lfx-occ-note').isVisible(), true, 'précision affichée');
+    if (what.includes('note')) assert.equal(await run(() => document.activeElement.matches('.lfx-occ-note input')), true, 'précision active');
+    await grow(70); await rest(); assert.equal(await moves(), 0, `récapitulatif agrandi ${what}, ${where}`); await grow(0); await rest();
+    await run(() => { t.set(false); t.set(true); }); await rest(); await grow(70); await rest(); assert.equal(await moves(), 0, `zone reconstruite ${what}, ${where}`); await grow(0); await rest();
+  }
+  // Le marqueur du pointeur ne survit pas à la reconstruction : une aide technique qui reprend le champ est suivie.
+  await run(async () => { const n = () => document.querySelector('.lfx-occ-note input'); await t.half(n); n().focus({ preventScroll: true }); }); await rest(); assert.equal(await run(() => t.clear()), true, 'aide technique après reconstruction, ' + where);
+  assert.equal(await run(() => t.holds), holds, 'aucun maintien'); assert.deepEqual(errors, []);
+  await context.close();
+}
+
 async function stability(browser, origin) {
   const v = await openForm(browser, origin, 390, { height: 844 }), { page, engine: e } = v;
   await page.locator('.rmac input[name=room]').fill('204');
@@ -417,7 +512,9 @@ async function run(browser) {
       ['focus clavier 390', () => keyboard(browser, origin, [390, 844], { cpu: 6, zooms: [100, 200] })], ['focus clavier paysage', () => keyboard(browser, origin, [844, 390])],
       // Zoom réel 200 % d'un écran 1280×720 : fenêtre CSS 640×360.
       ['focus clavier 1280×720 à 200 %', () => keyboard(browser, origin, [640, 360], { zooms: [100] })],
-      ['souris', () => pointer(browser, origin, [640, 720], false)], ['toucher', () => pointer(browser, origin, [390, 844], true)]]
+      ['souris', () => pointer(browser, origin, [640, 720], false)], ['toucher', () => pointer(browser, origin, [390, 844], true)],
+      ['mentions 390', () => mentions(browser, origin, [390, 844], [100, 200])], ['mentions paysage', () => mentions(browser, origin, [844, 390], [100])],
+      ['mentions reconstruites, souris', () => mentionsRefresh(browser, origin, false)], ['mentions reconstruites, toucher', () => mentionsRefresh(browser, origin, true)]]
       .map(async ([name, test]) => { try { await test(); console.log('PASS mobile : ' + name); } catch (error) { console.error('FAIL mobile : ' + name); throw error; } }));
     const failed = results.filter(r => r.status === 'rejected').map(r => r.reason);
     if (failed.length) throw new AggregateError(failed, failed.map(f => f.message).join('\n---\n'));

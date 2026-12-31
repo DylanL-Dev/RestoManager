@@ -16,7 +16,8 @@
 //   blocked?()                     -> '' ou le motif qui interdit l'enregistrement
 //   mentions?                      -> { available: boolean|null, reason: string }
 //   submit(request)                -> Promise<{ ok: true, notice? } | { ok: false, message, suggestedTime? }>
-import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac5';
+import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac7';
+import { hasMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc, lfxIcon } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 
@@ -123,8 +124,16 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   // Champs déjà saisis par l'intégrateur (brouillon) : remis dans le formulaire.
   for (const name of ['name', 'room', 'allergies', 'notes']) form.elements[name].value = state[name];
 
-  R('mentions').innerHTML = mentionsFieldsetHTML(state.mentions, { idPrefix: id + '-m', disabled: !mentionsReady(), note: mentionsReady() ? '' : adapter.mentions?.reason ?? '' });
-  const unbindMentions = bindMentionsFieldset(R('mentions'), { onChange: m => { if (mentionsReady()) set({ type: 'mentions', value: m }); } });
+  let unbindMentions=()=>{},mentionsKey=null;
+  function refreshMentions(){
+    if(destroyed)return;
+    const ready=mentionsReady(),note=ready?'':adapter.mentions?.reason??'',key=JSON.stringify([ready,note]);
+    if(key===mentionsKey)return;
+    mentionsKey=key;unbindMentions();
+    R('mentions').innerHTML=mentionsFieldsetHTML(state.mentions,{idPrefix:id+'-m',disabled:!ready,note});
+    unbindMentions=bindMentionsFieldset(R('mentions'),{onChange:m=>{if(mentionsReady())set({type:'mentions',value:m});}});return true;
+  }
+  refreshMentions();
 
   /**
    * Un contrôle atteint au clavier reste au-dessus du récapitulatif collé en bas. Calculé sur le recouvrement réel :
@@ -306,7 +315,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   function renderRecap() {
     track();
     const all = shownViews();
-    const r = recap(state, { tableLabel: table && table !== 'loading' ? table.label?.split(' · ')[0] : '', tableHeld: held });
+    const r = recap(state, { tableLabel: table && table !== 'loading' ? table.label?.split(' · ')[0] : '', tableHeld: held, mentionsEnabled: mentionsReady() });
     write(R('rows'), r.rows.map(x => `<div><dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd></div>`).join(''));
     text(R('main'), r.main);
     text(R('sub'), r.sub);
@@ -464,7 +473,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     if (busy || waiting || saved || destroyed || (!paused && adapter.blocked?.())) return;
     failure = ''; notice = '';
     let verdict = paused ? { ok: false, reason: 'missing' } : verdictFor(evaluation, state, clock());
-    let out = buildRequest(state, { verdict, mentionsEnabled: mentionsReady() });
+    let out = buildRequest(state, { verdict, mentionsEnabled: mentionsReady() || hasMentions(state.mentions) });
     if (!out.ok) {
       errors = out.errors;
       const first = ['room', 'name', 'guests', 'time', 'allergies', 'notes'].find(k => errors[k]);
@@ -487,7 +496,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     waiting = false;
     if (destroyed || refusal === null) return; // écran quitté ou compte changé : rien ne part
     notice = ''; form.inert = false;
-    const out = refusal ? null : buildRequest(state, { verdict: verdictFor(evaluation, state, clock()), mentionsEnabled: mentionsReady() });
+    const out = refusal ? null : buildRequest(state, { verdict: verdictFor(evaluation, state, clock()), mentionsEnabled: mentionsReady() || hasMentions(state.mentions) });
     if (out?.ok) { await send(out.request, until); return; }
     failure = refusal || 'Réservation non enregistrée : la disponibilité n’a pas pu être vérifiée. Réessayez dans un instant.';
     renderSlots(); renderRecap();
@@ -564,9 +573,10 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   return {
     get state() { return state; },
     /** Données partagées changées (instantané, salles, seuil, connexion) : relecture sans effacer la saisie. */
-    refresh() { if (!destroyed && !busy && !saved) loadSlots({ quiet: true }); },
+    refreshMentions() { if (refreshMentions()) renderRecap(); },
+    refresh() { if (!destroyed && !busy && !saved) { refreshMentions(); loadSlots({ quiet: true }); } },
     /** Un départ d'écran doit être confirmé si quelque chose a été saisi. */
-    get dirty() { return Boolean(state.name.trim() || state.room.trim() || state.allergies.trim() || state.notes.trim() || state.time); },
+    get dirty() { return Boolean(state.name.trim() || state.room.trim() || state.allergies.trim() || state.notes.trim() || state.time || hasMentions(state.mentions)); },
     get busy() { return busy; },
     destroy() {
       if (destroyed) return;

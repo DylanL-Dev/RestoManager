@@ -95,7 +95,7 @@ const scenarios = {
     await page.locator('.rmrd-find input').fill('305'); assert.equal(await page.locator('.rmrd-res').count(), 1); await page.locator('.rmrd-find input').fill('zzz'); await page.getByText('Aucun client trouvé').waitFor(); await b(page, 'Effacer la recherche').click();
     await page.locator('[data-key="filter-tomorrow"]').click(); assert.deepEqual(await page.locator('.rmrd-res h4').allInnerTexts(), ['Sacha Exemple']);
     for (const name of ['follow', 'book', 'availability', 'notifications']) { await pane(page, name); await page.waitForTimeout(150); assert.doesNotMatch(await page.locator('.rmrd').first().innerText(), FORBIDDEN, name); }
-    assert.equal(await page.evaluate(() => window.RestoScreens.request('live-floor')), false); assert.deepEqual(V.writes(), []); assert.equal(V.count('reception_reservations_v2') <= 1, true, 'contrat Extérieur absent : une seule question'); await done();
+    assert.equal(await page.evaluate(() => window.RestoScreens.request('live-floor')), false); assert.deepEqual(V.writes(), []); assert.equal(V.count('reception_reservations_v3') <= 1, true, 'contrat Extérieur absent : une seule question'); await done();
   },
   async 'réserver pour l’hôtel : chambre d’abord, une seule écriture'(br) {
     const V = receptionService(), one = await open(br, V), two = await open(br, V, { width: 820, height: 1180 }), p = one.page; await ready(p); await ready(two.page); await pane(p, 'book');
@@ -121,10 +121,21 @@ const scenarios = {
   },
   async 'Extérieur : seulement si le serveur le délivre'(br) {
     const V = receptionService({ typed: true }), { page: p, done } = await open(br, V); await ready(p); await pane(p, 'book'); await p.locator('[data-key="type-exterieur"]').click();
-    assert.equal(await p.locator('.rmrd-book [name="room"]').count(), 0); await p.getByText(/créneaux disponibles\./).waitFor(); const probe = V.calls.filter(c => c.name === 'reception_availability_v2').at(-1).args; assert.deepEqual([probe.p_type, probe.p_room], ['exterieur', null]);
+    assert.equal(await p.locator('.rmrd-book [name="room"]').count(), 0); assert.equal(await p.locator('.rmrd-book [data-lfx-mentions]').count(),0); await p.getByText('Les mentions VIP, habitués et occasions des clients extérieurs sont à transmettre au restaurant.').waitFor(); await p.getByText(/créneaux disponibles\./).waitFor(); const probe = V.calls.filter(c => c.name === 'reception_availability_v2').at(-1).args; assert.deepEqual([probe.p_type, probe.p_room], ['exterieur', null]);
     await slot(p, '21:00').click(); await confirm(p).click(); await p.getByText('Indiquez le nom du client.').waitFor(); assert.deepEqual(V.writes(), []); assert.equal(await p.evaluate(() => document.activeElement.name), 'name');
-    await book(p, { name: 'Ina Extérieur' }); V.lose = 'reception_confirm_booking_v2'; await confirm(p).click(); await b(p, 'Réessayer la confirmation').click(); await p.getByText('Réservation confirmée').waitFor(); assert.equal(V.rows.filter(r => r.client === 'Ina Extérieur').length, 1); assert.equal(V.row('Ina Extérieur').hotelRoom, null);
-    await b(p, 'Voir dans le suivi').click(); await res(p, 'Ina').getByText('Extérieur · 2 couverts').waitFor(); assert.equal(await res(p, 'Ina').getByRole('button').count(), 0, 'aucune action refusée par le serveur'); await res(p, 'Ina').getByText('appelez le restaurant').waitFor();
+    await book(p, { name: 'Ina Extérieur' }); V.lose = 'reception_confirm_booking_v2'; await confirm(p).click();
+    await b(p, 'Réessayer la confirmation').waitFor();
+    await p.reload(); await ready(p); await pane(p,'book');
+    await p.getByText('Une demande extérieure a été confirmée sur ce compte.').waitFor();
+    assert.equal(V.rows.filter(r => r.client === 'Ina Extérieur').length, 1);
+    assert.equal(V.row('Ina Extérieur').hotelRoom, null);
+    assert.equal(V.count('reception_confirm_booking_v2'),1); assert.equal(V.count('guest_mentions_write_v1'),0,'aucune écriture de mention privée pour un client extérieur');
+    await b(p, 'Voir dans le suivi').click();
+    await res(p, 'Ina').getByText('Extérieur · 2 couverts').waitFor();
+    assert.equal(await res(p, 'Ina').getByRole('button').count(), 0);
+    await res(p, 'Ina').getByText('appelez le restaurant').waitFor();
+    await pane(p,'book'); await b(p, 'J’ai vérifié la réservation').click();
+    await p.getByText('Une demande extérieure a été confirmée sur ce compte.').waitFor({state:'hidden'});
     assert.equal(await p.locator('.rmrd-res').count(), V.rows.length, 'aucun doublon entre v1 et v2'); V.typed = false; await sync(p); await p.waitForTimeout(100); await pane(p, 'book'); assert.equal(await p.locator('[data-act="type"]').count(), 0, 'contrat retiré'); await done();
   },
   async 'modifier, prévenir, annuler'(br) {
@@ -193,7 +204,7 @@ const scenarios = {
   async 'futur accès par profil : invisible sans droit serveur, isolé avec'(br) {
     const V = receptionService(), { page: p, done } = await open(br, V); await ready(p);
     const seen = await p.evaluate(async () => {
-      const { mountReceptionDesk } = await import('/ui/reception-desk/reception-desk.mjs?v=lf391desk2'), box = document.createElement('div'); document.body.append(box); window.__box = box; window.__log = [];
+      const { mountReceptionDesk } = await import('/ui/reception-desk/reception-desk.mjs?v=lf391desk3'), box = document.createElement('div'); document.body.append(box); window.__box = box; window.__log = [];
       const session = name => ({ gateway: { canNotify: true, reservations: async () => [{ id: 'x-' + name, type: 'hotel', client: 'Client de ' + name, hotelRoom: '9', date: '2032-11-08', time: '20:00', guests: 2, status: 'reserved', editVersion: 'v' }], notifications: async () => [] } });
       const port = { capability: 1, profiles: async () => [{ id: 'a', displayName: 'Réception Une' }, { id: 'b', displayName: 'Réception Deux', locked: true }], open: async (id, pin) => { window.__log.push('open'); return pin === '2468' ? { ok: true, profile: { id, displayName: 'Réception Une' }, session: session('Une') } : { ok: false }; }, close: async () => window.__log.push('close') };
       const base = { gateway: null, availability: window.RestoAvailability, engine: window.ReservationEngine, today: () => '2032-11-08', now: () => '18:10', details: null, refreshMs: 0 };
