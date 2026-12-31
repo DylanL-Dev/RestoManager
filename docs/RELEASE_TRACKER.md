@@ -5,6 +5,7 @@
 - Base #455 `9a4bf47f`. Écran Responsable (profils, droits, PIN, postes) et poste associé une seule fois : nom autorisé, PIN, changement rapide. Drapeaux éteints, non raccordé à l’application.
 - Deux contrats de sécurité en propositions séparées : noms autorisés par poste, association par clé d’appareil non exportable. Aucun objet de #455 modifié, hors un droit d’exécution rendu au repli.
 - Local : PostgreSQL 8 groupes, parcours Chromium réel 390/834/1440, non-régression #455, `npm test` 1026 réussites, 0 échec, 2 ignorés. GoTrue simulé, aucune application hébergée. [Rapport](audits/LF366_RESPONSABLE_RECEPTION_20261231.md).
+- Raccord Gestion et entrée Edge préparés, non appliqués : poste fermé avec alerte si le serveur est incomplet, jamais d’ancienne association. [Matrice et ordre](audits/LF366_RACCORD_INTEGRATION_20261231.md).
 
 ### LF366 — Réservations au PIN Réception Hôtel — CANDIDAT DEV, INACTIF (30/12/2026)
 

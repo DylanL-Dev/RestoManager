@@ -29,7 +29,7 @@ Le réceptionniste ne reçoit aucun compte Supabase. L'écran Responsable n'appa
 
 Le contrôle de catalogue et les replis de #455 refusent toute fonction ou tout déclencheur ajouté à `hotel_reception_private`. Les contrats vivent donc à côté, sans modifier un objet de #455, hors un droit d'exécution retiré puis rendu au repli. Vérifié : contrat des réservations conforme après installation, repli de #455 par établissement toujours opérant, catalogue identique après retrait.
 
-`edge-post.mjs` enveloppe `edge.mjs` sans le modifier. Serveur sans ces contrats (400 ou 404) : l'interface revient au code et à la référence de #455, et le dit.
+`edge-post.mjs` enveloppe `edge.mjs` sans le modifier. Drapeau du poste allumé, un serveur sans ces contrats (400 ou 404) ferme le poste et le dit. Le code et la référence de #455 n'existent que drapeau éteint.
 
 ## Fichiers partagés
 
@@ -41,31 +41,26 @@ Le contrôle de catalogue et les replis de #455 refusent toute fonction ou tout 
 | `v3-connected.html`, `sw.js` | #440, #444, #445, #458 | **Non modifiés** |
 | `package.json` | #445, #446, #447, #449, #455 | **Non modifié** ; les deux suites restent à y inscrire |
 
-## Raccord à appliquer à l'intégration
+## Raccord et entrée Edge
 
-Dans `v3-connected-auth.js`, à la suite du montage « Équipe et accès », dans la même condition (`fb_admin`, canal DEV) :
-
-```js
-if(document.querySelector('meta[name="restomanager-hotel-manager"]')?.content==='on')
- void import('./ui/reception-hotel/hotel-reception-manager.mjs?v=lf366resp1').then(({mountHotelReceptionManagement})=>
-  mountHotelReceptionManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
-```
-
-Puis versions de cache dans `v3-connected.html` et `sw.js`, et liste exacte de `tests/rm366-raccord.test.cjs`.
+Voir [LF366_RACCORD_INTEGRATION_20261231.md](LF366_RACCORD_INTEGRATION_20261231.md) : outil, patch exact, matrice et ordre de cache.
 
 ## Preuves locales
 
-- `tests/postgres/lf366-hotel-post.cjs` : 8 groupes. Installation, liste, cloisonnement de deux établissements, retraits, signature, rejeu, course, expiration, replis exacts, réinstallation.
-- `tests/browser/lf366-hotel-post-journey.cjs` : 7 groupes à 390, 834 (sombre) et 1440. Vrais modules, vrai code Edge, vrai PostgreSQL jetable ; chaque réservation est attribuée au bon salarié. Page hôte de test, GoTrue simulé.
-- Non-régression : réservations PostgreSQL 25 groupes, navigateur #455 4 groupes, `npm test` 1026 réussites, 0 échec, 2 ignorés.
+- `tests/postgres/lf366-hotel-post.cjs` : 8 groupes.
+- `tests/browser/lf366-hotel-post-journey.cjs` : 7 groupes, par l'entrée Edge complète et ses textes SQL réels.
+- `tests/browser/lf366-hotel-post-negatif.cjs` : 17 groupes. `tests/browser/lf366-hotel-raccord.cjs` : 9 groupes dans la vraie page Gestion.
+- `tests/lf366-hotel-post.test.cjs` : 7 contrôles. Non-régression : navigateur #455 4 groupes, unitaires du poste 9.
+- `npm test` complet : vert sur `2a506541` (1026), non relancé depuis, à la demande.
 
 ## Bloquant avant usage réel
 
-1. Application SQL de #455, puis des contrats A et B : décision et préflight séparés.
-2. Aucune fonction Edge `rm-hotel-reception` n'existe dans `supabase/functions` : entrée, secret PIN et variables à créer.
-3. Origine HTTPS dédiée au poste à choisir et héberger, avec politique de contenu stricte.
-4. Raccord ci-dessus, après l'ordre d'intégration de #440, #445 et #458.
+1. SQL de #455, puis contrats A et B : décision et préflight séparés.
+2. Rôle de connexion `rm_hotel_reception_login`, membre de la seule passerelle, et deux secrets Edge : à créer par le propriétaire.
+3. Origine HTTPS dédiée au poste, avec en-têtes stricts.
+4. #440, #445 et #458 intégrés et réalignés, puis raccord.
+5. CI : aucune ne tourne sur #459 et #460 ; `package.json` (partagé) doit recevoir les nouvelles suites.
 
 ## Non vérifié
 
-Vraie page Gestion, GoTrue réel sur ce parcours, appareils physiques, Safari, lecteur d'écran. Mesure à surveiller : sur ce banc, chaque lot de 8 créneaux de disponibilité (#455) prend environ 0,7 s et les lots se suivent ; un service affiché sur 13 h dépasse le délai de l'écran. Coût hébergé inconnu.
+Supabase réel (GoTrue simulé, postgres.js remplacé par psql), appareils physiques, Safari, lecteur d'écran, durée réelle de l'association. Coût hébergé inconnu.
