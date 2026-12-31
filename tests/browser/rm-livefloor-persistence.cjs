@@ -150,7 +150,11 @@ async function run() {
       assert.equal(await toggle.getAttribute('aria-expanded'),'false');
       assert.ok(await toggle.evaluate(n=>n.getRootNode().activeElement===n));
       await toggle.click();
-      const entry=menu.getByRole('button',{name:'Gestion · disposition du plan'});
+      // LF454 : une seule entrée visible — la colonne à partir de 1 024 px, le menu en dessous.
+      const wide=viewport.width>=1024;
+      assert.equal(await menu.getByRole('button',{name:'Disposition du plan'}).count(),wide?0:1);
+      if(wide)await page.keyboard.press('Escape');
+      const entry=wide?page.locator('#navEdit'):menu.getByRole('button',{name:'Disposition du plan'});
       assert.ok((await entry.boundingBox()).height>=44);
       await entry.click();
       await status(page,/Brouillon à jour/);

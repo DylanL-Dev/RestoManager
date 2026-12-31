@@ -2,7 +2,7 @@ import {snapshotRoomPlacement,guardRoomPlan,roomStateLabel,RM393_MENTIONS_RACCOR
 import {allowsExpressSimulation, liveSnapshot, parisTime, passageService} from './service-v3-express-data.mjs?v=2027.4-ops051-lf3-rm05c1-recux2-lf382-rm384r2-lf405-claim1';
 import {createLiveAdapter} from './placement-express-adapter.mjs?v=2027.4-ops051-passage1-rm05c1-rm384r2-lf405-claim1';
 import {MINUTE, PRESENCE_MINUTES, canManageLiveFloor, floorReservations, liveFloorScope, readFloorSnapshot, safeFloorPlan, serviceFrame} from './rm-livefloor-data.mjs?v=2027.5-lf11-passage1-rm05c1-lf382-rm384r2-lf405-claim1';
-import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1-lf366-policy1';
+import {LIVE_FLOOR_VERSION, mountLiveFloor} from './rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1-lf366-policy1-lf454ux1';
 
 import {privateMentionsWriteArgs} from './ui/live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 
@@ -240,10 +240,29 @@ if (mount && allowsExpressSimulation(window)) {
   },
   async exit(express) {
    if (!await window.RestoScreens.request('tables')) return;
-   if (express && restaurant()) {
-    const button = [...document.querySelectorAll('.rmExpressLaunch')].find(el => !el.hidden && el.getClientRects().length);
-    button?.click();
-   }
+   if (!express || !restaurant()) return;
+   // L'écran Tables complet masque le menu historique : seule l'autorisation du lanceur compte, pas son affichage.
+   const button = document.querySelector('.sidebar .rmExpressLaunch');
+   if (button && !button.hidden) button.click();
+  },
+  go:id => window.RestoScreens.request(id),
+  unread() {
+   const badge = document.querySelector('#serviceBell .serviceBellCount');
+   return badge && !badge.hidden ? badge.textContent.trim() : '';
+  },
+  notifications() {
+   const panel = document.getElementById('serviceReminderPanel');
+   if (!panel || typeof window.RestoNotifications?.open !== 'function') return;
+   // Live Floor rend la page inerte : la fenêtre des notifications reste utilisable, le temps de son affichage.
+   const held = [];
+   for (let node = panel; node && node !== document.body; node = node.parentElement) if (node.inert) { node.inert = false; held.push(node); }
+   const restore = () => {
+    if (window.RestoScreens.current() !== 'live-floor') return;
+    for (const node of held) node.inert = true;
+    ui?.focusMenu?.();
+   };
+   window.RestoNotifications.open();
+   if (panel.open) panel.addEventListener('close', () => requestAnimationFrame(restore), {once:true}); else restore();
   },
   theme(value) {
    const picker = document.getElementById('themeMode');
@@ -307,7 +326,12 @@ if (mount && allowsExpressSimulation(window)) {
    return;
   }
   if (!handoff && mount.dataset.shellReady === 'true') {
-   ui ??= mountLiveFloor(bridge);
+   if (!ui) {
+    ui = mountLiveFloor(bridge);
+    // Le compteur suit la cloche de l'application : lire une notification le met à jour aussitôt.
+    const bell = document.getElementById('serviceBell');
+    if (bell) new MutationObserver(() => ui.bell()).observe(bell, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['hidden']});
+   }
    ui.open();
   }
  }

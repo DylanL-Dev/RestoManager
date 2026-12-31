@@ -50,7 +50,8 @@ function rpc(role, name, args) {
  }
  if (role === 'reception') {
   // Shared snapshot mode (the Reception reads the same service as the Restaurant, hence RestoRush).
-  if (name === 'reception_reservations_v1') return { data: null, error: { code: 'PGRST202' } };
+  // Contrat du serveur actuel : la liste Réception existe et répond, ici vide. L'absence de RPC a son propre cas.
+  if (name === 'reception_reservations_v1') return server.receptionMissing ? { data: null, error: { code: 'PGRST202' } } : { data: [], error: null };
   if (name === 'reception_notifications_v1') return { data: [], error: null };
   if (name === 'service_sync_state_v1') return { data: { revision: '1', server_time: new Date(ops05.clock).toISOString(), capabilities: { reservation_edits: 4, booking_recovery: 1, snapshot: 1 } }, error: null };
  }
@@ -85,7 +86,8 @@ async function post({ width, height, role = 'fb_admin', theme = 'light', query =
  await page.exposeFunction('__rRpc', (r, name, args) => rpc(r, name, args));
  await page.clock.setFixedTime(new Date(ops05.clock));
  await page.goto(DEV + '/v3-connected.html' + query);
- await page.waitForFunction(() => window.RestoSharedDataLoaded === true);
+ // L'espace Réception dédié ne reçoit jamais l'instantané Restaurant : son lecteur de seuil fait foi.
+ await page.waitForFunction(own => (own ? window.RestoArrivalBasis?.mode === 'reception' : window.RestoSharedDataLoaded === true), role === 'reception' && !server.receptionMissing);
  await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
  const later = page.getByRole('button', { name: 'Plus tard', exact: true });
  if (await later.isVisible().catch(() => false)) await later.click();
@@ -226,9 +228,8 @@ async function testQuickAccess() {
  reset();
  const { context, page } = await post({ width, height, theme });
  try {
-  const account = page.locator('#mobileAccountToggle'), touch = await account.isVisible();
-  if (touch) await account.click();
-  await page.locator(touch ? '#mobileAccountMenu' : '.sidebar').getByRole('button', { name: 'Mode Coup de feu', exact: true }).click();
+  // L'écran Tables complet porte les modes et masque l'ancien menu.
+  await page.locator('.rmdk [data-act="rush"]:visible').first().click();
   await page.locator('#rmExpress').waitFor();
   const launcher = page.locator('#rmExpress .rmExpressActions [data-rooms-quick]');
   await launcher.waitFor();
@@ -263,6 +264,23 @@ async function testReception() {
   assert.deepEqual(errors, []);
  } finally { await context.close(); }
  console.log('PASS Réception : seuil via rm384_reception_slot_capacity_v1 uniquement (' + Math.ceil(physical * 0.7) + '), aucune salle exposée');
+}
+
+// Serveur sans la RPC Réception : le seuil reste inconnu (refus prudent), sans repli sur les RPC responsables.
+async function testReceptionUnknown() {
+ reset(); server.receptionMissing = true;
+ const { context, page } = await post({ width: 834, height: 1194, role: 'reception' });
+ try {
+  await page.waitForFunction(() => window.RestoArrivalBasis?.mode === 'reception');
+  await page.waitForTimeout(1500);
+  assert.ok(calls.some(c => c.name === 'reception_reservations_v1'), 'la RPC absente a bien été demandée');
+  const limit = await limitAt(page);
+  assert.ok(!Number.isFinite(limit) || limit === 0, 'aucun seuil inventé : ' + limit);
+  assert.ok(!calls.some(c => /^rm384_(room_states|set_room_state)/.test(c.name)), 'aucune RPC responsable');
+  assert.deepEqual(unexpected.filter(u => /rm384/.test(u)), []);
+  assert.deepEqual(errors, []);
+ } finally { await context.close(); }
+ console.log('PASS Réception sans RPC : seuil inconnu conservé, aucune RPC responsable');
 }
 
 async function testTwoPosts() {
@@ -305,7 +323,7 @@ async function testTwoPosts() {
  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
  try {
   const only = process.argv[2];
-  for (const [name, fn] of [['manager', testManagerMount], ['fallback', testFallbackFlag], ['quick', testQuickAccess], ['reception', testReception], ['posts', testTwoPosts]]) {
+  for (const [name, fn] of [['manager', testManagerMount], ['fallback', testFallbackFlag], ['quick', testQuickAccess], ['reception', testReception], ['reception-unknown', testReceptionUnknown], ['posts', testTwoPosts]]) {
    if (!only || only === name) await fn();
   }
   assert.deepEqual(external.filter(u => !u.startsWith(DEV)), [], 'no external request');

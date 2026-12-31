@@ -8,21 +8,28 @@ const lfEl = $('#lf'), drawerBtn = $('#drawerBtn'), fullBtn = $('#zfull'), fullE
 const toolsBtn = $('#toolsBtn'), fullSearch = $('.search'), searchParent = fullSearch.parentNode,
   searchNext = fullSearch.nextSibling, fullRoot = document.documentElement;
 const fullDisposition = $('#fullDisposition'), fullService = $('#fullService');
-const planList = $('#fullList'), planView = $('#fullPlan'), fullRoom = $('#fullRoom');
+const fullRoom = $('#fullRoom'), fullWelcome = $('#fullWelcome');
 const tabletFocus = matchMedia('(any-pointer:coarse) and (orientation:landscape) and (min-width:900px) and (max-width:1440px) and (min-height:600px)');
 const focusRooms = () => cinemaLayout();
 let roomOptions = '';
+/* Nom entier de la salle ; seul un état inhabituel (réserve, fermée, à vérifier) est ajouté. */
+function roomLabel(r) {
+  const state = REAL && mode === 'serve' ? bridge.roomStateLabel?.(snapshot, r.id) : '';
+  return state && state !== 'Ouverte' ? `${r.name} · ${state}` : r.name;
+}
+/* Liste du plein écran : un état inhabituel vient en premier, il reste lisible même si le nom est long. */
+const roomOption = r => { const label = roomLabel(r); return label === r.name ? label : `${label.slice(r.name.length + 3)} · ${r.name}`; };
 function syncFullRooms() {
   const available = S?.rooms ?? [];
   fullRoom.hidden = !focusRooms() || !available.length;
   if (fullRoom.hidden) return;
-  const label = r => { const state=REAL&&mode==='serve' ? bridge.roomStateLabel?.(snapshot,r.id) : ''; return state?`${r.name} · ${state}`:r.name; };
-  const key = JSON.stringify(available.map(r => [r.id,label(r)]));
+  const key = JSON.stringify(available.map(r => [r.id,roomOption(r)]));
   if (key !== roomOptions) {
-    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(label(r),r.id)));
+    fullRoom.replaceChildren(new Option('Toutes les salles','all'),...available.map(r => new Option(roomOption(r),r.id)));
     roomOptions = key;
   }
   fullRoom.value = available.some(r => r.id===roomF) ? roomF : 'all';
+  fullRoom.title = fullRoom.selectedOptions[0]?.text ?? '';
 }
 fullRoom.onchange = () => {
   const value = fullRoom.value;
@@ -70,9 +77,8 @@ function layoutUI() {
   fullService.hidden = !planFull || mode !== 'edit';
   lfEl.toggleAttribute('data-disposition', !fullService.hidden);
   if (fullService.hidden && $('#fullPublish').open) $('#fullPublish').close('cancel');
-  planList.hidden = planView.hidden = !cinema || !phoneLayout.matches;
-  planList.setAttribute('aria-pressed', String(drawerOpen));
-  planView.setAttribute('aria-pressed', String(!drawerOpen));
+  fullWelcome.hidden = !cinema || drawerOpen; // panneau ouvert : la même commande y figure déjà
+  fullWelcome.disabled = !passageAvailable();
   fullBtn.setAttribute('aria-pressed', String(planFull));
   fullBtn.setAttribute('aria-label', planFull ? 'Quitter le plein écran du plan' : 'Plan en plein écran');
   fullExit.hidden = !planFull;
@@ -82,6 +88,7 @@ function layoutUI() {
   if (badge.textContent !== label) badge.textContent = label;
   const ovr = $('#ovr');
   $('#ov').style.right = cinema || drawerBtn.hidden && fullExit.hidden ? '' : (ovr.offsetWidth + 20) + 'px';
+  $('#bellBtn').hidden = !bellAllowed();
   updateServiceToolbar();
 }
 function setDrawer(open, focus = true) {
@@ -130,6 +137,7 @@ function resetTabletUI() {
   if ($('#fullPublish').open) $('#fullPublish').close('cancel');
   exitNativeFloor();
   planFull = drawerOpen = toolsOpen = false; viewManual = false; viewSize = null;
+  updateServiceToolbar();
   for (const attr of ['data-full','data-cinema','data-tools','data-disposition']) lfEl.removeAttribute(attr);
 }
 /* Une rotation, l'ouverture d'un bandeau ou le plein écran changent la taille du plan :
@@ -156,8 +164,6 @@ fullService.onclick = () => {
   setMode('serve');
   (fullDisposition.hidden ? fullExit : fullDisposition).focus({preventScroll:true});
 };
-planList.onclick = () => setDrawer(true);
-planView.onclick = () => { setView('plan'); setDrawer(false,false); };
 function setTools(on) {
   if (!cinemaLayout()) return;
   if (on && drawerOpen) setDrawer(false, false);
@@ -166,7 +172,7 @@ function setTools(on) {
   if (!on) toolsBtn.focus({preventScroll:true});
 }
 toolsBtn.onclick = () => setTools(!toolsOpen);
-for (const query of [...compactQueries, tabletFocus, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
+for (const query of [...compactQueries, wideNav, tabletFocus, dispositionLayout, phoneLayout, phoneMenuQuery]) query.addEventListener('change', () => {
   if (!host.hidden && S) { layoutUI(); render(); popRender(); }
 });
 document.addEventListener('fullscreenchange', () => {

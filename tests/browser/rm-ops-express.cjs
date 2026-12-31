@@ -519,14 +519,20 @@ async function testCoupDeFeu(){
    await view.locator('#rmExpressTitle').focus();
    await page.keyboard.press('/');
    await page.keyboard.type('214');
+   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
    await page.keyboard.press('Enter');
+   const afterSearch=await page.evaluate(()=>document.activeElement?.dataset.action);
    const panel=view.locator('[data-reservation]');
    await view.getByRole('heading',{name:/Dupont/}).waitFor();
-   await page.waitForFunction(()=>getComputedStyle(document.querySelector('#rmExpress [data-reservation]')).position==='fixed');
-   assert.ok(await panel.locator('.cf-handle').isVisible());
    await view.locator('[data-suggestions] button').first().focus();
    await page.keyboard.press('1');
-   await page.waitForFunction(()=>document.activeElement?.dataset.action==='install');
+   assert.equal(await page.evaluate(()=>document.activeElement?.dataset.action),'install');
+   await page.clock.runFor(50);
+   assert.equal(await page.evaluate(()=>document.activeElement?.dataset.action),'install','aucune RAF recherche ne reprend le focus Installer');
+   assert.equal(afterSearch,'choose','recherche clavier mène directement au choix');
+   await page.clock.resume();
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('#rmExpress [data-reservation]')).position==='fixed');
+   assert.ok(await panel.locator('.cf-handle').isVisible());
    await page.keyboard.press('Enter');
    await view.getByText(/installation enregistrée/).waitFor();
    await view.getByRole('button',{name:'Passage',exact:true}).click();
@@ -1104,9 +1110,8 @@ async function showPanel(floor){
 
 const waitFloorSource=(floor,label)=>floor.locator('#srcBtn').filter({hasText:label}).waitFor({state:'attached'});
 async function toggleFloorSource(floor){
- const chip=floor.locator('#srcBtn');
- if(await chip.isVisible())return chip.click();
- await floor.locator('#meBtn').click();
+ // LF454 : la pastille indique la source ; un seul chemin la change, le menu du profil.
+ if(await floor.locator('#menu').isHidden())await floor.locator('#meBtn').click();
  await floor.locator('#menu [data-sp=source]').click();
 }
 async function testLiveFloor() {
@@ -1136,7 +1141,7 @@ async function testLiveFloor() {
   await floor.getByRole('button',{name:/Placer .*Durand/}).click();
   const suggestions = floor.locator('[data-rec]');
   assert.ok((await suggestions.count()) > 0 && (await suggestions.count()) <= 2);
-  const sourceAccess=width===390?floor.locator('#meBtn'):chip;
+  const sourceAccess=floor.locator('#meBtn');
   assert.ok(await sourceAccess.evaluate(el=>{const box=el.getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight}));
   await suggestions.first().click();
   await floor.locator('#pop').waitFor();
@@ -1184,10 +1189,7 @@ async function testLiveFloor() {
    await toggleFloorSource(floor);
    await waitFloorSource(floor,'Service réel · synchronisé');
   }
-  if (width <= 900) {
-   await floor.locator('#meBtn').click();
-   await floor.getByRole('button',{name:'Mode complet',exact:true}).click();
-  } else await floor.locator('[data-nav="quit"]').click();
+  await floor.locator('[data-nav="quit"]').click();
   await floor.waitFor({state:'hidden'});
   await page.goBack();
   await floor.waitFor();
@@ -1508,8 +1510,8 @@ async function testTabletTouchService(){
    await p.setViewportSize({width:w,height:h});
    await floor.locator('#zfull').tap();
    await floor.locator('#fullExit').waitFor();
-   const tools=floor.getByRole('button',{name:'Outils du plan',exact:true});
-   const planTools=floor.locator('#ov'), foot=floor.locator('.sfoot');
+   const tools=floor.getByRole('button',{name:'États et repères',exact:true});
+   const planTools=floor.locator('#ov'), foot=floor.locator('#legend');
    await tools.waitFor({timeout:4000});
    await planTools.waitFor({state:'hidden',timeout:4000});
    await foot.waitFor({state:'hidden',timeout:4000});
@@ -1524,13 +1526,13 @@ async function testTabletTouchService(){
    await p.screenshot({path:path.join(out,'livefloor-cinema-'+w+'x'+h+'.png'),animations:'disabled'});
    console.log('PASS plein cadre cinéma '+w+'×'+h+' '+JSON.stringify(fullBox));
    await tools.tap();
-   await planTools.waitFor();
    await foot.waitFor();
+   assert.equal(await planTools.isVisible(),false,'salles et affichage restent dans la barre, sans second jeu de boutons');
    assert.equal(await tools.getAttribute('aria-expanded'),'true');
    assert.deepEqual(await screen(),fullBox,'les outils flottent au-dessus du plan');
-   await floor.locator('#rooms [data-room]').filter({hasText:'Salle principale'}).tap();
    await tools.tap();
-   await planTools.waitFor({state:'hidden'});
+   await foot.waitFor({state:'hidden'});
+   await floor.locator('#fullRoom').selectOption({label:'Salle principale'});
    await drawer.tap();
    await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).waitFor();
    assert.deepEqual(await screen(),fullBox,'les arrivées ne réduisent pas le plan');
@@ -1663,16 +1665,18 @@ async function testFullscreenServiceModes(){
    assert.equal(await full(),!mobile,'plein écran natif ou repli choisi');
    await page.screenshot({path:path.join(out,'lf15-service-'+width+'x'+height+'.png'),animations:'disabled'});
    if(mobile){
-    assert.notEqual(await floor.locator('#rooms [aria-pressed=true]').getAttribute('data-room'),'all');
-    await floor.locator('#fullList').click();
+    assert.notEqual(await floor.locator('#fullRoom').inputValue(),'all');
+    await floor.locator('#drawerBtn').click();
     await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).waitFor();
     await floor.getByRole('button',{name:'Masquer le panneau',exact:true}).click();
    }
-   await floor.locator('#toolsBtn').click();
+   const search=floor.locator('[data-lfx-search-open]');
+   if(await search.isVisible())await search.click();
    await floor.getByRole('searchbox',{name:'Rechercher'}).fill('T7');
    await floor.getByRole('searchbox',{name:'Rechercher'}).press('Enter');
-   await floor.locator('#toolsBtn').click();
    await floor.getByRole('button',{name:/^T7 · .*Libre/}).press('Enter');
+   // La recherche recentre la table en douceur : le cadrage se relève une fois le mouvement fini.
+   await plan.evaluate(async el=>{for(let last='';last!==el.getAttribute('viewBox');){last=el.getAttribute('viewBox');await new Promise(r=>setTimeout(r,120));}});
    const framing=await plan.getAttribute('viewBox');
    await floor.getByRole('button',{name:'Passage',exact:true}).click();
    await expressView.getByRole('button',{name:'Installer 2 couverts en T7'}).waitFor();
@@ -1944,6 +1948,22 @@ async function testLiveFloorTablet(){
    await view.getByRole('button',{name:'Mode complet',exact:true}).click();assert.equal(await draft.inputValue(),'Brouillon fictif');
    assert.ok(await page.locator(width<=900?'#mobileAccountToggle':'.sidebar .rmExpressLaunch').evaluate(button=>button===document.activeElement));
    await enter(page);
+   const reopen=await page.evaluate(()=>{
+    const root=document.querySelector('#rmExpress');
+    const choose=root.querySelector('[data-suggestions] button[data-action=choose][data-value="4"]')||root.querySelector('[data-all-tables] button[data-action=choose][data-value="4"]');
+    if(!choose||choose.disabled)throw Error('T4 requise');
+    choose.focus();choose.click();const immediate=document.activeElement?.dataset.action;
+    root.querySelector('[data-action=close]').click();
+    const account=document.querySelector('#mobileAccountToggle');
+    const mobile=getComputedStyle(account).display!=='none'&&account.getClientRects().length>0;
+    if(mobile){account.click();document.querySelector('#mobileAccountMenu .rmExpressLaunch').click();}
+    else document.querySelector('.sidebar .rmExpressLaunch').click();
+    return {immediate,after:document.activeElement.id};
+   });
+   assert.equal(reopen.after,'rmExpressTitle');
+   await page.clock.runFor(400);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'rmExpressTitle');
+   assert.equal(reopen.immediate,'install');
    await view.getByRole('button',{name:'Installer 214 en T4'}).click();
    await view.getByText('Simulation · installation enregistrée en T4.').waitFor();
    await select(page,'215');await view.locator('[data-suggestions]').getByRole('button',{name:/T21 Prévue/}).waitFor();

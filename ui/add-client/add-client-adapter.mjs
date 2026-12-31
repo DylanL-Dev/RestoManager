@@ -138,7 +138,7 @@ export function createRestaurantAdapter(ports) {
       try {
         if (mentions?.available !== true || typeof created?.id !== 'string') throw new Error('MENTIONS_NOT_PERSISTED');
         await mentions.write(created.id, request.mentions);
-      } catch (error) { ports.diagnostic?.('add-client-mentions', error); result.notice = 'Réservation enregistrée, mais sans les mentions VIP, habitué ou occasion.'; }
+      } catch (error) { ports.diagnostic?.('add-client-mentions', error); result.notice = 'Réservation enregistrée, mais sans les mentions VIP, habitué ou occasion confirmées. Vérifiez la fiche de la réservation.'; }
     }
     try { await ports.refresh?.(); }
     catch (error) { ports.diagnostic?.('booking-refresh', error); result.notice ??= 'Réservation enregistrée. L’actualisation de la liste est en attente.'; }

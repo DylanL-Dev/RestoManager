@@ -239,6 +239,11 @@ try{
     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
   void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1-lf366-policy1').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
+  if(document.querySelector('meta[name="restomanager-hotel-reception"]')?.content==='on'){
+   const listed=document.querySelector('meta[name="restomanager-hotel-post"]')?.content==='on';
+   void import('./ui/reception-hotel/hotel-reception-manager.mjs?v=lf366resp1').then(({mountHotelReceptionManagement})=>
+    mountHotelReceptionManagement(establishmentBody,supabase,authUser.id,{listed})).catch(()=>{});
+  }
  }
 
 
@@ -282,7 +287,7 @@ try{
   logoutDialog.className='restoLogoutDialog';
   logoutDialog.setAttribute('aria-labelledby','restoLogoutTitle');
   logoutDialog.setAttribute('aria-describedby','restoLogoutDescription');
-  logoutDialog.innerHTML='<div class="restoLogoutIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><h2 id="restoLogoutTitle">Se déconnecter ?</h2><p id="restoLogoutDescription">Vous allez quitter votre espace RestoManager. Vous pourrez vous reconnecter à tout moment.</p><div class="restoLogoutActions"><button type="button" class="restoLogoutCancel">Rester connecté</button><button type="button" class="restoLogoutConfirm">Se déconnecter</button></div>';
+  logoutDialog.innerHTML='<div class="restoLogoutIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><h2 id="restoLogoutTitle">Se déconnecter ?</h2><p id="restoLogoutDescription">Vous allez quitter votre espace LiveFloor. Vous pourrez vous reconnecter à tout moment.</p><div class="restoLogoutActions"><button type="button" class="restoLogoutCancel">Rester connecté</button><button type="button" class="restoLogoutConfirm">Se déconnecter</button></div>';
   document.body.append(logoutDialog);
   logoutDialog.querySelector('.restoLogoutCancel').addEventListener('click',()=>logoutDialog.close());
   logoutDialog.querySelector('.restoLogoutConfirm').addEventListener('click',()=>{
@@ -360,7 +365,7 @@ try{
   window.dispatchEvent(new Event('restomanager:arrival-basis'));
  }
  if(window.RestoReception){
-  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk3');
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk3-lfrecmentions1');
   window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
    if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
    else {
@@ -393,8 +398,9 @@ try{
   const permittedCloseout=!window.RestoReception&&window.RestoServiceCapabilities?.service_regularization===1&&form?.id==='rm012ConfirmationForm';
   const permittedWeb=!window.RestoReception&&window.RestoServiceCapabilities?.public_booking===1&&form?.id==='rm015WebSettings';
   const permittedEmployees=!window.RestoReception&&form?.dataset?.employeeOperation&&form.closest('#manageEmployees');
-  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees);
-  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
+  const permittedHotel=!window.RestoReception&&form?.dataset?.form&&form.closest('#manageHotelReception');
+  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees||permittedHotel);
+  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees&&!permittedHotel))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
   if(e.type==='click'){
    const btn=target.closest?.('button');
    if(!btn||btn===logout||btn.id==='reportIssueSubmit')return;

@@ -13,7 +13,7 @@ function load({cached={},online=false}={}){
    let result;listeners.fetch({request:{url:new URL(path,origin).href,method,mode},waitUntil(){},respondWith(p){result=p}});return result;
  }};
 }
-for (const [module,version] of [['/ui/add-client/add-client-entry.mjs','rmac3'],['/ui/add-client/add-client-entry.mjs','rmac4'],['/service-v3.css','20261124-rmux034b-lfmobile1'],['/rm-ux-pack.css','rmdesign02l2-lfmobile1'],['/rm-ux-pack.css','rmdesign02l2-lfmobile1-paxmotion1']]){
+for (const [module,version] of [['/ui/add-client/add-client-entry.mjs','rmac3'],['/ui/add-client/add-client-entry.mjs','rmac4'],['/ui/add-client/add-client-entry.mjs','rmac5'],['/ui/add-client/booking-mentions-port.mjs','rmac5'],['/ui/add-client/add-client-entry.mjs','rmac6'],['/ui/add-client/booking-mentions-port.mjs','rmac6'],['/service-v3.css','20261124-rmux034b-lfmobile1'],['/rm-ux-pack.css','rmdesign02l2-lfmobile1'],['/rm-ux-pack.css','rmdesign02l2-lfmobile1-paxmotion1']]){
  test(version+' missing exact URL fails closed despite cached bare path',async()=>{
    let e=load({cached:{[module]:{kind:'old'}}});assert.equal((await e.fetch(module+'?v='+version)).kind,'error');assert(!e.log.includes(module));
  });

@@ -102,7 +102,7 @@ function start(source) {
     const why = event.target?.id === 'bookingForm' ? refusal() : '';
     if (why) { event.preventDefault(); event.stopImmediatePropagation(); void warn(why); }
   }, true);
-  import('./add-client-connect.mjs?v=rmac4')
+  import('./add-client-connect.mjs?v=rmac6')
     // TableStore est une constante lexicale de la page, absente de window.
     .then(m => m.connectAddClient(source, { plan: () => TableStore.get(), orphan, screenEnabled: screen, onGuard: () => { refusal = () => ''; } }))
     .then(controller => { source.RestoAddClient = controller; const wait = refusal; refusal = () => (accountScope(source) && !controller.guard ? wait() : ''); })

@@ -121,7 +121,7 @@ const scenarios = {
   },
   async 'Extérieur : seulement si le serveur le délivre'(br) {
     const V = receptionService({ typed: true }), { page: p, done } = await open(br, V); await ready(p); await pane(p, 'book'); await p.locator('[data-key="type-exterieur"]').click();
-    assert.equal(await p.locator('.rmrd-book [name="room"]').count(), 0); await p.getByText(/créneaux disponibles\./).waitFor(); const probe = V.calls.filter(c => c.name === 'reception_availability_v2').at(-1).args; assert.deepEqual([probe.p_type, probe.p_room], ['exterieur', null]);
+    assert.equal(await p.locator('.rmrd-book [name="room"]').count(), 0); assert.equal(await p.locator('.rmrd-book [data-lfx-mentions]').count(),0); await p.getByText('Les mentions VIP, habitués et occasions des clients extérieurs sont à transmettre au restaurant.').waitFor(); await p.getByText(/créneaux disponibles\./).waitFor(); const probe = V.calls.filter(c => c.name === 'reception_availability_v2').at(-1).args; assert.deepEqual([probe.p_type, probe.p_room], ['exterieur', null]);
     await slot(p, '21:00').click(); await confirm(p).click(); await p.getByText('Indiquez le nom du client.').waitFor(); assert.deepEqual(V.writes(), []); assert.equal(await p.evaluate(() => document.activeElement.name), 'name');
     await book(p, { name: 'Ina Extérieur' }); V.lose = 'reception_confirm_booking_v2'; await confirm(p).click();
     await b(p, 'Réessayer la confirmation').waitFor();
@@ -129,7 +129,7 @@ const scenarios = {
     await p.getByText('Une demande extérieure a été confirmée sur ce compte.').waitFor();
     assert.equal(V.rows.filter(r => r.client === 'Ina Extérieur').length, 1);
     assert.equal(V.row('Ina Extérieur').hotelRoom, null);
-    assert.equal(V.count('reception_confirm_booking_v2'),1);
+    assert.equal(V.count('reception_confirm_booking_v2'),1); assert.equal(V.count('guest_mentions_write_v1'),0,'aucune écriture de mention privée pour un client extérieur');
     await b(p, 'Voir dans le suivi').click();
     await res(p, 'Ina').getByText('Extérieur · 2 couverts').waitFor();
     assert.equal(await res(p, 'Ina').getByRole('button').count(), 0);

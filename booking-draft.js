@@ -15,7 +15,14 @@ export function setupBookingDraft(supabase, parisDateTime){
  let draft=null, active=false, debounce, queue=Promise.resolve(), submitting=false;
  let nextExpiry=Infinity,holdGeneration=0,holding=false;
  const recoveryStorage='restomanager_pending_booking_v1';
- let recovery=null,recovering=false,committedRecovered=false;
+ let recovery=null,recovering=false,committedRecovered=false,recoveredReceipt=null;
+ // Only an authoritative confirmation response for this operation supplies a UUID.
+ // Ambiguous/malformed IDs leave booking success intact but cannot authorize a follow-up write.
+ const receiptId=data=>{
+  const ids=[data?.booking,data?.reservation_id].filter(v=>v!==undefined&&v!==null);
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return ids.length&&ids.every(v=>typeof v==='string'&&uuid.test(v)&&v===ids[0])?ids[0]:null;
+ };
  try{const saved=JSON.parse(window.sessionStorage?.getItem(recoveryStorage)||'null');if(saved&&typeof saved.key==='string'&&['confirming','committed'].includes(saved.phase))recovery=saved;}catch{/* An inaccessible store is checked before sending a confirmation. */}
  function persistRecovery(value){
   if(value){
@@ -27,7 +34,8 @@ export function setupBookingDraft(supabase, parisDateTime){
  const safe=(text,code)=>window.RestoErrors?.business(text,code)||Object.assign(Error(text),{business:true,code});
  const errorMessage=error=>window.RestoErrors?.message(error)|| (error?.business?error.message:'La disponibilité n’a pas pu être vérifiée. Vérifiez votre connexion puis réessayez.');
  function setSubmit(){submit.disabled=submitting||!onlineReady()||!!recovery||recovering}
- function rememberCommitted(key){
+ function rememberCommitted(key,data){
+  recoveredReceipt={key,id:receiptId(data)};
   recovery={key,phase:'committed'};committedRecovered=true;
   try{persistRecovery(recovery)}catch(error){window.RestoErrors?.diagnostic('booking-recovery-store',error)}
   show('Cette réservation a déjà été enregistrée. Consultez les réservations actualisées avant de commencer une nouvelle saisie.',false);
@@ -55,14 +63,14 @@ export function setupBookingDraft(supabase, parisDateTime){
    if(!['pending','committed','expired','missing'].includes(data?.state))throw Error('Invalid recovery state');
    // The answer arrived while the state was being read: that booking is already closed.
    if(settled())return;
-   if(awaited?.key===key){if(data.state==='committed')awaited.proven();return}
-   if(data.state==='committed'){rememberCommitted(key);return}
+   if(awaited?.key===key){if(data.state==='committed')awaited.proven(data);return}
+   if(data.state==='committed'){rememberCommitted(key,data);return}
    if(data.state==='pending'){
     // Confirmation may win after the status read. Release decides atomically
     // under its server lock and must report that winner before forgetting a key.
     const result=await supabase.rpc('booking_draft_v3',{p_key:key,p_action:'release'});
     if(result.error)throw result.error;
-    if(result.data?.state==='committed'){rememberCommitted(key);return}
+    if(result.data?.state==='committed'){rememberCommitted(key,result.data);return}
     if(result.data?.state!=='released')throw Error('Unconfirmed recovery release');
    }
    if(draft?.key===key){retire(draft.holdIds,draft.until);draft=null}
@@ -362,7 +370,8 @@ export function setupBookingDraft(supabase, parisDateTime){
    const previousInert=form.inert;form.inert=true;form.setAttribute?.('aria-busy','true');
    active=true;clearTimeout(debounce);
    try{
-    await serial(async()=>{
+    return await serial(async()=>{
+     recoveredReceipt=null;let id=null;
      const current=await ensure();
      if(!active||fields().signature!==current.signature)throw safe('La saisie a changé. Vérifiez la table avant de valider.');
      if(candidate.guests!==Number(el('bookingGuests').value)||candidate.date!==el('bookingDate').value||candidate.time!==el('bookingTime').value)throw safe('Le créneau a changé. Vérifiez la réservation.');
@@ -377,10 +386,10 @@ export function setupBookingDraft(supabase, parisDateTime){
      try{
       // Same operation key either way: its answer, or the server's own record that it is committed.
       const proof=new Promise(resolve=>{awaited={key:current.key,proven:resolve}});
-      await Promise.race([rpc(current.key,promised?'confirm_promised':'confirm',{
+      const answer=await Promise.race([rpc(current.key,promised?'confirm_promised':'confirm',{
        p_name:name,p_room:room,p_notes:notes,...(promised?{p_tables:fields().ids}:{})
       }),proof]);
-      awaited=null;
+      id=receiptId(answer);awaited=null;
      }catch(error){
       awaited=null;
       window.RestoErrors?.diagnostic('booking-confirm',error);
@@ -388,6 +397,7 @@ export function setupBookingDraft(supabase, parisDateTime){
       // read may have been requested before the answer was lost: let it end, then ask again if needed.
       await recoveryTask;await recover();
       if(!committedRecovered)throw (recovery?safe('La confirmation reste à vérifier. Votre saisie est conservée.','RESULT_UNKNOWN'):error);
+      if(recoveredReceipt?.key===current.key)id=recoveredReceipt.id;
      }
      persistRecovery(null);committedRecovered=false;abandon.textContent='Abandonner';
      candidate.tables=current.numbers;
@@ -395,6 +405,7 @@ export function setupBookingDraft(supabase, parisDateTime){
      if(promise)promise.checked=false;
      retire(current.holdIds,current.until);
      draft=null;active=false;panel.hidden=true;
+     recoveredReceipt=null;return id?{id}:undefined;
     });
    }finally{submitting=false;form.inert=previousInert;form.removeAttribute?.('aria-busy');setSubmit();extend.disabled=false;abandon.disabled=false}
   }
