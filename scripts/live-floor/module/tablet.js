@@ -192,7 +192,10 @@ root.addEventListener('click', e => {
   if (e.target.closest('[data-drawer-close]')) return setDrawer(false);
 
 });
+/* Liste des salles ouverte : Échap est à elle, le navigateur la referme. */
+const roomListOpen = () => { try { return fullRoom.matches(':open'); } catch { return false; } };
 root.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && roomListOpen()) return e.stopImmediatePropagation();
   if (e.key !== 'Escape' || host.hidden || serviceDialog.open || $('#fullPublish').open || !$('#menu').hidden) return;
   if (e.target === q && (!sres.hidden || q.value)) return;
   if (drawerOpen && overlayDrawer()) { e.preventDefault(); e.stopImmediatePropagation(); return setDrawer(false); }

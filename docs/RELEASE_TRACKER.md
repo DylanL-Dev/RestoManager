@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-FICHE-01 — Live Floor : fiche de table, réservations attendues, liste des salles — CANDIDAT DEV, LOCAL (31/12/2026)
+
+- Base DEV exacte `38eddf53`. Zone client aérée, écart horaire signé (« dans -14 min » supprimé), « Placer la réservation » de nouveau à 44 px, fiche défilante sur petit écran. Liste des salles mise en forme en CSS, avec repli sur celle du système. Seuils, statuts, droits, actions et serveur inchangés. Versions `-lffiche1`.
+- Local, données fictives : 25 cas navigateur, 23 en échec sur la base, 0 ici ; `npm test` 1139 réussis, 0 échec, 2 ignorés. Windows, Safari et appareil tactile réel non vérifiés. [Rapport](audits/LF_FICHE_01_20261231.md).
+
 ### LF413-FOCUS-01 — « Ajouter un client » : focus clavier visible — CANDIDAT DEV, LOCAL (31/12/2026)
 
 - Ticket #457, reprise de #458 (`003062e1`, non fusionnable) sur DEV exact `45d2ed90`. Seul le bloc focus est reporté ; mentions, reçus, droits, moteur, maintien et réseau inchangés. Versions `rmac7`.
