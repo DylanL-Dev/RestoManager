@@ -28,12 +28,13 @@ test('confirmation reste unique, intention non confirmée visible si port perdu 
  const match=source.match(/  async function confirm\(\) \{[\s\S]*?\n  \}\n\n  \/\* ---------- Disponibilités/);
  assert.ok(match);
  const fn=match[0].replace(/\n\n  \/\* ---------- Disponibilités$/,'');
- for(const [available,receipt] of [[false,{id:'aa000000-0000-4000-8000-000000000001'}],[true,{}]]){
+ for(const [available,receipt,type] of [[false,{id:'aa000000-0000-4000-8000-000000000001'},'hotel'],[true,{},'hotel'],[true,{id:'aa000000-0000-4000-8000-000000000001'},'exterieur']]){
   const node={replaceChildren(){},querySelector(){return {focus(){}}}};
   const intent={...EMPTY_MENTIONS,vip:true,regular:true,occasion:'birthday'};let writes=0,confirms=0;
-  const ctx={writable:()=>true,flow:{state:{phase:'retry'},confirm:async()=>{confirms++;return {phase:'confirmed',request:{name:'Fictif'},reservation:receipt}},reset(){}},draft:{type:"hotel",request:{},mentions:intent},stopped:false,hasMentions,mentionBadges,mentionsReady:()=>available,mentions:{write:async()=>{writes++}},blank:()=>({mentions:EMPTY_MENTIONS}),painted:new Set(),R:()=>node,draw(){},reload:async()=>{}};
+  const ctx={writable:()=>true,flow:{state:{phase:'retry'},confirm:async()=>{confirms++;return {phase:'confirmed',request:{name:'Fictif'},reservation:receipt}},reset(){}},draft:{type,request:{type},mentions:intent},stopped:false,hasMentions,mentionBadges,mentionsReady:()=>available,mentions:{write:async()=>{writes++}},blank:()=>({mentions:EMPTY_MENTIONS}),painted:new Set(),R:()=>node,draw(){},reload:async()=>{}};
   vm.createContext(ctx);await vm.runInContext(fn+'\nconfirm()',ctx);
   assert.equal(confirms,1);assert.equal(writes,0);
+  if(type === 'exterieur'){assert.equal(ctx.done.note,'','pas de mention Hôtel transférée au client extérieur');continue;}
   assert.match(ctx.done.note,/non confirmées/);assert.doesNotMatch(ctx.done.note,/VIP|Habitué|Anniversaire/i);
  }
 });
