@@ -8,6 +8,7 @@ const {employeeDatabase, token, hash, manager, receiver, venue, otherVenue,
   table, room, guest, lit, root} = require('./rm-employee-service-support.cjs');
 const {uid} = require('./rm012-support.cjs');
 
+const {withFinalPinCatalogue,verifyPinCapacityNight} = require('./pin-capacity-guard.cjs');
 const contract = 'supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-v2.';
 const proposals = 'supabase/proposals/';
 const marker = 'supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-sync-marker.';
@@ -565,12 +566,15 @@ async function scenarios(db, before) {
   // test clock; the claim, PIN session, and three-minute expiry remain real.
   const positiveCapacityEligible = await db.ok(`select private.rm_release05_same_service_v1(
     ${lit(venue)},${lit(waiting.starts_at)},${lit(waiting.ends_at)},clock_timestamp())`) === 't';
-  if (!positiveCapacityEligible) {
+  // The PIN denial comes with the reviewed guard, absent from this suite's own
+  // catalogue: play it on a twin of this database completed up to DEV's final act.
+  if (!positiveCapacityEligible) await withFinalPinCatalogue(db, async () => {
     assertCode(await act(a,'install'),'conflict','installation hors service capacité refusée');
     assert.deepEqual(await row(),waiting);
     assert.equal(await revision(),guardedRevision);
     assert.equal((await observed(a)).own_claim,true);
-  }
+  });
+  await verifyPinCapacityNight(db,{staff});
   try {
     if (!positiveCapacityEligible) await db.clock(fixtureClock(waiting.starts_at));
     await db.ok("alter table public.placement_events add constraint lf405_event_test check (action <> 'seat') not valid");
