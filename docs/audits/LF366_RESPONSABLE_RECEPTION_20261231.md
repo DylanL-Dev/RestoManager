@@ -48,7 +48,7 @@ Voir [LF366_RACCORD_INTEGRATION_20261231.md](LF366_RACCORD_INTEGRATION_20261231.
 ## Preuves locales
 
 - `tests/postgres/lf366-hotel-post.cjs` : 8 groupes.
-- `tests/browser/lf366-hotel-post-journey.cjs` : 7 groupes, par l'entrée Edge complète et ses textes SQL réels.
+- `tests/browser/lf366-hotel-post-journey.cjs` : 6 groupes, par l'entrée Edge complète et ses textes SQL réels.
 - `tests/browser/lf366-hotel-post-negatif.cjs` : 17 groupes. `tests/browser/lf366-hotel-raccord.cjs` : 9 groupes dans la vraie page Gestion.
 - `tests/lf366-hotel-post.test.cjs` : 7 contrôles. Non-régression : navigateur #455 4 groupes, unitaires du poste 9.
 - `npm test` complet : vert sur `2a506541` (1026), non relancé depuis, à la demande.
