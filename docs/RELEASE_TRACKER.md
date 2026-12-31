@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-UX-COHERENCE-01 — Navigation et plein écran Live Floor cohérents — CANDIDAT DEV, RACCORD À APPLIQUER (30/12/2026)
+
+- Issue #454, base DEV `8454999`, `8859ece` intégré. Modes Tables / Live Floor / Coup de feu identiques partout, y compris Gestion et plein écran ; une commande par fonction ; retour de Gestion à la vue quittée ; identité LiveFloor ; simulation distinguée du service réel, sortie confirmée. Reprise après contrôle : libellés contenus sans la police Inter (CI), salle lisible, cloche immédiate, Gestion masquée dans la vue serveur. Affichage seul : moteur, droits, SQL et Edge inchangés.
+- Versions de cache et déconnexion dans un raccord séparé, à appliquer avec la PR. Tests locaux et données fictives ; appareil réel et Safari non vérifiés. [Rapport](audits/LF454_COHERENCE_UX_20261230.md).
+
 ### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 
 - Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.

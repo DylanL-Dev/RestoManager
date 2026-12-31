@@ -43,7 +43,7 @@
   const release=verified.releases[0],newer=verified.releases.findIndex(r=>r.version===current)>0,update=newer&&release.requiresReload;
   if(!newer&&release.version!==current)return null;
   if(!update&&Date.now()-Date.parse(release.date)>30*86400000)return null;
-  return {id:'release:'+release.version,source:'release',type:'release',group:'news',priority:'low',title:update?'Nouvelle version disponible':release.title,body:update?'Une nouvelle version de RestoManager est publiée. Installez-la quand votre saisie est terminée.':release.requiresReload?'Découvrez les améliorations de cette version.':'Découvrez ces nouveautés. Aucune actualisation n’est nécessaire.',createdAt:Date.parse(release.date+'T12:00:00Z'),version:release.version,update,context:'RestoManager',release};
+  return {id:'release:'+release.version,source:'release',type:'release',group:'news',priority:'low',title:update?'Nouvelle version disponible':release.title,body:update?'Une nouvelle version de LiveFloor est publiée. Installez-la quand votre saisie est terminée.':release.requiresReload?'Découvrez les améliorations de cette version.':'Découvrez ces nouveautés. Aucune actualisation n’est nécessaire.',createdAt:Date.parse(release.date+'T12:00:00Z'),version:release.version,update,context:'LiveFloor',release};
  }
  function card(item,{mark,history}){
   const article=node('article','rmNcCard rmNcRelease'+(!item.read?' is-unread':''));article.dataset.notificationId=item.id;
@@ -75,7 +75,7 @@
  function installHelp(){
   const management=document.querySelector('[data-screen="administration"]');if(!management||document.getElementById('manageNews'))return;
   const wrapper=node('details','managementGroup');wrapper.id='manageNews';
-  const summary=node('summary','managementGroupHead');summary.innerHTML='<span class="managementGroupIcon" aria-hidden="true"><i data-lucide="sparkles"></i></span><span class="managementGroupWords"><strong>Quoi de neuf ?</strong><small>Les améliorations de RestoManager</small></span><span class="managementChevron" aria-hidden="true"><i data-lucide="chevron-down"></i></span>';
+  const summary=node('summary','managementGroupHead');summary.innerHTML='<span class="managementGroupIcon" aria-hidden="true"><i data-lucide="sparkles"></i></span><span class="managementGroupWords"><strong>Quoi de neuf ?</strong><small>Les améliorations de LiveFloor</small></span><span class="managementChevron" aria-hidden="true"><i data-lucide="chevron-down"></i></span>';
   const body=node('div','managementGroupBody'),launch=button('Voir les nouveautés',()=>window.RestoNotifications?.showHistory(),'rmNewsLaunch'),glyph=node('i');glyph.dataset.lucide='sparkles';glyph.setAttribute('aria-hidden','true');launch.prepend(glyph);body.append(node('p','muted','Retrouvez les évolutions de votre application et les informations de mise à jour.'),launch);
   wrapper.append(summary,body);management.append(wrapper);
  }

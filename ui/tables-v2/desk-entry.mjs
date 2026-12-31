@@ -10,7 +10,7 @@ export function deskRequested(source) {
 }
 
 if (typeof window === 'object' && deskRequested(window)) {
-  import('./desk-connect.mjs?v=lf414desk4')
+  import('./desk-connect.mjs?v=lf414desk5')
     // TableStore est une constante lexicale de la page, absente de window.
     .then(m => m.connectDesk(window, { plan: () => TableStore.get() }))
     .then(controller => { window.RestoTablesDesk = controller; })
