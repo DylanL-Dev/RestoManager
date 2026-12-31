@@ -152,6 +152,38 @@ const clockCase = (time, expected, pill, edit) => async (browser, local) => {
   noWrite(V, time); assert.deepEqual(app.errors, []); await app.close();
 };
 const special = {
+  async 'rotation compacte : sélecteur et commandes visibles'(browser, local) {
+    const V = service(), app = await openPage(browser, local, V, { width: 320, height: 640, native: false, clock: V.clock }), { page } = app;
+    try {
+      const floor = await openFloor(page); await floor.locator('#zfull').click(); await floor.locator('#fullExit').waitFor();
+      const select = floor.locator('#fullRoom');
+      assert.ok(await page.evaluate(BASE), 'le Chromium de test connaît base-select');
+      await select.selectOption({ label: 'Salon' });
+      const room = await select.inputValue();
+      for (const width of [640, 641, 667, 736, 768, 834, 844]) {
+        await page.setViewportSize({ width, height: 320 });
+        await floor.locator('#lfServiceToolbar [data-layout=phone-landscape]').waitFor();
+        await floor.evaluate(async () => { await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); });
+        const bad = await floor.evaluate(host => {
+          const root = host.shadowRoot, bar = root.querySelector('#lfServiceToolbar'), bad = [];
+          const controls = [...bar.querySelectorAll('button:not([hidden]), #fullRoom')].filter(n => n.getClientRects().length);
+          for (const node of controls) {
+            const b = node.getBoundingClientRect(), hit = root.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+            if (b.left < -0.5 || b.right > innerWidth + 0.5 || b.top < -0.5 || b.bottom > innerHeight + 0.5) bad.push((node.id || node.textContent) + ' : hors écran');
+            if (b.width < 43.5 || b.height < 43.5) bad.push((node.id || node.textContent) + ' : trop petit');
+            if (hit !== node && !node.contains(hit)) bad.push((node.id || node.textContent) + ' : recouvert');
+          }
+          const modes = bar.querySelector('.lfs-modes').getBoundingClientRect(), rooms = bar.querySelector('.lfx-room').getBoundingClientRect();
+          if (modes.right > rooms.left + 0.5) bad.push('navigation et salle superposées');
+          return bad;
+        });
+        assert.deepEqual(bad, [], width + ' paysage');
+        assert.equal(await select.inputValue(), room, 'salle conservée après rotation');
+        assert.equal((await viewOf(floor)).full, true);
+      }
+      noWrite(V, 'rotation compacte'); assert.deepEqual(app.errors, []); assert.deepEqual(app.external, []);
+    } finally { await app.close(); }
+  },
   'horaire 18:50': clockCase('18:50', 'Dans 10 min', 'Prévue'), 'horaire 19:00': clockCase('19:00', 'Attendu maintenant', 'Prévue'),
   'horaire 19:14': clockCase('19:14', 'En retard de 14 min', 'Prévue'), 'horaire 19:19': clockCase('19:19', 'En retard de 19 min', 'Prévue'),
   'horaire 19:20': clockCase('19:20', 'En retard de 20 min', 'Présence à vérifier'),
