@@ -31,3 +31,5 @@ body { margin: 0; background: var(--rmds-canvas, #f2f7f4); color: var(--rmds-tex
   background:var(--rmds-surface,#fff); color:var(--rmds-text,#173c30); font:1rem var(--rmds-font,system-ui,sans-serif); }
 #hotel-reception > button + button { margin-inline-start:0; }
 #hotel-reception :is(button,input):focus-visible { outline:3px solid #0b6e7e; outline-offset:2px; }
+/* Téléphone : le libellé masqué « autre nombre » ou « autre date » reste dans sa bande défilante, sans élargir la page. */
+[data-hotel-consultation] label:has(> .rmrd-sr) { position:relative; }

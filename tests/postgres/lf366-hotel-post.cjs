@@ -45,7 +45,10 @@ const {subtle} = globalThis.crypto, hex = b => Buffer.from(b).toString('hex');
     const codeA = await issue('Comptoir'), idA = await postId('Comptoir');
     assert.deepEqual((await good(manage('post-profiles',{id:idA,profiles:'read'}))).profiles,[]);
     await good(manage('post-profiles',{id:idA,profiles:alice})); // possible avant l'association
-    const {credential:postA} = await good(station('pair',{code:codeA}));
+    // Clé d'appareil active : l'ancienne association est refusée sans consommer le code. Elle ne vaut que drapeau éteint.
+    const plain = f.wrapped.hotelReceptionPostHandler({...f.config,deviceEnabled:false});
+    await refused(station('pair',{code:codeA}));
+    const {credential:postA} = await good(station('pair',{code:codeA},plain));
     const names = async p => (await good(station('roster',{post:p}))).profiles;
     assert.deepEqual(await names(postA),[{id:alice,label:'Alice fictive'}]);
     assert.deepEqual(Object.keys(await good(station('roster',{post:postA}))).sort(),['ok','post','profiles','status']);
@@ -64,7 +67,7 @@ const {subtle} = globalThis.crypto, hex = b => Buffer.from(b).toString('hex');
     await refused(station('post-profiles',{id:idA,profiles:'read'}),400);
     await refused(submit(stationOrigin,{operation:'roster',post:postA},manager));
     await refused(submit('https://ailleurs.example.invalid',{operation:'roster',post:postA}),404);
-    const {credential:postB} = await good(station('pair',{code:await issue('Voisin',otherManager)}));
+    const {credential:postB} = await good(station('pair',{code:await issue('Voisin',otherManager)},plain));
     assert.deepEqual(await names(postB),[]); await refused(open(postB,alice,'1357'));
     pass('autre établissement, Réceptionniste, bearer sur le poste et origine inconnue refusés');
     await good(manage('post-profiles',{id:idA,profiles:[alice,carole].join(',')}));
@@ -111,7 +114,7 @@ const {subtle} = globalThis.crypto, hex = b => Buffer.from(b).toString('hex');
     for (const [op,data] of [['challenge',{}],['roster',{post:current}],['pair-device',{code,key:key.point}]]) await refused(station(op,data,off),404);
     const legacy = f.base.hotelReceptionHandler(f.config);
     for (const [op,data] of [['challenge',{}],['roster',{post:current}],['pair-device',{code,key:key.point}]]) await refused(station(op,data,legacy),400);
-    pass('drapeaux éteints 404, Edge de #455 400 : l’interface sait se rabattre');
+    pass('drapeaux éteints 404, Edge de #455 400 : l’interface ferme le poste et le dit');
 
     /* ---------- Replis ---------- */
     const rollback = name => sql(read(`${post}${name}-v1.ROLLBACK.sql`));

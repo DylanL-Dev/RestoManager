@@ -65,15 +65,40 @@ async function hotelPostFixture() {
       deviceResume:(id,k,c,e)=>call(d+'resume_v1',[lit(id),unhex(k),unhex(c),lit(e)]),
     };
     const base = await import('../../'+identity+'edge.mjs'), wrapped = await import('../../'+post+'edge-post.mjs');
+    // Même forme que postgres.js : chaque texte SQL de l'Edge est préparé puis exécuté tel quel, valeurs liées à part.
+    const connect = () => ({begin:body=>{
+      const lines = []; let result = null;
+      return body({unsafe:async (statement,values)=>{
+        if (!values) { lines.push(statement+';'); return []; }
+        const reply = await sql(`begin;${lines.join('')}prepare edge_call as ${statement};execute edge_call(${values.map(lit).join(',')});commit;`);
+        if (reply.code!==0) { state.error = reply.stderr; throw Object.assign(Error('SQL'),{code:reply.stderr.match(/^ERROR:\s+([0-9A-Z]{5}):/m)?.[1]}); }
+        result = JSON.parse(reply.stdout.trim().split('\n').at(-1)); return [{result}];
+      }});
+    }});
     const users = new Map(Object.keys(sessions).map(user=>['Bearer '+token(user),user]));
-    const verifyManager = base.hotelReceptionVerifyManager({project,publishableKey:'fixture-only',fetcher:async(_url,options)=>{
+    const gotrue = async (url,options)=>{
+      assert.equal(String(url),project+'/auth/v1/user');
       const id = users.get(options.headers.Authorization);
       return id ? Response.json({id,is_anonymous:false}) : Response.json({}, {status:403});
-    }});
+    };
+    const verifyManager = base.hotelReceptionVerifyManager({project,publishableKey:'fixture-only',fetcher:gotrue});
     const config = {enabled:true,deskEnabled:true,bookingEnabled:true,managerOrigin,stationOrigin,pepper:'2'.repeat(64),verifyManager,db:connector,
       rosterEnabled:true,deviceEnabled:true,stationPage:stationOrigin+'/reception-hotel-dev.html'};
+    // Entrée function/index.ts exécutée telle quelle : seuls Deno, postgres.js et GoTrue sont remplacés.
+    const env = {RM_HOTEL_RECEPTION_GATEWAY:'protected-dev',RM_HOTEL_RECEPTION_DESK:'on',RM_HOTEL_RECEPTION_BOOKING:'on',RM_HOTEL_RECEPTION_POST:'on',
+      RM_HOTEL_RECEPTION_MANAGER_ORIGIN:managerOrigin,RM_HOTEL_RECEPTION_STATION_ORIGIN:stationOrigin,RM_HOTEL_RECEPTION_STATION_PAGE:config.stationPage,
+      RM_HOTEL_RECEPTION_PIN_PEPPER:'2'.repeat(64),SUPABASE_URL:project,SUPABASE_ANON_KEY:'fixture-only',
+      RM_HOTEL_RECEPTION_DATABASE_URL:'postgresql://rm_hotel_reception_login:fixture-only@db.lykoybacslvmhtzftqsf.supabase.co:5432/postgres'};
+    const runtime = await import('../../'+post+'edge-runtime.mjs');
+    const serve = (changes = {}) => {
+      const values = {...env,...changes}, opened = []; let handler = null;
+      const source = require('node:module').stripTypeScriptTypes(read(post+'function/index.ts')).replace(/^import .*$/gm,'');
+      new Function('postgres','hotelReceptionRuntime','Deno',source)((url,options)=>{ opened.push([url,options]); return connect(); },
+        options=>runtime.hotelReceptionRuntime({...options,fetcher:gotrue}),{env:{get:name=>values[name]},serve:fn=>{ handler = fn; }});
+      return Object.assign(handler,{opened});
+    };
     const install = async () => { for (const name of ['roster','device']) await ok(read(`${post}${name}-v1.PROPOSAL.sql`)); };
-    return {db,ok,sql,read,state,config,install,handler:wrapped.hotelReceptionPostHandler(config),wrapped,base};
+    return {db,ok,sql,read,state,config,install,handler:wrapped.hotelReceptionPostHandler(config),wrapped,base,runtime,serve};
   } catch (error) { await db.stop(); throw error; }
 }
 module.exports = {hotelPostFixture,identity,post,edgeUrl,managerOrigin,stationOrigin,gateway,manager,otherManager,receiver,venue,otherVenue,token,lit,root};

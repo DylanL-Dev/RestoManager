@@ -1,6 +1,7 @@
 // LF366 — Gestion → Mon établissement → Réception de l'hôtel (compte Responsable uniquement).
 // Ce module n'accorde rien : chaque opération est décidée par rm-hotel-reception avec la session Supabase du
 // Responsable. Sans réponse favorable à `list`, rien ne s'affiche. Aucun PIN ni code n'est gardé ou journalisé.
+import { distinctLabels, nameKey } from './hotel-post-names.mjs?v=lf366resp1';
 const endpoint = 'https://lykoybacslvmhtzftqsf.supabase.co/functions/v1/rm-hotel-reception';
 const origins = new Set(['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com']);
 const code64 = /^[a-f0-9]{64}$/, PAIR_MS = 10 * 60000;
@@ -48,7 +49,12 @@ function qr(doc, value) {
   } catch { return ''; }
 }
 
-export async function mountHotelReceptionManagement(host, supabase, userId, { request = hotelReceptionRequest(supabase,userId), now = Date.now } = {}) {
+// `listed` : même drapeau que le poste (`restomanager-hotel-post`). Allumé, un serveur sans les deux contrats ferme
+// l'association et le dit ; la référence à recopier n'existe que drapeau éteint.
+const CLOSED = 'Choix du nom demandé, mais indisponible sur le serveur : aucun poste ne peut être associé ni ouvert. Prévenez le support.';
+const NOBODY = '00000000-0000-0000-0000-000000000000';
+const sameSet = (a, b) => Array.isArray(a) && a.length === b.length && b.every(x => a.includes(x));
+export async function mountHotelReceptionManagement(host, supabase, userId, { listed = false, request = hotelReceptionRequest(supabase,userId), now = Date.now } = {}) {
   let first = await request('list');
   if (!first.ok && first.state === 'unknown' && host.isConnected) { // seule la première lecture est rejouée
     await new Promise(done => setTimeout(done,300));
@@ -56,9 +62,9 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
   }
   if (!first.ok || !host.isConnected) return null;
   const doc = host.ownerDocument, win = doc.defaultView;
-  for (const style of ['ui/tokens.css','ui/employee/rm-employee-ui.css','ui/reception-hotel/hotel-reception-manager.css']) {
+  for (const style of ['ui/tokens.css','ui/employee/rm-employee-ui.css','ui/reception-hotel/hotel-reception-manager.css?v=lf366resp1']) {
     const href = new URL(style,win.location.href).href;
-    if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href.split('?')[0] === href)) continue;
+    if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href.split('?')[0] === href.split('?')[0])) continue;
     doc.head.append(Object.assign(doc.createElement('link'),{ rel:'stylesheet', href }));
   }
   let state = { profiles:first.profiles, posts:first.posts }, busy = false, ticker = null, panel = null, opener = null, alive = true;
@@ -73,11 +79,13 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
   dialog.className = 'rmemp hrm-panel'; dialog.setAttribute('aria-labelledby','hrm-title');
   const message = group.querySelector('.hrm-msg'), zones = group.querySelector('.hrm-zones');
   group.append(dialog); host.append(group);
+  let names = distinctLabels(state.profiles);
+  const nameOf = p => names.get(p.id) ?? p.label;
   const say = text => { message.textContent = text ?? ''; };
 
   const profileRow = p => `<li class="hrm-row"><span class="rmemp-avatar" aria-hidden="true">${esc(initials(p.label))}</span>
-    <span class="hrm-id"><b>${esc(p.label)}</b><small>${esc(rights.get(p.id) === undefined ? 'Lecture des droits…' : rights.get(p.id) === false ? 'Droits de réservation non ouverts' : rightsText(rights.get(p.id)))}</small></span>
-    <button type="button" class="rmemp-btn" data-open="profile" data-id="${esc(p.id)}">Gérer<span class="hrm-sr"> ${esc(p.label)}</span></button></li>`;
+    <span class="hrm-id"><b>${esc(nameOf(p))}</b><small>${esc(rights.get(p.id) === undefined ? 'Lecture des droits…' : rights.get(p.id) === false ? 'Droits de réservation non ouverts' : rightsText(rights.get(p.id)))}</small></span>
+    <button type="button" class="rmemp-btn" data-open="profile" data-id="${esc(p.id)}">Gérer<span class="hrm-sr"> ${esc(nameOf(p))}</span></button></li>`;
   const postText = p => (p.paired ? 'Associé' : 'En attente d’association') + (listing && grants.has(p.id)
     ? ' · ' + (grants.get(p.id).length ? grants.get(p.id).length + (grants.get(p.id).length > 1 ? ' profils autorisés' : ' profil autorisé') : 'Aucun profil autorisé') : '');
   const postRow = p => `<li class="hrm-row"><span class="rmemp-avatar hrm-post" aria-hidden="true">${p.paired ? '✓' : '…'}</span>
@@ -87,9 +95,10 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
     const focused = zones.contains(doc.activeElement) ? doc.activeElement.dataset : null;
     zones.innerHTML = `<section aria-labelledby="hrm-people"><header><h3 id="hrm-people">Profils</h3><button type="button" class="rmemp-btn p" data-open="new-profile">Ajouter un salarié</button></header>
         ${state.profiles.length ? `<ul>${state.profiles.map(profileRow).join('')}</ul>` : '<p class="hrm-empty">Ajoutez le premier salarié de la Réception.</p>'}</section>
-      <section aria-labelledby="hrm-posts"><header><h3 id="hrm-posts">Postes</h3><button type="button" class="rmemp-btn" data-open="new-post">Associer un poste</button></header>
+      <section aria-labelledby="hrm-posts"><header><h3 id="hrm-posts">Postes</h3><button type="button" class="rmemp-btn" data-open="new-post" ${listed && !listing ? 'disabled' : ''}>Associer un poste</button></header>
+        ${listed && listing === false ? `<p class="hrm-msg" role="alert">${CLOSED}</p>` : ''}
         ${state.posts.length ? `<ul>${state.posts.map(postRow).join('')}</ul>` : '<p class="hrm-empty">Aucun poste. Associez l’ordinateur ou la tablette de la Réception.</p>'}
-        ${listing === false ? '<p class="hrm-note">Le choix du nom sur le poste n’est pas encore ouvert sur le serveur. Chaque salarié saisit la référence visible dans « Gérer ».</p>' : ''}</section>`;
+        ${!listed && listing === false ? '<p class="hrm-note">Le choix du nom sur le poste n’est pas encore ouvert sur le serveur. Chaque salarié saisit la référence visible dans « Gérer ».</p>' : ''}</section>`;
     if (focused) focusRow(focused.open,focused.id);
   }
   const focusRow = (open, id) => [...zones.querySelectorAll('[data-open]')].find(b => b.dataset.open === open && (b.dataset.id ?? '') === (id ?? ''))?.focus();
@@ -106,15 +115,20 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
       if (reply.ok && Array.isArray(reply.profiles)) { listing = true; grants.set(p.id,reply.profiles); }
       else if (reply.state === 'absent') listing = false;
     })];
+    if (listed && !state.posts.length) jobs.push(async () => { // sans poste, un identifiant nul suffit : refusé si le contrat existe
+      const reply = await request('post-profiles',{ id:NOBODY, profiles:'read' });
+      if (reply.ok || reply.state === 'refused') listing = true; else if (reply.state === 'absent') listing = false;
+    });
     await Promise.all(Array.from({ length:4 },async () => { while (jobs.length && alive) await jobs.shift()(); }));
     if (alive) draw();
   }
   async function reload() {
     const reply = await request('list');
     if (!alive) return false;
-    if (reply.ok) { state = { profiles:reply.profiles, posts:reply.posts }; rights.clear(); grants.clear(); draw(); await details(); }
+    if (reply.ok) { take(reply); rights.clear(); grants.clear(); draw(); await details(); }
     return reply.ok;
   }
+  function take(reply) { state = { profiles:reply.profiles, posts:reply.posts }; names = distinctLabels(state.profiles); }
 
   /* ---------- Panneau : un seul à la fois ---------- */
   const pins = `<div class="hrm-pins"><label>Code PIN à 4 chiffres<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
@@ -126,7 +140,7 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
     dialog.innerHTML = `<header><h2 id="hrm-title" tabindex="-1">${esc(title)}</h2><button type="button" class="rmemp-btn" data-close>Fermer</button></header>
       <p class="hrm-msg" role="alert" data-error></p><div class="hrm-body">${body}</div>`;
   }
-  function paint(kind, id, note = '') {
+  function paint(kind, id, note = '', wanted = null) { // wanted : droits demandés mais non enregistrés
     clearInterval(ticker);
     panel = { kind, id };
     if (kind === 'new-profile') frame('Ajouter un salarié',`<form data-form="create"><label>Prénom et nom<input name="label" maxlength="40" autocomplete="off" required></label>
@@ -137,20 +151,20 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
     else if (kind === 'profile') {
       const person = state.profiles.find(p => p.id === id), own = rights.get(id);
       if (!person) return close();
-      frame(person.label,`${Array.isArray(own) ? `<form data-form="rights"><fieldset><legend>Réservations</legend>${checks('right',RIGHTS,own)}</fieldset><button class="rmemp-btn p" type="submit">Enregistrer les droits</button></form>`
-        : `<p class="hrm-note">${own === false ? 'Les droits de réservation ne sont pas encore ouverts sur le serveur.' : 'Droits non vérifiés. Fermez puis rouvrez ce panneau.'}</p>`}
+      frame(nameOf(person),`${Array.isArray(own) ? `<form data-form="rights"><fieldset><legend>Réservations</legend>${checks('right',RIGHTS,wanted ?? own)}</fieldset><button class="rmemp-btn p" type="submit">Enregistrer les droits</button></form>`
+        : `<p class="hrm-note">${own === false ? 'Les droits de réservation ne sont pas encore ouverts sur le serveur.' : 'Droits non vérifiés.'}</p>${own === false ? '' : '<button type="button" class="rmemp-btn" data-reread>Relire les droits</button>'}`}
         <form data-form="pin"><h3>Nouveau PIN</h3>${pins}<p class="hrm-note">Le salarié devra rouvrir sa session.</p><button class="rmemp-btn" type="submit">Changer le PIN</button></form>
-        ${listing ? '' : `<label>Référence à saisir sur le poste<input readonly value="${esc(id)}"></label>`}
+        ${listed || listing ? '' : `<label>Référence à saisir sur le poste<input readonly value="${esc(id)}"></label>`}
         ${removal('profile','Sa session se ferme aussitôt. Ses réservations sont conservées. Ce retrait est définitif.')}`);
     } else {
       const post = state.posts.find(p => p.id === id);
       if (!post) return close();
       const allowed = grants.get(id);
       frame(post.label,`${listing && allowed ? `<form data-form="grants"><fieldset><legend>Qui peut utiliser ce poste ?</legend>${state.profiles.length
-          ? checks('profile',state.profiles.map(p => [p.id,p.label]),allowed) : '<p class="hrm-note">Ajoutez d’abord un salarié.</p>'}</fieldset>
+          ? checks('profile',state.profiles.map(p => [p.id,nameOf(p)]),allowed) : '<p class="hrm-note">Ajoutez d’abord un salarié.</p>'}</fieldset>
           <p class="hrm-note">Seuls ces noms s’affichent sur le poste. Retirer un nom ferme sa session sur ce poste.</p>
           ${state.profiles.length ? '<button class="rmemp-btn p" type="submit">Enregistrer</button>' : ''}</form>`
-        : `<p class="hrm-note">${listing === false ? 'Le choix du nom sur le poste n’est pas encore ouvert sur le serveur.' : 'Autorisations non vérifiées. Fermez puis rouvrez ce panneau.'}</p>`}
+        : `<p class="hrm-note">${listing === false ? (listed ? CLOSED : 'Le choix du nom sur le poste n’est pas encore ouvert sur le serveur.') : 'Autorisations non vérifiées.'}</p>${listing === false ? '' : '<button type="button" class="rmemp-btn" data-reread>Relire les autorisations</button>'}`}
         ${removal('post','L’appareil perd l’accès aussitôt. Il faudra un nouveau code pour l’associer de nouveau.')}`);
     }
     error(note);
@@ -207,23 +221,35 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
     create(form) {
       const label = form.elements.label.value.trim(), wanted = chosen(form,'right');
       if (!label) return error('Indiquez le nom du salarié.');
-      if (state.profiles.some(p => p.label.toLocaleLowerCase('fr') === label.toLocaleLowerCase('fr'))) return error('Ce nom existe déjà. Ajoutez une initiale pour les distinguer.');
+      const twin = () => state.profiles.find(p => nameKey(p.label) === nameKey(label)), taken = 'Ce nom existe déjà. Ajoutez une initiale pour les distinguer.';
+      if (twin()) return error(taken);
       const pin = pinOf(form);
       if (!pin) return;
       return perform(async still => {
-        const made = await request('create-profile',{ label, pin });
-        if (!made.ok) { await reload(); if (still()) error(failure[made.state]); return; }
-        const granted = wanted === 'none' ? made : await request('booking-rights',{ id:made.id, rights:wanted });
+        // Liste relue juste avant : une création sans réponse ou faite ailleurs ne donne jamais deux profils.
+        const latest = await request('list');
+        if (!latest.ok) { if (still()) error(latest.state === 'unknown' ? 'Liste non relue : aucun profil n’a été créé. Réessayez.' : failure[latest.state]); return; }
+        take(latest);
+        if (twin()) { draw(); void details(); if (still()) error(taken); return; }
+        const asked = wanted === 'none' ? [] : wanted.split(','), made = await request('create-profile',{ label, pin });
+        if (!made.ok) {
+          const read = await reload(), found = made.state === 'unknown' && read && twin();
+          if (!still()) return;
+          if (found) paint('profile',found.id,'Profil créé, mais la réponse s’est perdue. ' + (asked.length ? 'Enregistrez ses droits.' : 'Aucun droit de réservation.'),asked);
+          else error(failure[made.state]);
+          return;
+        }
+        const granted = asked.length ? await request('booking-rights',{ id:made.id, rights:wanted }) : made;
         await reload();
         if (!still()) return;
-        if (!granted.ok) { paint('profile',made.id,'Profil créé, sans droit de réservation. Enregistrez les droits de nouveau.'); return; }
+        if (!granted.ok && !sameSet(rights.get(made.id),asked)) { paint('profile',made.id,'Profil créé, mais ses droits ne sont pas enregistrés. Enregistrez-les ici, sans recréer le profil.',asked); return; }
         close(); say(label + ' est ajouté.' + (listing && state.posts.length ? ' Autorisez ce nom sur un poste.' : ''));
       });
     },
     rights:form => perform(async still => {
-      const reply = await request('booking-rights',{ id:panel.id, rights:chosen(form,'right') });
+      const id = panel.id, asked = chosen(form,'right'), reply = await request('booking-rights',{ id, rights:asked });
       await reload();
-      if (still()) { if (reply.ok) { close(); say('Droits enregistrés.'); } else error(failure[reply.state]); }
+      if (still()) { if (reply.ok || reply.state === 'unknown' && sameSet(rights.get(id),asked === 'none' ? [] : asked.split(','))) { close(); say('Droits enregistrés.'); } else error(failure[reply.state]); }
     }),
     pin(form) {
       const pin = pinOf(form);
@@ -240,13 +266,14 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
         const reply = await request('issue-post',{ label });
         await reload();
         if (!still()) return;
-        if (reply.ok && code64.test(reply.pairCode)) showCode(label,reply); else error(failure[reply.state] ?? failure.unknown);
+        if (listed && reply.ok && !pairLink(reply.station,reply.pairCode)) error('Le serveur n’annonce pas la page du poste : ce code est inutilisable. Retirez ce poste.');
+        else if (reply.ok && code64.test(reply.pairCode)) showCode(label,reply); else error(failure[reply.state] ?? failure.unknown);
       });
     },
     grants:form => perform(async still => {
-      const reply = await request('post-profiles',{ id:panel.id, profiles:chosen(form,'profile') });
+      const id = panel.id, asked = chosen(form,'profile'), reply = await request('post-profiles',{ id, profiles:asked });
       await reload();
-      if (still()) { if (reply.ok) { close(); say('Noms autorisés enregistrés.'); } else error(failure[reply.state]); }
+      if (still()) { if (reply.ok || reply.state === 'unknown' && sameSet(grants.get(id),asked === 'none' ? [] : asked.split(','))) { close(); say('Noms autorisés enregistrés.'); } else error(failure[reply.state]); }
     }),
   };
   const remove = () => perform(async still => {
@@ -264,6 +291,7 @@ export async function mountHotelReceptionManagement(host, supabase, userId, { re
     else if ('ask' in data) { button.hidden = true; button.nextElementSibling.hidden = false; button.nextElementSibling.querySelector('[data-keep]').focus(); }
     else if ('keep' in data) { button.parentElement.hidden = true; button.parentElement.previousElementSibling.hidden = false; button.parentElement.previousElementSibling.focus(); }
     else if ('remove' in data) void remove();
+    else if ('reread' in data) { const at = panel; button.disabled = true; void reload().then(() => { if (alive && panel === at) { paint(at.kind,at.id); dialog.querySelector('h2')?.focus(); } }); }
     else if ('copy' in data) {
       const field = dialog.querySelector('[data-code]');
       const manual = () => { field.focus(); field.select(); error('Copie automatique refusée. Copiez le texte sélectionné.'); };

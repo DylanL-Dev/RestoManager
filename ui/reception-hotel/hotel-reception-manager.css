@@ -38,3 +38,5 @@
 }
 /* Selon la largeur du panneau Gestion, pas de la fenêtre. */
 @container (min-width: 720px) { .hrm-zones { grid-template-columns: 1fr 1fr; gap: 40px; } }
+/* Sous-titre du bloc : contraste AA en clair et en sombre, sans toucher aux autres blocs de Gestion. */
+#manageHotelReception > summary .managementGroupWords > small { color:var(--rmds-text) !important; opacity:1 !important; }

@@ -74,6 +74,11 @@ export function hotelReceptionPostHandler({rosterEnabled=false,deviceEnabled=fal
       if(reply.status!==200)return reply;
       return Response.json({...await reply.json(),station:page},{status:200,headers:reply.headers});
     }
+    // Association par clé d'appareil active : l'ancienne association, sans clé, est fermée aussi côté serveur.
+    if(operation==='pair'&&!manager&&deviceEnabled===true){
+      const probe=await base(new Request(request.url,{method:'OPTIONS',headers:{Origin:origin}}));
+      return probe.status===204?Response.json(denied,{status:403,headers:probe.headers}):base(request);
+    }
     if(!operation||!Object.hasOwn(shapes,operation))return base(request);
     // Configuration, origine et en-têtes : la passerelle existante reste seule juge.
     const probe=await base(new Request(request.url,{method:'OPTIONS',headers:{Origin:origin}}));

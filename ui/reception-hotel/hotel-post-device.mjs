@@ -1,6 +1,6 @@
 // LF366 — clé de l'appareil du poste Réception. Privée, non exportable, gardée par le navigateur (IndexedDB).
 // Ni preuve de poste, ni jeton, ni PIN n'est écrit ici : la clé sert seulement à demander une preuve neuve.
-const NAME = 'livefloor-hotel-post', STORE = 'post', KEY = 'current';
+const NAME = 'livefloor-hotel-post', STORE = 'post', KEY = 'current', PROBE = 'probe';
 const curve = { name:'ECDSA', namedCurve:'P-256' };
 const hex = buffer => Array.from(new Uint8Array(buffer),n => n.toString(16).padStart(2,'0')).join('');
 
@@ -16,8 +16,11 @@ export function createHotelPostDevice({ idb = globalThis.indexedDB, subtle = glo
     };
   });
   return Object.freeze({
+    /** Échoue avant l'envoi du code si ce navigateur ne sait pas créer ou garder la clé. L'association en place reste intacte. */
     async create() {
       const pair = await subtle.generateKey(curve,false,['sign','verify']);
+      await run('readwrite',store => store.put(pair.privateKey,PROBE));
+      await run('readwrite',store => store.delete(PROBE));
       return { privateKey:pair.privateKey, publicKey:hex(await subtle.exportKey('raw',pair.publicKey)) };
     },
     async save(id, privateKey) {

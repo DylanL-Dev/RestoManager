@@ -6,7 +6,9 @@ const deskActions = new Set(['context','reservations','notifications']);
 const bookingActions = new Set(['context','reservations','availability','create','edit','cancel','ticket','settle']);
 const denied = () => ({ ok:false });
 
-// `device` (hotel-post-device.mjs) rend l'association durable ; sans lui, elle reste en mémoire comme dans #447.
+// `device` (hotel-post-device.mjs) : association par clé d'appareil. Demandée, elle ne se rabat jamais sur `pair` :
+// un serveur ou un navigateur qui ne la propose pas donne un refus nommé, avant que le code ne serve.
+// Sans `device`, l'association reste en mémoire comme dans #447.
 export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now, device = null } = {}) {
   let post = null, token = null, identity = null, busy = false;
   let generation = 0;
@@ -51,18 +53,15 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
       busy = true;
       const attempt = generation;
       try {
-        let result = null, keys = null;
-        if (device) {
-          keys = await device.create().catch(() => null);
-          if (keys) result = await ask('pair-device', { code:code.trim(), key:keys.publicKey });
-          if (result?.state === 'absent') result = keys = null;
-        }
-        result ??= await request('pair', { code:code.trim() });
-        if (!result.ok || !opaque.test(result.credential) || generation !== attempt) return denied();
+        const keys = device ? await device.create().catch(() => null) : null;
+        if (device && !keys) return { ok:false, state:'unsupported' };
+        const result = keys ? await ask('pair-device', { code:code.trim(), key:keys.publicKey }) : await request('pair', { code:code.trim() });
+        if (!result.ok) return device ? { ok:false, state:result.state } : denied();
+        if (!opaque.test(result.credential) || generation !== attempt) return denied();
         post = result.credential;
         if (!device) return { ok:true };
         let durable = false;
-        if (keys && employeeId.test(result.id ?? '')) {
+        if (employeeId.test(result.id ?? '')) {
           try { await device.save(result.id, keys.privateKey); durable = true; } catch { /* navigation privée, stockage plein */ }
         }
         return { ok:true, durable };
@@ -74,7 +73,8 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
       busy = true;
       const attempt = generation;
       try {
-        const saved = await device.load();
+        let saved;
+        try { saved = await device.load(); } catch { return { ok:false, state:'unsupported' }; } // stockage du navigateur bloqué
         if (!saved) return { ok:false, state:'none' };
         const trial = await ask('challenge', {});
         if (!trial.ok || typeof trial.challenge !== 'string') return { ok:false, state:trial.state ?? 'unavailable' };
