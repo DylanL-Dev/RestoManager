@@ -107,22 +107,43 @@ const page$ = stationOrigin+'/reception-hotel-dev.html', wants = name => !proces
       await office.close(); await lobby.close();
     }
     if (wants('poste')) {
-      const a = await person('Alice poste','1357','create,edit,cancel'), b = await person('Bruno poste','2468','create'), {code} = await newPost('Comptoir poste',[a,b]);
+      const a = await person('Alice poste','1357','create,edit,cancel'), b = await person('Bruno poste','2468','create'), {id:postId,code} = await newPost('Comptoir poste',[a,b]);
       const lobby = await context(1280,900), post = await lobby.newPage(); await post.clock.install(); await associate(post,code); await openAs(post,'Alice poste','1357');
       const start = async (room,name) => { await post.locator('nav [data-v="book"]').click(); await post.locator('[data-pane="book"] [name="room"]').fill(room); await post.locator('[data-pane="book"] [name="name"]').fill(name); };
-      const sessions = () => f.ok(`select count(*) from hotel_reception_private.sessions`);
+      // Témoin indépendant : une session d'un autre poste doit rester intacte.
+      // Un contexte fermé dans le groupe gestion peut laisser une session jusqu'à expiration.
+      const {id:peerId,code:peerCode} = await newPost('Comptoir voisin témoin',[b]);
+      const peerLobby = await context(1280,900), peer = await peerLobby.newPage(); await peer.clock.install();
+      await associate(peer,peerCode); await openAs(peer,'Bruno poste','2468');
+      await peer.clock.pauseAt(new Date(await peer.evaluate(()=>Date.now())+1000));
+      assert.notEqual(peerId,postId);
+      const scope = id => `restaurant_id=${lit(venue)} and post_id=${lit(id)}`;
+      const sessions = id => f.ok(`select count(*) from hotel_reception_private.sessions where ${scope(id)}`);
+      const active = (id,person) => f.ok(`select count(*) from hotel_reception_private.sessions where ${scope(id)} and employee_id=${lit(person)} and expires_at>statement_timestamp()`);
+      const peerState = () => f.ok(`select employee_id::text||'|'||expires_at::text from hotel_reception_private.sessions where ${scope(peerId)}`);
+      assert.equal(await sessions(postId),'1'); assert.equal(await active(postId,a),'1');
+      assert.equal(await sessions(peerId),'1'); assert.equal(await active(peerId,b),'1'); const unchangedPeer = await peerState();
       const held = async (act,notice) => { // écran vidé avant la réponse, choix du nom seulement après
-        let release; bench.hold = ['close',new Promise(done=>{release = done;})]; const closes = count('close');
-        await act(); await post.getByText('Verrouillage…').waitFor(); while (count('close')===closes) await new Promise(r=>setTimeout(r,20));
-        const body = await post.locator('body').innerHTML(); assert.doesNotMatch(body,/Client secret|Alice poste|data-hotel-post|<input/); assert.equal(await sessions(),'1');
-        assert.equal(await post.locator('.rmrd-people button').count(),0,'aucun nom avant la fermeture');
-        bench.hold = null; release(); await card(post,'Bruno poste').waitFor(); assert.equal(await sessions(),'0'); if (notice) await post.getByText(notice).waitFor();
+        const proof = JSON.parse(calls.filter(c=>c.operation==='open'&&JSON.parse(c.body).employee===a).at(-1).body).post;
+        assert.equal(typeof proof,'string');
+        const ownCloses = () => calls.filter(c=>c.operation==='close'&&JSON.parse(c.body).post===proof).length;
+        let release; bench.hold = ['close',new Promise(done=>{release = done;})]; const closes = ownCloses();
+        try {
+          await act(); await post.getByText('Verrouillage…').waitFor(); while (ownCloses()===closes) await new Promise(r=>setTimeout(r,20));
+          const body = await post.locator('body').innerHTML(); assert.doesNotMatch(body,/Client secret|Alice poste|data-hotel-post|<input/); assert.equal(await sessions(postId),'1');
+          assert.equal(await active(postId,a),'1'); assert.equal(await sessions(peerId),'1'); assert.equal(await active(peerId,b),'1'); assert.equal(await peerState(),unchangedPeer);
+          assert.equal(await post.locator('.rmrd-people button').count(),0,'aucun nom avant la fermeture');
+        } finally { bench.hold = null; release(); }
+        await card(post,'Bruno poste').waitFor(); assert.equal(await sessions(postId),'0'); assert.equal(ownCloses(),closes+1);
+        assert.equal(await sessions(peerId),'1'); assert.equal(await active(peerId,b),'1'); assert.equal(await peerState(),unchangedPeer);
+        if (notice) await post.getByText(notice).waitFor();
       };
       await start('71','Client secret'); await post.getByRole('button',{name:'Changer de profil'}).click(); await post.getByText('La saisie en cours n’est pas enregistrée.').waitFor();
       await held(()=>post.getByRole('button',{name:'Changer sans enregistrer'}).click());
       await openAs(post,'Alice poste','1357'); await start('72','Client secret');
       await held(()=>post.clock.fastForward(121000),'Poste verrouillé après inactivité. La saisie non enregistrée a été effacée.');
-      pass('changement et verrouillage : écran vidé, puis fermeture attendue, puis noms ; brouillon annoncé');
+      await peer.clock.resume(); await peer.getByRole('button',{name:'Changer de profil'}).click(); await card(peer,'Bruno poste').waitFor(); assert.equal(await sessions(peerId),'0'); await peerLobby.close();
+      pass('changement et verrouillage : écran vidé, puis fermeture attendue, puis noms ; brouillon annoncé ; session du poste voisin intacte');
       await openAs(post,'Alice poste','1357'); bench.handler = async r => { const x = await r.clone().json().catch(()=>({})); return x.operation==='close' ? Response.json({ok:false},{status:503,headers:{'Access-Control-Allow-Origin':stationOrigin}}) : server(r); };
       await post.getByRole('button',{name:'Changer de profil'}).click(); await post.getByText('Session masquée. Confirmez la fermeture du poste.').waitFor(); assert.equal(await post.locator('.rmrd-people button').count(),0);
       bench.handler = server; await post.getByRole('button',{name:'Confirmer la fermeture'}).click(); await card(post,'Bruno poste').waitFor();
