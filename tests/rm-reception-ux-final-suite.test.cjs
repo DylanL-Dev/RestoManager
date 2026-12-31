@@ -172,7 +172,7 @@ test('Mentions : la Réception retient la révision d’une pierre tombale et la
   await gateway.load(['a']);
   assert.equal(gateway.entry('a').revision, 4);
   assert.equal(gateway.entry('a').mentions.vip, false);
-  await gateway.write('a', null, { vip: true, regular: false, occasion: null });
+  await gateway.write('a', null, { vip: true, regular: false, occasion: null }, 4);
   assert.equal(calls[1][1].p_revision, 4, 'jamais 0 après une suppression (pas d’ABA)');
   assert.equal(gateway.entry('a').revision, 5);
 });

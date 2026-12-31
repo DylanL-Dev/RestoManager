@@ -13,10 +13,10 @@ import { receptionNotifications } from '../reception/notifications.mjs';
 import { addDays, formatDay, receptionReservationsView } from '../reception/reservations-view.mjs';
 import { defaultServiceKey, serviceOf, servicesForDate, serviceSlots } from '../reception/service-slots.mjs';
 import { createSlotEvaluator } from '../reception/slot-board.mjs';
-import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
+import { EMPTY_MENTIONS, hasMentions, mentionBadges, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
-import { createDeskConfirmation, deskRequest, isForbidden, manageFailure, MAX_RECEPTION_GUESTS, missingForSlots, TYPES } from './desk-booking.mjs?v=lf391desk2';
+import { createDeskConfirmation, deskRequest, isForbidden, manageFailure, MAX_RECEPTION_GUESTS, missingForSlots, TYPES } from './desk-booking.mjs?v=lf391desk2-lfrecmentions1';
 
 const PANES = [['follow', 'clipboard-list', 'Suivi', 'Suivi'], ['book', 'calendar-plus', 'Nouvelle réservation', 'Réserver'], ['availability', 'calendar-days', 'Disponibilités', 'Places'], ['notifications', 'bell', 'Notifications', 'Alertes']];
 const FILTERS = [['today', 'Aujourd’hui'], ['tomorrow', 'Demain'], ['upcoming', 'À venir'], ['all', 'Tout']];
@@ -208,7 +208,10 @@ export function mountReceptionDesk(root, {
     if (state.phase === 'refused') { draft.time = ''; await checkSlots({ force: true }); return; }
     if (state.phase !== 'confirmed') return;
     let note = '';
-    if (hasMentions(wanted.mentions) && mentionsReady() && state.reservation?.id) try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, wanted.mentions); } catch (error) { if (isForbidden(error)) { refuse(error); return; } note = 'Les informations client n’ont pas été enregistrées. Ajoutez-les depuis « Modifier ».'; }
+    if (hasMentions(wanted.mentions)) {
+      note = 'Réservation enregistrée ; informations client non confirmées : ' + mentionBadges(wanted.mentions).map(b => b.label + (b.detail ? ' — ' + b.detail : '')).join(', ') + '. Vérifiez la fiche de la réservation.';
+      if (mentionsReady() && typeof state.reservation?.id === 'string' && state.reservation.id) try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, wanted.mentions, 0); note = ''; } catch (error) { if (isForbidden(error)) { refuse(error); return; } }
+    }
     done = { ...state.request, id: state.reservation?.id ?? null, note }; draft = blank(); wish = ''; board = { key: null, result: null }; painted.delete(R('mentions')); R('mentions').replaceChildren(); flow.reset();
     draw(); R('done').querySelector('[data-act="again"]')?.focus(); await reload();
   }
@@ -260,7 +263,8 @@ export function mountReceptionDesk(root, {
   function openAction(kind, id, key) {
     const row = rowOf(id); if (!writable() || !row?.editVersion || edit) return;
     const decoded = details ? details.decode(row.details, row.hotelRoom) : null;
-    edit = { kind, row, decoded, busy: false, error: '', mentions: kind === 'edit' && mentionsReady() ? mentions.entry(row.id).mentions : EMPTY_MENTIONS, service: serviceOf(row.date, row.time, engine) ?? 'dinner', draft: { room: row.hotelRoom ?? '', name: row.client ?? '', guests: row.guests, date: row.date, time: row.time, allergies: decoded?.allergies ?? '', notes: decoded?.notes ?? '' } };
+    const mentionEntry = kind === 'edit' && mentionsReady() ? mentions.entry(row.id) : null;
+    edit = { kind, row, decoded, busy: false, error: '', mentions: mentionEntry?.mentions ?? EMPTY_MENTIONS, mentionsRevision: mentionEntry?.known ? mentionEntry.revision : null, service: serviceOf(row.date, row.time, engine) ?? 'dinner', draft: { room: row.hotelRoom ?? '', name: row.client ?? '', guests: row.guests, date: row.date, time: row.time, allergies: decoded?.allergies ?? '', notes: decoded?.notes ?? '' } };
     editOpener = key; errors = {}; painted.delete(dialog); drawEdit(); dialog.showModal(); dialog.querySelector('h2').focus();
   }
   function closeEdit() {
@@ -300,7 +304,7 @@ export function mountReceptionDesk(root, {
     try {
       if (record) await gateway.manage(kind, row, request);
       if (stopped) return;
-      if (moods) try { await mentions.write(row.id, e.mentions, wanted); } catch (error) { if (isForbidden(error)) throw error; message = `${record ? message + ' ' : ''}Les informations client n’ont pas été enregistrées.`; }
+      if (moods) try { await mentions.write(row.id, e.mentions, wanted, e.mentionsRevision); } catch (error) { if (isForbidden(error)) throw error; message = error?.code === 'RM001' ? `${record ? message + ' ' : ''}Les informations client ont changé sur un autre poste. Rouvrez la réservation.` : `${record ? message + ' ' : ''}Les informations client n’ont pas été enregistrées.`; }
       closeEdit(); say(message); await reload();
     } catch (error) {
       if (stopped || edit !== e) return;
@@ -388,7 +392,7 @@ export function mountReceptionDesk(root, {
   /* ---------- Futur accès par profil : inactif sans port serveur ---------- */
   function purge() { closeEdit(); rows = []; kinds = new Map(); feed = []; draft = blank(); done = null; wish = ''; query = search.value = ''; lastSync = null; available = false; board = { key: null, result: null }; seats = { date: null, result: null }; verdicts = { key: null, map: new Map() }; boardRun++; seatsRun++; verdictsRun++; flow.reset(); for (const node of shell.querySelectorAll('[data-r]')) if (!['main', 'booking'].includes(node.dataset.r) && !node.matches('[role="alert"], [role="status"]')) { painted.delete(node); node.replaceChildren(); } }
   async function openGate() {
-    const { mountReceptionProfiles } = await import('./desk-profiles.mjs?v=lf391desk2');
+    const { mountReceptionProfiles } = await import('./desk-profiles.mjs?v=lf391desk2-lfrecmentions1');
     if (stopped) return;
     purge(); profile = null; gateway = typed = mentions = capacity = null; shell.hidden = true; gateBox.hidden = false;
     gate = mountReceptionProfiles(gateBox, { port: profiles, icon, onOpen: ({ profile: who, session }) => { gate.destroy(); gate = null; ({ gateway, typed = null, mentions = null, capacity = null } = session); profile = who; gateBox.hidden = true; shell.hidden = false; show('follow'); void refresh(); } });

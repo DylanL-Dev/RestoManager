@@ -13,7 +13,7 @@ import { addDays, createReceptionReservationList, formatDay } from './reservatio
 import { createReceptionServerAdapter } from './server-gateway.mjs';
 import { defaultServiceKey, serviceOf, servicesForDate, serviceSlots } from './service-slots.mjs';
 import { createSlotEvaluator, createSlotGrid, serviceSummary, bookingRoomSummary } from './slot-board.mjs?v=lfrecfix1';
-import { EMPTY_MENTIONS, hasMentions, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
+import { EMPTY_MENTIONS, hasMentions, mentionBadges, normalizeMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { badgesHTML, bindMentionsFieldset, mentionsFieldsetHTML, readMentionsFieldset } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 
 const FILTERS = [['today', 'Aujourd’hui'], ['tomorrow', 'Demain'], ['upcoming', 'À venir'], ['all', 'Tout']];
@@ -431,12 +431,11 @@ export function mountReceptionSpace(root, {
     if (state.phase === 'confirmed') {
       const time = state.reservation?.time ?? state.request?.time;
       let message = 'Réservation confirmée' + (time ? ' pour ' + time : '') + '.';
-      if (hasMentions(chosen) && mentionsReady() && state.reservation?.id) {
-        try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, chosen); }
-        catch (error) {
-          if (isForbidden(error)) { fail(error); return; }
-          message += ' Mentions client non enregistrées : ajoutez-les depuis « Modifier ».';
-        }
+      if (hasMentions(chosen)) {
+        let saved = false;
+        if (mentionsReady() && typeof state.reservation?.id === 'string' && state.reservation.id) try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, chosen, 0); saved = true; }
+        catch (error) { if (isForbidden(error)) { fail(error); return; } }
+        if (!saved) message += ' Informations client non confirmées : ' + mentionBadges(chosen).map(b => b.label + (b.detail ? ' — ' + b.detail : '')).join(', ') + '. Vérifiez la fiche de la réservation.';
       }
       form.reset();
       extras.reset();
@@ -629,7 +628,9 @@ export function mountReceptionSpace(root, {
     if (!writable() || !row?.editVersion || dialog.open) return;
     const editing = kind === 'edit';
     const previousDetails = editing && details ? details.decode(row.details, row.hotelRoom) : null;
-    const previousMentions = editing && mentionsReady() ? mentions.entry(row.id).mentions : EMPTY_MENTIONS;
+    const mentionEntry = editing && mentionsReady() ? mentions.entry(row.id) : null;
+    const previousMentions = mentionEntry?.mentions ?? EMPTY_MENTIONS;
+    const mentionsRevision = mentionEntry?.known ? mentionEntry.revision : null;
     const title = editing ? 'Modifier la réservation' : kind === 'cancel' ? 'Annuler la réservation' : 'Prévenir le restaurant';
     const fields = [];
     let editDate, editTime, editGuests, editService, editGrid, editBoard = null, editRevision = 0;
@@ -740,7 +741,7 @@ export function mountReceptionSpace(root, {
         if (stopped) return;
         let message = editing ? 'Réservation modifiée.' : kind === 'cancel' ? 'Réservation annulée.' : 'Restaurant prévenu.';
         if (mentionsChanged) {
-          try { await mentions.write(row.id, previousMentions, nextMentions); if (!recordChanged) message = 'Mentions client enregistrées.'; }
+          try { await mentions.write(row.id, previousMentions, nextMentions, mentionsRevision); if (!recordChanged) message = 'Mentions client enregistrées.'; }
           catch (error) {
             if (isForbidden(error)) { dialog.close(); fail(error); return; }
             if (!recordChanged) {
