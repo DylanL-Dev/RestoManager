@@ -63,7 +63,7 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
   const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
   assert.ok(refs.length, name);
   assert.equal(new Set(refs).size,1,name+' : preload et import doivent rester alignés');
-  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lfrecmentions1$/:/-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1$/);
+  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk2-lfrecdoc1-lfrecmentions1$/:/-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1-lfexpressfocus1$/);
   assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
  }
  assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=recux2/);
@@ -86,7 +86,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
  for(const file of sources){
   for(const [,value] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=[\w.-]+)['"]/g)){
    const joined=file.endsWith('.html')?value:path.posix.normalize(path.posix.join(path.posix.dirname(file),value));
-   const oldLot=joined.replace(/-lfrecmentions1$/,'').replace(/-lf454ux1$/,'').replace(/-lfrecdoc1$/,'').replace(/-lf391desk2$/,'').replace(/-lfdeskguide1$/,'').replace(/-lfrecfix1$/,'').replace(/-lf411$/,'').replace(/-lfdash1$/,'').replace(/-lot0fix1$/,'').replace(/-lf405-claim1(?:-lf366-policy1)?$/,'');
+   const oldLot=joined.replace(/-lfexpressfocus1$/,'').replace(/-lfrecmentions1$/,'').replace(/-lf454ux1$/,'').replace(/-lfrecdoc1$/,'').replace(/-lf391desk2$/,'').replace(/-lfdeskguide1$/,'').replace(/-lfrecfix1$/,'').replace(/-lf411$/,'').replace(/-lfdash1$/,'').replace(/-lot0fix1$/,'').replace(/-lf405-claim1(?:-lf366-policy1)?$/,'');
    if(!oldLot.endsWith('-lf382')&&!oldLot.endsWith('-lf382-rm384r2')&&!oldLot.endsWith('-lf382-rm384r3')&&!oldLot.endsWith('-lf382-rm384r4')&&!oldLot.endsWith('-lf382-mentions2')&&!oldLot.endsWith('-roomsraccord2')&&!oldLot.endsWith('-roomsraccord2-rm406rec1-rm366-nav1-hours-save1'))continue;
    const name=joined.split('?')[0];
    assert.ok(names.includes(name),name);

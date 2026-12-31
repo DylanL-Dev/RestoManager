@@ -1170,9 +1170,18 @@ export function mountExpress(main,readPlan,{employee}={}){
   }
   if(action==='choose'){
    const state=snapshot();if(!canPreview(state)||busy)return;
+   const chosenId=selectedId,chosenScope=scope;
    const plan=placementPreview(state,selectedId,value);
    if(plan.ok){selectedTable=value;selectedPlan=plan;message('');}
    else message(plan.message);
+   update();
+   if(!employee&&plan.ok&&open&&scope===chosenScope&&selectedId===chosenId&&selectedTable===value&&selectedPlan){
+    const confirm=$('[data-action=install]');
+    if(confirm&&!confirm.disabled&&!confirm.closest('[hidden]')&&confirm.getClientRects().length){
+     confirm.focus({preventScroll:true});confirm.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    }
+   }
+   return;
   }
   if(action==='placement-mode'&&advancedPlacement()&&!busy){
    placementMode=placementMode==='reassign'?'seat':'reassign';

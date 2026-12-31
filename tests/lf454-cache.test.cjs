@@ -2,7 +2,7 @@
 // LF454 — chaque référence versionnée du lot est exacte : écrite telle quelle dans le précache, servie hors ligne
 // depuis un cache neuf, et jamais remplacée par une version plus ancienne. Aucune liste recopiée : tout est relevé dans les sources.
 const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1$|(?:^|-)lf414desk5$/;
+const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1(?:-lfexpressfocus1)?$|(?:^|-)lf414desk5$/;
 function graph(entry){
  const refs=new Set(),seen=new Set(),queue=[entry];
  while(queue.length){

@@ -1942,6 +1942,22 @@ async function testLiveFloorTablet(){
    await view.getByRole('button',{name:'Mode complet',exact:true}).click();assert.equal(await draft.inputValue(),'Brouillon fictif');
    assert.ok(await page.locator(width<=900?'#mobileAccountToggle':'.sidebar .rmExpressLaunch').evaluate(button=>button===document.activeElement));
    await enter(page);
+   const reopen=await page.evaluate(()=>{
+    const root=document.querySelector('#rmExpress');
+    const choose=root.querySelector('[data-suggestions] button[data-action=choose][data-value="4"]')||root.querySelector('[data-all-tables] button[data-action=choose][data-value="4"]');
+    if(!choose||choose.disabled)throw Error('T4 requise');
+    choose.focus();choose.click();const immediate=document.activeElement?.dataset.action;
+    root.querySelector('[data-action=close]').click();
+    const account=document.querySelector('#mobileAccountToggle');
+    const mobile=getComputedStyle(account).display!=='none'&&account.getClientRects().length>0;
+    if(mobile){account.click();document.querySelector('#mobileAccountMenu .rmExpressLaunch').click();}
+    else document.querySelector('.sidebar .rmExpressLaunch').click();
+    return {immediate,after:document.activeElement.id};
+   });
+   assert.equal(reopen.after,'rmExpressTitle');
+   await page.clock.runFor(400);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'rmExpressTitle');
+   assert.equal(reopen.immediate,'install');
    await view.getByRole('button',{name:'Installer 214 en T4'}).click();
    await view.getByText('Simulation · installation enregistrée en T4.').waitFor();
    await select(page,'215');await view.locator('[data-suggestions]').getByRole('button',{name:/T21 Prévue/}).waitFor();
