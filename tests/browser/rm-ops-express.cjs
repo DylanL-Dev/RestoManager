@@ -43,10 +43,18 @@ function makeSnapshot(tenant,change){
   {...makeRow(314,'Installé fictif','18:30'),status:'seated',seated_at:iso+'T18:38:00Z'});
  if(tenant===tenantB)Object.assign(reservations[1],{status:'seated',seated_at:iso+'T18:33:00Z'});
  if(change==='empty')reservations.length=0;
+ if(change==='lf440-future'){
+  Object.assign(reservations[0],{status:'confirmed',starts_at:iso+'T18:00:00Z',ends_at:iso+'T19:30:00Z',guest_mentions:{v:1,vip:false,regular:true,occasion:null},guest_mentions_revision:1});
+  Object.assign(reservations[1],{status:'confirmed',starts_at:iso+'T18:30:00Z',ends_at:iso+'T20:00:00Z',guest_mentions:{v:1,vip:true,regular:false,occasion:null},guest_mentions_revision:1});
+ }
  const snapshot={revision:String(++revision),syncSequence:revision,capabilities:{reservation_edits:4,booking_recovery:1,snapshot:1},
   hours:owned({lunch_enabled:true,lunch_start:'12:00:00',lunch_end:'14:00:00',dinner_enabled:true,dinner_start:'19:00:00',dinner_end:'23:00:00',duration:90,arrival_limit_percent:tenant===tenantB?40:70}),
   rooms,tables,reservations,assignments:reservations.map(row=>owned({reservation_id:row.id,table_id:id(offset+100+(row.hotel_room==='215'?4:21))})),
   holds:[],serviceClosures:[],fusionLinks:[]};
+ if(change==='lf440-future'){
+  snapshot.capabilities.express_service=1;
+  snapshot.revisableReservations=[reservations[1].id];
+ }
  if(change==='quick-release'||change==='quick-release-midnight'||change==='departure'){
   if(change.startsWith('quick-release'))snapshot.capabilities.quick_release=1;
   Object.assign(reservations[1],{status:releaseStatus,edit_version:releaseVersion,seated_at:iso+'T17:05:00Z',ends_at:iso+'T20:19:00Z'});
@@ -167,6 +175,7 @@ async function newPage(context,role='fb_admin',tenant=tenantA,change=null,hash='
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(({role,tenant,change})=>{
   window.__opsRole=role;window.__opsTenant=tenant;window.__opsChange=change;
+  if(change==='lf440-future')window.__trackPassage=true; // count even draft RPCs in this no-write recipe
   window.__opsCsp=[];
   addEventListener('securitypolicyviolation',event=>window.__opsCsp.push(event.violatedDirective));
  },{role,tenant,change});
@@ -1114,6 +1123,61 @@ async function toggleFloorSource(floor){
  if(await floor.locator('#menu').isHidden())await floor.locator('#meBtn').click();
  await floor.locator('#menu [data-sp=source]').click();
 }
+async function testFutureGuestMarks(){
+ const clock=new Date(iso+'T14:23:00Z'); // Europe/Paris: 15:23, before the 19:00 dinner.
+ const contrast=({foreground,background})=>{
+  const lum=color=>{
+   const channels=color.match(/[\d.]+/g)?.slice(0,3).map(Number);
+   assert.equal(channels?.length,3,color);
+   return channels.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+    .reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+  };
+  const a=lum(foreground),b=lum(background);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+ };
+ const beforeWrites=writes.length,beforeExternal=external.length,beforeErrors=errors.length;
+ for(const width of [390,834,1440]){
+  const context=await newContext(width);
+  try{
+   const page=await newPage(context,'fb_admin',tenantA,'lf440-future','#live-floor',origin,clock);
+   const floor=page.locator('#rmLiveFloor');await waitFloorSource(floor,'Service réel · synchronisé');
+   const assigned=floor.getByRole('button',{name:/^T21 · .*Libre · À venir 19:00 : Habitué$/});
+   const tentative=floor.getByRole('button',{name:/^T4 · .*Libre$/});
+   await assigned.waitFor();await tentative.waitFor();
+   const label=floor.locator('g.lab').filter({has:page.locator('text.n').filter({hasText:/^T21$/})});
+   const marker=label.locator('.lfx-future-marks [data-mention="regular"]');
+   await marker.waitFor();
+   assert.equal(await marker.count(),1,'une étoile sur la table déjà affectée');
+   assert.equal(await floor.locator('g.lab').filter({has:page.locator('text.n').filter({hasText:/^T4$/})}).locator('.lfx-future-marks').count(),0,'aucune pastille sur la table révisable');
+   await showPanel(floor);
+   await floor.getByRole('button',{name:/Consulter .*Dupont DEV fictif/}).click();
+   await floor.locator('#arrival [data-mention="regular"]').waitFor();
+   assert.equal(await floor.locator('#lf').getAttribute('data-drawer'),width===834?'closed':'fixed','le panneau ne masque pas le bandeau après sélection');
+   if(width===834)await floor.locator('#side').waitFor({state:'hidden'});
+   const action=floor.locator('#arrival [data-service-booking]');
+   await action.waitFor();assert.equal(await action.isEnabled(),true);
+   await action.click({trial:true}); // contrôle d'accès au bouton, sans écriture
+   for(const theme of ['light','dark']){
+    if(await floor.locator('#lf').getAttribute('data-theme')!==theme)await floor.locator('#themeBtn').click();
+    assert.equal(await floor.locator('#lf').getAttribute('data-theme'),theme);
+    const colors=await action.evaluate(el=>({foreground:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));
+    assert.ok(contrast(colors)>=4.5,theme+' bouton placement '+JSON.stringify(colors));
+    assert.ok(await action.evaluate(el=>el.getBoundingClientRect().height>=44));
+   }
+   await floor.locator('#arrival [data-x]').click();
+   await floor.locator('#arrival').waitFor({state:'hidden'});
+   await showPanel(floor);
+   await floor.getByRole('button',{name:/Consulter .*Martin DEV fictif/}).click();
+   await floor.locator('#arrival [data-mention="vip"]').waitFor();
+   assert.equal(await floor.locator('g.lab').filter({has:page.locator('text.n').filter({hasText:/^T4$/})}).locator('.lfx-future-marks').count(),0);
+   await page.screenshot({path:path.join(out,'lf440-future-'+width+'.png'),animations:'disabled'});
+   assert.equal(writes.length,beforeWrites,'aucune mutation métier');
+   assert.deepEqual(await page.evaluate(()=>window.__opsCsp),[],'aucune violation CSP');
+  }finally{await context.close();}
+ }
+ assert.equal(external.length,beforeExternal);assert.equal(errors.length,beforeErrors);
+ console.log('PASS LF440 : mentions futures attribuées, bandeau, contraste clair/sombre et zéro écriture (390/834/1440)');
+}
+
 async function testLiveFloor() {
  for (const width of [390,834,1440]) {
   const context = await newContext(width);
@@ -1887,7 +1951,8 @@ async function testLiveFloorTablet(){
   if(process.argv.includes('--lf-tablet-touch')){await testTabletTouchService();return;}
   if(process.argv.includes('--lf-tablet-scope')){await testTabletScope();return;}
   if(process.argv.includes('--lf-tablet')){await testLiveFloorTablet();return;}
-  if(process.argv.includes('--live-floor')){await testRushRoomFocus();await testMobileHeader();await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
+  if(process.argv.includes('--lf440-future')){await testFutureGuestMarks();return;}
+  if(process.argv.includes('--live-floor')){await testFutureGuestMarks();await testRushRoomFocus();await testMobileHeader();await testFullscreenServiceModes();await testTabletScope();await testLiveFloor();await testLiveFloorTablet();await testTabletTouchService();await testLiveFloorService();await testLiveFloorRelease();await testLiveFloorRelease(new Date('2032-11-09T00:15:00+01:00'));return;}
   if(process.argv.includes('--ops05')){await testOps05();await testOps051Connected();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--arrivals')){await testArrivalCategories();assert.deepEqual(writes,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);return;}
   if(process.argv.includes('--rush')){await measureRush();return;}

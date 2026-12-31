@@ -180,11 +180,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 root.addEventListener('click', e => {
   if (e.target.closest('[data-drawer-close]')) return setDrawer(false);
-  // Une arrivée choisie depuis le panneau : on dégage le plan pour montrer les propositions.
-  if (drawerOpen && place && overlayDrawer() && e.target.closest('#side [data-g]')) {
-    setDrawer(false, false);
-    requestAnimationFrame(() => ($('#arrival:not([hidden]) button') || drawerBtn).focus({preventScroll:true}));
-  }
+
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || host.hidden || serviceDialog.open || $('#fullPublish').open || !$('#menu').hidden) return;

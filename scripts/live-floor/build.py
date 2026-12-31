@@ -468,6 +468,54 @@ css += """
 .rank-line,.rank-tables{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .rank-tables label{display:grid;gap:2px;min-width:120px}
 """
+
+# LF440: future allocated table marks are informational only, in existing manager scope.
+# A suggestion is never converted into a table assignment.
+s = R(s, 'function badges(it, st) {', """function canPreviewGuestMentions(row) {
+  const scope = bridge.scope();
+  return Boolean(REAL && LAY.alert && mode === 'serve' && live() && !bridge.employee &&
+    bridge.restaurant() && scope && snapshot?.scope === scope && snapshot.fresh &&
+    row?.inService && splitArrivals([row],{now:NOW,...rankContext()}).expected.some(item => item.id === row.id));
+}
+function futureMentionRow(st) {
+  const row = st.k === 'free' && !st.r ? st.next : null;
+  return canPreviewGuestMentions(row) && (row.mentions?.vip || row.mentions?.regular || row.mentions?.occasion) ? row : null;
+}
+function previewMentions(row) { return {...row.mentions, occasionNote:''}; }
+function futureMentionText(st) {
+  const row = futureMentionRow(st);
+  if (!row) return '';
+  const m = row.mentions, labels = [m.vip?'VIP':'',m.regular?'Habitué':'',
+    ({birthday:'Anniversaire',wedding:'Anniversaire de mariage',other:'Autre occasion'})[m.occasion]].filter(Boolean);
+  return ' · À venir ' + hm(row.time) + ' : ' + labels.join(', ');
+}
+function badges(it, st) {""")
+s = R(s, "  if (LAY.alert && mode === 'serve' && st.r) {", """  const future = futureMentionRow(st);
+  if (future) {
+    const marks = planMarksHTML(previewMentions(future));
+    return o + (marks ? `<foreignObject x="${-bx - 13}" y="${-by - 41}" width="92" height="45" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" class="lfx-svg-marks lfx-future-marks" aria-label="À venir · ${hm(future.time)}"><span class="lfx-future-time">À venir · ${hm(future.time)}</span>${marks}</div></foreignObject>` : '');
+  }
+  if (LAY.alert && mode === 'serve' && st.r) {""")
+# Close the overlay at successful selection, before pointerup can replace the source row.
+s = R(s, "  place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();", """  place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();
+  if (drawerOpen && overlayDrawer()) {
+    setDrawer(false,false);
+    const close = $('#arrival:not([hidden]) [data-x]:not(:disabled)');
+    (close?.getClientRects().length ? close : drawerBtn).focus({preventScroll:true});
+  }""")
+s = R(s, '  const g = place, rk = rank(g);', """  const g = place, rk = rank(g);
+  const current = S.res.find(row => row.id === g.id);
+  const preview = canPreviewGuestMentions(current) ? badgesHTML(previewMentions(current)) : '';""")
+s = R(s, '${g.guests} couverts</strong>${rec ?', '${g.guests} couverts</strong>${preview}${rec ?')
+s = R(s, "[st.k] || 'Plan'}\" transform=", "[st.k] || 'Plan'}${esc(futureMentionText(st))}\" transform=")
+css += """
+.arrival [data-service-booking] { margin-top:8px; background:var(--panel);color:var(--ink);border-color:var(--panel); }
+.arrival [data-service-booking]:focus-visible { outline:2px solid var(--brass);outline-offset:3px; }
+.arrival .lfx-badges {margin-top:6px}
+.lfx-future-marks .lfx-future-time {display:table; white-space:nowrap; padding:1px 3px; border-radius:4px; background:var(--panel);color:var(--ink);font:700 10px/13px Inter,sans-serif;}
+.lfx-future-marks .lfx-marks {margin-top:2px}
+"""
+
 DATA = open(os.path.join(BASE, 'module', 'data.js')).read()
 SERVICE = open(os.path.join(BASE, 'module', 'service.js')).read()
 EDITOR = open(os.path.join(BASE, 'module', 'plan-editor.js')).read() + open(os.path.join(BASE, 'module', 'editor.js')).read()

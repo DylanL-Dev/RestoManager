@@ -604,7 +604,7 @@ function openReservation(id) {
 
 async function openFloor() {
   const expected = generation;
-  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1');
+  const {createEmployeeFloor} = await import('./rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1-lf440future1');
   if (olderResponse(expected) || !employeeWorkScopeKey(snapshot) || !readServerRights(snapshot?.rights).defaultScope || mode !== 'floor') return;
   floor ??= createEmployeeFloor({
     read:()=>snapshot ? {...snapshot, ...model(snapshot), fresh:escortFresh()} : null,
