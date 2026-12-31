@@ -1,0 +1,100 @@
+# LOCAL PROPOSAL ONLY: do not publish or run without approval of exact two commits and manifest.
+name: LF445 watchdog isolated PG17 laboratory (P04-R1-only)
+on:
+  push:
+    branches:
+      - qa/lf445-watchdog-lab-p04r1-20261231
+permissions:
+  contents: read
+jobs:
+  watchdog-lab:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/qa/lf445-watchdog-lab-p04r1-20261231' &&
+      github.event.created == true &&
+      github.run_attempt == 1 &&
+      github.event.head_commit.message == 'test(qa): freeze LF445 P04-R1 approved registry'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Independently reviewed QA registry commit: exact SHA approved out of band before this one-shot branch push.
+      - name: Checkout separately reviewed QA registry
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: qa-registry
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Refuse malformed or unfilled independent manifest before candidate checkout
+        id: pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C qa-registry rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(sha256sum qa-registry/qa/lf445-lab-manifest.json | cut -d' ' -f1)" = '830d492d5ca3b8c7c54a466d008827f45ced08c69ebc91b65ba0e61917d02fae'
+          python3 qa-registry/qa/verify-lf445-lab.py pins qa-registry/qa/lf445-lab-manifest.json
+      - name: Checkout exact independently pinned candidate (complete history for H-P01)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: DylanL-Dev/RestoManager
+          ref: ${{ steps.pins.outputs.head }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify commit object, exact direct parent, tree, independent manifest and actual dependency blobs
+        run: python3 qa-registry/qa/verify-lf445-lab.py verify qa-registry/qa/lf445-lab-manifest.json candidate
+      - name: Node 22 already used by the normal reviewed CI
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Ensure isolated runner and exact public PG17, PostgREST, curl and pg_cron prerequisites
+        id: isolate
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+          test "$(uname -m)" = x86_64
+          test -S /var/run/docker.sock
+          test -z "$(docker --host=unix:///var/run/docker.sock ps -aq --filter label=restomanager.mission=rm012-isolated)"
+          test -z "$(docker --host=unix:///var/run/docker.sock ps -aq --filter name='^/rm012-tests-[0-9]+-[0-9a-f]+-lf445-p04-rest$')"
+          # Immutable public index digest; explicit amd64 selection.
+          IMAGE='postgres:17-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994'
+          docker --host=unix:///var/run/docker.sock image inspect "$IMAGE" >/dev/null 2>&1 || docker --host=unix:///var/run/docker.sock pull --platform=linux/amd64 "$IMAGE"
+          test "$(docker --host=unix:///var/run/docker.sock image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = linux/amd64
+          docker --host=unix:///var/run/docker.sock image inspect --format '{{json .RepoDigests}} {{.Id}}' "$IMAGE"
+          # Immutable public index digest; explicit amd64 selection.
+          IMAGE='postgrest/postgrest@sha256:4173b72e0be29cf15349dc827798c3e464c5f2cc7f9c1697022f9cd1874b4c36'
+          docker --host=unix:///var/run/docker.sock image inspect "$IMAGE" >/dev/null 2>&1 || docker --host=unix:///var/run/docker.sock pull --platform=linux/amd64 "$IMAGE"
+          test "$(docker --host=unix:///var/run/docker.sock image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = linux/amd64
+          docker --host=unix:///var/run/docker.sock image inspect --format '{{json .RepoDigests}} {{.Id}}' "$IMAGE"
+          # Immutable public index digest; explicit amd64 selection.
+          IMAGE='curlimages/curl@sha256:94e9e444bcba979c2ea12e27ae39bee4cd10bc7041a472c4727a558e213744e6'
+          docker --host=unix:///var/run/docker.sock image inspect "$IMAGE" >/dev/null 2>&1 || docker --host=unix:///var/run/docker.sock pull --platform=linux/amd64 "$IMAGE"
+          test "$(docker --host=unix:///var/run/docker.sock image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = linux/amd64
+          docker --host=unix:///var/run/docker.sock image inspect --format '{{json .RepoDigests}} {{.Id}}' "$IMAGE"
+          # Explicit package download, exact bytes checked BEFORE any candidate process.
+          tmp="$RUNNER_TEMP/lf445-p04r1"
+          mkdir -p "$tmp/restomanager-pg-cron-1.6.4-bookworm"
+          deb="$tmp/restomanager-pg-cron-1.6.4-bookworm/pg-cron.deb"
+          curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --max-time 60 'https://apt-archive.postgresql.org/pub/repos/apt/pool/main/p/pg-cron/postgresql-17-cron_1.6.4-2.pgdg120%2B1_amd64.deb' --output "$deb"
+          test "$(wc -c < "$deb")" -eq 104436
+          echo "d224cb6f347feccacaef92ed850913d1aa9f726ff1417e478b68690c31b9d262  $deb" | sha256sum --check
+          echo "TMPDIR=$tmp" >> "$GITHUB_ENV"
+      - name: Run exact P04-R1 with externally selected candidate HEAD/tree pins
+        working-directory: candidate
+        env:
+          LF445_EXPECTED_HEAD: ${{ steps.pins.outputs.head }}
+          LF445_EXPECTED_TREE: ${{ steps.pins.outputs.tree }}
+        run: node tests/postgres/lf445-watchdog-p01.cjs
+      - name: Independent cleanup observation (no broad kill)
+        if: always() && steps.isolate.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+          test -S /var/run/docker.sock
+          # Dedicated runner; pre-run proved zero. H-P01's exact db.stop removes its own container only.
+          test -z "$(docker --host=unix:///var/run/docker.sock ps -aq --filter label=restomanager.mission=rm012-isolated)"
+          test -z "$(docker --host=unix:///var/run/docker.sock ps -aq --filter name='^/rm012-tests-[0-9]+-[0-9a-f]+-lf445-p04-rest$')"
+          echo 'P04-R1 LAB ONLY: no residual RM012 or PostgREST fixture containers observed; no hosted proof.'

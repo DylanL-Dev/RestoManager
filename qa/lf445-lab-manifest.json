@@ -1,0 +1,1079 @@
+{
+  "schema": "livefloor-lf445-lab-manifest-v1",
+  "repository": "DylanL-Dev/RestoManager",
+  "sourceBase": "2c26c118e8b8e8196dbfe043868b63396486bfbb",
+  "candidateHead": "f5fa028adcc7b449f69638579072b6e455fa7f66",
+  "candidateTree": "96cca99457f61ea99e917686c7ca0cb2804aef81",
+  "candidateParents": [
+    "2c26c118e8b8e8196dbfe043868b63396486bfbb"
+  ],
+  "harnessArchiveSha256": "ab2c95afe26c27cc8f155baac5496b6ebf3dcfbef9a846fa71e5041895c0ed22",
+  "dependencies": [
+    {
+      "path": "supabase/migrations/20261106021000_reservation_service_status.sql",
+      "mode": "100644",
+      "blob": "38237faf74eb8887dccb3921926a2b52aa360ad2",
+      "sha256": "afac2fa5c615e5755a57d213f5fc450fc65ab74725f6b6c3d2ea6940e8a0b044"
+    },
+    {
+      "path": "supabase/migrations/20261106030000_shared_hours_walkins.sql",
+      "mode": "100644",
+      "blob": "2103e7e4daed91012a80ead20d47c6b9047e6f96",
+      "sha256": "167fcab27ba5decc0129f9676a5ed4fd3cd03d8be4fdc1778dfe724158df4193"
+    },
+    {
+      "path": "supabase/migrations/20261106040000_reception_permissions.sql",
+      "mode": "100644",
+      "blob": "e3d2947152ff9822be74c2c323eff37f09e14cb1",
+      "sha256": "97e4e1798211fa02fef622ca4b0f297fecf3adcaa7c4fd280fef198ab61cb081"
+    },
+    {
+      "path": "supabase/migrations/20261106050000_rank_fusion_choices.sql",
+      "mode": "100644",
+      "blob": "85809aac066b38d3d1d45a844d2b3e5400a8cae5",
+      "sha256": "e30694dd913760cf820358451087c7fc9e3aa1dc9cbae090d60a598f3a7dd993"
+    },
+    {
+      "path": "supabase/migrations/20261106060000_booking_draft_holds.sql",
+      "mode": "100644",
+      "blob": "2ab3d903bb4f1587389fb1f6411cedd455bf3b7c",
+      "sha256": "f5cd3fec609b0e6edd5978094a52873b61282e530a98f9941242cf28f2f276f5"
+    },
+    {
+      "path": "supabase/migrations/20261106_realtime_holds_read.sql",
+      "mode": "100644",
+      "blob": "5262536f61eeb17cfce6f609cc4a12141f958e7d",
+      "sha256": "fd73345ac656415761b046b6c382ef397c53037fd24f613ed423239223ca2e86"
+    },
+    {
+      "path": "supabase/migrations/20261106_reception_change_alerts.sql",
+      "mode": "100644",
+      "blob": "b79b1836690662121e49f19e0600a5e06259b1ad",
+      "sha256": "136906983b47d46f7102c078fdf0fd560e7f2b4aa06305fa3707ea0a3b6ffcbe"
+    },
+    {
+      "path": "supabase/migrations/20261106_shared_service_closure.sql",
+      "mode": "100644",
+      "blob": "7dbded11e15d860769ca9b7482a49e73f8ad9ce6",
+      "sha256": "8a51a2611e99c1f1bcbb1e69f04208753b52b4ef54664a8056c46f737d79ea9b"
+    },
+    {
+      "path": "supabase/migrations/20261106_smart_placement_atomic_install.sql",
+      "mode": "100644",
+      "blob": "ab0f579a94955fe684f48a4a295acfe597c1f513",
+      "sha256": "ee12d88596cb045eed76561dfa436e0d584caffe34f16902a23b028451f8d91a"
+    },
+    {
+      "path": "supabase/migrations/20261109210500_restore_dev_sync_permissions.sql",
+      "mode": "100644",
+      "blob": "f53825ea99cdc184f242d394fe9a393c5c9086f2",
+      "sha256": "cdaf6caffcff367cc5afd497d0848b79a6af1b5bf765967c107759aafcd367f5"
+    },
+    {
+      "path": "supabase/migrations/20261109220000_reception_explicit_table_v1.sql",
+      "mode": "100644",
+      "blob": "cf33e26ed0d41e91ddae184f5ce5b87ffe005a9c",
+      "sha256": "f417eada115d358d7209ec0d5dabbc5ea368026f701cd8c442a354e2a5a9f438"
+    },
+    {
+      "path": "supabase/migrations/20261111203000_rm005_four_table_walkins_dev.sql",
+      "mode": "100644",
+      "blob": "ca58d8e7e5b1b3d9ae76fd3ac2221b797435fff4",
+      "sha256": "44bfa382f325a1d257146ba4e67a53388252762d64cd4832712fe96a9e63d564"
+    },
+    {
+      "path": "supabase/migrations/20261111211500_rm005_second_hotel_occupant_dev.sql",
+      "mode": "100644",
+      "blob": "6b9fcc8e991b0085289a0d60f9e4d9a216297a52",
+      "sha256": "c83071ff3a10a9caa5ee31de11c334ee6fc0c1898d03357642a1d8e2e98b6a9f"
+    },
+    {
+      "path": "supabase/migrations/20261112105000_rm005_atomic_fusion_chain_dev.sql",
+      "mode": "100644",
+      "blob": "3398aca328f360734ef51c39339ba63f9228eefb",
+      "sha256": "a69ddba1924f183baa0b265cf859030acc326c9b3476a0652f6ba0b11f8c8706"
+    },
+    {
+      "path": "supabase/migrations/20261112110000_rm005_fusion_uuid_room_dev.sql",
+      "mode": "100644",
+      "blob": "87e21e7109c33aa8ec72399096db55a0a25acd06",
+      "sha256": "128485c307f41a53f9308f2d9d8b60edcab3061f3717fef7f5c4abf3155e62a5"
+    },
+    {
+      "path": "supabase/migrations/20261112200500_john_weekend_lunch_dev.sql",
+      "mode": "100644",
+      "blob": "f24c827ef46a72e89c3b44ad5971b547f8bdaf0a",
+      "sha256": "8942fe5dfe26b0da6643fb198bd90ad6f2401f0d68429985889b590d17807dc3"
+    },
+    {
+      "path": "supabase/migrations/20261112211500_weekly_schedule_dev.sql",
+      "mode": "100644",
+      "blob": "8506fd0f037912f102f7a77427d64b6374a28867",
+      "sha256": "87fe00b48194850c3895021f919badd3047792cd4339672d0777c44a678ff7a8"
+    },
+    {
+      "path": "supabase/migrations/20261112212500_weekly_hours_rls_dev.sql",
+      "mode": "100644",
+      "blob": "1884da0440a0a2bc8770d960f5edb076c26b6c87",
+      "sha256": "50f20ff34be5349ef7d37ae541530ad7cd1a6df25a53c22a7824b9470f756103"
+    },
+    {
+      "path": "supabase/migrations/20261113015700_john_exterior_guest_required_dev.sql",
+      "mode": "100644",
+      "blob": "538859ee5b30215e58f8fb909c660199512aef2b",
+      "sha256": "39ad4c4bde66c0ef5b3e5e40e1b4f4b678271178c03caf1d37bc5804ca6d6913"
+    },
+    {
+      "path": "supabase/migrations/20261113153000_rm005_walkin_weekly_server_dev.sql",
+      "mode": "100644",
+      "blob": "856ca275a170fa2c012494fc513cd8f6bdebdcb4",
+      "sha256": "c51218f6465632313fb70f5b1a7a2e4fcb87daf634938fcd97fcd5d4ac4ac55f"
+    },
+    {
+      "path": "supabase/migrations/20261113164500_rm005_weekly_helper_writer_grant_dev.sql",
+      "mode": "100644",
+      "blob": "bfd3897d435f281320b79870facc07f48e929e92",
+      "sha256": "73a94eeedde75e60401646dd428d8b744320da38a1af23c819ea34795e030ede"
+    },
+    {
+      "path": "supabase/migrations/20261117083046_rm012_intelligent_closeout.sql",
+      "mode": "100644",
+      "blob": "816e933cf3ced93a570b61e9e3b6204aba482a20",
+      "sha256": "ec43462792b98b331a457d0f43785a0b03ee9f9a273663dfc557298bfa5851bc"
+    },
+    {
+      "path": "supabase/migrations/20261117151709_rm012_activation_and_automatic_close.sql",
+      "mode": "100644",
+      "blob": "24a67497919e600a39c63130b9c21a35c93e924b",
+      "sha256": "631edfae7192f5d572b8475c576ee9d48974e454db926a9c51b8a5e23847c481"
+    },
+    {
+      "path": "supabase/migrations/20261118190351_rm015_secure_public_booking.sql",
+      "mode": "100644",
+      "blob": "8c83b98cb2e6b759ece750ed7ae65c8bda757ce8",
+      "sha256": "0fd4f2495506f05a2a47ff0337341f288ced72d8014dc61ae4425cb21918b40f"
+    },
+    {
+      "path": "supabase/migrations/20261119084919_rm015_dev_runtime_vault.sql",
+      "mode": "100644",
+      "blob": "61766ef29aafd9083a762f6d0582ae25eee64b9d",
+      "sha256": "1096c67421d335f3ad639aa61fc27dcb4abbf456d4eba878861916b6057acecd"
+    },
+    {
+      "path": "supabase/migrations/20261119085721_rm015_backend_auth_permissions.sql",
+      "mode": "100644",
+      "blob": "b791a39e4ff6dbe6f754bf6a75169b736b1021c5",
+      "sha256": "38fc81ee85fa7717b2e7ada3685f069351ead1cf1d5287cb9495505d88fc19ef"
+    },
+    {
+      "path": "supabase/migrations/20261119182041_rm015_portal_cover_media.sql",
+      "mode": "100644",
+      "blob": "e91884a7e263d09d666010f745472d9ae8cf1671",
+      "sha256": "2490c962194f8554cbf77f7d5c7ac13bbbf1c64c3f0ed7db21cea26951d4523f"
+    },
+    {
+      "path": "supabase/migrations/20261120074140_rm015_public_restaurant_profile.sql",
+      "mode": "100644",
+      "blob": "b92c4388a1c3bbb232a4e640c3e320cce9209750",
+      "sha256": "2e468b54629a9a1f84ecccb78ad5f45314750db34c9a73c6f7db0ce61a2e5aa7"
+    },
+    {
+      "path": "supabase/migrations/20261120173728_rm015_public_hotel_guests.sql",
+      "mode": "100644",
+      "blob": "792db8fdd22765191a1827a7333a34bdb4e152fb",
+      "sha256": "5d76089f649590ec4f921588daf8eec22a7bdfc683f7f47b1f83e007831c1420"
+    },
+    {
+      "path": "supabase/migrations/20261122170000_rm0172_dev_secure_signup.sql",
+      "mode": "100644",
+      "blob": "e108e59469433d229d4c18ef01ad9ec774d04257",
+      "sha256": "6c078333c19176d02a632552b93d51cb060f0ab0615e84d6ab34c4af17e49860"
+    },
+    {
+      "path": "supabase/migrations/20261122175200_rm01721_dev_email_pilot_allowlist.sql",
+      "mode": "100644",
+      "blob": "dace2e8872beb9c83fe2cd092328c6bfda189ea8",
+      "sha256": "1f78e04cdcf54d2813930f7f63e7bffb49ddbe2ef1f8afca6694bb8371e916c1"
+    },
+    {
+      "path": "supabase/migrations/20261122180000_rm01722_dev_siret_registry.sql",
+      "mode": "100644",
+      "blob": "5796d1e31de2e894f42bbceb23755040721978ae",
+      "sha256": "83c8b7b0f289779fa59ea97d7f398a5efb527f2e34f30d50e54e46292532209c"
+    },
+    {
+      "path": "supabase/migrations/20261123080000_rm01732_dev_lifecycle_requests.sql",
+      "mode": "100644",
+      "blob": "7b7f97a91dd82679fd6d126642b9d386cae51f67",
+      "sha256": "dfda8f813ebc5bd25839b0c5d9d2e42d73034370180688ea8fd5b58ed1f6f025"
+    },
+    {
+      "path": "supabase/migrations/20261210104127_rm_livefloor_persistence_dev.sql",
+      "mode": "100644",
+      "blob": "02f5e4528390b43312f96ba9a74792dd3aefae40",
+      "sha256": "c1e067e84369e57f3b6ee3c03a6f9f6d5cb2c0902cd394d3cdd8acefc27f6e63"
+    },
+    {
+      "path": "supabase/migrations/20261211154000_rm_livefloor_table_dimensions_dev.sql",
+      "mode": "100644",
+      "blob": "5b0f34c9ddc5e8f04bc4dd425705f861b0b0beda",
+      "sha256": "5ebff0cca0a0dcf19f999a7fa15fe147a09cd88b6f9f810cbb0df6369cefe94a"
+    },
+    {
+      "path": "supabase/migrations/20261215084000_rm_livefloor_service_ranks_dev.sql",
+      "mode": "100644",
+      "blob": "0cc04e94538eaf39d306246ef241cd1b9f890462",
+      "sha256": "465b9f66a47be01cb229cc7f92d09fd64f6b577d3f6b10485e83c2d982374bde"
+    },
+    {
+      "path": "supabase/migrations/20261228140000_lfops_deterministic_conflicts.sql",
+      "mode": "100644",
+      "blob": "cddf57064034c2fb179ba80840b9a28bd3eee5c5",
+      "sha256": "0cba8131461adcaee9fde0dfa9d418cdfa4e02010c0a9f0b7a23c64cbcbc037b"
+    },
+    {
+      "path": "supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-sync-marker.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "ff17c0a048fecdcbfba9257d6670a6bb6bef8465",
+      "sha256": "43065cb1aeee39243df023bb730357ad9b78d1727a597f3e1911ec9831e0c82f"
+    },
+    {
+      "path": "supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-sync-marker.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "78a01502d1eba3129e323e44ff5a0b00a46a525f",
+      "sha256": "b4de8ca9bc01d47d2ed8a055ec9731e27ca95d9600e1adf3bc5786522afc684d"
+    },
+    {
+      "path": "supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-v2.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "fbf955fb358ee577084efe96e3fafb3d16a4432c",
+      "sha256": "bd852f3e1cbb760b6bb561437cb010c4f49bf8dbe0fb002a4ff99254317456c6"
+    },
+    {
+      "path": "supabase/proposals/rm-lf-ops-p0-accompagne/shared-claims-v2.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "e04a8ece12bc94921c383de85de986dfecaeb600",
+      "sha256": "3e5a5ff93718f6eb56ad92340e4be9d3f54cd80405550fe3bc85dca76dfdbd92"
+    },
+    {
+      "path": "supabase/proposals/rm-lf366-station-walkin/exterior-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "fd2e0985d1f43683edecacb9ae5cd68fb344a43e",
+      "sha256": "ac5caad67b72c0d4a9107e596e6b6bc072dad4440016ca5c0564d1b625cb354a"
+    },
+    {
+      "path": "supabase/proposals/rm-lf366-station-walkin/exterior-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "2517bc55b7443bc9b1c8fcb2b0b30d03bb843be5",
+      "sha256": "61652b128a465006794f43d29351ad25cdbde8a0e67dda2eb0d394b42a1e1887"
+    },
+    {
+      "path": "supabase/proposals/rm-lf366-station-walkin/manager-recovery-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "1a8b84626016368a0ebebd2f7a422638684042df",
+      "sha256": "cacc3ad2cb484257ffbde9aa1e139dd8e08a0607cfdeeed7d0e790a350885c29"
+    },
+    {
+      "path": "supabase/proposals/rm-lf366-station-walkin/manager-recovery-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "061db96c558d48e9bf03ea3b74c7d653d8646d97",
+      "sha256": "5f9f45bb8b62df386a215857079ae2fadac26f9af650f6241a25cd44a09d3d7d"
+    },
+    {
+      "path": "supabase/proposals/rm-livefloor-ux-final/guest-mentions-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "e49aa2181ac13c13d4dff3317be0bc5128ff6648",
+      "sha256": "17b4360e132c0fa09ed9b3c325e4cca4762614977bf90afe91af28eef47dfd68"
+    },
+    {
+      "path": "supabase/proposals/rm-livefloor-ux-final/guest-mentions-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "45bfa1230e66be28bcb3e0c85fe26068990a5d55",
+      "sha256": "5b7413f1e4a30daad5b5b4b89bca21870f6af16419d3f9dbc2f3e2a7adc7e207"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-04/installed-v1.PREFLIGHT.sql",
+      "mode": "100644",
+      "blob": "db15944e1048af47a478fbe94ffa9b205baa7f96",
+      "sha256": "5b44067a7d42fbaa902fc9bd7c3f76389e68a8393287cd643793d49f7cb2435f"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-04/installed-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "657f2a41c491fa4f16dc6242f3a6440da5b67b62",
+      "sha256": "05b4ca1e72e56e0722317aabc50fecd6ce566266b6cc1ade7fa1bfd753e5c1f8"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-04/installed-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "5e742d26645536ec54200a3ef69ca885dd6efd75",
+      "sha256": "0ff698d0504e2ae789e9e1ef997d09276a91ab3352d85ad3141d6f1812e3d6b3"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-05.1/placement-v3.PREFLIGHT.sql",
+      "mode": "100644",
+      "blob": "fbcc659c7b42c482e06c38a677fe2596a7ed1992",
+      "sha256": "6be04d26aaf5e69451116219d3a43b01fdf1b1bd2ddc1f09c3dd084045736a54"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-05.1/placement-v3.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "b4fbe31fd4e05e5dc7d52f4d3c8f5908276fc3a9",
+      "sha256": "d760350589990b65eead6a1213ad267a08ce83c455725cf9a7919e60de8ef24b"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-05.1/placement-v3.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "36d380ff4bf15de9610cbec2fade00f9e78581a3",
+      "sha256": "d05e3c458d65d3341e822f4c8c8e5abba6c7ab63cf623ca0d165719598518320"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-engine/20261126_rm_ops_engine_v4.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "875234f7386abac5890b69a19f9ca552a8f04f61",
+      "sha256": "9271d2e60f115c6502c89d3c98a44b3914d8ca600e06aa2676131e9998f12026"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-engine/AUDIT_DEV_READONLY.sql",
+      "mode": "100644",
+      "blob": "0cf0201aa8e1235cc70ec6aa62dfc2b7d9d29c1f",
+      "sha256": "a6c78e97d979006a25c64308e84c80f31f7cdb5581de214ac59fdc04e0a5390b"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-engine/express-room-conflict-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "14f0fa817036f02924956df7401da4bef7772618",
+      "sha256": "ba979851760eb0ff4da5d037b3c1fbac745ad72d4fed2c1f58b79245aeeb83f2"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-engine/express-service-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "51390069acc6b050e3a5715cfbeaa23ab7cbd6e0",
+      "sha256": "861aadbf46a60d86f5fde6149c7e925509058b39359c5dd3a65296f4452788d8"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-engine/express-service-v2.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "fcd72f15d4394692f954084ea4187c6eda57c0e8",
+      "sha256": "1411e40714327a9084215047838eb9e8d12cbabf29f8c4b0f4f93711ecce1d0e"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-engine/express-service-v2.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "8225942b6f0d4392f547d0d2a0376849b9024a1c",
+      "sha256": "91c44563f3ab6d92da2a87d353df2efa561cf147233825ba0062c596ceca0219"
+    },
+    {
+      "path": "supabase/proposals/rm-ops-quick-release/quick-release-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "96fb0530385fa303baab45815b0ce76c7bded293",
+      "sha256": "592171a763186932ed78745882d038880d576ed31f25922e0f8436fbb94fea99"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-370/reception-gateway-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "af810efedf78d8b589ca5f05487929a3fca637d9",
+      "sha256": "e9c405b8d8180e63ab002c53405266dcd6018fd33cc90e53b65a5f95452dc920"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-370/reception-gateway-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "1fe945c22d63c164ba1a7c52e76a4674bcff0932",
+      "sha256": "8dc148c82ac0b2bb0b4a782388e9713ad9e4a56f558a02e5317477ada0aec3b2"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-booking-v2.ARM.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "07fff008b961c57a938061a6a39843f5e4179671",
+      "sha256": "d5bc7a92917d842c5c82be9dcf763f970a0fcbf35df8bd87a20c05472911e6a6"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-booking-v2.PREFLIGHT.sql",
+      "mode": "100644",
+      "blob": "12d34ac202f72a35c9a961c430ad83a12fa78eb4",
+      "sha256": "d40e55a920a82487f13a3e413e59c831e6b947ec94023da61e12f022d0b570ef"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-booking-v2.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "d66592d84ff77ceffb746b2d3cb5034b32037ae2",
+      "sha256": "971617cc6d8bdc7add2f9adcf49e2760f4c8ab4f6eb2bf7fea6769d63a30f953"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-booking-v2.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "92d1d90a8c9b7bc6fc2a9c6d31f5214bd1cdcef1",
+      "sha256": "096746e0ee7547c84305f2820be1c21eae5ff178b60ae053d1dfaf658762669c"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-booking-v2.UPGRADE.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "2581141d126b65bec26512e6044a837b85ec3668",
+      "sha256": "04605e45878fe9632f48f5087dc82e21ebf563647e0f5b0cee235843f4cedc33"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-manage-exterior-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "1d53968cb3e7b29e33dab7c8a29d594e72af1c13",
+      "sha256": "ec74a3b96809e89b13067317c55dde264b6e266068be9d9ed8f736ac5aaf9b76"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-391/reception-manage-exterior-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "9e036b2fab65202bc315b3df24e21650a1da788c",
+      "sha256": "78db6d6c0de96cf1a76d5c0bb71da5e72c3f5bbb2543592c4d1ebd4cdaacb094"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-ux-final/guest-mentions-private-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "9905cad7a9d0a9464cf7722dc5b35e7f6fa5f116",
+      "sha256": "8ef82db8784508c0e7c2493959789af9b250b4fb16aa81818266aa5848681d42"
+    },
+    {
+      "path": "supabase/proposals/rm-reception-ux-final/guest-mentions-private-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "74cab2b8f288877e9fafa7779ba3a3a7f132b86f",
+      "sha256": "d8a75ff9c368d2e4f6ff139a89e65252cc44896fb64bae746babda31c9bb9c17"
+    },
+    {
+      "path": "supabase/proposals/rm-release-04-first-seat/first-seat-v1.PREFLIGHT.sql",
+      "mode": "100644",
+      "blob": "495efff16b56324d2f49ae629501cdf3e5f7252f",
+      "sha256": "c221b9d0779ea4517480e7d639d8f93360d3e401f658a755d7b6a7d3fc3a187b"
+    },
+    {
+      "path": "supabase/proposals/rm-release-04-first-seat/first-seat-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "8391d4c50acd5cdd9ccf268f9475c6be1470f75e",
+      "sha256": "3df92a30d7328898a17823b37e5236e8df2e7e4b7846d055ab0e26c2649e53f5"
+    },
+    {
+      "path": "supabase/proposals/rm-release-04-first-seat/first-seat-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "e2c3108f4d85b1cae21ee92f8247ac7033467926",
+      "sha256": "74891f8ce4a7f5504d0267d6bdc72f13c58b7213bf35042ae4b920e41d326642"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-capacity/capacity-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "d85590036dc3afd5f1aa2e4158c5b2bdc00e92d6",
+      "sha256": "473c1618ebb699d0e63d37d5c8e7b93816a0019804a87db61f4d61f7a5973b2c"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-capacity/capacity-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "5c6fcfc2117a6f267732c827510ac2b79b7788cd",
+      "sha256": "95ee062f284ecd60856e6fdc33146142a329ab8215cf828867f28733b098a3f6"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-capacity/channels-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "e9029e2ea6845a827619af34f3b709e1f00f3216",
+      "sha256": "b2452672a460beb44dab4a1a50b4c76040a93753b8e222f949472448e6505c14"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-capacity/channels-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "f835c1967c251160315301180fb06d07833fac5a",
+      "sha256": "08e6d591fd60aeaba72ad2c35e59653ce5e64a023a9ec1223b0b41ac48359b83"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-capacity/first-installation-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "dc83f305166ed6b95f9c9af3cbb4b434eaebc52e",
+      "sha256": "1505429fd66dc6012252bcc29438cc6e49c92850723b186ab7082567effc69f4"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-capacity/first-installation-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "c13b80fc4a336ffaf4faceb31ee0efcb28a70165",
+      "sha256": "9c721816999037e968b273f3bc28a27466ada1f44b330a0b2ee1d4e4612f6837"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-isolation-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "bd484eb2b5c6b255a29915228ccbdd7f8a04dd5c",
+      "sha256": "cddc1942683d6e43434f10da01a3a94ca36ccbcc700f91313a51b6deefb03b8e"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-native-post-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "a24cab83295fe43762f700a23334d90d2fccc3b1",
+      "sha256": "2b9a7e6f17ce7ff18c547bdd481382e2598badcb045219b3059942b86ad98dd7"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-native-post-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "c25250a3463c88f5e52252ebfdfff8c4f3a65554",
+      "sha256": "e624d398bbc9da2e5cb18c2610bc64062c9e397495763810ec74871901ac7f90"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-optional-ranks-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "721026c0bb0013ccb4b2c2e8f4f09a704b78d947",
+      "sha256": "7dff69a3cc6646c9366afd61df745372212f85613b2590c527871f6eca6020cc"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-optional-ranks-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "676b17c873b6d189e236bcf35632056b9b2ffcf0",
+      "sha256": "a4d9604a16a6d2b120813aa0f513aad75eeb80c288d0b427a8c851608d2d8b4b"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-service-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "e553de2f9a67bf7a703c5d0c8633b32f7945141a",
+      "sha256": "b2c6c805ffa9f409d1bcb7addbb92c35b51d470386f30dd9d9304a4f29323482"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-service-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "1d242cd4b5a82e11e09897e1f49c60a5e7c2a2e6",
+      "sha256": "e413c99c2f596bb1ac9a1114a7155367eddd248ef9a96350aedbfd3382a8cebd"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-sessions-v2.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "f9cc3e975f32e04f66d4c52ebcecb1ebca7ac7fa",
+      "sha256": "5524d7f6a62a875e08ee89dc1e9dd21d3653d851dcb4bcd9b433892f188b9c7f"
+    },
+    {
+      "path": "supabase/proposals/rm-release-05-employee-isolation/employee-sessions-v2.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "ba7dee05fdef377fa1438c721317958b98934fb6",
+      "sha256": "361a7c1579a993f2f12e4185cada6b74eecbee581393d474246f59bfcb6543b1"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/full-release.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "4a24e43cc5e1076b5b593ed9d35ac0efaa460232",
+      "sha256": "9e4e5b8da01e2a5ed64480523b8ebd9799d5949018784c6a28dd586c56cb5cf8"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/full-release.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "c89298ee3ba88c430df6dbcbca97cd73bd45435b",
+      "sha256": "48fc379a85a4e5b291275026b5a3aef6526d95d06c79ad4615be8c4655133080"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/reception-slot-capacity.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "6b57effbc582feafbc27f2ecb5b72450f77a5d94",
+      "sha256": "7c65f052ebe660c2f465ab115a96ccd0f3b9dbffa6a0356472808b51d3abbf36"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/reception-slot-capacity.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "2ef857f65be719bfe4942dd4cf3c3d96aa650a05",
+      "sha256": "819d571a5640cb23ba5d55d0cf45e0eeb50c206269d902a7ec873dd170bc0088"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-access.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "5539c7dfffe27b0664d083d1854363e915ce4e1b",
+      "sha256": "f0d4679ffe517d43b7914957c00e1f5bb3e8cb3750b3d29ba9e20cc8c5b450b3"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-access.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "f5fad4a6924719f62ad76f5f9dddf23de721d396",
+      "sha256": "0c6c9ee3bc31bf4151d15b42b3fcd6ab996dd50430eb8fb02dfa51030f548ec7"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-contract.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "877f63ae7d1b1d92a0c68c72f83c01854900e3a5",
+      "sha256": "9528d5d97c7c4ecfa9fa55d5fcdfb3e13adc214ad3e7b24378f379d82008ec41"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-contract.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "b2cecd1d28823bdb3a1620d4d170b1937a39ff38",
+      "sha256": "d3042c57116e5cf952da6ac0d02a209c2d0ea37a0249fa299c5261654a02682b"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-employee-projection.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "cd8c5b967cd54e899ca51ed71cd1c987a68b3720",
+      "sha256": "a6e07c11c1412d5bd0a4cc8bc416b30f8ad7aa527c2365694c737c896da8e4de"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-employee-projection.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "392a55ad0806c135661158638797bb40a3add271",
+      "sha256": "7721593f1847e873628562f66e87f8c2f7864fdbfa740d0f62fee2820ca73310"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-routing.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "158f169b809aa589f9904961871e8da3f560f2c5",
+      "sha256": "88d489c42dd40710c2e40565353f3f3211f4275283c84ff9974fdd57aeb8a9d3"
+    },
+    {
+      "path": "supabase/proposals/rm-service-rooms/room-state-routing.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "3895f414c533a3fe3f67ce622f0593976f7a0add",
+      "sha256": "82a2d936031dd946396c52123763d751c6f20588a5fbb02980b5a1b71d7b73e5"
+    },
+    {
+      "path": "supabase/proposals/rm364-employee-reassignment/reassignment-v1.PROPOSAL.sql",
+      "mode": "100644",
+      "blob": "51d3db7f7c10edd7ac7f303078fb46e4faaf6d2c",
+      "sha256": "f025c70e0b4a498bab8c550ef8f699a1036a5e169205ba7fce1e09bcdda84a94"
+    },
+    {
+      "path": "supabase/proposals/rm364-employee-reassignment/reassignment-v1.ROLLBACK.sql",
+      "mode": "100644",
+      "blob": "c314088e4ba7f7dca52f590f5020f12d735f1f7e",
+      "sha256": "50a9cdbc3104c93c0a26106306e9b59fad57324d03b11d47a330b16d84cbc4ab"
+    },
+    {
+      "path": "supabase/scripts/bug01_private_reports.sql",
+      "mode": "100644",
+      "blob": "d922025efbc78cdcc6d91615a6edc9af701a7ac7",
+      "sha256": "8030d2f53bf121e0d53a11e63a15745d125b2ab9524557bba5f8e5e67196cffe"
+    },
+    {
+      "path": "supabase/scripts/dev_restore_column_grants.sql",
+      "mode": "100644",
+      "blob": "9a6748e1357d83c4e735676e9e2d33e5d5a1cfad",
+      "sha256": "1d3f0f128c816809cbd7aa163739804b9946e311e7d715ef4f1194a5c49788ee"
+    },
+    {
+      "path": "supabase/scripts/dev_staff_bootstrap.sql",
+      "mode": "100644",
+      "blob": "8a5044581e9b418b0ac09e5e567e388e6bfe12d1",
+      "sha256": "f45a5900d20cdf4016b3c43f0ab840dffe95222b61be4f9f4b83e5f9087fe7ae"
+    },
+    {
+      "path": "supabase/scripts/lfops-p0/catalog-conflicts-read-only.sql",
+      "mode": "100644",
+      "blob": "49ed68ec72947d2c1d1b690685e6a32572f70f6f",
+      "sha256": "c630043b952dcf32e6c329d12bc9576acd77728302b904410998933b3b99b178"
+    },
+    {
+      "path": "supabase/scripts/mission2_reservation_edits.sql",
+      "mode": "100644",
+      "blob": "b8737b9461ef4d0c7957cd6f0ebd1fcf2bb11a5a",
+      "sha256": "23fb865cb94824e3f40313807e74e81a99a7526cca5c238351cbd5a72d16d5f9"
+    },
+    {
+      "path": "supabase/scripts/mission3_validation_integration.sql",
+      "mode": "100644",
+      "blob": "b6128154150392c9f2a90d9813fc6544f459e7cd",
+      "sha256": "c6247a9cdd153dd9c9c109419252df764c368abaf0a8eda85196dcfa3847a52c"
+    },
+    {
+      "path": "supabase/scripts/platform_owner_foundation.sql",
+      "mode": "100644",
+      "blob": "d5bad67a7862800e7a5a38a12aa1e78f2aa30cb3",
+      "sha256": "95874cebce7eca73116b38d653bef9b992dcea7bfff26a0093f610002b2d3923"
+    },
+    {
+      "path": "supabase/scripts/reception_right_size_recommendations.sql",
+      "mode": "100644",
+      "blob": "90d823747a5c37b810b97a4e292ffa1ac90acc27",
+      "sha256": "a9cde60c6700fb925bdd515568b3953d4831e498cc3d51c5e074f6c43b123a98"
+    },
+    {
+      "path": "tests/postgres/DEV_SNAPSHOT.md",
+      "mode": "100644",
+      "blob": "7d0cc6160e6bd0f39a9476221802faa1147cab37",
+      "sha256": "03db47aa5db5f4295efcf727c59e2fac3ce012041d05452e0917d1e58fe405d6"
+    },
+    {
+      "path": "tests/postgres/bug01-cases.cjs",
+      "mode": "100644",
+      "blob": "86c095a8526afb6f7f9cf312a335f6c130ef0613",
+      "sha256": "fe605594151d983be0cef70c3f5636bb9b9ce7c3e376144d4c0b68e286c3ccd2"
+    },
+    {
+      "path": "tests/postgres/dev-snapshot-20261110.sql",
+      "mode": "100644",
+      "blob": "306e369f7b4c2c1a2f72b4affb317582dce74f9c",
+      "sha256": "d0af4aab90826f528d4a6f2aab7470217e812504bef9a9f5082357214b58000d"
+    },
+    {
+      "path": "tests/postgres/fixture.sql",
+      "mode": "100644",
+      "blob": "638ef3d7cafe570c6eeaeadf155bc34324474f3b",
+      "sha256": "a527650e3201b24147568e6f35c1c6ca642a0517d6546cee3e11b174dc895d50"
+    },
+    {
+      "path": "tests/postgres/fixtures/lf366-snapshot-before405.sql",
+      "mode": "100644",
+      "blob": "9896e0bca62ce14ac3c402cc229f0049cd3bdf13",
+      "sha256": "d06f7f696c4e3f550152dd0a2602190cc2b034118161e2d261342315f9af5723"
+    },
+    {
+      "path": "tests/postgres/fixtures/lf366-work-scope-before405.sql",
+      "mode": "100644",
+      "blob": "4e9a61953e8e5d5487218828ca6f8862e521139b",
+      "sha256": "a4e2c32e8bae2c7e3afc7fd22ed32b63fb9cfc03278de8f8acc5259b9f10e5cb"
+    },
+    {
+      "path": "tests/postgres/hosted-migrations.cjs",
+      "mode": "100644",
+      "blob": "5a57ec311452cff087465e382e2ec128a75b511c",
+      "sha256": "fd718a46fb1466591bf64111932f8971a3c9cafdc0165f911aaded94abe0e05b"
+    },
+    {
+      "path": "tests/postgres/lf-ops-p0-accompagne-server.cjs",
+      "mode": "100644",
+      "blob": "65708e46a1f7a8488dd1774fd38b8cfab9d9b192",
+      "sha256": "a806e5bbe777d3bd417942dc393eb166ba3872da3e9a9aaa46c43794aaa89ccb"
+    },
+    {
+      "path": "tests/postgres/lf366-optional-ranks.cjs",
+      "mode": "100644",
+      "blob": "ec58f103e5263ea524010cc28e528aec04c15b24",
+      "sha256": "115ad258895515e0957c281df14d8a709c6e6a98dd792d4bc3134bc3ec7ba3a9"
+    },
+    {
+      "path": "tests/postgres/lf366-station-auth-boundary.cjs",
+      "mode": "100644",
+      "blob": "c476441814ed43f9dda847862e5f6f1b06746fd9",
+      "sha256": "05bfc2978d4dcf84571e2cd39e7d6115cb355e942d4e5496afb3a228ef10df25"
+    },
+    {
+      "path": "tests/postgres/lf366-station-walkin.cjs",
+      "mode": "100644",
+      "blob": "4c8a79377d059382431f96258a35b60bbde3bd6f",
+      "sha256": "6e13113a6b7bd25099baa21cc0462663d3c32bd57f8b94e702aba495c4ad8fc4"
+    },
+    {
+      "path": "tests/postgres/lf366-walkin-manager.cjs",
+      "mode": "100644",
+      "blob": "0ea6c96c1bd66cab56d0be0c2ca613af9acb7f57",
+      "sha256": "aa48d8449d37b724f85a65345d90389c075508111e93ac5a393e5f1a063f827c"
+    },
+    {
+      "path": "tests/postgres/lf391-reception-booking-v2.cjs",
+      "mode": "100644",
+      "blob": "547a5521ec00469b48fe23b6deaddb5c443a4f8e",
+      "sha256": "a279d51fdc72baff29f2c11193238e8768e16e022ab3ea824e879e7689d74e69"
+    },
+    {
+      "path": "tests/postgres/lf445-readonly-arm.test.sql",
+      "mode": "100644",
+      "blob": "cae0bbb407616491c34b79fe260429c457020e6e",
+      "sha256": "37068266b7f9d335d2db1fce5ebf16f7b01cc712b70d33c615a7bc3be2e094e5"
+    },
+    {
+      "path": "tests/postgres/lf445-readonly-qa.cjs",
+      "mode": "100644",
+      "blob": "306fded55c3cfc19dc84d8c0d07fb133e6f01dda",
+      "sha256": "79ae5f39e12114496aead5f96773470cdfda2dd3b0ae828585f249701734cc5c"
+    },
+    {
+      "path": "tests/postgres/lf445-readonly-rollback.test.sql",
+      "mode": "100644",
+      "blob": "976e84882e67be2420ccd2beae54903245ed660a",
+      "sha256": "2919d1a856bdd983c5f70ebc3f4aed9fcbbf3df4c7c4377c9a94943b3ac6cc0d"
+    },
+    {
+      "path": "tests/postgres/lf445-watchdog-p01.cjs",
+      "mode": "100644",
+      "blob": "6e6f6a56e4ceaa84c481c7fad64923b681fe224a",
+      "sha256": "67718e03ae89cd4aa3c2df8d822dd8c52eb2163c23e16a0f67026ab2a177d127"
+    },
+    {
+      "path": "tests/postgres/lfops-pt409-http.cjs",
+      "mode": "100644",
+      "blob": "28e72df492ff6b6cc04d948881c50d87c17419cb",
+      "sha256": "866c843ddb0cb56df1dfd7f28fc559618d7afe2bb4bf0888170e3c7bb49e755c"
+    },
+    {
+      "path": "tests/postgres/mission2.cjs",
+      "mode": "100644",
+      "blob": "f1b374521b3cd4956ab6d3294462bbfd4058ac3d",
+      "sha256": "8d944614e16d45ee61d6bed4407c3c95843966c9be3250b1cac5b36272663029"
+    },
+    {
+      "path": "tests/postgres/mission3-cases.cjs",
+      "mode": "100644",
+      "blob": "1a4524a24ac93ea79f43095eba9d8224d678fa85",
+      "sha256": "4605ccc40c27b57137499bb69ffedd551400bf2999b23c5ff65e091ead998267"
+    },
+    {
+      "path": "tests/postgres/platform-owner-cases.cjs",
+      "mode": "100644",
+      "blob": "878a33f46ab8f588c194bd7a607c764b20b7f72d",
+      "sha256": "b97e2242652cfbaa490a2bc0c7cf2e1e26f5d56d46d5d93b3a75393ef30865b7"
+    },
+    {
+      "path": "tests/postgres/prepare-rm012-cron.sh",
+      "mode": "100644",
+      "blob": "89e4dd2908324104b1219244324e3a82efa856e2",
+      "sha256": "a16f9d0786140ba17144f464e0147e3e436e74d8dda07ff773ef2625e0e36e83"
+    },
+    {
+      "path": "tests/postgres/proposals/lf445-readonly-arm.PROPOSAL.sql.txt",
+      "mode": "100644",
+      "blob": "7919ede178629fde3422ef68dc5974ddb0cd06d7",
+      "sha256": "d752f980a66a26e8ea20770534dfe9aa367dc203ba9b355f929461e1d24c530a"
+    },
+    {
+      "path": "tests/postgres/proposals/watchdog.PROPOSAL.sql.txt",
+      "mode": "100644",
+      "blob": "45e2c60a4ccc0d01a1fe74aea4d53c4acc354aaf",
+      "sha256": "1b74af68779c342ffeb87b98e85a5fe16f0cd54c5283c027f3158c1b01f8b924"
+    },
+    {
+      "path": "tests/postgres/rm-b3-dev-four-table-fixture.sql",
+      "mode": "100644",
+      "blob": "06ac385861c1da0ff5f500794d1a0662d3198136",
+      "sha256": "9d947b920a7990f0dd182f07471a1a4419c08fb0c7557c5b40b855dca765fd30"
+    },
+    {
+      "path": "tests/postgres/rm-employee-service-support.cjs",
+      "mode": "100644",
+      "blob": "550f7f4e92b3e4a01b452aae5ec49cfdb348263e",
+      "sha256": "b375db65ea452d61121eace2e20cb77687769a1203355a8edb5b4590d998601c"
+    },
+    {
+      "path": "tests/postgres/rm-employee-sessions-v2.cjs",
+      "mode": "100644",
+      "blob": "cd6142608233db1681473d1277b890cdabd752ef",
+      "sha256": "be18ac9e1cad336e81a785b6324bacc9b008b22043ca78069541701e7a494397"
+    },
+    {
+      "path": "tests/postgres/rm-livefloor-guest-mentions.cjs",
+      "mode": "100644",
+      "blob": "f7a67dcb56100a1d773135bedd22ea76b20cb2be",
+      "sha256": "ae0a1c6e80e72e316d621042707977152648520d1bd5485526fa0ab63e9ad060"
+    },
+    {
+      "path": "tests/postgres/rm-livefloor-persistence.cjs",
+      "mode": "100644",
+      "blob": "818e3c33ae46092879f15c563bb4eaf18441ccf0",
+      "sha256": "86efd3ada4bd88534a7b8483f5a67f73b74a6804869daf96d6786d708f1e3529"
+    },
+    {
+      "path": "tests/postgres/rm-ops-04.cjs",
+      "mode": "100644",
+      "blob": "64db52574d80cd43d1b5facd1e36f4936563946e",
+      "sha256": "d1646fe8ac35c2e795ec4bb46eeceee45bef3940d9b43116706a630cf9ce24e0"
+    },
+    {
+      "path": "tests/postgres/rm-ops-05-1.cjs",
+      "mode": "100644",
+      "blob": "636ef8ea053ea01765a97be22be8a5aa95d18fe4",
+      "sha256": "136e8ef097a5efb0b0a0b7fc59ee0bc845011998288f576ae7d49e0520db2771"
+    },
+    {
+      "path": "tests/postgres/rm-ops-engine.cjs",
+      "mode": "100644",
+      "blob": "9747712c419cd4ad73d27e8c8bf5adeb44a29aae",
+      "sha256": "887acd495e3dd467dbee438dfbf99cfdcf14c933e1746d2d2f5059c6eb84e7b9"
+    },
+    {
+      "path": "tests/postgres/rm-ops-express-service.cjs",
+      "mode": "100644",
+      "blob": "61890c0aeca5e6337289c0c4f03c332ef7d61739",
+      "sha256": "8cf0d2685517000317cdd134578aa9b9174148e68b112836de1c884f186977a1"
+    },
+    {
+      "path": "tests/postgres/rm-ops-express-v2.cjs",
+      "mode": "100644",
+      "blob": "e01dd65eef1d06f551c3172c52a969c8b54bfceb",
+      "sha256": "0be7dadc72c689b2593b2ab94021a26a1c3b656500ec78ecffe98234152a79f5"
+    },
+    {
+      "path": "tests/postgres/rm-ops-quick-release.cjs",
+      "mode": "100644",
+      "blob": "95436eeb3e23cdcea212a2a638ba554650a7ca99",
+      "sha256": "25b9a95db48a1db8fef908308d2c71e9cf27bb549a8cfb18d35d284e60f5fb6f"
+    },
+    {
+      "path": "tests/postgres/rm-reception-370.cjs",
+      "mode": "100644",
+      "blob": "64b9c438d5ce0fdbdbff31f64b5faac64989e1a7",
+      "sha256": "c007ba3019e28042bd56783efa4cbc6bc1af10f4285c18e19934b1d1ed9a2fad"
+    },
+    {
+      "path": "tests/postgres/rm-reception-sessions.cjs",
+      "mode": "100644",
+      "blob": "68128cb0435c4d7885497e2f3db117c6614094c7",
+      "sha256": "4155668b50accd787459dad5f71147d6da478ce149c091deca469d969c24b475"
+    },
+    {
+      "path": "tests/postgres/rm-reception-ux-final.cjs",
+      "mode": "100644",
+      "blob": "278b8f57e704b9eb2ba443f0824af556cac4d857",
+      "sha256": "70f929d9aaa78a8fdbd057da1bbc5edd3c480e5c146e5e8cab947e8d4402a50a"
+    },
+    {
+      "path": "tests/postgres/rm-release-05-capacity.cjs",
+      "mode": "100644",
+      "blob": "77cc73bb3d36068335f714f8a784567b9e7b56d7",
+      "sha256": "65aebc19226e75c58cdf5915055001c71043c406310d712d0ff2fae778b51d9a"
+    },
+    {
+      "path": "tests/postgres/rm-release-05-channels.cjs",
+      "mode": "100644",
+      "blob": "dc10013af6b688d30d36b2f9775db86b416573e2",
+      "sha256": "b63c983bc477e856d2a7115326e3d63d2f193ace08b8e77aac6bcd2ae9842610"
+    },
+    {
+      "path": "tests/postgres/rm-release-05-employee-isolation.sh",
+      "mode": "100755",
+      "blob": "894ab3738908c7b26820d1b7103a6cd94ef71d95",
+      "sha256": "d8735309b4826d7015da8a17dceba74ea547fe4b8f621a854bc3dc300f13a15d"
+    },
+    {
+      "path": "tests/postgres/rm-release-05-employee-isolation.sql",
+      "mode": "100644",
+      "blob": "fa45b43e51b37ca87cfcb281193934d51a2f2326",
+      "sha256": "736a99322e8c759070f530fda2a7b2b6efcb6f503635c1915a4c70c1ca7338b3"
+    },
+    {
+      "path": "tests/postgres/rm012-cron-init.sql",
+      "mode": "100644",
+      "blob": "4802d72cfb1206cd8ff7fa03f567bfe93fbccddd",
+      "sha256": "afbb9360c596a80f36ee74d9029d8602ab76701b750dac1b45393bf1d8d02416"
+    },
+    {
+      "path": "tests/postgres/rm012-policy.cjs",
+      "mode": "100644",
+      "blob": "9cce0194efa1b69a307552c1d3c506c2f8e6c10f",
+      "sha256": "05d4004c6d6fd9f9d9cfbd787f1a77448a7eacaa7e60191742e2a59e5874f618"
+    },
+    {
+      "path": "tests/postgres/rm012-support.cjs",
+      "mode": "100644",
+      "blob": "aa989fd011ece7383b75ec8c8216c3d8923e8948",
+      "sha256": "ac939b68fca1c4d5ed39b4bd12e3e5b400c009e561646bf8c889f973bd2b61ab"
+    },
+    {
+      "path": "tests/postgres/rm012.cjs",
+      "mode": "100644",
+      "blob": "032538889942927f7f4001f1d498533f116c1207",
+      "sha256": "0c39e4a5a3860077914c25e1671278377a80d11b11a36fcbe7626b16ebb428d6"
+    },
+    {
+      "path": "tests/postgres/rm015-hotel-support.cjs",
+      "mode": "100644",
+      "blob": "7c20b365f2605a724ed7c917f81bb0b4d18487ad",
+      "sha256": "b0de3cd290733650edd3e2d46a2342dd0878ef984e8758ef86f82a52674207cf"
+    },
+    {
+      "path": "tests/postgres/rm015-hotel.cjs",
+      "mode": "100644",
+      "blob": "ead42eb0ee99a873ed93f4b3e3bd62d9a5f9f3b7",
+      "sha256": "09936db01454a43a57a866e88e17ea4d4bb4ca9d8ffb9c89b9621ac00dfe2f13"
+    },
+    {
+      "path": "tests/postgres/rm015-media-support.cjs",
+      "mode": "100644",
+      "blob": "43f5452868f28af5181399867f2e7d8cb58a882f",
+      "sha256": "e6c0a939e5b96f6354539d92a3b928439bc6880c08a647b9e52e8b02be3b1a5c"
+    },
+    {
+      "path": "tests/postgres/rm015-media.cjs",
+      "mode": "100644",
+      "blob": "ea9a9b62241f5b47674e9ee06f953ccdfac7c480",
+      "sha256": "f7249ac409589a47ba9cf8530662059bcf336cc2583a77cab1cdd7a5a792d1e7"
+    },
+    {
+      "path": "tests/postgres/rm015-profile-support.cjs",
+      "mode": "100644",
+      "blob": "dc750a32ba83f07a1de049582ad386e08671eb6c",
+      "sha256": "ba10ec89447bc2152b00c7e52a24df653af9a1acd65da6ccd26f235b900a1fac"
+    },
+    {
+      "path": "tests/postgres/rm015-profile.cjs",
+      "mode": "100644",
+      "blob": "8fda671e2ef101d3acd0d0cbbb8bf5c427feb98f",
+      "sha256": "68a8d246b24b2968118db74b86811e5a0537a1e94559f57e48ba4cb0149245aa"
+    },
+    {
+      "path": "tests/postgres/rm015-runtime.cjs",
+      "mode": "100644",
+      "blob": "c95317f58eaff1eaa940b10df609db53726669a1",
+      "sha256": "673a7bbcf96f4ed194efc9c2db8971313fa9430134729cc5368b193dbabe9238"
+    },
+    {
+      "path": "tests/postgres/rm015-support.cjs",
+      "mode": "100644",
+      "blob": "dee96390b04994e4ff5c503f761d0e6462296dfd",
+      "sha256": "b5435fed04513f0e849ed23178eb4b20f7f0b7327b945db0eea956090cb66964"
+    },
+    {
+      "path": "tests/postgres/rm015.cjs",
+      "mode": "100644",
+      "blob": "ef632a1395f238006da3ae232bda993cf6827bc6",
+      "sha256": "da5cbab5dd5da23d9afe1b3d454eb829c03b7e7327a2409790cad8ba1f783c22"
+    },
+    {
+      "path": "tests/postgres/rm0172.cjs",
+      "mode": "100644",
+      "blob": "d7f3d5a516f1a79f5097ceb89a67028b19b5c29f",
+      "sha256": "8cc60c8c5ff74c2af48033eedc3d3901ee1f7f5576d0a71cb5b18609e61e4451"
+    },
+    {
+      "path": "tests/postgres/rm01721.cjs",
+      "mode": "100644",
+      "blob": "147c4974a846f16b66a52c20ccbb26b7e36b75dc",
+      "sha256": "51bc8392b08adda2696e0736d4804b536c18589b508168b0f7e133cbc1db0b5f"
+    },
+    {
+      "path": "tests/postgres/rm01722.cjs",
+      "mode": "100644",
+      "blob": "e2067ba57ed80192a6c23a1c0ef58ba6679e2e70",
+      "sha256": "7beefed668cab52e20b369df430753c564cca24ceae01ec846afdb5feef53e1c"
+    },
+    {
+      "path": "tests/postgres/rm01732.cjs",
+      "mode": "100644",
+      "blob": "04b39af03f04b7ce30ab824e72d645b325aeedff",
+      "sha256": "1bb81d4399534fb56d2b547dbb9ba3b796b48694f1d748911a9d704c4296d56d"
+    },
+    {
+      "path": "tests/postgres/rm364-employee-reassignment.cjs",
+      "mode": "100644",
+      "blob": "67f6d1f2d26c7914ad70415b5ed2b68e03c35f84",
+      "sha256": "c7745f4d15504534d64ffae2e8122a97287891ec3b15942a0516de2e13dccef8"
+    },
+    {
+      "path": "tests/postgres/rm366-native-post.cjs",
+      "mode": "100644",
+      "blob": "530c744a530cf985fd776492eebc0049b2250dd1",
+      "sha256": "9221c9a7fc54877b4320812e7021b3e1ef74fa9a3df5267b96d8baf06b8e7bc8"
+    },
+    {
+      "path": "tests/postgres/rm384-room-state-contract.cjs",
+      "mode": "100644",
+      "blob": "65cd7c37cec1cd837540503dd447f8763aea1b57",
+      "sha256": "b359045dc8cd31a5a014563ea4f10af4c438c5307df57d08276af6ea24de7004"
+    },
+    {
+      "path": "tests/postgres/seed.sql",
+      "mode": "100644",
+      "blob": "36fb8ad9056f5768f4dda7d627a109b5c39ba18c",
+      "sha256": "b1e0e2b45249ad53114085d86f28df223a642d62d16d3f15d5a6c046b30b3134"
+    }
+  ],
+  "runtime": {
+    "platform": "linux/amd64",
+    "images": [
+      {
+        "ref": "postgres:17-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994"
+      },
+      {
+        "ref": "postgrest/postgrest@sha256:4173b72e0be29cf15349dc827798c3e464c5f2cc7f9c1697022f9cd1874b4c36",
+        "amd64Manifest": "sha256:b487f14ce3f13ff3a856c3583cca614bee8e1d5602a071cf76787ce05c6a5948"
+      },
+      {
+        "ref": "curlimages/curl@sha256:94e9e444bcba979c2ea12e27ae39bee4cd10bc7041a472c4727a558e213744e6",
+        "amd64Manifest": "sha256:88a9abad9d958340e48564f9bdcdaa29916a2984be59314da709f8bbc0eef6f7"
+      }
+    ],
+    "pgCron": {
+      "version": "1.6.4-2.pgdg120+1",
+      "url": "https://apt-archive.postgresql.org/pub/repos/apt/pool/main/p/pg-cron/postgresql-17-cron_1.6.4-2.pgdg120%2B1_amd64.deb",
+      "size": 104436,
+      "sha256": "d224cb6f347feccacaef92ed850913d1aa9f726ff1417e478b68690c31b9d262"
+    }
+  }
+}
