@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-UX-COHERENCE-01 — Navigation et plein écran Live Floor cohérents — CANDIDAT DEV, RACCORD À APPLIQUER (30/12/2026)
+
+- Issue #454, base DEV `8454999`, `8859ece` intégré. Modes Tables / Live Floor / Coup de feu identiques partout, y compris Gestion et plein écran ; une commande par fonction ; retour de Gestion à la vue quittée ; identité LiveFloor ; simulation distinguée du service réel, sortie confirmée. Reprise après contrôle : libellés contenus sans la police Inter (CI), salle lisible, cloche immédiate, Gestion masquée dans la vue serveur. Affichage seul : moteur, droits, SQL et Edge inchangés.
+- Versions de cache et déconnexion dans un raccord séparé, à appliquer avec la PR. Tests locaux et données fictives ; appareil réel et Safari non vérifiés. [Rapport](audits/LF454_COHERENCE_UX_20261230.md).
+
 ### LF-ONBOARDING-01 — Didacticiel LiveFloor par métier — CANDIDAT DEV, NON RACCORDÉ (28/12/2026)
 
 - Issue #411, base DEV `9d0be99`. Page isolée `ui/learning/` : quatre métiers, 17 leçons fictives, démonstration direction, astuces et jalons. RM-016 réutilisé sans modification. Aucun écran actuel, moteur, SQL ni Edge modifié.
@@ -23,6 +28,12 @@
 - Lot 0 seul de RM-ADD-CLIENT-UX, base DEV `5df2f3a`. `service-v3.js` : charge invalide (`RestoRush.evaluate` → `invalid:true`) expliquée au lieu de « undefined / undefined », plus de faux « seuil dépassé » quand le seuil partagé n’est pas synchronisé, message hors service listant les services du jour réel. Moteur et règles inchangés, formulaire actuel conservé. Tests : ciblé 5/5 (5/5 en échec avant), `npm test` 650/652 (2 échecs RM015 identiques sur DEV), Chromium 12/12. Entrées #398/#399 à conserver à l’intégration. [Rapport](audits/RM-ADD-CLIENT-UX-LOT0_20261223.md).
 
 - Raccord du 26/12 sur DEV exact `dbda9a8` : conserver la garde capacité/seuil déjà intégrée par #395/#406, deux lignes d’affichage résiduelles corrigées, 38/38 tests ciblés locaux incluant cache et garde anti-repli ; CI et navigateur à confirmer. PR #400 brouillon, aucun déploiement, priorité #412 préservée. [Rapport actualisé](audits/RM-ADD-CLIENT-UX-LOT0_RACCORD_20261226.md).
+
+### LF-TABLES-UX — Tables V2 raccordé, drapeaux OFF — CANDIDAT DEV (27/12/2026)
+
+- PR #414 (brouillon) sur DEV exact `1535b1d`, maquettes #410. Écran Tables du Responsable en lecture seule et vue personnelle du poste employé, chacun derrière sa balise livrée `off`. Gestes employés existants (#405) repris avec relecture au clic ; actions Responsable neutralisées. État des salles non attesté : « État à vérifier », jamais « Libre » ; c'est le cas sur l'adresse actuelle du poste, tant qu'elle n'est pas autorisée pour #384. Aucun changement de moteur, SQL, Edge ni permission.
+- Tests locaux, données fictives : `npm test` 880/882 (2 ignorés), page Responsable 19/19, poste employé 18/18, composant 17/17. Aucune recette hébergée, activation, fusion ni publication. À fusionner après #413. [Rapport](audits/RM-UI-PILOT_TABLES-V2_20261226.md).
+- Raccord de branche brouillon le 29/12 sur DEV réellement publié `852ab7e` (#420/416) : projection salles et expiration conservées dans le poste PIN, fraîcheur combinée avec l’accompagnement, deux drapeaux restent OFF ; le cache `rmtv1` exige la ressource exacte (3/3 tests ciblés locaux, CI nouvelle à confirmer). Le registre conserve toutes les entrées. Aucun changement de SQL, Edge, droits, activation ou déploiement ; #413 reste prioritaire et décision distincte requise avant publication.
 
 ### LF-OPS-P0 — Reprise sécurisée « Je l’accompagne » — CANDIDAT DEV (26/12/2026)
 

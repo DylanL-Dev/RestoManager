@@ -29,6 +29,22 @@ let floorOpen = false;
 let snapshotRequestedAt = -Infinity;
 let roomExpiryTimer;
 const ROOM_PROJECTION_LIFETIME = 5000;
+// Tables V2 (drapeau OFF par défaut). sessionSeal : identité opaque de la session, sans lien avec le jeton.
+const tablesV2 = document.querySelector('meta[name="rm-employee-tables-v2"]')?.content === 'on';
+let tables, tablesOpen = false, sessionSeal = null;
+// LF366 — présentation V2 (OFF par défaut). Elle affiche l'état calculé ici et n'a ni réseau, ni stockage, ni droit.
+// `?poste=classique`, un fichier manquant ou un ancien contrat serveur gardent l'interface actuelle.
+const skinWanted = document.querySelector('meta[name="rm-employee-ui"]')?.content === 'v2' &&
+  new URLSearchParams(location.search).get('poste') !== 'classique';
+let skin = null;
+if (skinWanted) {
+  try {
+    const {createStationSkin} = await import('../employee-v2/station-v2.mjs?v=stn2');
+    skin = await createStationSkin(window,{root,redraw:()=>draw(),runCard,openWalkin,
+      dismiss:()=>{selected = release = reassignment = null;draw();}});
+  } catch { skin = null; }
+}
+
 // Measure freshness from request start, never from mutable wall-clock or stored claim data.
 const escortFresh = () => Boolean(snapshot && navigator.onLine !== false && document.visibilityState === 'visible' &&
   (snapshot.escort_hold === undefined || performance.now() - snapshotRequestedAt < 5000));
@@ -61,14 +77,14 @@ function olderResponse(previous) { return previous !== generation; }
 
 function showEntry(content = '') {
   // Waiting screen (historic origin, interrupted sync). Actions are passed as markup.
-  paint(renderNotice({title:'Poste du service',message,online:online(),theme,actions:content}));
+  paint((skin?.notice ?? renderNotice)({title:'Poste du service',message,online:online(),theme,actions:content}));
 }
 
 function showOpening() {
   if (closing.pending()) {showClosing(); return;}
   if (pad) return;
   idle?.disarm();
-  paint(renderOpening({tab,paired:Boolean(post),profiles,links,message,online:online(),theme,loading:loadingProfiles}));
+  paint((skin?.opening ?? renderOpening)({tab,paired:Boolean(post),profiles,links,message,online:online(),theme,loading:loadingProfiles}));
 }
 const showPairing = showOpening;
 const showProfiles = showOpening;
@@ -76,6 +92,8 @@ const showProfiles = showOpening;
 function hideFloor() {
   if (floorOpen) floor?.close({purge:true});
   floorOpen = false;
+  tablesOpen = false;
+  tables?.close();
 }
 
 function clearSnapshot() {
@@ -87,12 +105,13 @@ function clearSnapshot() {
   selected = release = reassignment = null;
   lastMarkup = null;
   walkinResult = null;
+  skin?.reset();
   root.replaceChildren();
 }
 
 function clearSession() {
   generation++;
-  session = null;
+  session = sessionSeal = null;
   sessionStorage.removeItem(tokenKey);
   walkinTable = ''; walkinGuests = '2';
   pad?.destroy();
@@ -125,7 +144,7 @@ function startPin(id,{locked = false} = {}) {
   pad?.destroy();
   pad = null;
   lastMarkup = null;
-  paint(renderPinScreen({locked,online:online(),theme,message}));
+  paint((skin?.pin ?? renderPinScreen)({locked,online:online(),theme,message}));
   pad = mountPinPad(root.querySelector('#employeePin'),{
     profile,
     verify:async (pin,isCurrent)=>{
@@ -142,6 +161,7 @@ function startPin(id,{locked = false} = {}) {
       pad = null;
       clearSnapshot();
       session = result.session.token;
+      sessionSeal = crypto.randomUUID();
       sessionStorage.setItem(tokenKey,session);
       localStorage.setItem(switchKey,crypto.randomUUID());
       lockedProfile = {...profile,locked:false};
@@ -366,7 +386,7 @@ function draw() {
   const rights = readServerRights(snapshot.rights);
   const scope = rights.defaultScope;
   if (!scope) {
-    paint(renderNotice({title:'Votre périmètre de service reste à définir.',
+    paint((skin?.notice ?? renderNotice)({title:'Votre périmètre de service reste à définir.',
       text:'Votre espace personnel est ouvert. Le responsable définit vos accès dans Gestion → Mon établissement → Équipe et accès.',
       online:online(),theme,message,
       actions:`<button class="rmemp-btn" type="button" data-rmemp-action="refresh">${svg('refresh')}Actualiser</button>
@@ -381,6 +401,20 @@ function draw() {
     `<button class="rmemp-btn" type="button" data-rmemp-action="mode" data-mode="${key}" ${mode === key ? 'aria-current="page"' : ''}>${title}</button>`).join('')}</nav>`;
   const arrivalHtml = arrival ? renderAccompanyPanel({arrival,rights,scope,
     extraAction: mode === 'floor' && employeeOperationAllowed(rights,'reassignment') && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
+  if (skin && rights.workPolicy === 1) {
+    lastMarkup = null;
+    skin.service({
+      key:JSON.stringify([employeeWorkScopeKey(snapshot),sessionSeal]),rights,scope,mode,snapshot,current,arrivals,message,pending,theme,
+      online:online(),fresh:tablesFresh(),decodeDetails:decodeBookingDetails,allowed:tablesAllowed,
+      arrivalPanel:arrival ? arrivalHtml : '',
+      departure:current.reservations.find(row=>row.id === release && row.status === 'seated') ?? null,
+      walkinTables:roomProjectionFresh() && snapshot.rights?.can?.walkinExterior === true ? walkinTables(current) : [],
+      walkin:{allowed:snapshot.rights?.can?.walkinExterior === true,pending:snapshot.rights?.can?.reconcileWalkin === true,
+        result:walkinResult?.outcome ?? null,table:walkinTable,guests:walkinGuests}
+    });
+    if (mode === 'rush' && !skin.rushOpen) startRush();
+    return;
+  }
   const visiblePassages = current.reservations.filter(row=>row.walkIn && row.status === 'seated');
   const rooms = mode === 'passage'
     ? `${walkinForm(current)}<h2>Passages installés</h2><ul class="employee-table-list">${visiblePassages.map(row=>`<li>${esc(row.client)} · ${row.guests} pers.</li>`).join('')}</ul>
@@ -402,6 +436,7 @@ function draw() {
       return row ? `<li class="rmemp-chip w">${esc(row.client)} · ${item.kind === 'new' ? 'nouvelle réservation' : 'réservation modifiée'}</li>` : '';
     }).join('')}</ul>` : ''}
     ${mode === 'floor' ? '<button class="rmemp-btn" type="button" data-rmemp-action="open-floor">Ouvrir le plan Live Floor</button>' : ''}
+    ${tablesV2 && mode === 'floor' && rights.workPolicy === 1 ? '<button class="rmemp-btn" type="button" data-rmemp-action="open-tables">Ouvrir les tables</button>' : ''}
     ${mode === 'rush' ? '<button class="rmemp-btn" type="button" data-rmemp-action="open-rush">Ouvrir Coup de feu</button>' : ''}
     ${rooms}</div>`;
   paint(renderServiceShell({layout,rights,scope,serviceLabel:modes.get(mode),
@@ -411,7 +446,7 @@ function draw() {
 
 function repaintSnapshot() {
   draw();
-  if (floorOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
+  if (floorOpen || tablesOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
 }
 
 async function refresh() {
@@ -580,6 +615,58 @@ async function openFloor() {
   floorOpen = true;
 }
 
+// Tables V2 : les gestes sont ceux du plan (openReservation). Le droit est relu à l'affichage et au clic.
+const TABLES_OPERATIONS = {accompany:['accompany'],install:['accompany','install'],'check-departure':['release']};
+const tablesFresh = () => escortFresh() && roomProjectionFresh();
+function tablesAllowed(id,ref) {
+  const row = snapshot?.reservations.find(item=>item.id === ref.reservationId);
+  const operations = Object.hasOwn(TABLES_OPERATIONS,id) ? TABLES_OPERATIONS[id] : null;
+  const rights = readServerRights(snapshot?.rights);
+  if (!row || !operations || pending || !tablesFresh() || rights.workPolicy !== 1 || !operations.every(key=>employeeOperationAllowed(rights,key))) return false;
+  if (id === 'check-departure') return row.status === 'seated';
+  // Accompagner ou installer : l'état de la salle doit être attesté dans cette même réponse.
+  const current = model(snapshot), placement = current.roomPlacement, numbers = current.reservations.find(item=>item.id === row.id).tables;
+  if (placement.enabled !== true || placement.ready !== true || !numbers.length || !placement.permitsExisting(numbers,{...row,tables:numbers})) return false;
+  return row.status !== 'seated' && (id === 'install' ? row.own_claim === true : row.claimed === false) && escortAllows(id,row);
+}
+async function runTablesAction(id,ref) {
+  const seal = sessionSeal, scope = employeeWorkScopeKey(snapshot);
+  await refresh(); // relecture du serveur avant le geste ; le serveur revérifie ensuite l'action et sa version
+  if (!tablesOpen || seal !== sessionSeal || scope !== employeeWorkScopeKey(snapshot)) return;
+  if (!tablesAllowed(id,ref) || !openReservation(ref.reservationId)) throw Error('Action refusée');
+}
+// Carte ou plan V2 : même geste que le plan Live Floor, après une relecture du serveur.
+async function runCard(id,ref) {
+  const seal = sessionSeal, scope = employeeWorkScopeKey(snapshot);
+  message = '';
+  await refresh();
+  if (!snapshot || seal !== sessionSeal || scope !== employeeWorkScopeKey(snapshot)) return;
+  if (!tablesAllowed(id,ref) || !openReservation(ref.reservationId)) {message = 'Action non confirmée. Vérifiez l’état de la table.';draw();}
+}
+let rushStarting = false;
+function startRush() {
+  if (rushStarting) return;
+  rushStarting = true;
+  void openRush().catch(()=>{message='Coup de feu indisponible.';if (skin) mode = 'floor';draw();}).finally(()=>{rushStarting = false;});
+}
+async function openTables() {
+  const expected = generation, seal = sessionSeal;
+  if (!tablesV2) return;
+  if (!tables) {
+    const {createStationTables} = await import('../tables-v2/tables-station.mjs?v=rmtv1');
+    const created = await createStationTables(window,{
+      root,decodeDetails:decodeBookingDetails,
+      session:()=>snapshot && sessionSeal ? {payload:snapshot,fresh:tablesFresh(),updatedAt:Date.parse(snapshot.at),generation:sessionSeal} : null,
+      actions:{allowed:tablesAllowed,run:runTablesAction},
+      exit:()=>{tablesOpen = false;draw();root.querySelector('[data-rmemp-action="open-tables"]')?.focus();}
+    });
+    tables ??= created;
+  }
+  if (olderResponse(expected) || !seal || seal !== sessionSeal || !employeeWorkScopeKey(snapshot) || mode !== 'floor' || floorOpen) return;
+  tablesOpen = tables.open();
+  if (!tablesOpen) throw Error('Tables V2 non montées');
+}
+
 const emptyRush = ()=>({
   scope:null,loaded:false,fresh:false,rooms:[],tables:[],reservations:[],now:parisTime(new Date())
 });
@@ -599,7 +686,12 @@ async function openRush() {
         employeeRights:readServerRights(snapshot.rights),
         updatedAt:Date.parse(snapshot.at),employeeScope:{start:Date.parse(snapshot.service.from),end:Date.parse(snapshot.service.to)}};
     },
-    visibility:open=>{root.hidden = open;},
+    visibility:open=>{
+      if (!skin) {root.hidden = open;return;}
+      skin.rush(open);
+      // Fermé depuis Coup de feu : retour au Live Floor. Une session masquée ou terminée ne redessine rien.
+      if (!open && snapshot && mode === 'rush') {mode = 'floor';history.replaceState(null,'','#floor');draw();}
+    },
     escortDecision:row=>escortDecision(row),
     openReservation
   }});
@@ -651,6 +743,7 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
   if (closing.pending()) {clearSession(); void finishClosing();}
   else if (fragmentCode) void redeem(fragmentCode);
   else if (post && session) {
+    sessionSeal = crypto.randomUUID();
     idle.arm();
     if (online()) void refresh();
     else showOfflineSession();
@@ -671,6 +764,8 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
     if (event.target.name==='table') walkinTable = event.target.value;
     if (event.target.name==='guests') walkinGuests = event.target.value;
   });
+  // V2 : les tables proposées suivent le nombre saisi, une fois la saisie terminée.
+  root.addEventListener('change',event=>{if (skin && event.target.form?.id === 'employeeWalkin') draw();});
   root.addEventListener('keydown',event=>{
     const current = event.target.closest('[role="tab"]');
     if (!current || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
@@ -714,7 +809,7 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
       lastMarkup = null;
       if (pad) {
         const button = root.querySelector('[data-rmemp-action="theme"]');
-        button?.replaceWith(Object.assign(document.createElement('template'),{innerHTML:renderSessionTools({online:online(),theme})}).content
+        button?.replaceWith(Object.assign(document.createElement('template'),{innerHTML:skin ? skin.themeButton(theme) : renderSessionTools({online:online(),theme})}).content
           .querySelector('[data-rmemp-action="theme"]'));
       } else if (snapshot) draw(); else if (!session) showOpening();
     },
@@ -732,7 +827,10 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
     }),
     'switch-user':()=>void switchUser(),
     'open-floor':()=>void openFloor().catch(()=>{message='Plan indisponible.';draw();}),
+    'open-tables':()=>void openTables().catch(()=>{message='Nouvel écran des tables indisponible. Utilisez le plan.';draw();}),
     'open-rush':()=>void openRush().catch(()=>{message='Coup de feu indisponible.';draw();}),
+    'walkin-table':el=>{walkinTable = el.dataset.table;draw();},
+    'walkin-guests':el=>{walkinGuests = el.dataset.guests;draw();},
     'retry-walkin':()=>void reconcileWalkin(),
     'ack-walkin':()=>void acknowledgeWalkin(),
     mode:el=>{
@@ -741,9 +839,10 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
       mode = next;
       reassignment = null;
       selected = release = null;
+      if (skin) {message = '';if (next !== 'rush') rush?.close();}
       history.replaceState(null,'','#'+mode);
       draw();
-      if (mode === 'rush') void openRush().catch(()=>{message='Coup de feu indisponible.';draw();});
+      if (mode === 'rush' && !(skin && readServerRights(snapshot?.rights).workPolicy === 1)) void openRush().catch(()=>{message='Coup de feu indisponible.';draw();});
     },
     accompany:el=>void action('accompany',el.dataset.arrivalId),
     'resume-accompany':el=>{if(!resumeReservation(el.dataset.arrivalId))void refresh();},

@@ -8,7 +8,16 @@ const reservationId='00000000-0000-4000-8000-000000000901';
 const learningKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('restomanager:learning:v1:')&&!k.endsWith(':invitation'));
 function pass(name){results.push(name);console.log('PASS '+name)}
 async function screen(page){return page.evaluate(()=>window.RestoScreens.current())}
-async function openHelp(page){await page.locator('#rmLearningHelp').click();await page.locator('#rmLearningCenter').waitFor({state:'visible'})}
+async function openHelp(page){
+ // Do not race the legacy shell against the asynchronous desk mount after reload.
+ await page.waitForFunction(()=>{const requested=document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'&&document.querySelector('meta[name="restomanager-tables-v2"]')?.content==='desk'&&new URL(location.href).searchParams.get('tables')!=='historique';return !requested||!!window.RestoTablesDesk});
+ await page.waitForFunction(()=>!window.RestoTablesDesk||window.RestoScreens.current()!=='tables'||window.RestoTablesDesk.visible||!!window.RestoTablesDesk.reason);
+ const direct=page.locator('.rmdk [data-act="help"]:visible, #rmLearningHelp:visible');
+ const menu=page.locator('.rmdk [data-act="menu"]:visible');
+ await direct.or(menu).first().waitFor({state:'visible'});
+ if(await direct.isVisible())await direct.click();else {await menu.click();await page.locator('.rmdk-menu [data-act="help"]:visible').click()}
+ await page.locator('#rmLearningCenter').waitFor({state:'visible'})
+}
 async function start(page,id,options={}){await page.evaluate(async({id,options})=>window.RestoTutorial.startCourse(id,options),{id,options});await page.locator('#rmLearningCoach').waitFor({state:'visible'})}
 async function guideStep(page,action,direction=1){
  const count=page.locator('#rmGuideCount');
@@ -116,7 +125,7 @@ async function extraExercises(page,role,width){
 (async()=>{let browser;try{
  fs.mkdirSync(out,{recursive:true});await new Promise(resolve=>fixture.server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+fixture.server.address().port;browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  for(const width of widths)for(const role of ['fb_admin','reception']){
-  const v=await fixture.open(browser,origin,width,role,{serviceWorkers:'allow',configure:seedReservation});const {page}=v;
+  const v=await fixture.open(browser,origin,width,role,{serviceWorkers:'allow',configure:seedReservation,search:role==='reception'?'?reception=historique':''});const {page}=v;
   assert.ok(await page.evaluate(id=>window.RestoSharedReservations.some(row=>row.id===id),reservationId),'The first snapshot contains the fictional reservation');
   if(width===1440&&role==='fb_admin')await controlledRefresh(page);
   const documentRequests=[];
@@ -161,11 +170,13 @@ async function extraExercises(page,role,width){
  await page.evaluate(()=>{window.RestoLearning.guides.find(g=>g.id==='find-booking').steps[1].target=['#rm016-control-no-longer-exists']});await start(page,'find-booking',{restart:true});await targetAction(page);assert.match(await page.locator('#rmGuideStatus').innerText(),/pas disponible/);assert.equal(await page.locator('#rmGuideNext').isDisabled(),false);await page.keyboard.press('Escape');await page.evaluate(()=>{window.RestoLearning.guides.find(g=>g.id==='find-booking').steps[1].target=['#reservationQuery']});pass('Removed target is explained and never blocks the employee');
  await page.evaluate(()=>{window.RestoServiceCapabilities={service_regularization:1};window.RestoTutorial.open()});assert.ok(await page.locator('[data-learning-course="closeout"]').count()>0);assert.equal(await page.locator('[data-learning-course="online-booking"]').count(),0);pass('Published RM-012 capability reveals guide; future RM-015 remains hidden');
  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));await page.context().setOffline(true);await page.getByRole('button',{name:'Fermer l’aide',exact:true}).click();await openHelp(page);assert.match(await page.locator('.rmLearningCenter>.rmLearnStatus').innerText(),/hors connexion/);await page.context().setOffline(false);pass('Help stays available without network or extra loading');
- await page.getByRole('button',{name:'Quoi de neuf dans RestoManager ?',exact:true}).click();await page.locator('.rmNcHistoryEntry').filter({has:page.getByRole('button',{name:'Comprendre cette nouveauté',exact:true})}).first().getByRole('button',{name:'Comprendre cette nouveauté',exact:true}).click();assert.equal(await page.locator('#rmLearningCenter').isVisible(),true);pass('Verified Quoi de neuf links directly to the matching learning module');
+ await page.getByRole('button',{name:'Quoi de neuf dans LiveFloor ?',exact:true}).click();await page.locator('.rmNcHistoryEntry').filter({has:page.getByRole('button',{name:'Comprendre cette nouveauté',exact:true})}).first().getByRole('button',{name:'Comprendre cette nouveauté',exact:true}).click();assert.equal(await page.locator('#rmLearningCenter').isVisible(),true);pass('Verified Quoi de neuf links directly to the matching learning module');
  await page.getByRole('button',{name:'Fermer l’aide',exact:true}).click();await start(page,'first-steps',{restart:true});await next(page);await page.setViewportSize({width:1440,height:900});await page.waitForTimeout(80);assert.equal(await page.locator('.rmLearnTarget').evaluate(n=>n.closest('.sidebar')!==null),true);await targetAction(page);await page.keyboard.press('Escape');pass('Rotation/layout change replaces the highlighted mobile control with the desktop control');
  await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('restomanager:learning:'))throw new DOMException('Unavailable','QuotaExceededError');return original.call(this,k,v)}});await start(page,'home');await page.keyboard.press('Escape');await openHelp(page);assert.match(await page.locator('.rmLearningCenter>.rmLearnStatus').innerText(),/cette visite seulement/);pass('Unavailable storage keeps help usable and explains the progress limitation');
  await page.evaluate(()=>{window.RestoNotificationContext={userId:'another-person',restaurantId:'another-venue',role:'reception'};window.dispatchEvent(new Event('restomanager:notification-context'))});assert.equal(await page.locator('#rmLearningCenter').isVisible(),false);assert.equal(await page.locator('#rmLearningHelp').count(),0);assert.equal(await page.evaluate(()=>window.RestoTutorial.startCourse('seat')),false);pass('Identity transition closes learning and refuses stale role actions');
  assert.deepEqual(v.errors,[]);await v.context.close();
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:results.length,failed:0,widths,roles:['Restaurant','Réception'],data:'Fictional memory fixture; real frontend and auth; external HTTP/WS blocked; sandboxed opaque practice',humanEmployeeTrials:false,results},null,2));
  }finally{await browser?.close();fixture.server.closeAllConnections();await new Promise(resolve=>fixture.server.close(resolve))}
+ // LF-ONBOARDING-01 (#411) : parcours par métier, démonstration et astuces, dans la même commande que RM-016.
+ if(!process.exitCode)require('node:child_process').execFileSync(process.execPath,[...process.execArgv,path.join(__dirname,'lf-onboarding.cjs')],{stdio:'inherit',cwd:root});
 })().catch(error=>{console.error(error);process.exitCode=1});

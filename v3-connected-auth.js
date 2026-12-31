@@ -2,7 +2,7 @@ import {managerLoginPath} from './ui/employee/rm-employee-navigation.mjs?v=rm366
 import {RM384_ROOM_STATE_RACCORD} from './service-rooms/placement-scope.mjs?v=rm384-placement2';
 import {supabase,requireStaff,subscribeSharedService,loadSharedService} from './supabase-service-bridge.js?v=20261117-rm012-rm05c1-mentions2-lf405-claim1';
 import {installFeedback} from './service-v3-feedback.js?v=20261116-rm013a3';
-import {installTutorial} from './service-v3-tutorial.js?v=20261117-rm016';
+import {installTutorial} from './service-v3-tutorial.js?v=20261228-lf411-lfdeskguide1-lfrecdoc1';
 import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1-lf382-mentions2';
 import {canWrite,readServiceState,readEscortClaimsProjection} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
@@ -282,7 +282,7 @@ try{
   logoutDialog.className='restoLogoutDialog';
   logoutDialog.setAttribute('aria-labelledby','restoLogoutTitle');
   logoutDialog.setAttribute('aria-describedby','restoLogoutDescription');
-  logoutDialog.innerHTML='<div class="restoLogoutIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><h2 id="restoLogoutTitle">Se déconnecter ?</h2><p id="restoLogoutDescription">Vous allez quitter votre espace RestoManager. Vous pourrez vous reconnecter à tout moment.</p><div class="restoLogoutActions"><button type="button" class="restoLogoutCancel">Rester connecté</button><button type="button" class="restoLogoutConfirm">Se déconnecter</button></div>';
+  logoutDialog.innerHTML='<div class="restoLogoutIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></div><h2 id="restoLogoutTitle">Se déconnecter ?</h2><p id="restoLogoutDescription">Vous allez quitter votre espace LiveFloor. Vous pourrez vous reconnecter à tout moment.</p><div class="restoLogoutActions"><button type="button" class="restoLogoutCancel">Rester connecté</button><button type="button" class="restoLogoutConfirm">Se déconnecter</button></div>';
   document.body.append(logoutDialog);
   logoutDialog.querySelector('.restoLogoutCancel').addEventListener('click',()=>logoutDialog.close());
   logoutDialog.querySelector('.restoLogoutConfirm').addEventListener('click',()=>{
@@ -360,7 +360,7 @@ try{
   window.dispatchEvent(new Event('restomanager:arrival-basis'));
  }
  if(window.RestoReception){
-  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1');
+  const {connectReception}=await import('./ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk2');
   window.RestoReceptionSpace=await connectReception({supabase,profile,readServiceState,canWrite,onRefresh:error=>{
    if(error)showState('error','Synchronisation interrompue','Les données Réception sont en cours de vérification.');
    else {
