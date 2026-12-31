@@ -30,7 +30,7 @@ async function createChain(numbers){
  store(links);return numbers.length-1;
 }
 const intro=document.querySelector('.fusionAdmin>p');
-if(intro)intro.textContent='Choisissez 2, 3 ou 4 tables physiquement voisines : RestoManager créera automatiquement les associations nécessaires.';
+if(intro)intro.textContent='Choisissez 2, 3 ou 4 tables physiquement voisines : LiveFloor créera automatiquement les associations nécessaires.';
 form.classList.add('rmFusionBuilder');
 const headline=document.createElement('div');headline.className='rmFusionBuilderHeader';
 headline.innerHTML='<strong><span class="rmFusionStepNumber">1</span> Sélectionnez les tables à fusionner</strong><span>Choisissez 2, 3 ou 4 tables voisines de la même salle.</span>';
@@ -184,7 +184,7 @@ form.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  const sequence=chosen.slice(),sameRoom=sequence.every(n=>room(n)===room(sequence[0]));
  if(sequence.length<2||sequence.length>4||!sameRoom){msg.textContent='Sélectionnez de 2 à 4 tables de la même salle.';return}
- if(!await window.RestoDialog.confirm('Confirmez que les tables '+sequence.join(' + ')+' sont physiquement voisines et peuvent être rapprochées dans cet ordre.\n\nRestoManager enregistrera les '+(sequence.length-1)+' associations nécessaires en une seule opération.',{title:'Créer cette fusion',acceptLabel:'Confirmer la fusion'}))return;
+ if(!await window.RestoDialog.confirm('Confirmez que les tables '+sequence.join(' + ')+' sont physiquement voisines et peuvent être rapprochées dans cet ordre.\n\nLiveFloor enregistrera les '+(sequence.length-1)+' associations nécessaires en une seule opération.',{title:'Créer cette fusion',acceptLabel:'Confirmer la fusion'}))return;
  busy=true;options();
  try{
   if(editing){

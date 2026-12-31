@@ -5,7 +5,7 @@
 // lorsque le service renvoie un nouvel instantané. Un départ demande toujours deux gestes humains.
 import { esc } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
 import { badgesHTML } from './tables-badges.mjs?v=rmtv1';
-import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk4';
+import { deskIcon as icon } from './desk-icons.mjs?v=lf414desk5';
 import { buildTablesView, durationLabel, SORTS } from './tables-model.mjs?v=rmtv1';
 
 const ROOM_STATE = { reserve: 'En réserve', closed: 'Fermée', unknown: 'À vérifier' };
@@ -66,7 +66,10 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   }
   function menuHTML() {
     const [, label] = syncLabel(), item = (act, ic, title, note = '') => `<button type="button" data-act="${act}" data-key="${act}">${icon(ic)}<span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
-    return `<p><b>${esc(host.venue() || 'Service partagé')}</b><small>Compte Responsable partagé</small></p>` + item('refresh', 'refresh-cw', 'Actualiser les données', `${label}${view.updatedAt ? ', ' + hour(view.updatedAt) : ''}`)
+    // En plein écran, la colonne et la barre basse s'effacent : le menu garde l'accès aux autres écrans.
+    const leave = ui.full ? [['reservations', 'calendar-days', 'Réservations'], ['reservationForm', 'user-plus', 'Ajouter un client'], ['passages', 'utensils-crossed', 'Passages'], ['administration', 'settings', 'Gestion']]
+      .map(([id, ic, title]) => `<button type="button" data-act="go" data-v="${id}" data-key="menu-${id}">${icon(ic)}<span><b>${title}</b></span></button>`).join('') + '<hr>' : '';
+    return `<p><b>${esc(host.venue() || 'Service partagé')}</b><small>Compte Responsable partagé</small></p>` + leave + item('refresh', 'refresh-cw', 'Actualiser les données', `${label}${view.updatedAt ? ', ' + hour(view.updatedAt) : ''}`)
       + (host.canArrivalSettings() ? item('arrival-settings', 'settings', 'Régler la limite des arrivées') : '') + item('theme', host.dark() ? 'sun' : 'moon', host.dark() ? 'Thème clair' : 'Thème sombre') + item('help', 'help', 'Aide et entraînement') + item('legacy', 'arrow-left', 'Écran précédent', 'Revient à la prochaine visite') + item('logout', 'log-out', 'Se déconnecter');
   }
   function chrome() {
@@ -76,7 +79,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     paint(R('sync'), `<i data-on="${state === 'on'}"></i><span>${label}</span>`);
     paint(R('tools'), tool('find', 'search', 'Rechercher', ` aria-expanded="${ui.find}"`) + tool('full', ui.full ? 'minimize' : 'maximize', ui.full ? 'Quitter le plein écran' : 'Plein écran', ` aria-pressed="${ui.full}"`)
       + (host.canHelp() ? tool('help', 'help', 'Aide') : '') + tool('bell', 'bell', unread ? `Notifications, ${unread} non lues` : 'Notifications', ` aria-haspopup="dialog" aria-controls="serviceReminderPanel" aria-expanded="${host.notificationsOpen()}"`, unread ? `<b aria-hidden="true">${esc(unread)}</b>` : '')
-      + `<button type="button" class="rmdk-who" data-act="menu" data-key="menu" aria-expanded="${ui.menu}" aria-controls="rmdk-menu" aria-label="Compte : Service partagé, Responsable"><i aria-hidden="true">RS</i><span><b>Service partagé</b><small>Responsable</small></span></button>`);
+      + `<button type="button" class="rmdk-who" data-act="menu" data-key="menu" aria-expanded="${ui.menu}" aria-controls="rmdk-menu" aria-label="Compte : Service partagé, Responsable"><i aria-hidden="true"><img src="asset/brand/favicon.svg" width="34" height="34" alt=""></i><span><b>Service partagé</b><small>Responsable</small></span></button>`);
     paint(R('menu'), ui.menu ? menuHTML() : ''); R('menu').hidden = !ui.menu;
     root.toggleAttribute('data-full', ui.full); root.toggleAttribute('data-find', ui.find);
   }

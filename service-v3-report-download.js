@@ -26,7 +26,7 @@ const title=period==='month'?'Rapport mensuel':period==='week'?'Rapport hebdomad
 const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});let y=18;
 function text(t,x,yy,size=11,bold=false){pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);pdf.text(String(t),x,yy)}
 function page(){if(y>265){pdf.addPage();y=20}}
-pdf.setFillColor(8,127,91);pdf.rect(0,0,210,32,'F');pdf.setTextColor(255,255,255);text('RestoManager',16,16,20,true);text('Simplifiez votre service',16,24,10);pdf.setTextColor(28,58,47);
+pdf.setFillColor(8,127,91);pdf.rect(0,0,210,32,'F');pdf.setTextColor(255,255,255);text('LiveFloor',16,16,20,true);text('Simplifiez votre service',16,24,10);pdf.setTextColor(28,58,47);
 y=45;text(title,16,y,20,true);y+=9;text(from===to?frenchDate(from):'Du '+frenchDate(from)+' au '+frenchDate(to),16,y,11);y+=7;text('Édité le '+new Date().toLocaleString('fr-FR'),16,y,9);y+=14;
 text('Synthèse du service',16,y,14,true);y+=9;
 const metrics=[['TOTAL PERSONNES ACCUEILLIES',welcomedCovers],['Dont repas terminés',covers],['Dont encore en salle',inRoomCovers],['Installations terminées',served.length],['Couverts hôtel (terminés)',hotel],['Couverts extérieurs (terminés)',covers-hotel],['Sans réservation (déjà inclus)',walkins+' pers. / '+walkinPassages+' install.'],['Absences',noShow],['Annulations',cancelled]];
@@ -54,7 +54,7 @@ const dates=[...new Set(records.map(r=>r.date))].sort();
 for(const date of dates){page();const all=records.filter(r=>r.date===date),done=all.filter(r=>['completed','released'].includes(r.status));text(new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}),19,y,10);text(done.reduce((n,r)=>n+r.guests,0),80,y,10);text(done.length,120,y,10);text(all.filter(r=>r.status==='no_show').length,158,y,10);pdf.setDrawColor(227,235,229);pdf.line(16,y+3,194,y+3);y+=11}
 if(!dates.length){text('Aucune donnée pour cette période.',19,y,10);y+=12}
 page();y+=8;pdf.setTextColor(100,119,108);for(const line of pdf.splitTextToSize((window.RestoSharedReservations?'Données synchronisées avec Supabase. ':'Données de ce navigateur uniquement. ')+'Couverts accueillis = terminés + installés en salle. Les clients attendus et les absents ne sont pas comptés comme accueillis. Les couverts sans réservation sont inclus dans les couverts terminés.',175)){text(line,16,y,9);y+=5}
-pdf.save('RestoManager-'+period+'-'+from+'-'+to+'.pdf');
+pdf.save('LiveFloor-'+period+'-'+from+'-'+to+'.pdf');
 feedback.textContent='Rapport PDF généré et téléchargé.';
 }catch(e){feedback.textContent='Export PDF impossible : '+e.message;window.RestoDialog.alert(feedback.textContent,{title:'Export PDF impossible'})}finally{button.disabled=false;button.textContent='Télécharger le PDF'}
 });

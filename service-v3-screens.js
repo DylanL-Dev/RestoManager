@@ -131,7 +131,7 @@ function updateBack(){
  // Home has no contextual Back action, even when navigation history has depth.
  const visible=!!editor||current!=='tables';
  toolbar.hidden=!visible;
- context.textContent=editor?'Modifier une réservation':titles[current]||'RestoManager';
+ context.textContent=editor?'Modifier une réservation':titles[current]||'LiveFloor';
  back.disabled=!visible;
 }
 function show(id,options={}){

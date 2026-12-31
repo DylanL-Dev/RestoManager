@@ -1,0 +1,31 @@
+<header class="top lfs-top">
+  <span class="lfs-logo" role="img" aria-label="LiveFloor">@@LOGO@@</span>
+  <nav class="lfs-modes" id="modes" aria-label="Affichage du service">
+    <button type="button" data-nav="quit">@@layout-grid@@<span id="navHome">Tables</span></button>
+    <button type="button" data-nav="floor" aria-current="page">@@map@@<span>Live Floor</span></button>
+    <button type="button" data-nav="rush">@@zap@@<span>Coup de feu</span></button>
+  </nav>
+  <div class="lfs-tools">
+    <button type="button" class="lfs-ib" id="bellBtn" aria-label="Notifications" aria-haspopup="dialog" hidden>@@bell@@<b id="bellN" aria-hidden="true" hidden></b></button>
+    <button type="button" class="lfs-ib" id="themeBtn" aria-label="Passer en thème clair"></button>
+    <div class="me"><button type="button" class="avbtn" id="meBtn" aria-label="Menu Live Floor" aria-haspopup="menu" aria-expanded="false" aria-controls="menu"><b id="meI" aria-hidden="true"></b><span id="meT">Restaurant</span></button><div class="menu" id="menu" role="menu" hidden></div></div>
+  </div>
+</header>
+<div class="app">
+  <nav class="rail lfs-side" aria-label="Principale">
+    <button type="button" data-page="tables">@@layout-grid@@<span>Tables</span></button>
+    <button type="button" data-page="reservations">@@calendar-days@@<span>Réservations</span></button>
+    <button type="button" data-page="reservationForm">@@user-plus@@<span class="long">Ajouter un client</span><span class="short">Ajouter</span></button>
+    <button type="button" data-page="passages">@@utensils-crossed@@<span>Passages</span></button>
+    <button type="button" data-page="administration">@@settings@@<span>Gestion</span></button>
+    <button type="button" class="lfs-edit" data-nav="edit" id="navEdit">@@ruler@@<span class="long">Disposition du plan</span><span class="short">Disposition</span></button>
+  </nav>
+  <div class="main">
+    <div class="sub">
+      <div class="svc"><strong id="svcName"></strong></div>
+      <label class="search">@@search@@<input id="q" type="search" placeholder="Chambre, client ou table" autocomplete="off" aria-label="Rechercher"><kbd>/</kbd><div class="sres" id="sres" hidden></div></label>
+      <div class="mode" role="group" aria-label="Temps"><button type="button" id="mLive" aria-pressed="true"><span class="dot"></span>En direct</button><button type="button" id="mFore" aria-pressed="false">@@trend@@<span id="foreT">Prévision</span></button></div>
+      <span class="srcchip" id="srcBtn" data-real="true"></span>
+      <button type="button" class="ghostbtn demo" id="demo" hidden aria-pressed="false" title="Simule deux collègues sur d'autres appareils">@@devices@@<span>Démo de synchronisation</span></button>
+      <p id="mobileSourceState" role="status" hidden></p>
+    </div>
