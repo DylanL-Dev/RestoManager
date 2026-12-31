@@ -1,0 +1,24 @@
+LiveFloor — Compte et sécurité
+
+CHOISISSEZ UN NOUVEAU MOT DE PASSE
+
+Bonjour Camille, nous avons reçu une demande de réinitialisation du mot de passe de votre compte.
+
+Choisir un nouveau mot de passe : https://exemple.invalid/nouveau-mot-de-passe#jeton=EXEMPLE
+
+[Lien temporaire] Ce lien est valable 1 heure et ne fonctionne qu’une fois.
+
+Vous n’êtes pas à l’origine de cette demande ? Ignorez ce message : aucune modification ne sera faite sans action de votre part.
+
+[Votre sécurité] LiveFloor ne vous demandera jamais votre mot de passe ni un code par e-mail ou par téléphone.
+
+À très vite,
+L’équipe LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez ce message car une réinitialisation du mot de passe a été demandée pour votre compte.
+Message de service : il ne contient aucune publicité.
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu

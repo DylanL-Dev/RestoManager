@@ -1,0 +1,31 @@
+LiveFloor — LiveFloor
+
+BIENVENUE, LA TABLE DES HALLES
+
+Bonjour Camille, merci de nous rejoindre. LiveFloor réunit réservations, arrivées et service en salle sur un seul écran, pour un service plus calme.
+
+VOS TROIS PREMIERS PAS
+
+1. Renseignez vos horaires et vos salles.
+2. Dessinez votre plan de tables en quelques minutes.
+3. Ouvrez le service et suivez les arrivées en direct.
+
+Commencer la configuration : https://exemple.invalid/premiers-pas
+
+* Un seul écran — Réservations, passages et tables visibles d’un coup d’œil.
+* Coup de feu maîtrisé — Libérez et attribuez une table en deux gestes.
+
+Une question ? Répondez simplement à ce message, notre équipe vous lit.
+
+À très vite,
+L’équipe LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez ce message car vous avez demandé à être informé(e) de LiveFloor.
+Se désabonner : https://exemple.invalid/desabonnement?jeton=EXEMPLE
+Gérer mes préférences : https://exemple.invalid/preferences?jeton=EXEMPLE
+Web Labs · Adresse postale de l’éditeur (à compléter après validation)
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu

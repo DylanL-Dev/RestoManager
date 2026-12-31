@@ -1,0 +1,28 @@
+LiveFloor — LiveFloor
+
+RENDEZ-VOUS PRIS
+
+Bonjour Camille, nous vous présenterons LiveFloor sur un service type, avec vos questions au centre.
+
+- Date : Jeudi 14 janvier 2027
+- Heure (Paris) : 15 h 00
+- Durée : 30 minutes
+
+Rejoindre la démonstration : https://exemple.invalid/demo/rejoindre
+
+Un empêchement ? Choisissez un autre créneau depuis le lien ci-dessous.
+
+Déplacer le rendez-vous : https://exemple.invalid/demo/deplacer
+
+À très vite,
+L’équipe LiveFloor
+LiveFloor, une solution Web Labs
+
+—
+Vous recevez ce message car vous avez demandé une démonstration de LiveFloor.
+Se désabonner : https://exemple.invalid/desabonnement?jeton=EXEMPLE
+Gérer mes préférences : https://exemple.invalid/preferences?jeton=EXEMPLE
+Web Labs · Adresse postale de l’éditeur (à compléter après validation)
+Mentions légales : https://exemple.invalid/mentions-legales
+Confidentialité : https://exemple.invalid/confidentialite
+Conditions d’utilisation : https://exemple.invalid/cgu
