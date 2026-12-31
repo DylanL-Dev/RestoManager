@@ -5,12 +5,12 @@
 // compte a changé.
 import { createRoomPlacementScope, RM384_ROOM_STATE_RACCORD } from '../../service-rooms/placement-scope.mjs?v=rm384-placement2';
 import { createRoomProjectionController } from '../../service-rooms/placement-projection.mjs?v=rm384-placement2';
-import { createRestaurantAdapter } from './add-client-adapter.mjs?v=rmac5';
-import { createBookingFormBridge } from './booking-form-bridge.mjs?v=rmac5';
-import { accountScope as scopeOf } from './booking-account-guard.mjs?v=rmac5';
-import { mountAddClient } from './add-client-view.mjs?v=rmac5';
+import { createRestaurantAdapter } from './add-client-adapter.mjs?v=rmac6';
+import { createBookingFormBridge } from './booking-form-bridge.mjs?v=rmac6';
+import { accountScope as scopeOf } from './booking-account-guard.mjs?v=rmac6';
+import { mountAddClient } from './add-client-view.mjs?v=rmac6';
 
-export { addClientEnabled, RM_ADD_CLIENT_DEFAULT } from './add-client-entry.mjs?v=rmac5';
+export { addClientEnabled, RM_ADD_CLIENT_DEFAULT } from './add-client-entry.mjs?v=rmac6';
 
 export const parisNow = (stamp = Date.now()) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(stamp).map(x => [x.type, x.value]));

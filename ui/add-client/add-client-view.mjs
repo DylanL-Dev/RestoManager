@@ -16,7 +16,7 @@
 //   blocked?()                     -> '' ou le motif qui interdit l'enregistrement
 //   mentions?                      -> { available: boolean|null, reason: string }
 //   submit(request)                -> Promise<{ ok: true, notice? } | { ok: false, message, suggestedTime? }>
-import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac5';
+import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac6';
 import { hasMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc, lfxIcon } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
