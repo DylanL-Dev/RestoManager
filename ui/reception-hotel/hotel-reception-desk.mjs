@@ -1,6 +1,8 @@
 import { mountReceptionDesk } from '../reception-desk/reception-desk.mjs';
 import { decodeBookingDetails, encodeBookingDetails } from '../../reservation-details.js';
 import { createHotelPinStation } from './hotel-pin-station.mjs';
+import { createIdleLock, idleSeconds } from '../employee/rm-employee-session.mjs';
+import { distinctLabels } from './hotel-post-names.mjs';
 import { hasPendingOperations, openHotelBooking } from './hotel-reception-booking.mjs';
 
 const reference = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -19,12 +21,26 @@ function settledText({ state, operation, reservation }) {
 const UNVERIFIED = 'Une opération restée sans réponse n’a pas pu être vérifiée. Voyez avec le restaurant avant de la refaire.';
 const BLOCKED = 'Une opération envoyée plus tôt n’a plus de preuve : elle a peut-être été enregistrée. Contrôlez le suivi avec le restaurant. Vos réservations sont bloquées jusque-là.';
 const ELSEWHERE = 'Une opération d’un autre profil est restée sans réponse : seul ce profil peut la vérifier. Contrôlez le suivi avant de la refaire.';
+// Association par clé d'appareil demandée : chaque refus est nommé, aucun repli vers l'ancienne association.
+const PAIRING = {
+  absent:'Association impossible : le serveur ne propose pas ce type de poste. Le code n’a pas été utilisé. Prévenez le responsable.',
+  unsupported:'Ce navigateur ne peut pas garder l’association. Le code n’a pas été utilisé. Essayez hors navigation privée ou sur un autre appareil.',
+  unavailable:'Pas de réponse du service. Le code a peut-être servi : en cas de refus, demandez-en un nouveau.',
+};
+const PAIRED = 'Poste associé. Si les données de ce navigateur sont effacées, il faudra un nouveau code.';
+const VOLATILE = 'Poste associé jusqu’à la fermeture de cette page seulement : ce navigateur n’a pas gardé l’association.';
+const LOST = 'La saisie non enregistrée a été effacée.';
+const UNCERTAIN = 'Une opération est restée sans réponse : seul son auteur pourra la vérifier, en rouvrant son profil.';
 const forbidden = () => Object.assign(new Error('Accès Réception Hôtel indisponible.'), { code:'42501' });
 
-export function mountHotelReceptionDesk(root, { station = createHotelPinStation(), mountDesk = mountReceptionDesk } = {}) {
+// `listed` : choix du nom parmi les profils autorisés sur ce poste et reprise de l'association (drapeau séparé).
+export function mountHotelReceptionDesk(root, { station = createHotelPinStation(), mountDesk = mountReceptionDesk, listed = false, pairCode = null } = {}) {
   const doc = root.ownerDocument, win = doc.defaultView;
   let alive = true, stage = 0, desk = null, closing = null, expiry = null, booking = null;
   let suspended = false, notice = '';
+  const idle = listed ? createIdleLock({ win, seconds:idleSeconds(doc), onIdle:() => { if (alive && desk) void chooseAgain('Poste verrouillé après inactivité.' + left()); } }) : null;
+  const dirty = () => Boolean(desk?.isDirty?.());
+  const left = () => hasPendingOperations() ? ' ' + UNCERTAIN : dirty() ? ' ' + LOST : '';
   const add = (tag, title) => Object.assign(doc.createElement(tag), { textContent:title });
   function header(message) {
     const title = add('h1','Réception de l’hôtel');
@@ -33,7 +49,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     root.replaceChildren(title,alert);
   }
   function closeSession() {
-    win.clearTimeout(expiry);
+    win.clearTimeout(expiry); idle?.disarm();
     booking = null; suspended = false; notice = '';
     closing ??= (async () => {
       try { return await station.close(); } finally { closing = null; }
@@ -47,7 +63,7 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
     header('Verrouillage…');
     const closed = await closeSession();
     if (!alive || stage !== current) return;
-    if (closed) selector(typeof message === 'string' ? message : undefined);
+    if (closed) void selector(typeof message === 'string' ? message : undefined);
     else {
       header('Session masquée. Confirmez la fermeture du poste.');
       const retry = add('button','Confirmer la fermeture');
@@ -56,18 +72,31 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       root.append(retry);
     }
   }
-  function showDesk(employee) {
+  function showDesk(employee, people = null, message = '') {
     const current = ++stage;
-    header('Consultation personnelle. La lecture des notifications est commune à la Réception.');
+    header(people ? message : 'Consultation personnelle. La lecture des notifications est commune à la Réception.');
     const switchButton = add('button','Changer de profil');
     switchButton.type = 'button';
-    switchButton.addEventListener('click',() => void chooseAgain());
+    switchButton.hidden = people !== null;
+    // Saisie non envoyée : un second geste explicite, jamais une perte silencieuse.
+    const leave = doc.createElement('div');
+    leave.className = 'hotel-leave'; leave.hidden = true; leave.setAttribute('role','alert');
+    const quit = add('button','Changer sans enregistrer'), stay = add('button','Continuer la saisie');
+    quit.type = stay.type = 'button';
+    const why = add('p','');
+    leave.append(why,stay,quit);
+    quit.addEventListener('click',() => void chooseAgain());
+    stay.addEventListener('click',() => { leave.hidden = true; switchButton.focus(); });
+    switchButton.addEventListener('click',() => {
+      if (people && leave.hidden && dirty()) { why.textContent = hasPendingOperations() ? UNCERTAIN : 'La saisie en cours n’est pas enregistrée.'; leave.hidden = false; stay.focus(); }
+      else void chooseAgain();
+    });
     const surface = doc.createElement('div');
     surface.dataset.hotelConsultation = '';
     // Droits confirmés par le serveur, repris par la feuille de style. Le serveur les revérifie à chaque écriture.
     const showRights = () => {
       for (const right of ['create','edit','cancel']) surface.toggleAttribute('data-can-' + right,!suspended && booking?.can(right) === true);
-      root.querySelector(':scope > [role="status"]').textContent = (suspended === 'unproven' ? BLOCKED : suspended ? 'Réservations momentanément indisponibles : consultation seule.'
+      root.querySelector(':scope > [role="status"]').textContent = (people && station.identity ? (people.names?.get(station.identity.id) ?? station.identity.displayName) + '. ' : '') + (suspended === 'unproven' ? BLOCKED : suspended ? 'Réservations momentanément indisponibles : consultation seule.'
         : booking ? 'Vos réservations sont enregistrées à votre nom.' : 'Consultation personnelle.') +
         ' La lecture des notifications est commune à la Réception.' + (notice ? ' ' + notice : '');
     };
@@ -81,7 +110,8 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       review(booking,false);
       void desk?.refresh();
     });
-    root.append(switchButton,checked,surface);
+    if (people) { surface.dataset.hotelPost = ''; root.append(switchButton,leave,checked,surface); }
+    else root.append(switchButton,checked,surface);
     async function read(action) {
       const reply = await station.deskRead(action);
       if (!alive || stage !== current || !station.identity || !reply.ok) throw forbidden();
@@ -147,10 +177,23 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       async profiles() {
         if (closing && !await closing) throw forbidden();
         if (!alive || stage !== current) throw forbidden();
-        return [{ id:employee, displayName:'Profil Réception', locked:false }];
+        if (!people) return [{ id:employee, displayName:'Profil Réception', locked:false }];
+        switchButton.hidden = true; leave.hidden = true;
+        let list = people.first; people.first = null;
+        if (!list) { // relue à chaque retour : un retrait du Responsable est visible au choix suivant
+          root.querySelector(':scope > [role="status"]').textContent = '';
+          const reply = await station.roster();
+          if (!alive || stage !== current) throw forbidden();
+          if (reply.state === 'refused') { void chooseAgain(); throw forbidden(); }
+          if (!reply.ok) throw forbidden();
+          list = reply.profiles;
+        }
+        people.ids = new Set(list.map(p => p.id));
+        people.names = distinctLabels(list);
+        return list.map(({ id }) => ({ id, displayName:people.names.get(id), locked:false }));
       },
       async open(id,pin) {
-        if (!alive || stage !== current || id !== employee || closing) return { ok:false };
+        if (!alive || stage !== current || !(people ? people.ids?.has(id) : id === employee) || closing) return { ok:false };
         const opened = await station.open(id,pin);
         if (!opened.ok || stage !== current) return { ok:false };
         try {
@@ -171,7 +214,8 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
           showRights();
           const until = Date.parse(opened.profile.expiresAt);
           win.clearTimeout(expiry);
-          expiry = win.setTimeout(() => void chooseAgain(), Math.max(0,until-Date.now()));
+          expiry = win.setTimeout(() => void chooseAgain(people ? 'Session expirée.' + left() : undefined), Math.max(0,until-Date.now()));
+          if (people) { switchButton.hidden = false; idle.arm(); }
           if (armed) return { ok:true, profile:opened.profile, session:{ gateway:guarded(armed) } };
           return { ok:true, profile:opened.profile, session:{ gateway:{
             reservations:() => read('reservations'),
@@ -195,14 +239,53 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       onRefresh(error) { if (error?.code === '42501' && alive && stage === current) void chooseAgain(); },
     });
   }
-  function selector(message) {
+  // Parcours avec liste : reprise de l'association, puis noms autorisés. Rend faux seulement si l'appareil n'est pas associé.
+  async function chooseName(message) {
+    const current = ++stage, still = () => alive && stage === current;
+    const stop = (text, actions) => {
+      header(text);
+      for (const [label, action] of actions) {
+        const button = add('button',label);
+        button.type = 'button'; button.addEventListener('click',action); root.append(button);
+      }
+    };
+    const retry = () => void selector(message);
+    if (!station.paired) {
+      header('Ouverture du poste…');
+      const resumed = await station.restore();
+      if (!still()) return true;
+      if (!resumed.ok) {
+        if (resumed.state === 'none') return false;
+        stop(resumed.state === 'refused' ? 'Ce poste n’est plus associé. Demandez un nouveau code au responsable.'
+          : resumed.state === 'unsupported' ? 'Ce navigateur bloque son stockage : l’association ne peut être ni lue ni gardée.'
+          : resumed.state === 'absent' ? 'Poste fermé : le serveur ne propose plus la reprise de l’association. Prévenez le responsable.'
+          : 'Service indisponible. L’association de ce poste est conservée.',
+          [['Réessayer',retry],['Saisir un nouveau code',() => { ++stage; codeForm(); }]]);
+        return true;
+      }
+    }
+    const names = await station.roster();
+    if (!still()) return true;
+    if (names.ok) { showDesk(null,{ first:names.profiles, ids:null },message ?? ''); return true; }
+    if (names.state === 'absent') { stop('Poste fermé : le serveur ne propose pas le choix du nom. Prévenez le responsable.',[['Réessayer',retry]]); return true; }
+    stop(names.state === 'refused' ? 'Ce poste a été repris dans un autre onglet ou retiré par le responsable.'
+      : 'Service indisponible. Réessayez dans un instant.',
+      [[names.state === 'refused' ? 'Reprendre ce poste ici' : 'Réessayer',() => { if (names.state === 'refused') station.release(); retry(); }]]);
+    return true;
+  }
+  async function selector(message) {
     if (!alive) return;
+    if (listed && await chooseName(message)) return;
+    if (alive) codeForm(message);
+  }
+  function codeForm(message) {
     header(message);
-    const paired = station.paired;
+    const paired = !listed && station.paired; // la référence n'existe que sans liste
     const form = doc.createElement('form');
     const label = add('label',paired ? 'Référence fournie par le responsable' : 'Code d’association');
     const input = doc.createElement('input');
     input.required = true; input.autocomplete = 'off'; input.spellcheck = false; input.maxLength = paired ? 36 : 64;
+    if (!paired && pairCode) { input.value = pairCode; pairCode = null; }
     label.append(input);
     const button = add('button',paired ? 'Ouvrir le choix du PIN' : 'Associer le poste');
     button.type = 'submit';
@@ -218,7 +301,10 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
         return;
       }
       const result = await station.pair(value);
-      selector(result.ok ? undefined : 'L’association a été refusée.');
+      if (!alive) return;
+      const text = !result.ok ? (listed && PAIRING[result.state]) || 'L’association a été refusée.'
+        : listed ? (result.durable ? PAIRED : VOLATILE) : undefined;
+      if (listed && !result.ok) codeForm(text); else void selector(text);
     });
   }
   const onPageHide = () => { if (alive && desk) void chooseAgain(); };
@@ -227,11 +313,14 @@ export function mountHotelReceptionDesk(root, { station = createHotelPinStation(
       event.preventDefault(); event.stopImmediatePropagation();
     }
   };
+  const onLeave = event => { if (listed && dirty()) event.preventDefault(); }; // rechargement ou fermeture : le navigateur demande
+  win.addEventListener('beforeunload',onLeave);
   win.addEventListener('pagehide',onPageHide);
   doc.addEventListener('keydown',onShortcut,true);
-  selector();
+  void selector();
   return { destroy() {
-    alive = false; ++stage; desk?.destroy(); desk = null; void closeSession();
+    alive = false; ++stage; idle?.destroy(); desk?.destroy(); desk = null; void closeSession();
+    win.removeEventListener('beforeunload',onLeave);
     win.removeEventListener('pagehide',onPageHide);
     doc.removeEventListener('keydown',onShortcut,true);
     root.replaceChildren();
