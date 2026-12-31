@@ -1,5 +1,12 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-PIN-CAPACITY-01 — Promesse de capacité et poste PIN, tests de nuit déterministes — CANDIDAT DEV, INACTIF (31/12/2026)
+
+- Base #455 `9a4bf47f`. Cause : `lf366-optional-ranks` attendait un refus de capacité sans créer de promesse, et la garde de capacité du poste PIN n’existe pas dans le catalogue DEV. Échec entre 01:29 et 05:00.
+- Tests : promesse réelle, `act` final de DEV et garde v3 dans un double jetable de la base. Bornes 23:59, 01:29:00, 01:29:01, 02:15, 04:59:59 et 05:00 jouées à chaque lancement, avec et sans promesse. Assertions conservées.
+- SQL : `pin-install-guard-v3` et son repli, propositions hors migrations, non appliquées.
+- Local : les deux suites entières vertes à 02:15, 21:30 et heure réelle (à 02:15 avant correction : deux échecs) ; `npm test` 1026 réussites, 0 échec, 2 ignorés. Aucune application hébergée.
+
 ### LF366 — Réservations au PIN Réception Hôtel — CANDIDAT DEV, INACTIF (30/12/2026)
 
 - Base #447 `a4265490` réalignée sur DEV `8859eceb`. Proposition SQL et Edge additive : créer, modifier et annuler une réservation Hôtel avec les preuves salarié et poste, droits personnels, audit et rejeu dans la même transaction. Aucune fonction partagée remplacée, aucun compte emprunté. Écran existant inchangé, consultation seule tant que le serveur n’autorise pas l’écriture.
