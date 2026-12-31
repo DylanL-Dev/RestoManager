@@ -13,7 +13,7 @@ test('choix de l’écran : balise DEV seulement, repli par adresse, dépôt DEV
   // Sans raccord : aucune trace. Avec : balise éteinte, repli présent, versions exactes en cache et refus d'une version absente.
   const [html, host, worker] = ['v3-connected.html', 'ui/reception/connected.mjs', 'sw.js'].map(read), on = /reception-desk/.test(host);
   assert.equal(/reception-desk/.test(html), on); assert.equal(/reception-desk/.test(worker), on); if (!on) return;
-  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk2|') && worker.includes('|(?:^|-)lfrecdoc1|(?:^|-)lfrecmentions1)$'));
+  assert.match(html, /name="restomanager-reception-desk" content="on"/); assert.match(host, /space \?\?= mountReceptionSpace\(root, options\)/); assert.ok(worker.includes('|(?:^|-)lf391desk2|') && worker.includes('|(?:^|-)lfrecdoc1|(?:^|-)lfrecmentions1|(?:^|-)lf366resp1)$'));
   for (const file of FILES) assert.ok(worker.includes(`"ui/reception-desk/${file}?v=lf391desk2-lfrecmentions1"`), file);
 });
 test('demandes : chambre pour l’hôtel, nom pour un extérieur, jamais les deux', async () => {

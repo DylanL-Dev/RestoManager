@@ -1,5 +1,28 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF366 — Gestion Responsable Réception et choix du nom sur le poste — CANDIDAT DEV, INACTIF (31/12/2026)
+
+- Base #455 `9a4bf47f`. Écran Responsable (profils, droits, PIN, postes) et poste associé une seule fois : nom autorisé, PIN, changement rapide. Drapeaux éteints, non raccordé à l’application.
+- Deux contrats de sécurité en propositions séparées : noms autorisés par poste, association par clé d’appareil non exportable. Aucun objet de #455 modifié, hors un droit d’exécution rendu au repli.
+- Local : PostgreSQL 8 groupes, parcours Chromium réel 390/834/1440, non-régression #455, `npm test` 1026 réussites, 0 échec, 2 ignorés. GoTrue simulé, aucune application hébergée. [Rapport](audits/LF366_RESPONSABLE_RECEPTION_20261231.md).
+- Raccord Gestion et entrée Edge préparés, non appliqués : poste fermé avec alerte si le serveur est incomplet, jamais d’ancienne association. [Matrice et ordre](audits/LF366_RACCORD_INTEGRATION_20261231.md).
+
+### LF-PIN-CAPACITY-01 — Promesse de capacité et poste PIN, tests de nuit déterministes — CANDIDAT DEV, INACTIF (31/12/2026)
+
+- Base #455 `9a4bf47f`. Cause : `lf366-optional-ranks` attendait un refus de capacité sans créer de promesse, et la garde de capacité du poste PIN n’existe pas dans le catalogue DEV. Échec entre 01:29 et 05:00.
+- Tests : promesse réelle, `act` final de DEV et garde v3 dans un double jetable de la base. Bornes 23:59, 01:29:00, 01:29:01, 02:15, 04:59:59 et 05:00 jouées à chaque lancement, avec et sans promesse. Assertions conservées.
+- SQL : `pin-install-guard-v3` et son repli, propositions hors migrations, non appliquées.
+- Local : les deux suites entières vertes à 02:15, 21:30 et heure réelle (à 02:15 avant correction : deux échecs) ; `npm test` 1026 réussites, 0 échec, 2 ignorés. Aucune application hébergée.
+
+### LF366 — Réservations au PIN Réception Hôtel — CANDIDAT DEV, INACTIF (30/12/2026)
+
+- Base #447 `a4265490` réalignée sur DEV `8859eceb`. Proposition SQL et Edge additive : créer, modifier et annuler une réservation Hôtel avec les preuves salarié et poste, droits personnels, audit et rejeu dans la même transaction. Aucune fonction partagée remplacée, aucun compte emprunté. Écran existant inchangé, consultation seule tant que le serveur n’autorise pas l’écriture.
+- Révision après relecture : contrôle du catalogue avant armement, audit sans donnée client, repli d’un seul établissement, dossiers Hôtel/Extérieur contradictoires refusés, issue vérifiée après réponse perdue ou rechargement.
+- Seconde relecture : clé datée délivrée par le serveur, issue réservée à son auteur, ancienne clé refusée après purge, onglets coordonnés, tests navigateur sans route orpheline.
+- Troisième relecture : garde et base de test alignés sur la migration #416 ; preuve disparue = écritures bloquées jusqu’à l’acquittement du même salarié. Empreintes du garde mesurées conformes sur DEV (11/11, lecture seule).
+- Quatrième relecture : replis du suivi et de l’identité (#447) limités à un seul établissement, droits partagés intacts ; lecture stable du journal local entre profils. Déclencheur d’activation vérifié avant tout repli.
+- Local : PostgreSQL 25 groupes, GoTrue réel, Chromium 390/1280, `npm test` 1023/1025 (2 ignorés). Aucune application hébergée, activation ni fusion. Dépend de #447, #372 et RM384. [Rapport](audits/LF366_PIN_RECEPTION_RESERVATIONS_20261230.md).
+
 ### LF-UX-COHERENCE-01 — Navigation et plein écran Live Floor cohérents — CANDIDAT DEV, RACCORD À APPLIQUER (30/12/2026)
 
 - Issue #454, base DEV `8454999`, `8859ece` intégré. Modes Tables / Live Floor / Coup de feu identiques partout, y compris Gestion et plein écran ; une commande par fonction ; retour de Gestion à la vue quittée ; identité LiveFloor ; simulation distinguée du service réel, sortie confirmée. Reprise après contrôle : libellés contenus sans la police Inter (CI), salle lisible, cloche immédiate, Gestion masquée dans la vue serveur. Affichage seul : moteur, droits, SQL et Edge inchangés.
