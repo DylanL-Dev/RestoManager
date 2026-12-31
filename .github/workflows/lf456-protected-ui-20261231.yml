@@ -1,0 +1,87 @@
+name: LF456 - recette protégée UI DEV exacte
+on:
+  push:
+    branches: [alfred/lf456-protected-qa-20261231]
+    paths: [.github/workflows/lf456-protected-ui-20261231.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf456-ui-protected-exact-20261231
+  cancel-in-progress: false
+jobs:
+  protected-ui:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/lf456-protected-qa-20261231' &&
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      github.event.head_commit.message == 'test(qa): LF456 protected UI exact 20261231'
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 49c17c35b9137852632161231a5eba4f8fcc6586
+          path: qa-run/candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify the exact candidate and harness before access
+        id: preflight
+        run: |
+          set -euo pipefail
+          test "$(git -C qa rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C qa-run/candidate rev-parse HEAD)" = '49c17c35b9137852632161231a5eba4f8fcc6586'
+          test "$(git -C qa-run/candidate rev-parse 'HEAD^{tree}')" = '003204eff866c36ad3091b9ae7e88ec1cceb883f'
+          (cd qa/tools/lf456-native-qa && printf '%s\n' '57915eb74bea1c3dc70fa14595581884ec34bdcec2791e474b752e5c54db44a3  FILES.sha256' | sha256sum -c - && sha256sum -c FILES.sha256)
+          while IFS= read -r -d '' file; do node --check "$file"; done < <(find qa/tools/lf456-native-qa -name '*.cjs' -print0)
+          node --test qa/tools/lf456-native-qa/lease.test.cjs
+          for role in manager reception; do
+            (cd qa-run && node "../qa/tools/lf456-native-qa/$role/hosted-ui.cjs" --self-test)
+          done
+          (cd qa-run/candidate && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright install chromium)
+      - name: Bind one-shot authorization window to exact run after preflight
+        id: lease
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const {assertLease,AUTH_UNTIL}=require('./qa/tools/lf456-native-qa/lease.cjs');
+          const now=Date.now();
+          const env={...process.env,LF456_QA_LEASE_FROM_MS:String(now),LF456_QA_LEASE_UNTIL_MS:String(Math.min(now+1200000,AUTH_UNTIL)),LF456_QA_LEASE_RUN:process.env.GITHUB_RUN_ID+'-1'};
+          assertLease(env,now);
+          for(const k of ['LF456_QA_LEASE_FROM_MS','LF456_QA_LEASE_UNTIL_MS','LF456_QA_LEASE_RUN'])fs.appendFileSync(process.env.GITHUB_ENV,k+'='+env[k]+'\n');
+          NODE
+      - name: Exact LF456 manager PC tablet mobile, read-only
+        id: manager
+        working-directory: qa-run
+        timeout-minutes: 7
+        env:
+          LF456_448_QA_LIVE: '1'
+          LF456_448_SHA: 49c17c35b9137852632161231a5eba4f8fcc6586
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node ../qa/tools/lf456-native-qa/manager/hosted-ui.cjs
+      - name: Exact LF456 Reception PC tablet mobile, read-only
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' && steps.lease.outcome == 'success' && steps.manager.outcome == 'success' }}
+        id: reception
+        working-directory: qa-run
+        timeout-minutes: 7
+        env:
+          LF456_450_QA_LIVE: '1'
+          LF456_450_SHA: 49c17c35b9137852632161231a5eba4f8fcc6586
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node ../qa/tools/lf456-native-qa/reception/hosted-ui.cjs
