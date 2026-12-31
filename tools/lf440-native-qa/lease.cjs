@@ -1,5 +1,5 @@
 'use strict';
-const AUTH_FROM=Date.parse('2026-12-31T08:29:34.054Z');
+const AUTH_FROM=Date.parse('2026-12-31T08:44:54.994Z');
 const AUTH_UNTIL=Date.parse('2026-12-31T23:00:00Z');
 function assertLease(env=process.env,now=Date.now()){
  const from=Number(env.LF440_QA_LEASE_FROM_MS),until=Number(env.LF440_QA_LEASE_UNTIL_MS);
