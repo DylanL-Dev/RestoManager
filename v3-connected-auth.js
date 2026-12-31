@@ -239,6 +239,11 @@ try{
     (['restomanager-v3-supabase-integration.onrender.com','localhost','127.0.0.1'].includes(location.hostname)||location.origin==='https://dev.livefloor.fr')){
   void import('./ui/employee/rm-employee-manager.mjs?v=emp3-sess2-rm366-return1-lf405-claim1-lf366-policy1').then(({mountEmployeeManagement})=>
    mountEmployeeManagement(establishmentBody,supabase,authUser.id)).catch(()=>{});
+  if(document.querySelector('meta[name="restomanager-hotel-reception"]')?.content==='on'){
+   const listed=document.querySelector('meta[name="restomanager-hotel-post"]')?.content==='on';
+   void import('./ui/reception-hotel/hotel-reception-manager.mjs?v=lf366resp1').then(({mountHotelReceptionManagement})=>
+    mountHotelReceptionManagement(establishmentBody,supabase,authUser.id,{listed})).catch(()=>{});
+  }
  }
 
 
@@ -393,8 +398,9 @@ try{
   const permittedCloseout=!window.RestoReception&&window.RestoServiceCapabilities?.service_regularization===1&&form?.id==='rm012ConfirmationForm';
   const permittedWeb=!window.RestoReception&&window.RestoServiceCapabilities?.public_booking===1&&form?.id==='rm015WebSettings';
   const permittedEmployees=!window.RestoReception&&form?.dataset?.employeeOperation&&form.closest('#manageEmployees');
-  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees);
-  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
+  const permittedHotel=!window.RestoReception&&form?.dataset?.form&&form.closest('#manageHotelReception');
+  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees||permittedHotel);
+  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees&&!permittedHotel))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
   if(e.type==='click'){
    const btn=target.closest?.('button');
    if(!btn||btn===logout||btn.id==='reportIssueSubmit')return;
