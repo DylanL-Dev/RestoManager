@@ -1,0 +1,71 @@
+name: LF440 - recette protégée UI DEV exacte
+on:
+  push:
+    branches: [alfred/lf440-protected-qa-20261231]
+    paths: [.github/workflows/lf440-protected-ui-20261231.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf440-ui-protected-exact-20261231
+  cancel-in-progress: false
+jobs:
+  protected-ui:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/alfred/lf440-protected-qa-20261231' &&
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      github.event.head_commit.message == 'test(qa): LF440 protected UI exact 20261231'
+    environment: rm-qa-render-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 04fcacbb5b3addaf8773c0f6e7b38bf8dd3d594f
+          path: qa-run/candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify the exact candidate and harness before access
+        id: preflight
+        run: |
+          set -euo pipefail
+          test "$(git -C qa rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C qa-run/candidate rev-parse HEAD)" = '04fcacbb5b3addaf8773c0f6e7b38bf8dd3d594f'
+          test "$(git -C qa-run/candidate rev-parse 'HEAD^{tree}')" = '1d9f1666dc99a68c9f69022929a91e63f6563fcf'
+          (cd qa/tools/lf440-native-qa && printf '%s\n' 'ac53f4300e50c2bcce9d8044967408aa381113f6e482a6e1dfa198a4e7fd11a6  FILES.sha256' | sha256sum -c - && sha256sum -c FILES.sha256)
+          while IFS= read -r -d '' file; do node --check "$file"; done < <(find qa/tools/lf440-native-qa -name '*.cjs' -print0)
+          node --test qa/tools/lf440-native-qa/lease.test.cjs qa/tools/lf440-native-qa/manager/lf440-read.test.cjs
+          (cd qa-run && node ../qa/tools/lf440-native-qa/manager/hosted-ui.cjs --self-test)
+          (cd qa-run/candidate && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install playwright install chromium)
+      - name: Bind one-shot authorization window to exact run after preflight
+        id: lease
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const {assertLease,AUTH_UNTIL}=require('./qa/tools/lf440-native-qa/lease.cjs');
+          const now=Date.now();
+          const env={...process.env,LF440_QA_LEASE_FROM_MS:String(now),LF440_QA_LEASE_UNTIL_MS:String(Math.min(now+1200000,AUTH_UNTIL)),LF440_QA_LEASE_RUN:process.env.GITHUB_RUN_ID+'-1'};
+          assertLease(env,now);
+          for(const k of ['LF440_QA_LEASE_FROM_MS','LF440_QA_LEASE_UNTIL_MS','LF440_QA_LEASE_RUN'])fs.appendFileSync(process.env.GITHUB_ENV,k+'='+env[k]+'\n');
+          NODE
+      - name: Exact LF440 Restaurant mentions and fallback, read-only
+        id: manager
+        working-directory: qa-run
+        timeout-minutes: 7
+        env:
+          LF440_QA_LIVE: '1'
+          LF440_SHA: 04fcacbb5b3addaf8773c0f6e7b38bf8dd3d594f
+          RM_QA_RESTAURANT_PASSWORD: ${{ secrets.RM_QA_RESTAURANT_PASSWORD }}
+          RM_QA_RECEPTION_PASSWORD: ${{ secrets.RM_QA_RECEPTION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unset DEBUG PWDEBUG DEBUG_FILE
+          node ../qa/tools/lf440-native-qa/manager/hosted-ui.cjs
