@@ -10,7 +10,7 @@ async function open(browser,origin,width,height,theme,reduced){
  if(reduced){await page.emulateMedia({reducedMotion:'reduce',colorScheme:theme});await page.reload();await page.waitForFunction(()=>window.RestoSupabaseReady===true);}
  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.RestoScreens.show('tables')},theme);
  const account=page.locator('#mobileAccountToggle');if(await account.isVisible())await account.click();
- const deskRush=page.locator('.rmdk-modes:visible [data-act="rush"]');if(await deskRush.isVisible())await deskRush.click();else await page.locator('button:visible').filter({hasText:/^\s*Mode Coup de feu/}).first().click();
+ const deskRush=page.locator('.rmdk-modes:visible [data-act="rush"]');await deskRush.or(page.locator('button:visible').filter({hasText:/^\s*Mode Coup de feu/})).first().click();
  const view=page.locator('#rmExpress');await view.getByRole('button',{name:'Simuler un service'}).click();await view.getByText('Simulation · données fictives').waitFor();
  return {...v,view};
 }
@@ -70,6 +70,9 @@ const delays=page=>page.evaluate(()=>{
   return {tone:e.closest('.rmExpressArrival').dataset.rmTone||'',text:e.dataset.eta,shown:style.content.includes(e.dataset.eta),opacity,animated:moving.length,ratio:+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2),ink:style.color};
  })});
 (async()=>{let browser;const {server}=fixture;try{
+ // Machine figée quelques secondes : l'échéance d'inactivité fermait une connexion dont la demande n'était pas encore lue (ECONNRESET).
+ // Connexions gardées jusqu'à la fermeture du serveur, plus bas.
+ server.keepAliveTimeout=0;
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,args:['--no-sandbox','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const jobs=[[1440,900],[834,1112],[390,844]].flatMap(([width,height])=>['light','dark'].flatMap(theme=>[false,true].map(reduced=>async()=>{
@@ -134,4 +137,8 @@ const delays=page=>page.evaluate(()=>{
   assert.deepEqual(errors,[]);await context.unrouteAll({behavior:'ignoreErrors'});await context.close();console.log('PASS Coup de feu lisible '+(reduced?'':'à chaque phase ')+name);
  })));
  await Promise.all(Array.from({length:4},async()=>{while(jobs.length)await jobs.shift()()}));
-}finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(error=>{console.error(error);process.exitCode=1});
+}catch(error){console.error(error);process.exitCode=1; // affichée d'abord : la fermeture ne doit pas la remplacer
+}finally{
+ // Un cas en échec laisse les autres pages en plein chargement : leurs routes sont arrêtées avant le navigateur.
+ await Promise.all((browser?.contexts()??[]).map(context=>context.unrouteAll({behavior:'ignoreErrors'}).catch(()=>{})));
+ await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}})().catch(error=>{console.error(error);process.exitCode=1});
