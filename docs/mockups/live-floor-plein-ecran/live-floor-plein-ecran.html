@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Floor plein écran — maquettes</title>
+<!-- RM-LIVEFLOOR-UX-FULLSCREEN · maquettes autonomes, sans réseau, données entièrement fictives. Aucun code applicatif. -->
+<style>
+:root{
+  --g950:#0d2e23;--g900:#123d2f;--g700:#1f5b44;--g600:#2f7a58;--g100:#dfe8df;--g50:#eef2ec;
+  --canvas:#e6ebe4;--surface:#fff;--soft:#f4f6f2;--text:#17211c;--muted:#5b6862;--border:#d5ddd5;
+  --floor:#efe7dc;--wall:#36463f;--chair:#d9d2c6;
+  --libre:#24804f;--libre-bg:#cfdcc9;--prevue:#3552c8;--prevue-bg:#d4d8ee;--inst:#4a5550;--inst-bg:#cfd1ce;
+  --verif:#b85c12;--verif-bg:#f4dcc4;
+  --dispo:#9a5b00;--dispo-bg:#fff1d6;--dispo-line:#e0a43a;
+  --annot:#d1365a;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#f7f8f5;color:var(--text);font:15px/1.45 var(--font)}
+.page{max-width:1240px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:21px;margin:40px 0 4px;padding-top:12px;border-top:2px solid var(--g900)}
+h3{font-size:16px;margin:22px 0 8px}
+p.lead{color:var(--muted);margin:0 0 12px;max-width:820px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--g100);color:var(--g900);margin-right:6px}
+.tag.b{background:var(--dispo-bg);color:var(--dispo)}
+.reco{border:1px solid var(--border);border-radius:14px;background:#fff;overflow:hidden}
+.reco table{border-collapse:collapse;width:100%}
+.reco th,.reco td{padding:10px 12px;border-top:1px solid var(--border);text-align:left;vertical-align:top;font-size:14px}
+.reco th{background:var(--soft);font-size:13px}
+.grid{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+figure{margin:0;flex:0 1 auto;max-width:100%}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;max-width:560px}
+figcaption b{color:var(--text)}
+.fit{position:relative;overflow:hidden}
+.device{position:absolute;left:0;top:0;transform-origin:0 0;background:#1d2421;border-radius:28px;padding:14px}
+.device.desk{border-radius:12px;padding:10px}
+.device.phone{border-radius:40px;padding:12px}
+.screen{position:relative;overflow:hidden;background:var(--canvas);border-radius:16px;font-family:var(--font);color:var(--text)}
+.device.phone .screen{border-radius:30px}
+.device.desk .screen{border-radius:4px}
+.abs{position:absolute}
+/* contrôles */
+.pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:14px;background:#fff;border:1px solid var(--border);box-shadow:0 2px 8px rgba(18,61,47,.12);font-weight:650;font-size:15px;white-space:nowrap;color:var(--text)}
+.pill.dark{background:var(--g900);border-color:var(--g900);color:#fff}
+.pill.ghost{box-shadow:none}
+.pill.icon{width:44px;padding:0;justify-content:center}
+.pill.sm{height:36px;font-size:13px;padding:0 10px;border-radius:11px}
+.pill .count{background:var(--g900);color:#fff;border-radius:999px;padding:1px 8px;font-size:13px}
+.pill.dark .count{background:#fff;color:var(--g900)}
+.pill.amber{background:var(--dispo);border-color:var(--dispo);color:#fff}
+.pill.amberline{border-color:var(--dispo-line);color:var(--dispo);background:#fff}
+.pill.dis{opacity:.45}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--border);border-radius:14px;padding:3px;gap:2px;box-shadow:0 2px 8px rgba(18,61,47,.12)}
+.seg span{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:11px;font-weight:650;font-size:14px;color:var(--muted)}
+.seg span.on{background:var(--g900);color:#fff}
+.seg span.onb{background:var(--dispo);color:#fff}
+.seg.sm span{height:30px;padding:0 10px;font-size:13px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sm svg.i{width:17px;height:17px}
+.legend{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid;margin-right:5px;vertical-align:-1px}
+.zoom{display:flex;gap:6px;align-items:center}
+.zoom .val{font-size:13px;font-weight:700;color:var(--muted);background:rgba(255,255,255,.92);border-radius:10px;padding:4px 8px;border:1px solid var(--border)}
+.panel{background:#fff;border-left:1px solid var(--border);box-shadow:-10px 0 30px rgba(18,61,47,.16);display:flex;flex-direction:column}
+.panel header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);font-weight:750}
+.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.tabs span{font-size:13px;font-weight:650;padding:6px 10px;border-radius:9px;color:var(--muted)}
+.tabs span.on{background:var(--g100);color:var(--g900)}
+.row{display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:10px 14px;border-bottom:1px solid #edf0ec;align-items:center}
+.row .t{font-weight:750;font-size:15px}
+.row .t small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
+.row .n{font-weight:750;font-size:15px}
+.row .who{font-weight:700;font-size:14px}
+.row .who small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.row.sel{background:var(--g50);box-shadow:inset 4px 0 0 var(--g900)}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:7px;background:var(--g100);color:var(--g900);margin-right:4px}
+.chip.blue{background:var(--prevue-bg);color:var(--prevue)}
+.chip.orange{background:var(--verif-bg);color:var(--verif)}
+.chip.amber{background:var(--dispo-bg);color:var(--dispo)}
+.chip.grey{background:#e6e8e5;color:var(--inst)}
+.card{background:#fff;border:1px solid var(--border);border-radius:18px;box-shadow:0 12px 40px rgba(13,46,35,.22);padding:14px 16px}
+.card h4{margin:0 0 2px;font-size:17px}
+.card p{margin:0 0 10px;color:var(--muted);font-size:13.5px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 16px;border-radius:13px;font-weight:700;font-size:15px;border:1px solid var(--border);background:#fff;color:var(--text)}
+.btn.primary{background:var(--g900);border-color:var(--g900);color:#fff}
+.btn.amber{background:var(--dispo);border-color:var(--dispo);color:#fff}
+.btn.full{flex:1}
+.toast{display:flex;align-items:center;gap:10px;background:var(--g950);color:#fff;border-radius:14px;padding:10px 14px;font-weight:650;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast b{color:#bfe5cf}
+.note{background:var(--annot);color:#fff;border-radius:999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;box-shadow:0 0 0 3px #fff}
+.ring{border:3px dashed var(--annot);border-radius:16px}
+.band{display:flex;align-items:center;gap:12px;background:var(--dispo-bg);border-bottom:3px solid var(--dispo-line);padding:0 12px}
+.band .title{font-weight:800;color:var(--dispo);display:flex;align-items:center;gap:8px;font-size:15px}
+.status{white-space:nowrap;font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:9px;background:#fff;border:1px solid var(--dispo-line);color:var(--dispo)}
+.status.ok{border-color:#9cc6ab;color:var(--g700)}
+.palette{background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:6px;padding:10px 8px;align-items:center}
+.palette .it{width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:650;color:var(--muted);padding:7px 0;border-radius:10px}
+.palette .it.on{background:var(--dispo-bg);color:var(--dispo)}
+.insp{background:#fff;border-left:1px solid var(--border);padding:12px 14px;font-size:13.5px}
+.insp h5{margin:0 0 8px;font-size:15px}
+.field{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.field span{color:var(--muted)}
+.browser{background:#f1f1f1;border-bottom:1px solid #cfcfcf;display:flex;align-items:center;gap:10px;padding:0 14px;color:#555;font-size:13px}
+.browser .url{flex:1;background:#e3e3e3;border-radius:10px;height:30px;display:flex;align-items:center;justify-content:center;gap:6px}
+.kbd{display:inline-block;border:1px solid #c7cec8;border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;background:#fff;color:var(--text);margin:0 2px}
+.hints{white-space:nowrap;display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.94);border:1px solid var(--border);border-radius:12px;padding:6px 12px;font-size:12.5px;color:var(--muted)}
+.scrim{background:rgba(13,46,35,.38)}
+.sheet{background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(13,46,35,.25)}
+.grab{width:42px;height:5px;border-radius:9px;background:#cfd5cf;margin:8px auto 4px}
+.coach{background:var(--g950);color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.coach b{color:#bfe5cf}
+.lock{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--inst);background:#fff;border:1px solid var(--border);border-radius:10px;padding:5px 9px}
+.listv .lr{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #edf0ec;background:#fff}
+.listv .lr .tn{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800}
+.listv h6{margin:0;padding:10px 14px 6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+/* export */
+body.export .page>*:not(.grid):not(h2):not(h3){display:none}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+<h1>Live Floor en plein écran — deux pistes</h1>
+<p class="lead"><span class="tag">RM-LIVEFLOOR-UX-FULLSCREEN</span> Maquettes d'exploration (ticket #334), point de départ LF13 (<code>a557d95</code>). <b>Données entièrement fictives</b>, aucune connexion, aucun compte réel. Les écrans montrent une intention d'interface ; ils ne décrivent pas un développement engagé.</p>
+<p class="lead"><span class="tag">Piste A</span> le plein écran est réservé au <b>Service</b> ; la Gestion et la Disposition du plan restent dans l'application habituelle. <span class="tag b">Piste B</span> le plein écran devient un <b>espace Live Floor</b> avec deux modes nettement séparés : <b>Service</b> (vert) et <b>Disposition du plan</b> (ambre), ce dernier réservé aux rôles déjà habilités.</p>
+
+<h2 id="reco">Recommandation par support</h2>
+<div class="reco"><table>
+<tr><th>Support</th><th>Piste</th><th>Pourquoi</th></tr>
+<tr><td><b>Téléphone portrait</b></td><td><span class="tag">A</span></td><td>Une salle à la fois, centrée ; fiches en bas d'écran ; bascule Plan/Liste. Aucune édition de plan : cibles trop petites et risque de geste involontaire en service.</td></tr>
+<tr><td><b>Téléphone paysage</b></td><td><span class="tag">A</span></td><td>Le plan prend toute la largeur, les commandes passent dans un rail vertical à droite et Arrivées s'ouvre en volet latéral. On n'y ajoute pas de mode Disposition.</td></tr>
+<tr><td><b>Tablette paysage</b> (prioritaire)</td><td><span class="tag b">B</span></td><td>C'est l'outil du poste d'accueil. Le service s'y fait en plein écran LF13. Disposition y est accessible par une bascule explicite (bandeau ambre, aucune action de service, brouillon, puis publication confirmée). On évite ainsi de quitter le plein écran pour déplacer une table avant le service. En portrait, la tablette suit A.</td></tr>
+<tr><td><b>Ordinateur</b> clavier/souris</td><td><span class="tag b">B</span></td><td>La précision de la souris et l'espace disponible conviennent à la Disposition (palette, inspecteur, raccourcis). En Service, Arrivées reste épinglé à droite sans masquer le plan.</td></tr>
+</table></div>
+<p class="lead" style="margin-top:10px"><b>Synthèse :</b> un tronc commun Service identique (piste A) sur tous les supports. Le mode Disposition de la piste B ne s'ajoute qu'en tablette paysage ≥ 1024 px et sur ordinateur, pour les rôles déjà autorisés à modifier le plan. Réception reste en consultation partout.</p>
+
+<h2>1 · Parcours sous pression (tablette paysage, identique en A et B)</h2>
+<p class="lead">Repérer une table libre ou occupée, ouvrir Arrivées, installer un client fictif, puis revenir au plan avec le même cadrage (salle, zoom et position).</p>
+<div class="grid" data-set="parcours"></div>
+
+<h2>2 · Piste A — Service seul en plein écran</h2>
+<div class="grid" data-set="A"></div>
+
+<h2>3 · Piste B — Espace plein écran Service + Disposition</h2>
+<div class="grid" data-set="B"></div>
+
+<h2>4 · Entrée, sortie, repli, zoom, recherche et droits</h2>
+<div class="grid" data-set="X"></div>
+
+<p class="lead" style="margin-top:32px">Note comparative : <code>docs/mockups/live-floor-plein-ecran/NOTE-COMPARATIVE.md</code>. PNG : <code>docs/mockups/live-floor-plein-ecran/png/</code>.</p>
+</div>
+
+<script>
+/* ---------- icônes (tracés type Lucide, inlinés pour fonctionner sans réseau) ---------- */
+const P={
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+max:'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+min:'<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
+search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',minus:'<path d="M5 12h14"/>',
+fit:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>',
+layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+pencil:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
+upload:'<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
+eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+list:'<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/>',
+down:'<path d="m6 9 6 6 6-6"/>',
+lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+kbd:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+move:'<path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
+circle:'<circle cx="12" cy="12" r="9"/>',square:'<rect x="4" y="4" width="16" height="16" rx="3"/>',
+merge:'<rect x="2" y="7" width="9" height="10" rx="2"/><rect x="13" y="7" width="9" height="10" rx="2"/>',
+leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/>',
+undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+wifi:'<path d="M5 13a10 10 0 0 1 14 0"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M12 20h.01"/>',
+share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'
+};
+const I=(n,s='')=>`<svg class="i" viewBox="0 0 24 24" ${s}>${P[n]}</svg>`;
+const at=(css,html)=>`<div class="abs" style="${css}">${html}</div>`;
+
+/* ---------- données fictives ---------- */
+const ST={libre:['var(--libre-bg)','var(--libre)','libre'],prevue:['var(--prevue-bg)','var(--prevue)','prévue'],inst:['var(--inst-bg)','var(--inst)','installée'],verif:['var(--verif-bg)','var(--verif)','présence ?']};
+const ROOMS={
+ 'Salle principale':{w:620,h:420,tables:[
+  ['T1',110,120,'r',4,'prevue','20:00'],['T2',230,120,'r',4,'inst',''],['T3',350,120,'r',4,'libre',''],['T4',470,120,'r',4,'verif',''],
+  ['T5',110,280,'r',4,'libre',''],['T6',230,280,'r',4,'inst',''],['T7',350,280,'r',4,'libre',''],['T8',470,280,'r',6,'prevue','20:30']]},
+ 'Salon':{w:900,h:500,tables:[
+  ['T10',90,140,'s',4,'libre',''],['T11',90,240,'s',4,'inst',''],['T12',90,340,'s',4,'libre',''],
+  ['T9',250,140,'r',4,'libre',''],['T13',430,140,'r',4,'verif',''],['T14',610,140,'r',4,'libre',''],['T15',780,140,'r',4,'prevue','19:55'],['T16',500,330,'r',2,'libre','']]},
+ 'Terrasse':{w:620,h:380,tables:[
+  ['T17',100,110,'s',2,'libre',''],['T18',220,110,'s',2,'inst',''],['T19',340,110,'s',2,'libre',''],['T20',460,110,'s',4,'prevue','20:45'],
+  ['T21',160,260,'r',4,'libre',''],['T22',340,260,'r',4,'inst','']]}
+};
+const ARR=[
+ ['19:55','T15','Table prévue fictive',4,'arrive',''],
+ ['20:00','—','Famille Exemple',4,'à placer',''],
+ ['20:00','T1','Ch. 501 · Client test',2,'arrive','Hôtel'],
+ ['20:10','T8','Arrivée fictive B',3,'dans 10 min',''],
+ ['20:20','—','Groupe démo',6,'dans 20 min',''],
+ ['20:30','T3','Couple test',2,'dans 30 min',''],
+ ['20:45','T20','Réservation démo C',4,'dans 45 min','']
+];
+
+/* ---------- plan ---------- */
+function plan(room,o={}){
+  const R=ROOMS[room];const m=40;
+  const sel=o.sel||[],props=o.props||[],over=o.over||{},edit=o.edit,ro=o.ro;
+  let s=`<svg viewBox="${-m-(o.panX||0)} ${-m-(o.panY||0)} ${(R.w+2*m)/(o.zoom||1)} ${(R.h+2*m)/(o.zoom||1)}" width="100%" height="100%" preserveAspectRatio="xMid${o.top?'YMin':'YMid'} meet" style="display:block" font-family="system-ui,Segoe UI,Arial">`;
+  if(edit){s+=`<defs><pattern id="g${room.length}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#e3d6bf" stroke-width="1"/></pattern></defs>`}
+  s+=`<rect x="-8" y="-8" width="${R.w+16}" height="${R.h+16}" rx="10" fill="var(--wall)"/><rect x="0" y="0" width="${R.w}" height="${R.h}" rx="4" fill="${edit?'#f7f1e6':'var(--floor)'}"/>`+(edit?`<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="url(#g${room.length})"/>`:'');
+  if(edit)s+=`<rect x="0" y="0" width="${R.w}" height="${R.h}" fill="none" stroke="var(--dispo-line)" stroke-width="3" stroke-dasharray="10 8"/>`;
+  [[22,22],[R.w-22,22],[R.w-22,R.h-22]].forEach(([x,y])=>s+=`<circle cx="${x}" cy="${y}" r="15" fill="#3e8a55"/><circle cx="${x+4}" cy="${y+4}" r="8" fill="#2c6b40"/>`);
+  if(!o.noTitle)s+=`<text x="0" y="-16" font-size="17" font-weight="700" fill="#45524c">${room}</text>`;
+  R.tables.forEach(t=>{
+    let [id,x,y,sh,cap,st,time]=t; if(over[id])st=over[id];
+    if(o.moved&&o.moved[id]){x+=o.moved[id][0];y+=o.moved[id][1]}
+    const [bg,fg,lab]=ST[st];const r=sh==='r'?(cap>2?36:28):0;const half=34;
+    const isSel=sel.includes(id),pi=props.indexOf(id);
+    const fill=edit?'#f3ece0':bg, stroke=edit?'#b9a98e':'none';
+    // chaises
+    const ch=(cx,cy,w,h)=>`<rect x="${cx-w/2}" y="${cy-h/2}" width="${w}" height="${h}" rx="5" fill="var(--chair)"/>`;
+    const d=sh==='r'?r+8:half+8;
+    s+=ch(x,y-d,22,11)+ch(x,y+d,22,11)+(cap>2?ch(x-d,y,11,22)+ch(x+d,y,11,22):'');
+    if(isSel)s+= sh==='r'?`<circle cx="${x}" cy="${y}" r="${r+10}" fill="none" stroke="${edit?'var(--dispo)':'var(--g900)'}" stroke-width="5"/>`:`<rect x="${x-half-10}" y="${y-half-10}" width="${2*half+20}" height="${2*half+20}" rx="14" fill="none" stroke="${edit?'var(--dispo)':'var(--g900)'}" stroke-width="5"/>`;
+    if(pi>=0)s+= `<circle cx="${x}" cy="${y}" r="${(sh==='r'?r:half)+12}" fill="none" stroke="var(--g600)" stroke-width="4" stroke-dasharray="7 6"/>`;
+    s+= sh==='r'?`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`:`<rect x="${x-half}" y="${y-half}" width="${2*half}" height="${2*half}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+    s+=`<text x="${x}" y="${y-2}" text-anchor="middle" font-size="19" font-weight="800" fill="#17211c" stroke="#fff" stroke-width="3" paint-order="stroke">${id}</text>`;
+    if(!edit){const sub=st==='prevue'?`${time} · ${cap}`:st==='verif'?'présence ?':(o.who&&o.who[id]?o.who[id]:`${lab} · ${cap}`);
+      s+=`<text x="${x}" y="${y+16}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${fg}">${sub}</text>`;}
+    else s+=`<text x="${x}" y="${y+16}" text-anchor="middle" font-size="12" font-weight="600" fill="#7a6a52">${cap} pl.</text>`;
+    if(pi>=0)s+=`<circle cx="${x+(sh==='r'?r:half)+4}" cy="${y-(sh==='r'?r:half)-4}" r="13" fill="var(--g900)"/><text x="${x+(sh==='r'?r:half)+4}" y="${y-(sh==='r'?r:half)+1}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${pi+1}</text>`;
+    if(edit&&isSel){const e=sh==='r'?r:half;[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>s+=`<rect x="${x+a*(e+10)-6}" y="${y+b*(e+10)-6}" width="12" height="12" rx="2" fill="#fff" stroke="var(--dispo)" stroke-width="3"/>`)}
+    if(o.pulse===id)s+=`<circle cx="${x}" cy="${y}" r="${(sh==='r'?r:half)+22}" fill="none" stroke="var(--g600)" stroke-width="3" opacity=".5"/><circle cx="${x}" cy="${y}" r="${(sh==='r'?r:half)+34}" fill="none" stroke="var(--g600)" stroke-width="2" opacity=".25"/>`;
+    if(o.ghost&&o.ghost[id]){const [gx,gy]=o.ghost[id];s+=`<circle cx="${gx}" cy="${gy}" r="${r||half}" fill="none" stroke="#b9a98e" stroke-width="2" stroke-dasharray="5 5"/>`}
+  });
+  if(o.extra)s+=o.extra;
+  return s+'</svg>';
+}
+
+/* ---------- composants ---------- */
+const legend=(c)=>`<div class="legend"><span><i style="border-color:var(--libre)"></i>Libre <b>${c[0]}</b></span><span><i style="border-color:var(--prevue)"></i>Prévue <b>${c[1]}</b></span><span><i style="border-color:var(--inst)"></i>Installée <b>${c[2]}</b></span><span><i style="border-color:var(--verif)"></i>À vérifier <b>${c[3]}</b></span></div>`;
+const zoom=(v='100 %')=>`<div class="zoom"><span class="pill icon">${I('minus')}</span><span class="val">${v}</span><span class="pill icon">${I('plus')}</span><span class="pill" title="Ajuster">${I('fit')}Ajuster</span></div>`;
+function arrivals(o={}){
+  const ro=o.ro;let h=`<header><span style="display:flex;gap:8px;align-items:center">${I('users')}Arrivées <span class="chip">${o.n||24}</span>${ro?'<span class="chip grey">Consultation</span>':''}</span><span class="pill icon sm ghost" style="border:none">${I('x')}</span></header>`;
+  h+=`<div class="tabs"><span class="on">Arrivées</span><span>Alertes</span><span>Rangs</span><span>Prévision</span></div><div style="overflow:hidden;flex:1">`;
+  ARR.slice(0,o.rows||7).forEach((a,i)=>{const sel=o.sel===i;
+    h+=`<div class="row${sel?' sel':''}"><div class="t">${a[0]}<small>${a[4]}</small></div><div class="who">${a[2]}<small>${a[1]!=='—'?`<span class="chip">${a[1]}</span>`:'<span class="chip orange">à placer</span>'}${a[5]?`<span class="chip blue">${a[5]}</span>`:''}</small></div><div class="n">${a[3]} <span style="color:var(--muted);font-weight:500;font-size:12px">couv.</span></div></div>`;
+    if(sel&&!ro)h+=`<div style="padding:10px 14px 14px;background:var(--g50);border-bottom:1px solid var(--border)"><div style="font-size:13px;color:var(--muted);margin-bottom:8px">Tables proposées (moteur existant)</div><div class="btns"><span class="btn primary">${I('map')}Voir T9 · T14 sur le plan</span></div></div>`;
+    if(sel&&ro)h+=`<div style="padding:10px 14px 14px;background:var(--soft);border-bottom:1px solid var(--border);font-size:13px;color:var(--muted)">${I('eye','style="width:16px;height:16px;vertical-align:-3px"')} Réception : consultation seule. L'installation se fait depuis un poste Restaurant.</div>`;
+  });
+  return `<div class="panel" style="height:100%">${h}</div></div>`;
+}
+function topbar(o){ // service plein écran tablette/ordi
+  let h=at('left:12px;top:12px;display:flex;gap:8px',`<span class="pill">${I('layers')}${o.room||'Salon'}${I('down')}</span><span class="pill${o.searchOn?' dark':''}">${I('search')}${o.wide?'Rechercher':''}</span>`);
+  if(o.mode==='B')h+=at(`left:50%;top:12px;transform:translateX(-50%)`,`<div class="seg"><span class="on">${I('users')}Service</span><span${o.ro?' style="opacity:.45"':''}>${I(o.ro?'lock':'pencil')}Disposition</span></div>`);
+  h+=at('right:12px;top:12px;display:flex;gap:8px',`${o.ro?'<span class="pill ghost" style="background:#f0f2ef">'+I('eye')+'Consultation</span>':''}<span class="pill${o.arrOn?' dark':''}">${I('users')}Arrivées <span class="count">${o.n||24}</span></span><span class="pill dark">${I('min')}${o.wide?'Quitter le plein écran':'Quitter'}</span>`);
+  return h;
+}
+function svcScreen(w,h,o={}){
+  const top=o.browser?56:0; let s='';
+  if(o.browser)s+=at(`left:0;top:0;right:0;height:${top}px`,`<div class="browser" style="height:100%">${I('back')}<div class="url">${I('lock','style="width:14px;height:14px"')}restomanager · Live Floor (exemple)</div>${I('share')}</div>`);
+  const pr=o.panel?(o.pinned?360:0):0;
+  s+=at(`left:8px;top:${top+64}px;right:${8+pr}px;bottom:${o.desk?112:60}px`,plan(o.room||'Salon',o.plan||{}));
+  s+=`<div class="abs" style="left:0;right:${o.panel?360:0}px;top:${top}px;height:70px">${topbar({...o,mode:o.panel&&!o.pinned?'A':o.mode,wide:w>=1000&&!(o.panel&&!o.pinned)})}</div>`;
+  s+=at(`left:12px;bottom:12px`,legend(o.counts||[13,7,1,1]));
+  s+=at(`right:${12+pr}px;bottom:${o.desk?10:8}px`,zoom(o.zoomv));
+  if(o.panel)s+=at(`right:0;top:${top}px;bottom:0;width:360px`,arrivals(o.arr||{}));
+  if(o.extra)s+=o.extra;
+  return s;
+}
+const notes=(arr)=>arr.map(([x,y,n])=>at(`left:${x}px;top:${y}px`,`<div class="note">${n}</div>`)).join('');
+
+/* ---------- appareils ---------- */
+const FR=[];
+function frame(set,id,kind,w,h,inner,cap){FR.push({set,id,kind,w,h,inner,cap})}
+
+/* ===== Parcours (tablette paysage 1024×768) ===== */
+const TW=1024,TH=768;
+frame('parcours','P1-reperer','tab',TW,TH,svcScreen(TW,TH,{mode:'A',plan:{sel:['T9']},extra:
+  at('left:260px;top:550px;width:330px','<div class="card"><h4>T9 · Salon · libre</h4><p>4 places · libre jusqu\'à 21:30 (réservation suivante)</p><div class="btns"><span class="btn">'+I('users')+'Placer une arrivée</span><span class="btn">'+I('x')+'</span></div></div>')+notes([[300,200,1],[742,6,2]])}),
+ '<b>1 · Repérer.</b> Le plan occupe tout l\'écran. Un toucher sur une table ouvre une fiche courte, qui s\'affiche loin de la table pour ne pas la masquer. On lit l\'état sans ouvrir de menu : couleur, statut et prochaine échéance. ② Arrivées garde son compteur visible.');
+frame('parcours','P2-arrivees','tab',TW,TH,svcScreen(TW,TH,{mode:'A',arrOn:true,panel:true,arr:{sel:1},extra:notes([[640,190,3]])}),
+ '<b>2 · Ouvrir Arrivées.</b> Le volet se superpose au plan sans changer son cadrage (comportement LF13). On choisit « Famille Exemple » ③ : le moteur existant propose des tables, et « Voir sur le plan » referme le volet.');
+frame('parcours','P3-installer','tab',TW,TH,svcScreen(TW,TH,{mode:'A',plan:{props:['T9','T14'],sel:['T9']},extra:
+  at('left:50%;bottom:76px;transform:translateX(-50%);width:560px',`<div class="card"><h4>Installer Famille Exemple · 4 couverts</h4><p>Table proposée ① T9 (4 places, libre jusqu'à 21:30) · ② T14. Même confirmation que Coup de feu.</p><div class="btns"><span class="btn primary full">${I('check')}Installer à T9</span><span class="btn">T14</span><span class="btn">Autre table</span><span class="btn">${I('x')}</span></div></div>`)+notes([[420,500,4]])}),
+ '<b>3 · Installer.</b> Les tables proposées sont numérotées sur le plan. Le bouton principal porte le nom de la table pour éviter les erreurs ④. « Autre table » permet de toucher n\'importe quelle table libre.');
+frame('parcours','P4-retour','tab',TW,TH,svcScreen(TW,TH,{mode:'A',n:23,counts:[12,7,2,1],plan:{over:{T9:'inst'},who:{T9:'Famille Exemple'},pulse:'T9'},extra:
+  at('left:50%;bottom:76px;transform:translateX(-50%)',`<div class="toast">${I('check')}Famille Exemple installée à <b>T9</b><span style="opacity:.75;font-weight:500">· plan inchangé : Salon, 100 %</span></div>`)+notes([[340,110,5]])}),
+ '<b>4 · Retour au même cadrage.</b> La salle, le zoom et la position sont inchangés. T9 passe en « installée » avec une brève pulsation (aucune avec <code>prefers-reduced-motion</code>) ⑤. Le compteur passe à 23. Le message se ferme seul et ne bloque aucune action.');
+
+/* ===== Piste A ===== */
+frame('A','A1-tablette-paysage','tab',TW,TH,svcScreen(TW,TH,{mode:'A'}),
+ '<b>A · Tablette paysage.</b> LF13 simplifié : trois commandes en haut (salle et recherche, Arrivées, Quitter), avec légende et zoom en bas. Aucune commande de Gestion en plein écran.');
+const PW=390,PH=844;
+function phonePortrait(o={}){
+  let s=at('left:0;right:0;top:0;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:700','<span>20:02</span><span>'+I('wifi','style="width:16px;height:16px"')+'</span>');
+  s+=at('left:10px;right:10px;top:48px;display:flex;gap:8px;align-items:center',`<span class="pill" style="flex:1;justify-content:space-between">${I('layers')}${o.room||'Salon'}<span style="flex:1"></span>${I('down')}</span><span class="pill icon">${I('search')}</span><span class="pill icon dark">${I('min')}</span>`);
+  s+=at('left:10px;right:10px;top:102px;display:flex;gap:8px;align-items:center;justify-content:space-between',`<div class="seg sm"><span class="${o.list?'':'on'}">${I('map')}Plan</span><span class="${o.list?'on':''}">${I('list')}Liste</span></div>${o.mode==='B'?`<div class="seg sm"><span class="on">Service</span><span>${I('eye')}Plan publié</span></div>`:'<span style="font-size:12.5px;color:var(--muted)">13 libres · 1 à vérifier</span>'}`);
+  if(o.list){s+=at('left:0;right:0;top:148px;bottom:86px;overflow:hidden',`<div class="listv"><h6>À vérifier</h6>${lr('T13','verif','Présence à confirmer · 4')}<h6>Libres</h6>${lr('T9','libre','4 places · jusqu\'à 21:30')}${lr('T10','libre','4 places')}${lr('T12','libre','4 places')}${lr('T14','libre','4 places')}<h6>Prévues</h6>${lr('T15','prevue','19:55 · Table prévue fictive')}<h6>Installées</h6>${lr('T11','inst','Arrivé fictif · 4')}</div>`)}
+  else {s+=at('left:4px;right:4px;top:150px;height:300px',plan(o.room||'Salon',{...(o.plan||{}),noTitle:true,top:true}));
+    s+=at('left:10px;right:10px;top:462px',`<div style="background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:10px 14px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)"><span>À suivre</span><span>3 prochaines</span></div>${ARR.slice(0,3).map(a=>`<div class="row" style="grid-template-columns:52px 1fr auto"><div class="t">${a[0]}</div><div class="who">${a[2]}<small>${a[1]!=='—'?`<span class="chip">${a[1]}</span>`:'<span class="chip orange">à placer</span>'}</small></div><div class="n">${a[3]}</div></div>`).join('')}</div>`);}
+  s+=at('left:10px;right:10px;bottom:22px;display:flex;gap:8px',`<span class="pill dark" style="flex:1;justify-content:center;height:52px">${I('users')}Arrivées <span class="count">${o.n||24}</span></span><span class="pill icon" style="height:52px;width:52px">${I('fit')}</span>`);
+  if(o.extra)s+=o.extra;
+  return s;
+}
+function lr(t,st,txt){const [bg,fg,lab]=ST[st];return `<div class="lr"><span class="tn" style="background:${bg};color:#17211c">${t}</span><div style="flex:1"><div style="font-weight:700;color:${fg}">${lab}</div><div style="font-size:13px;color:var(--muted)">${txt}</div></div>${I('down','style="transform:rotate(-90deg);color:var(--muted)"')}</div>`}
+function phoneSheet(ro){
+  return at('inset:0','<div class="scrim" style="position:absolute;inset:0"></div>')+at('left:0;right:0;bottom:0;height:470px',`<div class="sheet" style="height:100%;overflow:hidden"><div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center;padding:4px 16px 8px"><b style="font-size:17px">Arrivées · 24</b>${ro?'<span class="chip grey">Consultation</span>':''}<span class="pill icon sm ghost">${I('x')}</span></div><div class="tabs"><span class="on">Arrivées</span><span>Alertes</span><span>Rangs</span></div>${ARR.slice(0,4).map((a,i)=>`<div class="row${i===1?' sel':''}"><div class="t">${a[0]}<small>${a[4]}</small></div><div class="who">${a[2]}<small>${a[1]!=='—'?`<span class="chip">${a[1]}</span>`:'<span class="chip orange">à placer</span>'}</small></div><div class="n">${a[3]}</div></div>`+(i===1?(ro?`<div style="padding:10px 16px;background:var(--soft);font-size:13px;color:var(--muted)">Réception : consultation seule.</div>`:`<div style="padding:10px 16px 12px;background:var(--g50)"><div class="btns"><span class="btn primary full">${I('check')}Installer à T9</span><span class="btn">T14</span><span class="btn">${I('map')}</span></div></div>`):'')).join('')}</div>`);
+}
+frame('A','A2-telephone-portrait','phone',PW,PH,phonePortrait({}),
+ '<b>A · Téléphone portrait.</b> Une salle à la fois, centrée et lisible ; on change de salle avec le sélecteur. Le bureau n\'est pas réduit. Arrivées est un gros bouton accessible au pouce.');
+frame('A','A3-telephone-arrivees','phone',PW,PH,phonePortrait({plan:{props:['T9','T14']}})+phoneSheet(false),
+ '<b>A · Téléphone, fiche Arrivées.</b> Une feuille à mi-hauteur laisse voir le haut du plan et les tables proposées. « Installer à T9 » reprend la même confirmation. Fermer la feuille ramène au même cadrage.');
+frame('A','A4-telephone-liste','phone',PW,PH,phonePortrait({list:true}),
+ '<b>A · Téléphone, vue Liste.</b> En pleine affluence, la liste par état (à vérifier, libres, prévues, installées) est souvent plus rapide que le plan sur 390 px. Chaque ligne ouvre la même fiche de table.');
+const LW=844,LH=390;
+function phoneLand(o={}){
+  let s=at('left:44px;top:6px;right:84px;bottom:6px',plan('Salon',{noTitle:true,...(o.plan||{})}));
+  s+=at('left:44px;top:8px',`<span class="pill sm">${I('layers')}Salon${I('down')}</span>`);
+  s+=at('right:10px;top:8px;bottom:8px;width:64px;display:flex;flex-direction:column;gap:8px;align-items:center',`<span class="pill icon dark" style="width:56px;height:56px;flex-direction:column;gap:0;font-size:11px">${I('users')}24</span><span class="pill icon" style="width:56px">${I('search')}</span>${o.mode==='B'?`<span class="pill icon" style="width:56px;font-size:10px;flex-direction:column;gap:0">${I('eye')}Plan</span>`:''}<span style="flex:1"></span><span class="pill icon" style="width:56px">${I('fit')}</span><span class="pill icon dark" style="width:56px">${I('min')}</span>`);
+  if(o.panel)s+=at('right:84px;top:0;bottom:0;width:320px',arrivals({sel:1,rows:4}));
+  return s;
+}
+frame('A','A5-telephone-paysage','phoneL',LW,LH,phoneLand({panel:true,plan:{props:['T9','T14']}}),
+ '<b>A · Téléphone paysage.</b> Un rail vertical à droite regroupe Arrivées, Recherche, Ajuster et Quitter. Le volet Arrivées s\'ouvre à côté du rail et le plan garde son cadrage.');
+const DW=1440,DH=900;
+frame('A','A6-ordinateur','desk',DW,DH,svcScreen(DW,DH,{mode:'A',desk:true,panel:true,pinned:true,arrOn:true,arr:{},plan:{sel:['T13']},extra:
+  at('left:12px;bottom:66px',`<div class="hints">${I('kbd')}<span><span class="kbd">F</span> plein écran</span><span><span class="kbd">A</span> Arrivées</span><span><span class="kbd">/</span> recherche</span><span><span class="kbd">1</span>–<span class="kbd">3</span> salles</span><span><span class="kbd">0</span> ajuster</span><span><span class="kbd">Échap</span> fermer/quitter</span></div>`)}),
+ '<b>A · Ordinateur.</b> Arrivées reste épinglé à droite, car la largeur le permet sans réduire le plan de façon gênante. Les raccourcis sont indiqués à l\'écran. Molette et glisser servent au zoom et au déplacement ; Échap ferme d\'abord le volet puis quitte le plein écran.');
+function normalApp(w,h,o={}){ // vue habituelle (hors plein écran)
+  let s=at('left:0;top:0;bottom:0;width:64px;background:var(--g900);display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:14px;color:#cfe3d7;font-size:10px;font-weight:700;text-align:center',
+   `<span>${I('back')}<br>Mode<br>complet</span><span style="background:#ffffff22;border-radius:10px;padding:6px 4px;color:#fff">${I('users')}<br>Live<br>Floor</span><span${o.gestion?' style="background:#ffffff22;border-radius:10px;padding:6px 4px;color:#fff"':''}>${I('pencil')}<br>Gestion</span>`);
+  if(o.gestion){
+    s+=at('left:64px;right:0;top:0;height:60px',`<div class="band" style="height:100%"><span class="title">${I('pencil')}Gestion · disposition du plan</span><span class="status">Brouillon v8 · modifié</span><span style="flex:1"></span><span class="pill amberline">${I('save')}Enregistrer le brouillon</span><span class="pill dis">${I('upload')}Publier…</span></div>`);
+    s+=at('left:64px;top:60px;bottom:0;width:76px',`<div class="palette" style="height:100%">${pal()}</div>`);
+    s+=at('left:150px;top:96px;right:250px;bottom:16px',plan('Salon',{edit:true,sel:['T16'],moved:{T16:[60,-10]},ghost:{T16:[500,330]}}));
+    s+=at('right:0;top:60px;bottom:0;width:240px',insp());
+    s+=at('left:160px;top:66px',`<span style="font-size:12.5px;color:var(--dispo);font-weight:700">Publier est désactivé tant que le brouillon n'est pas enregistré.</span>`);
+  } else {
+    s+=at('left:64px;right:0;top:0;height:64px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 14px',`<b>Dîner · 18:00–23:59</b><span class="pill sm dark">● En direct</span><span class="pill sm">Prévision</span><span style="flex:1"></span><span class="pill sm">${I('users')}Arrivées 24</span>`);
+    s+=at('left:76px;top:76px;right:12px;bottom:64px',plan('Salon',{}));
+    s+=at('left:76px;bottom:10px',legend([13,7,1,1]));
+    s+=at('right:12px;bottom:8px;display:flex;gap:6px',`<span class="pill icon">${I('minus')}</span><span class="pill icon">${I('plus')}</span>${o.amorce?`<span class="pill dark" style="outline:4px solid #f4a3b8">${I('max')}Plein écran</span>`:`<span class="pill">${I('max')}</span>`}`);
+    if(o.amorce)s+=at('right:12px;bottom:66px;width:330px',`<div class="coach"><b>Plan en plein écran</b><br>Le plan prend tout l'écran ; Arrivées reste à un geste. Pour sortir : bouton <b>Quitter</b>, touche <b>Échap</b> ou geste natif du système.<div style="margin-top:8px;text-align:right"><span class="pill sm" style="color:var(--g900)">Compris</span></div></div>`);
+  }
+  return s;
+}
+function pal(){return [['move','Choisir',1],['circle','Ronde'],['square','Carrée'],['merge','Fusion'],['leaf','Décor'],['grid','Salles']].map(([i,l,on])=>`<div class="it${on?' on':''}">${I(i)}${l}</div>`).join('')}
+function insp(){return `<div class="insp" style="height:100%"><h5>T16 · Salon</h5><div class="field"><span>Forme</span><b>Ronde</b></div><div class="field"><span>Places</span><b>2</b></div><div class="field"><span>Rotation</span><b>0°</b></div><div class="field"><span>Position</span><b>560 · 320</b></div><div class="field"><span>Fusion</span><b>Aucune</b></div><p style="color:var(--muted);font-size:12.5px;margin-top:12px">${I('info','style="width:15px;height:15px;vertical-align:-3px"')} Le service continue d'utiliser le plan <b>publié v7</b> tant que le brouillon n'est pas publié.</p></div>`}
+frame('A','A7-gestion-hors-plein-ecran','tab',TW,TH,normalApp(TW,TH,{gestion:true}),
+ '<b>A · Gestion hors plein écran.</b> La Disposition reste dans l\'application habituelle, comme aujourd\'hui : ouvrir Gestion fait quitter le plein écran. On y voit trois étapes séparées : modifier, enregistrer le brouillon, puis publier.');
+
+/* ===== Piste B ===== */
+frame('B','B1-tablette-service','tab',TW,TH,svcScreen(TW,TH,{mode:'B'}),
+ '<b>B · Tablette paysage, mode Service.</b> Identique à A, plus une bascule <b>Service | Disposition</b> en haut au centre, visible seulement pour les rôles déjà habilités à modifier le plan. Service reste le mode par défaut à chaque entrée.');
+function dispoScreen(w,h,o={}){
+  let s=at('left:0;right:0;top:0;height:64px',`<div class="band" style="height:100%"><div class="seg"><span>${I('users')}Service</span><span class="onb">${I('pencil')}Disposition</span></div><span class="title">Salon</span><span class="status${o.saved?' ok':''}">${o.saved?'Brouillon v8 enregistré · 20:41':'Brouillon v8 · 2 modif. non enregistrées'}</span><span style="flex:1"></span>${w>=1200?`<span class="pill">${I('undo')}Défaire</span>`:''}<span class="pill${o.saved?'':' amberline'}">${I('save')}${o.saved?'Enregistré':'Enregistrer le brouillon'}</span><span class="pill ${o.saved?'amber':'dis'}">${I('upload')}Publier…</span><span class="pill icon">${I('min')}</span></div>`);
+  s+=at('left:0;top:64px;bottom:0;width:78px',`<div class="palette" style="height:100%">${pal()}</div>`);
+  s+=at(`left:86px;top:104px;right:${w>=1200?300:258}px;bottom:${o.desk?50:14}px`,plan('Salon',{edit:true,sel:['T16'],moved:{T16:[60,-10]},ghost:{T16:[500,330]}}));
+  s+=at(`right:0;top:64px;bottom:0;width:${w>=1200?290:250}px`,insp());
+  s+=at('left:92px;top:72px;display:flex;gap:8px',`<span class="lock">${I('info')}Aucune action de service dans ce mode · 3 arrivées dans les 15 min</span>`);
+  if(o.desk)s+=at('left:50%;bottom:10px;transform:translateX(-50%)',`<div class="hints">${I('kbd')}<span><span class="kbd">Ctrl</span>+<span class="kbd">S</span> enregistrer le brouillon</span><span><span class="kbd">Suppr</span> retirer</span><span><span class="kbd">←↑→↓</span> déplacer (Maj = 10)</span><span><span class="kbd">R</span> rotation</span><span>Publier : bouton uniquement</span></div>`);
+  if(o.publish)s+=at('inset:0','<div class="scrim" style="position:absolute;inset:0"></div>')+at('left:50%;top:50%;transform:translate(-50%,-50%);width:480px',`<div class="card" style="padding:20px"><h4 style="font-size:19px">Publier le brouillon enregistré v8 ?</h4><p style="font-size:14px;margin:6px 0 12px">Il remplacera le plan publié v7 sur tous les postes de l'établissement, en service compris.</p><div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px">• 1 table déplacée (T16)<br>• 1 table modifiée (T9 : 4 → 5 places)<br>• Aucune table supprimée</div><div class="btns"><span class="btn amber full">${I('upload')}Publier v8</span><span class="btn">Continuer à modifier</span></div></div>`);
+  return s;
+}
+frame('B','B2-tablette-disposition','tab',TW,TH,dispoScreen(TW,TH,{}),
+ '<b>B · Disposition (tablette).</b> Bandeau ambre permanent : on ne peut pas confondre avec Service. Palette à gauche, inspecteur à droite. Les tables n\'affichent ni client ni statut, seulement leur nombre de places. « Publier… » reste grisé tant que le brouillon n\'est pas enregistré.');
+frame('B','B3-tablette-publier','tab',TW,TH,dispoScreen(TW,TH,{saved:true,publish:true}),
+ '<b>B · Publication explicite.</b> Une fois le brouillon enregistré, « Publier… » ouvre une confirmation qui résume les changements. Rien n\'est publié automatiquement. Revenir à Service avec un brouillon non publié affiche « Brouillon conservé dans Gestion » (libellé existant).');
+frame('B','B4-telephone-portrait','phone',PW,PH,phonePortrait({mode:'B'}),
+ '<b>B · Téléphone portrait.</b> Le service est identique à A. La deuxième position affiche le plan publié en lecture seule : pas d\'édition sur 390 px. C\'est pourquoi la piste A est recommandée sur téléphone.');
+frame('B','B5-telephone-paysage','phoneL',LW,LH,phoneLand({mode:'B'}),
+ '<b>B · Téléphone paysage.</b> Le rail ajoute « Plan » (lecture du plan publié). Aucune commande d\'édition : modifier la disposition demande une tablette paysage ou un ordinateur.');
+frame('B','B6-ordinateur-disposition','desk',DW,DH,dispoScreen(DW,DH,{desk:true}),
+ '<b>B · Ordinateur, Disposition.</b> Souris pour sélectionner et déplacer, flèches pour ajuster finement, Ctrl+S pour enregistrer le brouillon. La publication n\'a <b>pas</b> de raccourci clavier, pour qu\'elle reste un geste volontaire.');
+
+/* ===== Transverses ===== */
+frame('X','X1-amorce','tab',TW,TH,normalApp(TW,TH,{amorce:true}),
+ '<b>Entrée.</b> Le bouton « Plein écran » de LF13 reste à sa place. À la première utilisation, une bulle explique comment sortir, puis ne s\'affiche plus pendant la session (aucun stockage local requis).');
+frame('X','X2-repli-barre-navigateur','tab',TW,TH,svcScreen(TW,TH,{mode:'A',browser:true,extra:
+  at('left:50%;top:126px;transform:translateX(-50%);width:600px',`<div class="coach" style="display:flex;gap:10px;align-items:flex-start">${I('info')}<div><b>Plein cadre</b> : ce navigateur garde sa barre d'adresse. Le plan utilise tout l'espace restant. Pour la masquer, ouvrez RestoManager depuis l'écran d'accueil (application installée).</div><span class="pill sm" style="color:var(--g900)">OK</span></div>`)}),
+ '<b>Repli.</b> Sans API plein écran (fréquent sur iPad Safari), on garde le repli LF13 en plein cadre. Un message unique explique la barre restante. Quitter et Échap fonctionnent de la même façon.');
+frame('X','X3-recherche','tab',TW,TH,svcScreen(TW,TH,{mode:'A',searchOn:true,plan:{pulse:'T12',sel:['T12']},extra:
+  at('left:12px;top:64px;width:400px',`<div class="card" style="padding:10px"><div class="field" style="border-color:var(--g900);border-width:2px"><b>T1|</b><span>${I('x')}</span></div>${[['T12','Salon','libre · 4 places','libre'],['T1','Salle principale','prévue 20:00 · Ch. 501','prevue'],['T10','Salon','libre · 4','libre'],['T11','Salon','installée · Arrivé fictif','inst']].map(([t,r,d,st])=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid #eef0ed"><span class="chip" style="background:${ST[st][0]};color:#17211c;font-size:13px;padding:3px 8px">${t}</span><div style="flex:1;font-size:13.5px"><b>${r}</b> · <span style="color:${ST[st][1]}">${d}</span></div></div>`).join('')}<div style="font-size:12px;color:var(--muted);padding:6px 4px 0">Table, nom fictif ou chambre. Choisir un résultat change de salle si besoin, centre la table et la signale.</div></div>`)}),
+ '<b>Recherche.</b> Elle porte sur les tables, les noms et les chambres. Choisir un résultat centre la table et la met en évidence. Fermer la recherche ne modifie pas le cadrage choisi.');
+frame('X','X4-zoom-pan','tab',TW,TH,svcScreen(TW,TH,{mode:'A',zoomv:'160 %',plan:{zoom:1.6,panX:-200,panY:-40},extra:
+  at('left:50%;top:76px;transform:translateX(-50%)',`<div class="coach">${I('move','style="vertical-align:-4px"')} Pincer pour zoomer, glisser pour déplacer. <b>Cadrage manuel conservé</b> pendant les actualisations ; « Ajuster » recadre la salle.</div>`)}),
+ '<b>Zoom et déplacement.</b> Mêmes gestes que LF12/LF13 (pincement, glisser, molette sur ordinateur). Le pourcentage reste visible. « Ajuster » est le seul moyen de recadrer : on ne recadre jamais automatiquement après un geste manuel.');
+frame('X','X5-reception-consultation','tab',TW,TH,svcScreen(TW,TH,{mode:'B',ro:true,arrOn:true,panel:true,arr:{sel:1,ro:true},plan:{sel:['T13']}}),
+ '<b>Réception (lecture seule).</b> Badge « Consultation » ; Disposition verrouillée en B, et absente si l\'on retire la bascule. Le volet Arrivées et les fiches de table n\'ont ni « Marquer arrivé », ni « Installer », ni « Libérer ». Aucun droit nouveau.');
+
+/* ---------- rendu ---------- */
+const BZ={tab:14,phone:12,phoneL:12,desk:10};
+document.querySelectorAll('[data-set]').forEach(g=>{
+  FR.filter(f=>f.set===g.dataset.set).forEach(f=>{
+    const b=BZ[f.kind],W=f.w+2*b,H=f.h+2*b;
+    const fig=document.createElement('figure');fig.dataset.w=W;fig.dataset.h=H;
+    const maxW=f.kind==='phone'?300:f.kind==='phoneL'?560:f.kind==='desk'?1200:560;
+    fig.style.width=maxW+'px';
+    fig.innerHTML=`<div class="fit"><div class="device ${f.kind==='desk'?'desk':f.kind.startsWith('phone')?'phone':''}" style="width:${W}px;height:${H}px"><div class="screen" id="${f.id}" style="width:${f.w}px;height:${f.h}px">${f.inner}</div></div></div><figcaption><b>${f.id}</b><br>${f.cap}</figcaption>`;
+    g.appendChild(fig);
+  });
+});
+function layout(){
+  const exp=document.body.classList.contains('export');
+  document.querySelectorAll('figure').forEach(fig=>{
+    const W=+fig.dataset.w,H=+fig.dataset.h,fit=fig.querySelector('.fit'),dev=fig.querySelector('.device');
+    if(exp){fig.style.width=W+'px';fit.style.width=W+'px';fit.style.height=H+'px';dev.style.transform='none';return}
+    const avail=Math.min(fig.parentElement.clientWidth,parseFloat(fig.style.width));fig.style.maxWidth='100%';
+    const w=Math.min(avail,fig.getBoundingClientRect().width||avail);const k=w/W;
+    fit.style.width=w+'px';fit.style.height=(H*k)+'px';dev.style.transform=`scale(${k})`;
+  });
+}
+window.addEventListener('resize',layout);layout();
+</script>
+</body>
+</html>
