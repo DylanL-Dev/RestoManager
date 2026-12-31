@@ -315,8 +315,15 @@
       return;
     }
     if (e.key === 'Enter' && tgt === $('.rmExpressSearch input', ex) && !e.isComposing) {
-      const first = $$('[data-arrivals] button[data-action=select], [data-arrivals] button[data-action=inspect-table]', ex).find(visible);
-      if (first) { e.preventDefault(); first.click(); requestAnimationFrame(() => { const t = $('.rmExpressOptions > .rmExpressTile', ex); (t && visible(t) ? t : first).focus({ preventScroll: true }); }); }
+      const first = $$('[data-arrivals] button[data-action=select], [data-arrivals] button[data-action=inspect-table]', ex).find(b => !b.disabled && visible(b));
+      if (first) {
+        e.preventDefault(); first.click();
+        // La sélection applique son rendu synchroniquement : ne pas reprendre le focus après une autre touche.
+        if (visible(ex)) {
+          const t = $$('.rmExpressOptions > .rmExpressTile[data-action=choose]', ex).find(b => !b.disabled && !b.closest('[hidden]') && visible(b));
+          t?.focus({ preventScroll: true });
+        }
+      }
       return;
     }
     if ((e.key === '1' || e.key === '2') && !typing) {

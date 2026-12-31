@@ -30,3 +30,15 @@ test('Express focus: current exact imports cached and old bytes cannot be substi
   for(const entry of refs){const url=origin+scope+entry;assert.equal((await get(url)).source,url);current.delete(url);assert.equal((await get(url)).type,'error',url);}
  }
 });
+test('Enter recherche, touche 1 et Enter installation : aucun focus différé',()=>{
+ const keyHandler=coup.match(/^  addEventListener\('keydown', e => \{[\s\S]*?^  \}, true\);/m)?.[0];assert.ok(keyHandler);
+ function execute({unavailable=false,tableMissing=false,close=false}={}){let callback,frames=[],active,installs=0,chooses=0;const ex={offsetParent:true},title={id:'rmExpressTitle',tagName:'H1'},heading={id:'bookingTitle',tagName:'H2'},input={tagName:'INPUT'},install={tagName:'BUTTON',dataset:{action:'install'},focus(){active=this},click(){installs++}},tile={tagName:'BUTTON',dataset:{action:'choose'},disabled:unavailable,closest(){return null;},focus(){if(!this.disabled)active=this;},click(){if(!this.disabled){chooses++;install.focus()}}},first={tagName:'BUTTON',click(){active=heading;},focus(){active=this;}};
+  function $(s){return s==='#rmExpress'?ex:s.includes('input')?input:!tableMissing?tile:null;}function $$(s){return s.startsWith('[data-arrivals]')?[first]:tableMissing?[]:[tile];}
+  new Function('addEventListener','$','$$','visible','requestAnimationFrame',keyHandler)((_,fn)=>callback=fn,$,$$,x=>!!x,fn=>frames.push(fn));
+  function press(key){const target=active;let prevented=false;callback({key,target,preventDefault(){prevented=true},stopPropagation(){}});if(key==='Enter'&&!prevented)target.click?.();}
+  active=input;press('Enter');const afterSearch=active.dataset?.action??active.id;press('1');const after1=active.dataset?.action??active.id;if(close)active=title;while(frames.length)frames.shift()();const afterFrame=active.dataset?.action??active.id;press('Enter');return {afterSearch,after1,afterFrame,installs,chooses,final:active.dataset?.action??active.id};
+ }
+ assert.deepEqual(execute(),{afterSearch:'choose',after1:'install',afterFrame:'install',installs:1,chooses:1,final:'install'});
+ for(const opt of [{tableMissing:true},{unavailable:true}]){const r=execute(opt);assert.equal(r.afterSearch,'bookingTitle');assert.equal(r.afterFrame,'bookingTitle');assert.equal(r.installs,0);}
+ const r=execute({close:true});assert.equal(r.afterFrame,'rmExpressTitle');assert.equal(r.installs,0);
+});
