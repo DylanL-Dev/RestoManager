@@ -85,3 +85,5 @@ jobs:
           set -euo pipefail
           unset DEBUG PWDEBUG DEBUG_FILE
           node ../qa/tools/lf456-native-qa/reception/hosted-ui.cjs
+
+# One authorized retry after branch admission; first run did not execute a job.
