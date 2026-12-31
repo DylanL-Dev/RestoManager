@@ -15,7 +15,7 @@ jobs:
       github.ref == 'refs/heads/alfred/lf440-protected-qa-20261231' &&
       github.event_name == 'push' &&
       github.run_attempt == 1 &&
-      github.event.head_commit.message == 'test(qa): LF440 protected UI exact 20261231'
+      github.event.head_commit.message == 'test(qa): LF440 protected UI PC reprise 20261231'
     environment: rm-qa-render-dev
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -39,7 +39,7 @@ jobs:
           test "$(git -C qa rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C qa-run/candidate rev-parse HEAD)" = '04fcacbb5b3addaf8773c0f6e7b38bf8dd3d594f'
           test "$(git -C qa-run/candidate rev-parse 'HEAD^{tree}')" = '1d9f1666dc99a68c9f69022929a91e63f6563fcf'
-          (cd qa/tools/lf440-native-qa && printf '%s\n' 'ac53f4300e50c2bcce9d8044967408aa381113f6e482a6e1dfa198a4e7fd11a6  FILES.sha256' | sha256sum -c - && sha256sum -c FILES.sha256)
+          (cd qa/tools/lf440-native-qa && printf '%s\n' '28227f46cdf57d9e1541405bab81d669d2b67c909e1ff7cc296cac0d32bd6cd6  FILES.sha256' | sha256sum -c - && sha256sum -c FILES.sha256)
           while IFS= read -r -d '' file; do node --check "$file"; done < <(find qa/tools/lf440-native-qa -name '*.cjs' -print0)
           node --test qa/tools/lf440-native-qa/lease.test.cjs qa/tools/lf440-native-qa/manager/lf440-read.test.cjs
           (cd qa-run && node ../qa/tools/lf440-native-qa/manager/hosted-ui.cjs --self-test)
@@ -56,7 +56,7 @@ jobs:
           assertLease(env,now);
           for(const k of ['LF440_QA_LEASE_FROM_MS','LF440_QA_LEASE_UNTIL_MS','LF440_QA_LEASE_RUN'])fs.appendFileSync(process.env.GITHUB_ENV,k+'='+env[k]+'\n');
           NODE
-      - name: Exact LF440 Restaurant mentions and fallback, read-only
+      - name: Exact LF440 PC mentions and mobile historical fallback, read-only
         id: manager
         working-directory: qa-run
         timeout-minutes: 7
