@@ -1151,8 +1151,11 @@ async function testFutureGuestMarks(){
    await showPanel(floor);
    await floor.getByRole('button',{name:/Consulter .*Dupont DEV fictif/}).click();
    await floor.locator('#arrival [data-mention="regular"]').waitFor();
+   assert.equal(await floor.locator('#lf').getAttribute('data-drawer'),width===834?'closed':'fixed','le panneau ne masque pas le bandeau après sélection');
+   if(width===834)await floor.locator('#side').waitFor({state:'hidden'});
    const action=floor.locator('#arrival [data-service-booking]');
    await action.waitFor();assert.equal(await action.isEnabled(),true);
+   await action.click({trial:true}); // contrôle d'accès au bouton, sans écriture
    for(const theme of ['light','dark']){
     if(await floor.locator('#lf').getAttribute('data-theme')!==theme)await floor.locator('#themeBtn').click();
     assert.equal(await floor.locator('#lf').getAttribute('data-theme'),theme);
@@ -1161,6 +1164,7 @@ async function testFutureGuestMarks(){
     assert.ok(await action.evaluate(el=>el.getBoundingClientRect().height>=44));
    }
    await floor.locator('#arrival [data-x]').click();
+   await floor.locator('#arrival').waitFor({state:'hidden'});
    await showPanel(floor);
    await floor.getByRole('button',{name:/Consulter .*Martin DEV fictif/}).click();
    await floor.locator('#arrival [data-mention="vip"]').waitFor();

@@ -946,6 +946,11 @@ function startPlace(id) {
   if (!live()) setT(NOW);
   const g = S?.res.find(x => x.id === id); if (!g || !bridge.scope()) return; if (place && place.id === id) return cancel();
   place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();
+  if (drawerOpen && overlayDrawer()) {
+    setDrawer(false,false);
+    const close = $('#arrival:not([hidden]) [data-x]:not(:disabled)');
+    (close?.getClientRects().length ? close : drawerBtn).focus({preventScroll:true});
+  }
   const ts = rank(g).recs.flatMap(option => option.tables);
   if (ts.length && roomF !== 'all' && ts.some(t => t.room !== roomF)) { roomF = 'all'; roomsRender(); fit(true); }
   if (innerWidth <= 900) $('.stage').scrollIntoView({block:'start', behavior:'smooth'});
@@ -2041,11 +2046,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 root.addEventListener('click', e => {
   if (e.target.closest('[data-drawer-close]')) return setDrawer(false);
-  // Une arrivée choisie depuis le panneau : on dégage le plan pour montrer les propositions.
-  if (drawerOpen && place && overlayDrawer() && e.target.closest('#side [data-g]')) {
-    setDrawer(false, false);
-    requestAnimationFrame(() => ($('#arrival:not([hidden]) button') || drawerBtn).focus({preventScroll:true}));
-  }
+
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || host.hidden || serviceDialog.open || $('#fullPublish').open || !$('#menu').hidden) return;

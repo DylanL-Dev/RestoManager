@@ -35,3 +35,17 @@ test('arrival placement button has explicit high-contrast foreground and keyboar
   assert.match(css,/\.arrival\s*\[data-service-booking\]\s*\{[^}]*background\s*:\s*var\(--panel\)[^}]*color\s*:\s*var\(--ink\)/);
   assert.match(css,/\.arrival\s*\[data-service-booking\]:focus-visible\s*\{[^}]*outline\s*:/);
 });
+
+test('valid arrival selection closes its overlay before detached-row click, safely focuses close',()=>{
+  const code=src.slice(src.indexOf('function startPlace(id) {'),src.indexOf('function cancel() {'));
+  const scenario=new Function('options',`let NOW=923,S={res:[{id:'one'},{id:'two'}]},place=options.previous?S.res[0]:null,moveRes=null,sel=null,drawerOpen=options.open,roomF='all',innerWidth=834,svg={clientWidth:800},bridge={scope:()=>options.scope?'scope':''},focus='',events=[];
+  const pop={hidden:false},button={getClientRects:()=>options.visible?[{}]:[],focus(){focus='close'}},drawerBtn={focus(){focus='drawer'}},$=selector=>selector==='#pop'?pop:selector==='.stage'?{scrollIntoView(){events.push('scroll')}}:button;
+  const live=()=>true,setT=()=>{},banner=()=>events.push('banner'),render=()=>events.push('render'),sideRender=()=>events.push('detach-row'),overlayDrawer=()=>options.overlay,setDrawer=(open,focus)=>{drawerOpen=open;events.push('drawer-close')},rank=()=>({recs:[]}),cancel=()=>{place=null;events.push('cancel')};
+  ${code}
+  startPlace(options.id);return {drawerOpen,focus,events,place:place?.id};`);
+  const base={open:true,scope:true,overlay:true,visible:true,id:'one'};
+  const selected=scenario(base);assert.equal(selected.drawerOpen,false);assert.equal(selected.focus,'close');assert.equal(selected.place,'one');assert.deepEqual(selected.events,['banner','render','detach-row','drawer-close','scroll']);
+  assert.equal(scenario({...base,visible:false}).focus,'drawer');
+  for(const opt of [{id:'missing'},{scope:false},{overlay:false},{previous:true}]){const result=scenario({...base,...opt});assert.equal(result.drawerOpen,true);assert.equal(result.focus,'');}
+  assert.equal(scenario({...base,open:false}).focus,'');
+});

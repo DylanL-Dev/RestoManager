@@ -496,6 +496,13 @@ s = R(s, "  if (LAY.alert && mode === 'serve' && st.r) {", """  const future = f
     return o + (marks ? `<foreignObject x="${-bx - 13}" y="${-by - 41}" width="92" height="45" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" class="lfx-svg-marks lfx-future-marks" aria-label="À venir · ${hm(future.time)}"><span class="lfx-future-time">À venir · ${hm(future.time)}</span>${marks}</div></foreignObject>` : '');
   }
   if (LAY.alert && mode === 'serve' && st.r) {""")
+# Close the overlay at successful selection, before pointerup can replace the source row.
+s = R(s, "  place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();", """  place = g; moveRes = null; sel = null; $('#pop').hidden = true; banner(); render(); sideRender();
+  if (drawerOpen && overlayDrawer()) {
+    setDrawer(false,false);
+    const close = $('#arrival:not([hidden]) [data-x]:not(:disabled)');
+    (close?.getClientRects().length ? close : drawerBtn).focus({preventScroll:true});
+  }""")
 s = R(s, '  const g = place, rk = rank(g);', """  const g = place, rk = rank(g);
   const current = S.res.find(row => row.id === g.id);
   const preview = canPreviewGuestMentions(current) ? badgesHTML(previewMentions(current)) : '';""")
