@@ -424,20 +424,21 @@ export function mountReceptionSpace(root, {
   paintMentions(mentionsRoot, EMPTY_MENTIONS, 'rmReceptionNew');
 
   confirmButton.addEventListener('click', async () => {
-    const chosen = mentionsReady() ? readMentionsFieldset(mentionsRoot) : EMPTY_MENTIONS;
+    const chosen = readMentionsFieldset(mentionsRoot);
+    const canPersistMentions = mentionsReady();
     amend();
     const state = await flow.confirm();
     if (stopped) return;
     if (state.phase === 'confirmed') {
       const time = state.reservation?.time ?? state.request?.time;
       let message = 'Réservation confirmée' + (time ? ' pour ' + time : '') + '.';
-      if (hasMentions(chosen) && mentionsReady() && state.reservation?.id) {
-        try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, chosen); }
-        catch (error) {
-          if (isForbidden(error)) { fail(error); return; }
-          message += ' Mentions client non enregistrées : ajoutez-les depuis « Modifier ».';
-        }
+      if (hasMentions(chosen)) {
+        let saved = false;
+        if (canPersistMentions && mentionsReady() && typeof state.reservation?.id === 'string' && state.reservation.id) try { await mentions.write(state.reservation.id, EMPTY_MENTIONS, chosen, 0); saved = true; }
+        catch (error) { if (stopped) return; if (isForbidden(error)) { fail(error); return; } }
+        if (!saved) message += ' Informations client non confirmées. Vérifiez la fiche de la réservation.';
       }
+      if (stopped) return;
       form.reset();
       extras.reset();
       dateInput.value = today();
@@ -445,9 +446,11 @@ export function mountReceptionSpace(root, {
       guestsInput.value = '2';
       paintMentions(mentionsRoot, EMPTY_MENTIONS, 'rmReceptionNew');
       await flow.reset();
+      if (stopped) return;
       bookingBoard = { key: null, result: null, general: null };
       result.textContent = message;
       await refreshAfterMutation();
+      if (stopped) return;
       void refreshBooking({ force: true });
     } else if (state.phase === 'unavailable') {
       // Créneau pris entre-temps depuis un autre poste : la grille est revérifiée.
@@ -629,7 +632,9 @@ export function mountReceptionSpace(root, {
     if (!writable() || !row?.editVersion || dialog.open) return;
     const editing = kind === 'edit';
     const previousDetails = editing && details ? details.decode(row.details, row.hotelRoom) : null;
-    const previousMentions = editing && mentionsReady() ? mentions.entry(row.id).mentions : EMPTY_MENTIONS;
+    const mentionEntry = editing && mentionsReady() ? mentions.entry(row.id) : null;
+    const previousMentions = mentionEntry?.mentions ?? EMPTY_MENTIONS;
+    const mentionsRevision = mentionEntry?.known ? mentionEntry.revision : null;
     const title = editing ? 'Modifier la réservation' : kind === 'cancel' ? 'Annuler la réservation' : 'Prévenir le restaurant';
     const fields = [];
     let editDate, editTime, editGuests, editService, editGrid, editBoard = null, editRevision = 0;
@@ -721,7 +726,8 @@ export function mountReceptionSpace(root, {
       const values = Object.fromEntries(new FormData(edit));
       const request = editing ? receptionBookingRequest(values) : null;
       if (request && !request.ok) { feedback.textContent = Object.values(request.errors).join(' '); return; }
-      const nextMentions = editing && mentionsReady() ? readMentionsFieldset(mentionsBox) : previousMentions;
+      const nextMentions = editing ? readMentionsFieldset(mentionsBox) : previousMentions;
+      const canPersistMentions = mentionsReady();
       const mentionsChanged = editing && JSON.stringify(normalizeMentions(nextMentions)) !== JSON.stringify(normalizeMentions(previousMentions));
       const recordChanged = !editing || ['room', 'name', 'guests', 'date', 'time'].some(key => String(values[key] ?? '') !== String(({ room: row.hotelRoom, name: row.client, guests: row.guests, date: row.date, time: row.time })[key] ?? ''))
         || (previousDetails && (previousDetails.notes !== values.notes || previousDetails.allergies !== values.allergies));
@@ -737,11 +743,17 @@ export function mountReceptionSpace(root, {
           } catch (error) { feedback.textContent = error.message; return; }
         }
         if (recordChanged || !mentionsChanged) await gateway.manage(kind, row, request?.request);
-        if (stopped) return;
+        if (stopped || !dialog.open || !dialog.contains(edit)) return;
         let message = editing ? 'Réservation modifiée.' : kind === 'cancel' ? 'Réservation annulée.' : 'Restaurant prévenu.';
-        if (mentionsChanged) {
-          try { await mentions.write(row.id, previousMentions, nextMentions); if (!recordChanged) message = 'Mentions client enregistrées.'; }
+        if (mentionsChanged && (!canPersistMentions || !mentionsReady())) {
+          const label = hasMentions(nextMentions) ? 'saisie des mentions' : 'effacement des mentions';
+          const warning = 'Informations client non confirmées : ' + label + '. Vérifiez la fiche de la réservation.';
+          if (!recordChanged) { feedback.textContent = warning; return; }
+          message += ' ' + warning;
+        } else if (mentionsChanged) {
+          try { await mentions.write(row.id, previousMentions, nextMentions, mentionsRevision); if (!recordChanged) message = 'Mentions client enregistrées.'; }
           catch (error) {
+            if (stopped || !dialog.open || !dialog.contains(edit)) return;
             if (isForbidden(error)) { dialog.close(); fail(error); return; }
             if (!recordChanged) {
               feedback.textContent = error?.code === 'RM001' ? 'Les mentions ont été modifiées sur un autre poste. Rouvrez la réservation.' : 'Mentions client non enregistrées. Réessayez.';
@@ -751,10 +763,12 @@ export function mountReceptionSpace(root, {
             message += error?.code === 'RM001' ? ' Mentions modifiées ailleurs entre-temps : non enregistrées.' : ' Mentions client non enregistrées.';
           }
         }
+        if (stopped || !dialog.open || !dialog.contains(edit)) return;
         dialog.close();
         actionResult.textContent = message;
         await refreshAfterMutation();
       } catch (error) {
+        if (stopped || !dialog.open || !dialog.contains(edit)) return;
         if (isForbidden(error)) { dialog.close(); fail(error); return; }
         feedback.textContent = error?.code === 'RM001'
           ? 'La fiche a changé. Fermez puis rouvrez la réservation après actualisation.'
@@ -800,6 +814,7 @@ export function mountReceptionSpace(root, {
       paintBadge(0);
       form.reset();
       extras.reset();
+      paintMentions(mentionsRoot, EMPTY_MENTIONS, 'rmReceptionNew');
       panelRoot.replaceChildren();
       slotsRoot.replaceChildren();
       availServices.replaceChildren();
@@ -899,11 +914,12 @@ export function mountReceptionSpace(root, {
       if (timeInput.value && (!online() || available)) void flow.update(read());
       if (online()) return refresh();
     },
-    isDirty: () => !stopped && (dialog.open || Boolean(form.elements.room.value || form.elements.name.value || timeInput.value || notesInput.value || allergiesInput.value)),
+    isDirty: () => !stopped && (dialog.open || Boolean(form.elements.room.value || form.elements.name.value || timeInput.value || notesInput.value || allergiesInput.value || hasMentions(readMentionsFieldset(mentionsRoot)))),
     discardDraft() {
       if (dialog.open) dialog.close();
       form.reset();
       extras.reset();
+      paintMentions(mentionsRoot, EMPTY_MENTIONS, 'rmReceptionNew');
       dateInput.value = today();
       timeInput.value = '';
       flow.reset();

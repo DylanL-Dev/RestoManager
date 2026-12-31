@@ -52,7 +52,11 @@ function receptionService({ typed = false, seats = true, moods = true } = {}) {
       if (a.p_start) { const state = verdict('hotel', a.p_room, a.p_start, r.id); if (state !== 'available') return no('23P01', 'Refus', { room_conflict: 'ROOM_CONFLICT', out_of_service: 'OUTSIDE_SERVICE' }[state] ?? 'NO_COMPATIBLE_TABLE'); const p = paris(Date.parse(a.p_start)); Object.assign(r, { date: p.date, time: p.time, changed: false }); }
       Object.assign(r, { client: a.p_name || 'Chambre ' + a.p_room, hotelRoom: a.p_room, guests: a.p_guests, ...(a.p_details === undefined || a.p_details === null ? {} : { details: a.p_details }) }); bump(r); return true;
     },
-    guest_mentions_read_v1: a => (V.moods ? a.p_ids.filter(id => V.mentions.has(id)).map(id => ({ id, ...V.mentions.get(id) })) : no('PGRST202')),
+    guest_mentions_read_v1(a) {
+      if (!V.moods) return no('PGRST202');
+      if (!Array.isArray(a.p_ids) || a.p_ids.length > 200) return no('22023', '', 'INVALID_INPUT');
+      return V.rows.filter(r => a.p_ids.includes(r.id) && stamp(r.date, r.time) + 90 * 60_000 >= (V.now?.() ?? CLOCK) - 24 * 3600_000 && (String(r.hotelRoom ?? '').trim() || String(r.details ?? '').includes('[RESTOMANAGER:HOTEL]'))).sort((a, b) => a.id.localeCompare(b.id)).map(r => ({ id: r.id, ...(V.mentions.get(r.id) ?? { revision: 0, mentions: null }) }));
+    },
     guest_mentions_write_v1: a => { if (!V.moods) return no('PGRST202'); const old = V.mentions.get(a.p_id)?.revision ?? 0; if (old !== a.p_revision) return no('RM001'); V.mentions.set(a.p_id, { revision: old + 1, mentions: a.p_mentions }); return { id: a.p_id, revision: old + 1, mentions: a.p_mentions }; },
     rm384_reception_slot_capacity_v1: a => (V.seats ? a.p_starts.map((start, i) => ({ start, status: V.unknownSeats ? 'unknown' : 'known', openSeats: 56, freeSeats: V.full.has(Object.values(paris(Date.parse(start))).join(' ')) ? 0 : Math.max(6, 48 - i * 5), observedAt: new Date(V.now?.() ?? CLOCK).toISOString() })) : no('PGRST202')),
     reception_reservations_v2: () => (V.typed ? V.rows.map(project) : no('PGRST202')),
