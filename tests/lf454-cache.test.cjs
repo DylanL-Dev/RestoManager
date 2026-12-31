@@ -2,7 +2,7 @@
 // LF454 — chaque référence versionnée du lot est exacte : écrite telle quelle dans le précache, servie hors ligne
 // depuis un cache neuf, et jamais remplacée par une version plus ancienne. Aucune liste recopiée : tout est relevé dans les sources.
 const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1(?:-lfexpressfocus1)?(?:-lf440future1)?$|(?:^|-)lf414desk5$/;
+const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1(?:-lfexpressfocus1)?(?:-lf440future1)?$|(?:^|-)lf414desk5$|(?:^|-)lf454fs1$/;
 function graph(entry){
  const refs=new Set(),seen=new Set(),queue=[entry];
  while(queue.length){
@@ -17,6 +17,14 @@ function graph(entry){
  return [...refs].sort();
 }
 const refs=graph('v3-connected.html');
+test('LF454 : le lot plein écran, et lui seul, porte lf454fs1 en plus de sa version précédente',()=>{
+ const lot=[...new Set([...refs,...graph('employee-station.html')])].filter(ref=>/(?:^|[-=])lf454fs1$/.test(ref)).map(ref=>ref.replace(/^(?:.*\/)?/,'')).sort();
+ assert.deepEqual(lot,['desk-connect.mjs?v=lf414desk5-lf454fs1','desk-entry.mjs?v=lf414desk5-lf454fs1','desk-view.mjs?v=lf414desk5-lf454fs1','desk.css?v=lf414desk5-lf454fs1','native-fullscreen.mjs?v=lf454fs1',
+  'rm-employee-floor.mjs?v=rm384r2-lf405-claim1-lf366-policy1-lf440future1-lf454fs1','rm-employee-station.mjs?v=sess2-rm364-rm384r2-rm366-lock1-rmtv1-lf405-claim1-lf366-policy1-lfexpressfocus1-lf440future1-lf454fs1',
+  'rm-livefloor-connection.mjs?v=2027.5-lf19-passage1-rm05c1-rm05b1-occ1-focus1-menualias1-lf382-rm384r2-roomsraccord2-lf405-claim1-lf366-policy1-lf454ux1-lf440future1-lf454fs1',
+  'rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1-lf440future1-lf454fs1','rm-livefloor.js?v=2027.5-lf19-passage1-rm05b1-occ1-focus1-lf382-rm384r2-roomsraccord2-lf405-claim1-lf366-policy1-lf454ux1-lf440future1-lf454fs1']);
+ assert.match(read('sw.js'),/const CACHE='[^']*-lf366resp1-lf440future1-lf454ux1-lf454fs1-lf391desk3-/);
+});
 test('LF454 : les scripts de page corrigés portent la version du lot',()=>{
  for(const name of ['fusions','report-download','portal-photo','theme','app-release','public-booking','screens'])assert.equal(refs.filter(ref=>ref.startsWith(`service-v3-${name}.js?`)).length,1,name);
  for(const file of new Set(refs.map(ref=>ref.split('?')[0]))){

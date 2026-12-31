@@ -271,7 +271,7 @@ test('RM-TABLES-V2 raccord: manager ships DESK and station stays OFF, exact vers
   };
   walk('ui/tables-v2/tables-entry.mjs', html.match(/ui\/tables-v2\/tables-entry\.mjs\?v=[\w-]+/)[0], 'sw');
   walk('ui/tables-v2/desk-entry.mjs', html.match(/ui\/tables-v2\/desk-entry\.mjs\?v=[\w-]+/)[0], 'sw');
-  assert.ok(worker.includes('"ui/tables-v2/desk.css?v=lf414desk5"'));
+  assert.ok(worker.includes('"ui/tables-v2/desk.css?v=lf414desk5-lf454fs1"'));
   walk('ui/tables-v2/tables-station.mjs', 'ui/tables-v2/tables-station.mjs?v=rmtv1', 'poste');
   assert.ok(seen.size > 20);
   // Le poste ne transmet jamais son jeton à l'écran, et le détruit avant de vider sa racine.

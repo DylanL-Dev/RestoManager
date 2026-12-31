@@ -21,7 +21,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   const doc = slot.ownerDocument, win = doc.defaultView;
   const options = { roomId: null, filter: 'all', sort: 'number', query: '' };
   const ui = { open: null, step: null, pick: null, shown: null, more: false, error: '', conflict: null, form: null, menu: false, find: false, all: false, full: false, stats: false };
-  let view = null, snapshot = null, access = null, visible = false, running = false, destroyed = false, states = new Map(), opener = null, toast = null, toastTimer = null, settleTimer = null, scroll = 0, cached = null, unsettled = null, charge = '', native = false;
+  let view = null, snapshot = null, access = null, visible = false, running = false, destroyed = false, states = new Map(), opener = null, toast = null, toastTimer = null, settleTimer = null, scroll = 0, cached = null, unsettled = null, charge = '';
 
   slot.innerHTML = `<div class="rmdk">
    <header class="rmdk-top"><a class="rmdk-logo" href="v3-connected.html#tables" aria-label="LiveFloor"><img src="asset/brand/livefloor-horizontal-couleur-fond-sombre.svg" width="1141" height="256" alt=""></a>
@@ -304,9 +304,10 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   }
   const attempt = token => ui.last?.(token);
   function start(make) { ui.last = token => perform(() => make(token)); attempt(null); }
-  async function toggleFull() {
-    ui.full = !ui.full; draw();
-    try { if (ui.full && doc.documentElement.requestFullscreen) { await doc.documentElement.requestFullscreen(); native = true; } else if (native && doc.fullscreenElement) { native = false; await doc.exitFullscreen(); } } catch { /* iPhone : la vue agrandie suffit */ }
+  function toggleFull() {
+    ui.full = !ui.full;
+    if (ui.full) host.fullscreen?.enter(); else host.fullscreen?.exit(); // iPhone : la vue agrandie suffit
+    draw();
   }
   const click = {
     go: v => { if (v === 'tables') { R('scroll').scrollTo({ top: 0 }); return; } closeSheet({ focus: false }); host.go(v); },
@@ -315,7 +316,7 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     refresh: async () => { ui.menu = false; draw(); try { await host.refresh(); draw(); } catch { say('Actualisation impossible. Vérifiez la connexion.'); } },
     reports: () => { host.go('administration'); win.RestoManagementCategories?.open('manageReports'); },
     find: () => { ui.find = !ui.find; draw(); if (ui.find) input.focus(); else if (input.value) { input.value = options.query = ''; draw(); } },
-    full: () => void toggleFull(), all: () => { ui.all = !ui.all; draw(); }, stats: () => { ui.stats = !ui.stats; draw(); },
+    full: toggleFull, all: () => { ui.all = !ui.all; draw(); }, stats: () => { ui.stats = !ui.stats; draw(); },
     room: v => { options.roomId = v; draw(); }, filter: v => { options.filter = v; draw(); }, reset: () => { Object.assign(options, { filter: 'all', query: '', roomId: 'all' }); input.value = ''; draw(); },
     card: (v, key) => { const c = view.allCards.find(x => x.key === v); if (c) openSheet(c.guest ? 'guest' : 'table', c.guest?.id ?? v, key); },
     table: (v, key) => openSheet('table', v, key), guest: (v, key) => openSheet('guest', v, key), close: () => closeSheet(),
@@ -345,10 +346,10 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
   const onChange = event => { if (event.target.name === 'desk-sort') { options.sort = event.target.value; draw(); } };
   const onCancel = event => { event.preventDefault(); if (!running) closeSheet(); };
   const onKey = event => { if (event.key === 'Escape' && !sheet.open) { if (ui.menu) { ui.menu = false; draw(); root.querySelector('[data-key="menu"]').focus(); } else if (ui.find && event.target === input) click.find(); } };
-  const onFull = () => { if (native && !doc.fullscreenElement) { native = false; ui.full = false; draw(); } };
+  const offFull = host.fullscreen?.subscribe(({ closed, retained }) => { if (closed ? ui.full : retained && visible) { ui.full = !closed; draw(); } });
   const onVisible = () => { if (doc.visibilityState === 'visible') draw(); };
   root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('keydown', onKey); sheet.addEventListener('cancel', onCancel);
-  doc.addEventListener('fullscreenchange', onFull); doc.addEventListener('visibilitychange', onVisible);
+  doc.addEventListener('visibilitychange', onVisible);
   R('scroll').addEventListener('scroll', () => { if (visible) scroll = R('scroll').scrollTop; }, { passive: true });
   const timer = win.setInterval(() => { if (doc.visibilityState === 'visible') draw(); }, TICK); // durées affichées, sans appel réseau
 
@@ -356,14 +357,13 @@ export function mountDesk(slot, { read, actions, ranks, host }) {
     refresh: draw, focus: () => root.querySelector('h1').focus({ preventScroll: true }), get view() { return view; },
     show(next) {
       if (next === visible) return;
-      if (!next) { ui.menu = false; closeSheet({ focus: false }); visible = false; if (native && doc.fullscreenElement && !doc.documentElement.classList.contains('rmExpressActive')) void doc.exitFullscreen().catch(() => {}); return; }
-      const top = scroll; visible = true; draw(); R('scroll').scrollTop = top;
+      if (!next) { ui.menu = false; closeSheet({ focus: false }); visible = false; return; }
+      const top = scroll; visible = true; if (host.fullscreen?.active || host.fullscreen?.retained) ui.full = true; draw(); R('scroll').scrollTop = top;
     },
     destroy() {
       if (destroyed) return;
       closeSheet({ focus: false }); destroyed = true; visible = false; win.clearInterval(timer); win.clearTimeout(toastTimer); win.clearTimeout(settleTimer);
-      if (native && doc.fullscreenElement) void doc.exitFullscreen().catch(() => {});
-      doc.removeEventListener('fullscreenchange', onFull); doc.removeEventListener('visibilitychange', onVisible); slot.replaceChildren();
+      offFull?.(); doc.removeEventListener('visibilitychange', onVisible); slot.replaceChildren();
     },
   });
 }

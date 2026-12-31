@@ -139,7 +139,8 @@ html:not(.rmdk-on) .rmdk-slot { display: none; }
 @media (max-width: 599px) {
   .rmdk-logo img { height: 22px; } .rmdk-top { gap: 7px; } .rmdk-tools { gap: 5px; } .rmdk-clock { font-size: 1rem; }
   .rmdk-sync span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .rmdk.rmdk.rmdk.rmdk.rmdk :is([data-act="help"].rmdk-ib, [data-act="full"].rmdk-ib) { display: none; } /* aide : menu du compte */
+  .rmdk.rmdk.rmdk.rmdk.rmdk :is([data-act="help"].rmdk-ib, [data-act="full"][aria-pressed="false"].rmdk-ib) { display: none; } /* aide : menu du compte */
+  .rmdk.rmdk[data-full] .rmdk-logo { display: none; } /* plein écran déjà ouvert : la place revient au bouton Quitter */
   .rmdk-modes--low .rmtv-i { display: none; }
   .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-kp { flex: 1 0 100%; margin: 4px 0 0; justify-content: space-between; flex-wrap: nowrap; gap: 4px; font-size: .75rem; } .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-kp dd { font-size: 1rem; } .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-kp div { gap: 4px; } .rmdk-seats { display: none; }
   .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-sort { display: none; }
@@ -166,7 +167,7 @@ html:not(.rmdk-on) .rmdk-slot { display: none; }
   .rmdk[data-full].rmdk.rmdk.rmdk.rmdk .rmtv-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (min-width: 1800px) { .rmdk.rmdk.rmdk.rmdk.rmdk .rmtv-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.rmdk.rmdk[data-full] :is(.rmdk-side, .rmdk-tabs) { display: none; }
+@media (min-width: 600px) { .rmdk.rmdk[data-full] :is(.rmdk-side, .rmdk-tabs) { display: none; } }
 
 @keyframes rmdk-in { from { opacity: 0; translate: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .rmdk *, .rmdk *::before, .rmdk *::after { animation: none !important; transition: none !important; } }
