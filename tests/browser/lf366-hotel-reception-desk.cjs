@@ -238,6 +238,8 @@ async function reserve(browser,width) {
   try{
     context.on('page',tab=>tab.on('pageerror',error=>errors.push(error.message)));
     const page=await context.newPage(),first=page;
+    // Horloge contrôlée en mode courant ; seul le geste manuel est isolé du rafraîchissement périodique.
+    await page.clock.install();
     await page.goto(origin+'/reception-hotel-dev.html');
     await page.getByLabel('Code d’association').fill(code);
     await page.getByRole('button',{name:'Associer le poste'}).click();
@@ -448,9 +450,24 @@ async function reserve(browser,width) {
     await enter(employeeA,'1234');
     await page.getByText('Vos réservations sont enregistrées à votre nom.').waitFor();
     // Désarmement vu à la simple actualisation, puis réouverture : la consultation de #447.
-    await traffic.idle();
-    armed=false;
-    await refresh();
+    // Le rafraîchissement automatique (30 s) peut fermer correctement le poste avant le geste testé.
+    // On le laisse finir avec le serveur encore armé, puis on isole uniquement l'action clavier.
+    await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
+    try {
+      await traffic.idle();
+      await page.getByRole('button',{name:/Agent Hôtel Alpha/}).press('Enter');
+      armed=false;
+      const [manual]=await Promise.all([
+        page.waitForResponse(response=>{
+          const req=response.request();
+          if(req.url()!==edge||req.method()!=='POST')return false;
+          const x=req.postDataJSON();
+          return x.operation==='booking'&&x.action==='reservations';
+        }),
+        page.getByRole('button',{name:/Actualiser/}).press('Enter'),
+      ]);
+      assert.equal(manual.status(),403,'le geste manuel reçoit le refus des réservations');
+    } finally { await page.clock.resume(); }
     await page.getByText('Les réservations ont été fermées pour ce profil.').waitFor();
     await enter(employeeA,'1234');
     await page.getByText('Consultation personnelle.').waitFor();
