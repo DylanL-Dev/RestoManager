@@ -9,3 +9,25 @@ body { margin: 0; background: var(--rmds-canvas, #f2f7f4); color: var(--rmds-tex
 [data-hotel-consultation]:not([data-can-create]) :is([data-v="book"],[data-v="availability"],[data-pane="book"],[data-pane="availability"]) { display:none !important; }
 [data-hotel-consultation]:not([data-can-edit]) [data-act="edit"],
 [data-hotel-consultation]:not([data-can-cancel]) [data-act="cancel"] { display:none !important; }
+/* Choix du nom (drapeau restomanager-hotel-post) : grandes cartes, du téléphone à l'écran large. */
+#hotel-reception .hotel-leave { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; margin:.75rem 1rem; padding:.75rem 1rem;
+  border:1px solid var(--rmds-warning-border,#e2c99c); border-radius:14px; background:var(--rmds-warning-bg,#fff4df); color:var(--rmds-warning-text,#70460c); }
+#hotel-reception .hotel-leave[hidden] { display:none; }
+#hotel-reception .hotel-leave p { flex:1 1 14rem; margin:0; font-weight:700; }
+[data-hotel-post] .rmrd-gate:has(.rmrd-people) { width:min(1080px,100%); }
+[data-hotel-post] .rmrd-gate:has(.rmrd-people) h1 { text-align:center; }
+[data-hotel-post] .rmrd-people { grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),200px)); justify-content:center; gap:16px; padding:0; margin:0; list-style:none; }
+.rmrd.rmrd.rmrd.rmrd.rmrd[data-hotel-post] .rmrd-people button,
+[data-hotel-post] .rmrd.rmrd.rmrd.rmrd.rmrd .rmrd-people button { flex-direction:column; justify-content:center; min-height:168px; padding:18px 12px; text-align:center; overflow-wrap:anywhere; }
+[data-hotel-post] .rmrd-people i { width:72px; height:72px; font-size:1.5rem; }
+@media (max-width:480px) { [data-hotel-post] .rmrd-people { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } }
+/* Écrans simples du poste (association, reprise, changement de profil) : mêmes boutons et champs que LiveFloor. */
+#hotel-reception > h1 { font-size:1.375rem; }
+#hotel-reception > button, #hotel-reception > form button, #hotel-reception .hotel-leave button { padding:.5rem 1rem; border:1px solid var(--rmds-field-border,#6b8a7c); border-radius:14px;
+  background:var(--rmds-surface,#fff); color:var(--rmds-text,#173c30); font:700 .9375rem/1.2 var(--rmds-font,system-ui,sans-serif); cursor:pointer; }
+#hotel-reception > form button { border-color:transparent; background:#0b6e7e; color:#fff; }
+#hotel-reception > form label { flex:1 1 16rem; max-width:32rem; font-weight:700; }
+#hotel-reception > form input { width:100%; box-sizing:border-box; padding:.5rem .75rem; border:1px solid var(--rmds-field-border,#6b8a7c); border-radius:12px;
+  background:var(--rmds-surface,#fff); color:var(--rmds-text,#173c30); font:1rem var(--rmds-font,system-ui,sans-serif); }
+#hotel-reception > button + button { margin-inline-start:0; }
+#hotel-reception :is(button,input):focus-visible { outline:3px solid #0b6e7e; outline-offset:2px; }

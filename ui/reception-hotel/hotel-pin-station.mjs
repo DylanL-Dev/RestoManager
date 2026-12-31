@@ -6,7 +6,8 @@ const deskActions = new Set(['context','reservations','notifications']);
 const bookingActions = new Set(['context','reservations','availability','create','edit','cancel','ticket','settle']);
 const denied = () => ({ ok:false });
 
-export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now } = {}) {
+// `device` (hotel-post-device.mjs) rend l'association durable ; sans lui, elle reste en mémoire comme dans #447.
+export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.now, device = null } = {}) {
   let post = null, token = null, identity = null, busy = false;
   let generation = 0;
   const send = (operation, values) => fetcher(endpoint, {
@@ -19,6 +20,16 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
     if (!response.ok) return denied();
     const data = await response.json();
     return data?.ok === true ? data : denied();
+  }
+  // Réponse avec son statut : 400 ou 404 signifie que ce serveur ne connaît pas encore l'opération.
+  async function ask(operation, values) {
+    try {
+      const response = await send(operation, values);
+      if ([400,404].includes(response.status)) return { ok:false, state:'absent' };
+      if (response.status === 403) return { ok:false, state:'refused' };
+      const data = response.ok ? await response.json() : null;
+      return data?.ok === true ? data : { ok:false, state:'unavailable' };
+    } catch { return { ok:false, state:'unavailable' }; }
   }
   function publicIdentity(snapshot, employee = identity?.id) {
     const expires = Date.parse(snapshot?.expiresAt);
@@ -40,12 +51,52 @@ export function createHotelPinStation({ fetcher = globalThis.fetch, now = Date.n
       busy = true;
       const attempt = generation;
       try {
-        const result = await request('pair', { code:code.trim() });
+        let result = null, keys = null;
+        if (device) {
+          keys = await device.create().catch(() => null);
+          if (keys) result = await ask('pair-device', { code:code.trim(), key:keys.publicKey });
+          if (result?.state === 'absent') result = keys = null;
+        }
+        result ??= await request('pair', { code:code.trim() });
         if (!result.ok || !opaque.test(result.credential) || generation !== attempt) return denied();
         post = result.credential;
-        return { ok:true };
+        if (!device) return { ok:true };
+        let durable = false;
+        if (keys && employeeId.test(result.id ?? '')) {
+          try { await device.save(result.id, keys.privateKey); durable = true; } catch { /* navigation privée, stockage plein */ }
+        }
+        return { ok:true, durable };
       } catch { return denied(); } finally { busy = false; }
     },
+    // Reprise après rechargement : preuve neuve contre signature de l'appareil. Aucune session n'est rouverte.
+    async restore() {
+      if (busy || post || !device) return { ok:false, state:'none' };
+      busy = true;
+      const attempt = generation;
+      try {
+        const saved = await device.load();
+        if (!saved) return { ok:false, state:'none' };
+        const trial = await ask('challenge', {});
+        if (!trial.ok || typeof trial.challenge !== 'string') return { ok:false, state:trial.state ?? 'unavailable' };
+        const result = await ask('resume', { id:saved.id, challenge:trial.challenge, signature:await device.sign(saved, trial.challenge) });
+        if (!result.ok) return result;
+        if (!opaque.test(result.credential) || generation !== attempt) return { ok:false, state:'unavailable' };
+        post = result.credential;
+        return { ok:true };
+      } catch { return { ok:false, state:'unavailable' }; } finally { busy = false; }
+    },
+    // Noms autorisés sur ce poste seulement. `absent` : le serveur ne propose pas encore la liste.
+    async roster() {
+      if (!post) return { ok:false, state:'none' };
+      const result = await ask('roster', { post });
+      if (!result.ok) return result;
+      const valid = Array.isArray(result.profiles) && result.profiles.length <= 50 && result.profiles.every(p =>
+        employeeId.test(p?.id ?? '') && typeof p.label === 'string' && p.label.length >= 1 && p.label.length <= 80);
+      return valid ? { ok:true, post:String(result.post ?? ''), profiles:result.profiles.map(({ id, label }) => ({ id, label })) }
+        : { ok:false, state:'unavailable' };
+    },
+    // Oublie la preuve en mémoire, sans toucher à la clé de l'appareil. Impossible avec une session ouverte.
+    release() { if (busy || token) return false; post = null; return true; },
     async open(employee, pin) {
       if (busy || !post || token || !employeeId.test(employee ?? '') || !/^\d{4}$/.test(pin ?? '')) return denied();
       busy = true;

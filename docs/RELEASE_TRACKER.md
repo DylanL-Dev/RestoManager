@@ -1,5 +1,11 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF366 — Gestion Responsable Réception et choix du nom sur le poste — CANDIDAT DEV, INACTIF (31/12/2026)
+
+- Base #455 `9a4bf47f`. Écran Responsable (profils, droits, PIN, postes) et poste associé une seule fois : nom autorisé, PIN, changement rapide. Drapeaux éteints, non raccordé à l’application.
+- Deux contrats de sécurité en propositions séparées : noms autorisés par poste, association par clé d’appareil non exportable. Aucun objet de #455 modifié, hors un droit d’exécution rendu au repli.
+- Local : PostgreSQL 8 groupes, parcours Chromium réel 390/834/1440, non-régression #455, `npm test` 1026 réussites, 0 échec, 2 ignorés. GoTrue simulé, aucune application hébergée. [Rapport](audits/LF366_RESPONSABLE_RECEPTION_20261231.md).
+
 ### LF366 — Réservations au PIN Réception Hôtel — CANDIDAT DEV, INACTIF (30/12/2026)
 
 - Base #447 `a4265490` réalignée sur DEV `8859eceb`. Proposition SQL et Edge additive : créer, modifier et annuler une réservation Hôtel avec les preuves salarié et poste, droits personnels, audit et rejeu dans la même transaction. Aucune fonction partagée remplacée, aucun compte emprunté. Écran existant inchangé, consultation seule tant que le serveur n’autorise pas l’écriture.
