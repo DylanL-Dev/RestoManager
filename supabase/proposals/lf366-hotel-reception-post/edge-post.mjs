@@ -39,7 +39,10 @@ async function peek(request,limit=4096){
 export function hotelReceptionPostHandler({rosterEnabled=false,deviceEnabled=false,stationPage=null,now=Date.now,...options}){
   const {db,managerOrigin,stationOrigin,pepper,verifyManager}=options;
   // Avec la liste, la seule ouverture possible est celle qui vérifie l'autorisation du profil sur ce poste.
-  const base=hotelReceptionHandler({...options,db:rosterEnabled===true?{...db,open:db.openListed}:db});
+  // Avec la clé d'appareil, l'ancienne association n'atteint jamais le SQL, même si le corps n'a pas été lu ici (au-delà
+  // de 4 Kio). `pairDevice` est un appel distinct et reste la seule association.
+  const base=hotelReceptionHandler({...options,db:{...db,...(rosterEnabled===true?{open:db.openListed}:{}),
+    ...(deviceEnabled===true?{pair:async()=>denied}:{})}});
   const page=(()=>{try{const url=new URL(stationPage);
     return url.origin===stationOrigin&&!url.search&&!url.hash&&!url.username?url.href:null;}catch{return null;}})();
   const digest=async(purpose,value)=>hex(await crypto.subtle.digest('SHA-256',bytes('lf366-hotel-'+purpose+'-v1:'+value)));
@@ -74,7 +77,7 @@ export function hotelReceptionPostHandler({rosterEnabled=false,deviceEnabled=fal
       if(reply.status!==200)return reply;
       return Response.json({...await reply.json(),station:page},{status:200,headers:reply.headers});
     }
-    // Association par clé d'appareil active : l'ancienne association, sans clé, est fermée aussi côté serveur.
+    // Refus explicite de l'ancienne association, avant tout calcul. La garantie est `db.pair` neutralisé plus haut.
     if(operation==='pair'&&!manager&&deviceEnabled===true){
       const probe=await base(new Request(request.url,{method:'OPTIONS',headers:{Origin:origin}}));
       return probe.status===204?Response.json(denied,{status:403,headers:probe.headers}):base(request);

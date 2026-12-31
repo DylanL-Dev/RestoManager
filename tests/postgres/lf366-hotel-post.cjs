@@ -116,6 +116,38 @@ const {subtle} = globalThis.crypto, hex = b => Buffer.from(b).toString('hex');
     for (const [op,data] of [['challenge',{}],['roster',{post:current}],['pair-device',{code,key:key.point}]]) await refused(station(op,data,legacy),400);
     pass('drapeaux éteints 404, Edge de #455 400 : l’interface ferme le poste et le dit');
 
+    /* ---------- Ancienne association fermée à la frontière SQL, quelle que soit la taille du corps ---------- */
+    const entry = f.serve(), oldEntry = f.serve({RM_HOTEL_RECEPTION_POST:'off',RM_HOTEL_RECEPTION_STATION_PAGE:''}); // entrée complète, BOOKING=on
+    const early = await issue('Ancien poste'), {credential:veteran} = await good(station('pair',{code:early},oldEntry)), veteranId = await postId('Ancien poste');
+    await good(manage('post-profiles',{id:veteranId,profiles:alice}));
+    const sealed = await issue('Corps long'), sealedId = await postId('Corps long');
+    const trace = () => ok(`select md5(row_to_json(p)::text)||'|'||(select count(*) from hotel_reception_device_private.keys) from hotel_reception_private.posts p where p.id=${lit(sealedId)}`);
+    const raw = async (size,fn = entry) => { // JSON valide, complété par des espaces : même opération, autre taille
+      const text = JSON.stringify({operation:'pair',code:sealed}), body = text.slice(0,-1)+' '.repeat(Math.max(0,size-text.length))+'}';
+      const r = await fn(new Request(edgeUrl,{method:'POST',headers:{Origin:stationOrigin,'Content-Type':'application/json'},body}));
+      return {bytes:Buffer.byteLength(body),status:r.status,origin:r.headers.get('access-control-allow-origin'),body:await r.json()};
+    };
+    const untouched = await trace();
+    for (const size of [0,4096,4097,8192,16384]) {
+      const r = await raw(size);
+      assert.deepEqual([r.status,r.body,r.origin],[403,{ok:false,code:'denied'},stationOrigin],`pair ${r.bytes} octets`);
+      assert.equal(await trace(),untouched,`${r.bytes} octets : ni code consommé, ni preuve, ni clé`);
+    }
+    assert.equal((await raw(16385)).status,400); assert.equal(await trace(),untouched);
+    // Même frontière sans lecture préalable du corps : db.pair n'est jamais appelé, pairDevice l'est toujours.
+    let reached = 0; const spy = f.wrapped.hotelReceptionPostHandler({...f.config,db:{...f.config.db,pair:async()=>{ reached++; return {ok:true,credential:'a'.repeat(64)}; }}});
+    for (const size of [0,8192]) assert.equal((await raw(size,spy)).status,403); assert.equal(reached,0);
+    const late2 = await makeKey(), kept = await good(station('pair-device',{code:sealed,key:late2.point},entry));
+    assert.equal(kept.id,sealedId); await good(station('roster',{post:kept.credential},entry)); await refused(station('pair-device',{code:sealed,key:late2.point},entry));
+    const c2 = (await good(station('challenge',{},entry))).challenge; await good(station('resume',{id:sealedId,challenge:c2,signature:await sign(late2,sealedId,c2)},entry));
+    pass('ancienne association refusée avant le SQL, de 94 octets à 16 Kio ; le même code sert ensuite à pair-device, puis à la reprise');
+    // Transition : un poste associé avant l'activation n'est pas révoqué ; il est repérable et se retire un par un.
+    const keyless = () => ok(`select coalesce(string_agg(p.label,',' order by p.label),'') from hotel_reception_private.posts p
+      where p.revoked_at is null and p.credential_hash is not null and p.restaurant_id=${lit(venue)} and not exists (select 1 from hotel_reception_device_private.keys k where k.post_id=p.id)`);
+    assert.equal(await keyless(),'Ancien poste'); assert.deepEqual((await good(station('roster',{post:veteran},entry))).profiles.map(p=>p.id),[alice]);
+    await good(manage('revoke-post',{id:veteranId})); assert.equal(await keyless(),''); await refused(station('roster',{post:veteran},entry));
+    pass('poste associé avant l’activation : toujours ouvert, repérable, fermé seulement par son retrait');
+
     /* ---------- Replis ---------- */
     const rollback = name => sql(read(`${post}${name}-v1.ROLLBACK.sql`));
     for (const name of ['roster','device']) { const r = await rollback(name); assert.ok(r.code!==0 && /encore activé/.test(r.stderr),r.stderr); }

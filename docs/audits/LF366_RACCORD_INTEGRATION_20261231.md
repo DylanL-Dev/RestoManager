@@ -42,6 +42,28 @@ Règle : un seul intégrateur écrit `sw.js`. Un jeton ne désigne jamais deux c
 - Variables, préfixe `RM_HOTEL_RECEPTION_` : `GATEWAY=protected-dev`, `DESK`, `BOOKING`, `POST`, `REQUIRE_AAL2` (`on`/`off`), `MANAGER_ORIGIN` (une seule), `STATION_ORIGIN`, `STATION_PAGE`, `PIN_PEPPER`, `DATABASE_URL`. Les deux dernières sont des secrets, non créés.
 - `POST=on` ouvre ensemble les deux contrats et **ferme l'ancienne association côté serveur aussi**.
 
+### Ancienne association : refus à la frontière SQL
+
+Relecture de `650c2a3e` : la passerelle lisait 4 Kio pour reconnaître l'opération, mais la base accepte 16 Kio quand `BOOKING=on`. Un `pair` complété au-delà de 4 Kio passait et consommait un code sans clé. Reproduit à 4097 octets (200 au lieu de 403).
+
+Quand `POST=on`, `db.pair` est maintenant remplacé par un refus, quelle que soit la taille du corps. `pairDevice` est un appel séparé et inchangé. Vérifié de 94 octets à 16 Kio avec `BOOKING=on` : 403, poste et clés identiques en base, puis le même code accepté par `pair-device`.
+
+Aucune autre opération n'a ce contournement : `open` est déjà remplacé par l'ouverture vérifiée, et les opérations nouvelles au-delà de 4 Kio sont refusées en 400.
+
+### Postes associés avant l'activation
+
+- Activer `POST` **ne révoque pas** un poste déjà associé sans clé. Sa preuve reste valable tant que sa page reste ouverte, avec les seuls noms autorisés sur ce poste et le PIN.
+- Cette preuve n'est gardée qu'en mémoire : au rechargement, l'appareil la perd et demande un nouveau code. Le poste reste pourtant actif côté serveur.
+- Procédure ciblée, **non exécutée**, à autoriser séparément, par établissement :
+  1. Repérer les postes sans clé (lecture seule) :
+     ```sql
+     select p.id, p.label from hotel_reception_private.posts p
+     where p.restaurant_id = :etablissement and p.revoked_at is null and p.credential_hash is not null
+       and not exists (select 1 from hotel_reception_device_private.keys k where k.post_id = p.id);
+     ```
+  2. Prévenir la Réception, puis associer l'appareil comme un nouveau poste et y autoriser les noms.
+  3. Vérifier le nouveau poste, puis retirer l'ancien par « Retirer ce poste » dans Gestion. Jamais de retrait en masse.
+
 ## Origine du poste
 
 Aucune origine existante n'est compatible aujourd'hui. Preuves : `edge.mjs` refuse les deux origines du poste Restaurant et les deux de Gestion ; le paquet du poste Restaurant ne contient aucune page Hôtel. Les partager mêlerait aussi clés et jetons de deux postes dans le même navigateur. Aucun domaine créé.
@@ -50,7 +72,7 @@ Aucune origine existante n'est compatible aujourd'hui. Preuves : `edge.mjs` refu
 
 | Réserve | Comportement | Preuve |
 |---|---|---|
-| Aucun retour silencieux à l'ancienne association | 400, 404 ou navigateur sans stockage : refus nommé, code intact, poste fermé | `lf366-hotel-post-negatif.cjs ferme` |
+| Aucun retour silencieux à l'ancienne association | 400, 404 ou navigateur sans stockage : refus nommé, code intact, poste fermé. `pair` neutralisé avant le SQL | `lf366-hotel-post-negatif.cjs ferme` |
 | Ne pas garantir la durée | Annonce qu'effacer les données du navigateur impose un nouveau code | idem |
 | Rejeu, révocation | Refusés | idem, et `lf366-hotel-post.cjs` |
 | `fb_admin` seulement | Aucun module pour les autres ; rôle falsifié refusé par le serveur | `lf366-hotel-raccord.cjs garde` |
