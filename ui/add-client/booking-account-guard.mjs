@@ -12,7 +12,7 @@
 // « établissement + utilisateur + clé » : un reçu n'en écrase jamais un autre, n'est supprimé qu'une fois
 // son résultat connu, et seul son compte peut le lire ou l'envoyer. Aucune donnée client n'y figure.
 // Une confirmation ne part que si son reçu et sa trace durable ont été relus. Sinon elle est refusée avant tout envoi.
-import { accountScope, PENDING_KEY, traces, UNPROTECTED_NOTICE } from './add-client-entry.mjs?v=rmac4';
+import { accountScope, PENDING_KEY, traces, UNPROTECTED_NOTICE } from './add-client-entry.mjs?v=rmac6';
 
 export const GUARDED = Object.freeze(['booking_draft_v3', 'booking_draft_status_v1']);
 export { accountScope, PENDING_KEY };
@@ -126,6 +126,17 @@ export function installBookingAccountGuard(source, client, { onRevoke = () => {}
     return ['unknown', 'committed', 'none'].find(s => found.includes(s)) ?? null;
   }
   return Object.freeze({
+    // Separate, narrow RPC path for initial private mentions; no change to global booking wrapper.
+    mentionsRpc(name,args) {
+      if(!['guest_mentions_read_v1','guest_mentions_write_v1'].includes(name))return Promise.resolve(blocked());
+      return transmit(name,args);
+    },
+    // Le succès visible ne doit pas dépendre du prochain tick de minuterie.
+    settleKnown() {
+      capture();
+      if (!check() || source.RestoBookingDraft?.recoveryState?.() !== null || live.size !== 1) return;
+      const [key] = live; settle(key); live.delete(key);
+    },
     scope, check, get valid() { return check(); }, get generation() { return generation; },
     get waiting() { return waiting().length > 0; },
     /** 'unknown' : encore à vérifier ; 'committed' : enregistrée ; 'none' : rien n'a été créé ; null : aucun reçu. */

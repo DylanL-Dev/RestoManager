@@ -167,7 +167,7 @@ export function mentionsSummary(mentions) {
 }
 
 /** Récapitulatif fixé au-dessus du bouton : ligne principale, ligne secondaire, lignes PC. */
-export function recap(state, { tableLabel = '', tableHeld = false } = {}) {
+export function recap(state, { tableLabel = '', tableHeld = false, mentionsEnabled = true } = {}) {
   const day = state.date ? shortDayLabel(state.date) : 'Jour à choisir';
   const main = [day, state.time ?? 'Heure à choisir', guestsLabel(state.guests)].join(' · ');
   const mentions = mentionsSummary(state.mentions);
@@ -178,7 +178,7 @@ export function recap(state, { tableLabel = '', tableHeld = false } = {}) {
     { k: 'Date', v: state.date ? longDayLabel(state.date) : 'À choisir' },
     { k: 'Heure', v: state.time ?? 'À choisir' },
     { k: 'Couverts', v: guestsLabel(state.guests) },
-    { k: 'Mentions', v: mentions || 'Aucune' },
+    ...(mentionsEnabled || mentions ? [{ k: 'VIP, habitué, occasion', v: mentions ? mentions + (mentionsEnabled ? '' : ' · à vérifier') : 'Non renseigné' }] : []),
   ];
   return { main, sub, rows };
 }

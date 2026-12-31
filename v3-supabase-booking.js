@@ -1,6 +1,6 @@
 import {canWrite} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1';
 // Native V3 -> Supabase reservation creation. No direct table inserts or local writes.
-import {setupBookingDraft} from './booking-draft.js?v=20261117-rm016-readonly-rm05c1-lfhold1-lfconfirm1';
+import {setupBookingDraft} from './booking-draft.js?v=20261117-rm016-readonly-rm05c1-lfhold1-lfconfirm1-lfmentions1';
 import {encodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
 import {supabase,loadSharedService} from './supabase-service-bridge.js?v=20261109-twins1-rm05c1-mentions2-lf405-claim1';
 import './placement-gateway.js?v=2027.4-first-seat-passage1-rm05c1-lf405-claim1';
