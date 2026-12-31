@@ -1,0 +1,80 @@
+name: LF366_OFF - P02 private isolated laboratory (DORMANT)
+on:
+  push:
+    branches: [qa/lf366-off-lab-p02-20261231]
+    paths: [.github/workflows/lf366-off-lab-p02.yml]
+permissions:
+  contents: read
+concurrency:
+  group: lf366-off-lab-p02-exact-20261231
+  cancel-in-progress: false
+jobs:
+  isolated:
+    if: >-
+      github.repository == 'DylanL-Dev/RestoManager' &&
+      github.ref == 'refs/heads/qa/lf366-off-lab-p02-20261231' &&
+      github.event_name == 'push' &&
+      github.event.created == true &&
+      github.run_attempt == 1 &&
+      github.event.head_commit.message == 'test(qa): LF366 OFF P02 isolated exact 20261231'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: registry
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 8e8eae18ceab3fa80d064b574dcb5fa20d3c0c77
+          path: candidate
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Exact source and registry verification before Docker
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C registry rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C registry cat-file -p HEAD | sed -n 's/^parent //p')" = '8e8eae18ceab3fa80d064b574dcb5fa20d3c0c77'
+          test "$(git -C candidate rev-parse HEAD)" = '8e8eae18ceab3fa80d064b574dcb5fa20d3c0c77'
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 'bd714320cdb7939ed34d1a38861267d7d8f7f262'
+          python3 - <<'PY'
+          import pathlib,subprocess
+          root=pathlib.Path('registry')
+          base='lf366-off-lab/'
+          names={'lf366-off-lab.cjs','local-docker-boundary.cjs','local-docker-boundary.test.cjs','OFF-MANIFEST.json','SHARED-BODY-PINS.json','ddl-objects.json'}
+          rows=(root/base/'FILES.sha256').read_text().splitlines()
+          assert len(rows)==len(names) and {r.split('  ',1)[1] for r in rows}==names
+          expected={'.github/workflows/lf366-off-lab-p02.yml',base+'FILES.sha256'}|{base+n for n in names}
+          entries=subprocess.check_output(['git','-C','registry','ls-tree','-r','HEAD'],text=True).splitlines()
+          assert len(entries)==len(expected)
+          assert all(e.startswith('100644 blob ') for e in entries)
+          assert {e.split('\t',1)[1] for e in entries}==expected
+          PY
+          (cd registry/lf366-off-lab && printf '%s\n' '4705a7b1b83a1ba551a60bf434344533e4929fc5497f73526577f04f1b6cf011  FILES.sha256' | sha256sum -c - && sha256sum -c FILES.sha256)
+          node --check registry/lf366-off-lab/lf366-off-lab.cjs
+          node --check registry/lf366-off-lab/local-docker-boundary.cjs
+          node --test registry/lf366-off-lab/local-docker-boundary.test.cjs
+          node registry/lf366-off-lab/lf366-off-lab.cjs "$PWD/candidate" --verify-only
+      - name: Pinned image, isolated PostgreSQL and exact cleanup inventory
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test -S /var/run/docker.sock
+          clean=(env -i "PATH=$PATH" "HOME=$HOME" DOCKER_HOST=unix:///var/run/docker.sock)
+          docker_local=("${clean[@]}" docker --host=unix:///var/run/docker.sock)
+          before=$("${docker_local[@]}" container ls -aq)
+          test -z "$before"
+          image='postgres:17-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994'
+          "${docker_local[@]}" pull "$image"
+          status=0
+          "${clean[@]}" node registry/lf366-off-lab/lf366-off-lab.cjs "$PWD/candidate" --run-isolated || status=$?
+          after=$("${docker_local[@]}" container ls -aq)
+          if [ -n "$after" ]; then
+            echo 'STOP: exact disposable runner container inventory not empty; no broad removal'
+            exit 1
+          fi
+          echo 'RUNNER EXACT cleanup inventory empty'
+          exit "$status"

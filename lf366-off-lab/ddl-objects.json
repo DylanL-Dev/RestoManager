@@ -1,0 +1,14 @@
+{
+  "hotel_reception_private.venues":{"columns":["restaurant_id","enabled"],"constraints":{"p":1,"f":1},"indexes":["venues_pkey"]},
+  "hotel_reception_private.profiles":{"columns":["id","restaurant_id","label","pin_hash","created_by","created_at","revoked_at","revoked_by","failures","failure_window"],"constraints":{"p":1,"f":1,"c":2,"u":1},"indexes":["profiles_pkey","profiles_restaurant_id_id_key"]},
+  "hotel_reception_private.posts":{"columns":["id","restaurant_id","label","issued_by","issued_at","pair_hash","pair_expires_at","credential_hash","revoked_at","revoked_by","failures","failure_window"],"constraints":{"p":1,"f":1,"c":6,"u":3},"indexes":["posts_pkey","posts_pair_hash_key","posts_credential_hash_key","posts_restaurant_id_id_key"]},
+  "hotel_reception_private.sessions":{"columns":["post_id","restaurant_id","employee_id","token_hash","expires_at"],"constraints":{"p":1,"f":2,"c":1,"u":1},"indexes":["sessions_pkey","sessions_token_hash_key"]},
+  "hotel_reception_private.desk_venues":{"columns":["restaurant_id","enabled"],"constraints":{"p":1,"f":1},"indexes":["desk_venues_pkey"]},
+  "hotel_reception_private.booking_venues":{"columns":["restaurant_id","enabled"],"constraints":{"p":1,"f":1},"indexes":["booking_venues_pkey"]},
+  "hotel_reception_private.booking_rights":{"columns":["restaurant_id","employee_id","rights","updated_by","updated_at"],"constraints":{"p":1,"f":1,"c":1},"indexes":["booking_rights_pkey"]},
+  "hotel_reception_private.booking_tickets":{"columns":["restaurant_id","operation_key","employee_id","post_id","issued_at"],"constraints":{"p":1,"f":2,"u":1},"indexes":["booking_tickets_pkey","booking_tickets_restaurant_id_operation_key_employee_id_key"]},
+  "hotel_reception_private.booking_operations":{"columns":["restaurant_id","operation_key","operation","reservation_id","employee_id","post_id","request_digest","before_version","after_version","before_status","after_status","changed_fields","created_at"],"constraints":{"p":1,"f":2,"c":6},"indexes":["booking_operations_pkey","booking_operations_reservation_idx"]},
+  "hotel_reception_roster_private.post_profiles":{"columns":["restaurant_id","post_id","employee_id","granted_by","granted_at"],"constraints":{"p":1,"f":2},"indexes":["post_profiles_pkey"]},
+  "hotel_reception_device_private.keys":{"columns":["post_id","restaurant_id","public_key","created_at","resumed_at"],"constraints":{"p":1,"f":1,"c":1},"indexes":["keys_pkey"]},
+  "hotel_reception_device_private.used_challenges":{"columns":["challenge_hash","post_id","expires_at"],"constraints":{"p":1,"f":1,"c":1},"indexes":["used_challenges_pkey","used_challenges_post"]}
+}

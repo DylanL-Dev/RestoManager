@@ -1,0 +1,14 @@
+{
+  "private.ranked_booking_sets(uuid,uuid[],integer,timestamptz,timestamptz)": "475ba953a775c6e7e12d2d96234b6d41",
+  "private.restaurant_service_open_at_v1(uuid,timestamptz)": "591fbac1db0ea62d8a7bff1076c8b728",
+  "private.rm384_arrival_window_v1(uuid,timestamptz)": "69fd52d3e394c691b6bed49e4894da1d",
+  "private.rm384_assert_new_booking_tables_v1(uuid,timestamptz,timestamptz,uuid[])": "e32d4ecfc5a0c4b96d82ea4b64aa0dd8",
+  "private.rm384_assert_selection_v1(uuid[])": "19aa85dd2ea3c4fd14fe46b1e7208c04",
+  "private.rm384_open_tables_v1(uuid,date,text)": "9ac7ff48922bf780ba57f65d8bf1f1b9",
+  "private.rm384_ranked_new_booking_sets_v1(uuid,uuid,uuid[],integer,timestamptz,timestamptz)": "d2cea8139791d85e27590287aec9f907",
+  "private.rm384_shift_window_v1(uuid,date,text)": "7778ef86b79924fdf081e3e57f242b5a",
+  "private.rm_reception_journal_v1()": "277cd0230658d0934c5f3fbe7d314bf9",
+  "private.rm_reception_notes_v1(text)": "e66e582aa7d680f2a40c1450635fb459",
+  "private.rm_reception_state_v1(text,text,text)": "ced02694dd8a491ab20ec68545f93270",
+  "public.booking_draft_v3(uuid,text,timestamptz,timestamptz,integer,uuid[],text,text,text)": "67be78a8589afe3230d910d9740541e1"
+}

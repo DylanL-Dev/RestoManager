@@ -1,0 +1,682 @@
+{
+  "edgeReferenceOnly": [
+    "supabase/proposals/lf366-hotel-reception-pin/edge.mjs",
+    "supabase/proposals/lf366-hotel-reception-post/edge-post.mjs",
+    "supabase/proposals/lf366-hotel-reception-post/edge-runtime.mjs",
+    "supabase/proposals/lf366-hotel-reception-post/function/index.ts"
+  ],
+  "excludedNeverExecute": [
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.ARM.PROPOSAL.sql",
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.ARM.PROPOSAL.sql",
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PURGE.PROPOSAL.sql"
+  ],
+  "files": {
+    "docs/audits/LF366_RACCORD_INTEGRATION_20261231.md": {
+      "blob": "bed7fd1569e8ca8530b5bb369d519f8785dabd44",
+      "bytes": 7251,
+      "sha256": "c9cd4132c0b4b2227321d6240ac5c5c034f327113fc659e21add37fca64f15ff"
+    },
+    "docs/audits/LF366_RESPONSABLE_RECEPTION_20261231.md": {
+      "blob": "f5e3daa52fa8fe40ab4e4cb3f757c1fb29091d1f",
+      "bytes": 4907,
+      "sha256": "cd8c97c73e3e21f354984fea69a1531c1e9f106660b4a1e5b12338750810036e"
+    },
+    "reception-hotel-dev.html": {
+      "blob": "9790fdee2293c3d88a63c82c895939c34afb5e87",
+      "bytes": 1152,
+      "sha256": "3695197e5a06eb572ebfa2a5fb61de522d43a088c435afeb1f94b2020ab1bf37"
+    },
+    "supabase/config.toml": {
+      "blob": "f852464147d6a5ca825e5cb288c8b7f42ff0d24d",
+      "bytes": 249,
+      "sha256": "5fdad764d54cadf601f0b04ec010305a51103c0b44cc85a636daa6349a819f46"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/edge.mjs": {
+      "blob": "1bf1e82538353573f51856365dd0398d25967d2a",
+      "bytes": 12133,
+      "sha256": "2386963cdcc4ea45cae1eae107de695c443adbf7b6cc877c7a3dde066165049e"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.ARM.PROPOSAL.sql": {
+      "blob": "0a9b17a2ffc9e4a61f8152f54b190ff2f97a0114",
+      "bytes": 715,
+      "sha256": "ae80751c048b7657f48d2378658e0be799c5d2630b4f9bd3f301ef6794f75a07"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql": {
+      "blob": "84d460cbfbe23fc025bb6aa67f9c6d0a2abe7805",
+      "bytes": 44456,
+      "sha256": "2b534d3b9c5166231601f96ff8ee130dc1800f1fee1b2b12d90a413e2a539d61"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PURGE.PROPOSAL.sql": {
+      "blob": "ae845491988af6eb9538dd672545ab5d2569ea6b",
+      "bytes": 2551,
+      "sha256": "6bcd4be3f9b5f9625dd6c72544a9e7d3228bfff94b176246ae68ddd244951f77"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.ROLLBACK.sql": {
+      "blob": "8fe52d8b137958adb70d790fb57d8ed034c28d61",
+      "bytes": 4055,
+      "sha256": "68aec67a8b78e72534b581d2ebc87a7eb690259f453996a52834672e09ef5c32"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.ARM.PROPOSAL.sql": {
+      "blob": "4410b1957b4810b91300b481b021d1f2ebdc2175",
+      "bytes": 215,
+      "sha256": "22d0a63dea9574153cf05dc5604d8185878437a1850f7273e5fc27da8bdfd0b0"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql": {
+      "blob": "61a53ff9e38959dd3d2ee300640688f6e3c8d150",
+      "bytes": 5958,
+      "sha256": "aa27be32788cd1e95b265a95443e4387c52c0ed14fa6f99876e0a156fac38d3f"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.ROLLBACK.sql": {
+      "blob": "cab53bda8427a0728e1ea8dc86bbd9613efad5b6",
+      "bytes": 6747,
+      "sha256": "3c41e1be568d7e99d85c03df9537354bda9919f7a38fc72efe11fca6bd568afb"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql": {
+      "blob": "e3f4e2bbc0e67010fa997de6528a530fc812085c",
+      "bytes": 14463,
+      "sha256": "d28d793d99f022ca11f62c80f3188a35941e83e551ce4728194987c09f1fec2a"
+    },
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.ROLLBACK.sql": {
+      "blob": "ca8108fc42deb1ec37138ba0093496cdb366d2f2",
+      "bytes": 7186,
+      "sha256": "8b94a8757b82f6869df47ddc8778f33d9d34ccb60e4444879963d830aed1e8d8"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql": {
+      "blob": "0172c7309323ed6409d7739dfdfe2478ac9a8a41",
+      "bytes": 6621,
+      "sha256": "ed533302350cd7f9165a02038fe2394549264d4c1fa002726a92e33747588df3"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/device-v1.ROLLBACK.sql": {
+      "blob": "029b148596117162b19dd16db5b8758edc01c484",
+      "bytes": 1098,
+      "sha256": "60a223cfc525d88dcdfef73ccfe8404d956d128095d09362c26d54cf6d9b31f0"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/edge-post.mjs": {
+      "blob": "f14460387cdc6f509f13352e24c5244dd2ef6b7d",
+      "bytes": 8979,
+      "sha256": "cdb66ed00986cb513cd2388ff1cc77375db21772c2c22d7d814bbc012bd49807"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/edge-runtime.mjs": {
+      "blob": "19860d33012ad4291f67bf0456ca0945edf4b17c",
+      "bytes": 3012,
+      "sha256": "3a35411b44a4ef680b246010849942e88f956bd212de24c5f6fd5860fa5509ac"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/function/index.ts": {
+      "blob": "9ba4b7865143c1a07d46865894a04a444e2a76e1",
+      "bytes": 437,
+      "sha256": "742f4f8e1f18c3ed336ba50b5eb1b7d7ab2f3d9405e3d6b128fe817b60289256"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/roster-v1.PROPOSAL.sql": {
+      "blob": "62e88f8b0d001c01e20bdc43c7402de92dfa1a73",
+      "bytes": 7613,
+      "sha256": "e797bdf82f4e530d9caa27270e364bbc2860683e4118b17bd7e9ec330508bbc0"
+    },
+    "supabase/proposals/lf366-hotel-reception-post/roster-v1.ROLLBACK.sql": {
+      "blob": "d68c0cbc0da39f3af49150cbcf43b51b3550cd07",
+      "bytes": 1266,
+      "sha256": "15664614dff8294d4168bc3d678ca85833c00280e32ec569e1ba07a9b849a5da"
+    },
+    "sw.js": {
+      "blob": "ff6b5c09947695349f300b92bac24ee4cb36602a",
+      "bytes": 26691,
+      "sha256": "906ac66975b54d30c5f721d5f5a3e3a8f41369c506b82933ebedb3d9d9cc282e"
+    },
+    "tests/browser/lf366-hotel-post-journey.cjs": {
+      "blob": "b208fcd406788ef7b10a326b44a36d88e27396e4",
+      "bytes": 13837,
+      "sha256": "9f06b09466fdcb9199c8bd0a5b90785678327fb32edb4e5d43adf8d104f56596"
+    },
+    "tests/browser/lf366-hotel-post-negatif.cjs": {
+      "blob": "d8c375ef1d63409d2272724c7ff9f1d560614263",
+      "bytes": 22494,
+      "sha256": "a45b87ffb6fbd7768b3148e014ed2cb9c1000c5995269580e0fc2cc7b250615c"
+    },
+    "tests/browser/lf366-hotel-raccord.cjs": {
+      "blob": "f7de4d12f46fb57de9b1fa820ae44669456e9522",
+      "bytes": 10986,
+      "sha256": "71ae9117df478daa9c41d57f0679799faec5614aa425e4db695a7a4d35dca564"
+    },
+    "tests/browser/lf366-hotel-reception-desk.cjs": {
+      "blob": "07537be3381d24317d700a73822a5f38ba8179d9",
+      "bytes": 33277,
+      "sha256": "c1aabf377c9b924ac41afa262f46a89a2251bea493baa98f575ddb3e19338ae4"
+    },
+    "tests/lf366-hotel-pin-ui.test.cjs": {
+      "blob": "d9a59982138c0f341365729ccccaf21d722a8313",
+      "bytes": 16667,
+      "sha256": "55870ab472498739322dd67cab602d3a6467e8d8d091a22812c11dfb7401d026"
+    },
+    "tests/lf366-hotel-post.test.cjs": {
+      "blob": "e25d6adb3f42c3881752a674b98243f2d65f0c77",
+      "bytes": 8014,
+      "sha256": "6859a9b9e3412d5b220a20b4de0b64a2e58ebee767ccdda462ede00b9e85d715"
+    },
+    "tests/lf366-server-proposal.test.cjs": {
+      "blob": "13a2d78456dc500a068f02f543dd77f866d5f304",
+      "bytes": 2376,
+      "sha256": "4bee5ee7738a40886c89df0394f6cfd4f17d1ed0a889458586b2862438080921"
+    },
+    "tests/postgres/lf366-hotel-booking.cjs": {
+      "blob": "ae7401981a454e97a9a88365d4a4f0f79e6f243c",
+      "bytes": 80210,
+      "sha256": "9c83f581c933da230677fbaf43a7e8173e37b479146d5fa83de851ea7e64d555"
+    },
+    "tests/postgres/lf366-hotel-post-support.cjs": {
+      "blob": "702cb3a35d1412383550638242bdce65b7b184b1",
+      "bytes": 9282,
+      "sha256": "c2674a9d1b4a8376853862e172a80f750103e225cdfa08067e69364f46568040"
+    },
+    "tests/postgres/lf366-hotel-post.cjs": {
+      "blob": "455c38a330be969b63ca354b9cafc51f783908f5",
+      "bytes": 15700,
+      "sha256": "445affcb6f8d19e128e9bb210fbafac16eec66bec0fe8cff8eaed0fccc2d949c"
+    },
+    "tests/postgres/lf366-hotel-reception-pin.cjs": {
+      "blob": "fb421f0493132453afe25d72637e08f35c34b239",
+      "bytes": 14506,
+      "sha256": "474b791c814808dfeb516cafa6c54e1d72554313c185c2fece2cd4b2033f3f8b"
+    },
+    "tests/supabase/lf366-hotel-pin-real-auth.cjs": {
+      "blob": "7ae180afa2d8e7b2fcbf7cecbe93bb8037d45f27",
+      "bytes": 33982,
+      "sha256": "21861608cc7970f01632b4f3f841a0e4cf5ae5de70af2d996b089d27d69c31e4"
+    },
+    "ui/employee/rm-employee-ui.css": {
+      "blob": "9f331817af6f64304983bdaa4be3dbfcb2042729",
+      "bytes": 15490,
+      "sha256": "5a24307e3d4505a5a86be8ea0e3a94c044b5c8e244aaac426d354ed28b2e0aac"
+    },
+    "ui/reception-desk/reception-desk.css": {
+      "blob": "54d93c79b63a99e5bb1fac4af1be10494f2b977b",
+      "bytes": 28728,
+      "sha256": "1721b8b14811b39e3a85f59651833d6e7d61ce10128bee5f3a4061ebb980cd9d"
+    },
+    "ui/reception-hotel/hotel-pin-identity.mjs": {
+      "blob": "2b0a10b56fd2154c0bf7b056df6099ab31a8da59",
+      "bytes": 3030,
+      "sha256": "e387ddf4838c3c879c1436946afdb57f5d2b6494c7152122a7a8ce9d2c157577"
+    },
+    "ui/reception-hotel/hotel-pin-station.mjs": {
+      "blob": "a5a7beb71fc01e221fd3c88b1a2beee16cc5fddb",
+      "bytes": 9340,
+      "sha256": "baea209e5ac6e0f0111bbb80d0651ecf3f742884733c0762862584cadc8943ae"
+    },
+    "ui/reception-hotel/hotel-post-device.mjs": {
+      "blob": "795330560c193a9859efe92c2245bddcd475a96b",
+      "bytes": 2309,
+      "sha256": "f73d79050f6e720a76a7b588f697f4cd8269b561e3852128ded78ac6c44698dd"
+    },
+    "ui/reception-hotel/hotel-post-names.mjs": {
+      "blob": "2ad0b937a801b89fffbb85e726b438d630ff440d",
+      "bytes": 832,
+      "sha256": "d0763a8ad805ede8932910d7a987de54e6f8e0f6b0f4df0ab57588203524b08a"
+    },
+    "ui/reception-hotel/hotel-reception-booking.mjs": {
+      "blob": "a9cfa8db461ac67861195b6e53ccf46be4f6c5b8",
+      "bytes": 9939,
+      "sha256": "9de848eb6383ec4ffaafc496c873486cadd9917b35a14291b0ee77eadd94f083"
+    },
+    "ui/reception-hotel/hotel-reception-desk.css": {
+      "blob": "3ccc6e39aa80d80913be7c70ba5c81c7b7a34941",
+      "bytes": 3714,
+      "sha256": "2cdbaf343c45e09ed7fc0f1f10e00e9909c30987f0c6a485486769150e31af14"
+    },
+    "ui/reception-hotel/hotel-reception-desk.mjs": {
+      "blob": "1d512a78309dc94c4e0e954e4de185e99f56e12e",
+      "bytes": 19488,
+      "sha256": "39f3b9e020f435b07c64f8be4f9f190fbe7251aff6c7c5bb622ec03c1b13b6f8"
+    },
+    "ui/reception-hotel/hotel-reception-dev.mjs": {
+      "blob": "abfa167220eb2b742b01b67554964c9290cd9d65",
+      "bytes": 1647,
+      "sha256": "5456102c44e65783824a3a70e35558034d784fe244a047aa998b5817b37dfd83"
+    },
+    "ui/reception-hotel/hotel-reception-manager.css": {
+      "blob": "17e18a166bb8bb01d052dc5dbb73df22268dc797",
+      "bytes": 4580,
+      "sha256": "5a743f3c0a1e8cbe6d6c14866c39ad4edf8b471215ab59e1f1c394adf8c6e403"
+    },
+    "ui/reception-hotel/hotel-reception-manager.mjs": {
+      "blob": "318b4c3ecbc98618cbf59378767b7f86c61213d0",
+      "bytes": 24091,
+      "sha256": "394ce8ad27550a1e810148a826c45b21749ac4c644d1a608dafa1b8d98f01cfb"
+    },
+    "ui/reception-hotel/hotel-reception-pending.mjs": {
+      "blob": "d022301c2723693427b229b08e9453ec42b560a4",
+      "bytes": 2563,
+      "sha256": "815179e773f006519a505c3bc0d1c0ed9bf6595291e448e04bbaeb274e87d54a"
+    },
+    "ui/tokens.css": {
+      "blob": "bd966f3fc83da775aab7660ef7f8c61f00c0220e",
+      "bytes": 7127,
+      "sha256": "12bef32ae1e5e4be32499f701320da59bd973d5f56f5d4f87b52d78e67dcd7ea"
+    },
+    "v3-connected-auth.js": {
+      "blob": "3bc2c6279c24c6bbb5ed9673ebb4dc15d924bb14",
+      "bytes": 42754,
+      "sha256": "d9e542ca4663e1fcc788063819be20c5531f3f006126466657f6b85c0dc3d9d3"
+    },
+    "v3-connected.html": {
+      "blob": "0d8eb18de490608583a833316504028c69f96d45",
+      "bytes": 123486,
+      "sha256": "42750ac1b34aef5900f696b16bb324b8a2b9fcca2fa3adc2ee6fadd032bc754c"
+    }
+  },
+  "frontExactRef": [
+    "v3-connected.html",
+    "v3-connected-auth.js",
+    "sw.js",
+    "reception-hotel-dev.html",
+    "ui/employee/rm-employee-ui.css",
+    "ui/tokens.css",
+    "ui/reception-desk/reception-desk.css",
+    "ui/reception-hotel/hotel-pin-identity.mjs",
+    "ui/reception-hotel/hotel-pin-station.mjs",
+    "ui/reception-hotel/hotel-post-device.mjs",
+    "ui/reception-hotel/hotel-post-names.mjs",
+    "ui/reception-hotel/hotel-reception-booking.mjs",
+    "ui/reception-hotel/hotel-reception-desk.css",
+    "ui/reception-hotel/hotel-reception-desk.mjs",
+    "ui/reception-hotel/hotel-reception-dev.mjs",
+    "ui/reception-hotel/hotel-reception-manager.css",
+    "ui/reception-hotel/hotel-reception-manager.mjs",
+    "ui/reception-hotel/hotel-reception-pending.mjs"
+  ],
+  "functionsAfterOFFComplete": {
+    "hotel_reception_device_private.key_v1(uuid)": {
+      "bodyMd5": "cb1ece20579dc93915845a892b0b906a",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_device_private.pair_v1(bytea,bytea)": {
+      "bodyMd5": "5c8abbc0a088705a5cd7fc36aced853a",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_device_private.resume_v1(uuid,bytea,bytea,timestamptz)": {
+      "bodyMd5": "942fe4fc1f9a6828dd3e6d7ff84d898f",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.booking_activation_v1()": {
+      "bodyMd5": "dfd128408f661611d9a373b5b8ff1456",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "invoker"
+    },
+    "hotel_reception_private.booking_contract_v1()": {
+      "bodyMd5": "a39ab5a15669f68a0ac48deb06659d85",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "invoker"
+    },
+    "hotel_reception_private.booking_open_v1(public.reservations)": {
+      "bodyMd5": "e8f446dc144895d3218aa12f94ba0281",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "invoker"
+    },
+    "hotel_reception_private.booking_result_v1(uuid,uuid)": {
+      "bodyMd5": "f4f0dbe4375174d334799571def1ce7a",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "invoker"
+    },
+    "hotel_reception_private.booking_rights_v1(uuid,uuid,uuid,text[])": {
+      "bodyMd5": "e885bc482644a50a318c0c77abeb3b4d",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.booking_slot_v1(uuid,uuid[],integer,timestamptz,timestamptz,text,boolean)": {
+      "bodyMd5": "3442efb126c1d53b017c569557c38171",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "rm_hotel_reception_writer",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.booking_write_v1(text,uuid,text,text,integer,timestamptz,timestamptz,text,uuid[])": {
+      "bodyMd5": "e1fd6b8fcfd39c35e4a523475c00e1ab",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "rm_hotel_reception_writer",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.close_session(bytea,bytea)": {
+      "bodyMd5": "ec13bd9b887ab55b304b56a3b7a8515c",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.desk_booking_v1(bytea,bytea,text,uuid,jsonb)": {
+      "bodyMd5": "5d636ed4d02354e5fc426b9af14a091b",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.desk_is_hotel_v1(text,text)": {
+      "bodyMd5": "884d882905fbb72aa8daf9409a1b7935",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "invoker"
+    },
+    "hotel_reception_private.desk_notifications_v1(uuid)": {
+      "bodyMd5": "1fc16d2b7d67e90fbfb0e0e94b09e78c",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.desk_read_v1(bytea,bytea,text)": {
+      "bodyMd5": "3cd5487ec6f6aedbdbf94befe6c64465",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.desk_reservations_v1(uuid,date,integer)": {
+      "bodyMd5": "12f781a46135592fadde579fbe445d94",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.manage(uuid,uuid,text,uuid,text,bytea)": {
+      "bodyMd5": "3df924fe7fa86a90faf51ec9e61fc6ed",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.open_session(bytea,uuid,bytea)": {
+      "bodyMd5": "a8b5d7adf119323631b88ce224c6ae37",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": false,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.pair(bytea)": {
+      "bodyMd5": "71b6dc188cbb332ba1a88163df795ba8",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_private.session_state(bytea,bytea)": {
+      "bodyMd5": "7b48942384674b6bf315a3c7298e0297",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_roster_private.open_v1(bytea,uuid,bytea)": {
+      "bodyMd5": "004518a402f4fa827f03c526251d79c2",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/roster-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_roster_private.post_profiles_v1(uuid,uuid,uuid,uuid[])": {
+      "bodyMd5": "a749599d0d04801b76d2ffa4ad09adcb",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/roster-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    },
+    "hotel_reception_roster_private.roster_v1(bytea)": {
+      "bodyMd5": "81a85b2bd38e8f52f1155938c7d7f7af",
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/roster-v1.PROPOSAL.sql",
+      "gatewayExecuteAfterC": true,
+      "owner": "postgres",
+      "searchPath": "empty",
+      "security": "definer"
+    }
+  },
+  "gatewayExecuteCount": 10,
+  "gatewaySchemaUsage": [
+    "hotel_reception_private",
+    "hotel_reception_roster_private",
+    "hotel_reception_device_private"
+  ],
+  "installOrder": [
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql",
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+    "supabase/proposals/lf366-hotel-reception-post/roster-v1.PROPOSAL.sql",
+    "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql"
+  ],
+  "metadataArchiveSha256": "5d033de4105a0b7e3975349199cfc607090ca1903c92f71e848a7fafdcede8ae",
+  "metadataJsonSha256": "8ce6fc26d791da811955ff6b26af4f155ffa933e15438731b2914dbfd2780e21",
+  "preflightSummary": {
+    "authSessionLock": {
+      "bypassrls": true,
+      "select": true,
+      "update_column": true
+    },
+    "cronAggregate": [
+      {
+        "active_count": 1,
+        "digest": "045d506eb8fe1fd113f863cec1f5402a",
+        "readonly": "on",
+        "total": 1
+      }
+    ],
+    "cronMetadata": [
+      {
+        "active": true,
+        "command_hash": "06f0c0df453299049399bd1db7325aa3",
+        "database": "postgres",
+        "jobname": "rm012-safe-automatic-close",
+        "owner": "postgres"
+      }
+    ],
+    "ddlEvents": [
+      {
+        "body_hash": "c44fb229ea8a6b0afd04a0a33261c16c",
+        "evtevent": "ddl_command_end",
+        "evtname": "ensure_rls",
+        "evttags": [
+          "CREATE TABLE",
+          "CREATE TABLE AS",
+          "SELECT INTO"
+        ],
+        "mode": "O",
+        "owner": "postgres",
+        "routine": "public.rls_auto_enable()"
+      },
+      {
+        "body_hash": "13ad6c2de901981ef320c4c3fd688d80",
+        "evtevent": "ddl_command_end",
+        "evtname": "pgrst_ddl_watch",
+        "evttags": null,
+        "mode": "O",
+        "owner": "supabase_admin",
+        "routine": "extensions.pgrst_ddl_watch()"
+      },
+      {
+        "body_hash": "af2fdf1fa2d2d85d3e56f51dfa61dbe4",
+        "evtevent": "sql_drop",
+        "evtname": "pgrst_drop_watch",
+        "evttags": null,
+        "mode": "O",
+        "owner": "supabase_admin",
+        "routine": "extensions.pgrst_drop_watch()"
+      }
+    ],
+    "extensions": {
+      "crypt": true,
+      "random": true,
+      "salt": true,
+      "usage": true
+    },
+    "externalCriticalPaths": null,
+    "functionsPresent": 16,
+    "matchedBodyHashes": 12,
+    "newNamespacesAbsent": true,
+    "relationsPresent": 16,
+    "session": {
+      "actor": "postgres",
+      "db": "postgres",
+      "pg": "170011",
+      "readonly": "on",
+      "session_user": "postgres"
+    },
+    "threeHotelRolesAbsent": true
+  },
+  "previousRawMetadataPrivateArchive": "libfile_78243f4ccc608191baf74398e8bb6d7d",
+  "proof": "exact public code commit and private previous read-only catalog artifact hashed, source parsing only; no DB, no local PG execution, no hosted changes, no secrets, no network/credential/actual row access",
+  "roleLoginMustBeAbsent": "rm_hotel_reception_login",
+  "rolesNoLogin": [
+    "rm_hotel_reception_gateway",
+    "rm_hotel_reception_writer"
+  ],
+  "rollbackReferenceOnly": [
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.ROLLBACK.sql",
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.ROLLBACK.sql",
+    "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.ROLLBACK.sql",
+    "supabase/proposals/lf366-hotel-reception-post/roster-v1.ROLLBACK.sql",
+    "supabase/proposals/lf366-hotel-reception-post/device-v1.ROLLBACK.sql"
+  ],
+  "source": "8e8eae18ceab3fa80d064b574dcb5fa20d3c0c77",
+  "status": "OFF DECISION PRIVATE ONLY \u2014 NOT AN EXECUTION PLAN AUTHORIZATION",
+  "tablesAfterOFFComplete": {
+    "hotel_reception_device_private.keys": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_device_private.used_challenges": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/device-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.booking_operations": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.booking_rights": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.booking_tickets": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.booking_venues": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-booking-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": true,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.desk_venues": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-desk-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": true,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.posts": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.profiles": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.sessions": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_private.venues": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-pin/hotel-reception-pin-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": true,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    },
+    "hotel_reception_roster_private.post_profiles": {
+      "definedBy": "supabase/proposals/lf366-hotel-reception-post/roster-v1.PROPOSAL.sql",
+      "enabledDefaultFalse": false,
+      "gatewayAccess": false,
+      "owner": "postgres",
+      "rls": true
+    }
+  },
+  "testReferenceOnly": [
+    "tests/postgres/lf366-hotel-reception-pin.cjs",
+    "tests/postgres/lf366-hotel-booking.cjs",
+    "tests/postgres/lf366-hotel-post.cjs",
+    "tests/postgres/lf366-hotel-post-support.cjs",
+    "tests/supabase/lf366-hotel-pin-real-auth.cjs",
+    "tests/browser/lf366-hotel-reception-desk.cjs",
+    "tests/browser/lf366-hotel-post-journey.cjs",
+    "tests/browser/lf366-hotel-post-negatif.cjs",
+    "tests/browser/lf366-hotel-raccord.cjs",
+    "tests/lf366-hotel-pin-ui.test.cjs",
+    "tests/lf366-hotel-post.test.cjs",
+    "tests/lf366-server-proposal.test.cjs",
+    "docs/audits/LF366_RACCORD_INTEGRATION_20261231.md",
+    "docs/audits/LF366_RESPONSABLE_RECEPTION_20261231.md",
+    "supabase/config.toml"
+  ],
+  "tree": "bd714320cdb7939ed34d1a38861267d7d8f7f262"
+}
