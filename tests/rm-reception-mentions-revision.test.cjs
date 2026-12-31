@@ -37,3 +37,18 @@ test('confirmation reste unique, intention non confirmée visible si port perdu 
   assert.match(ctx.done.note,/non confirmées/);assert.doesNotMatch(ctx.done.note,/VIP|Habitué|Anniversaire/i);
  }
 });
+
+test('révision zéro projetée, omission inconnue/extérieur ne donne jamais droit à écrire',async()=>{
+ const {createMentionsGateway}=await import('../ui/reception/mentions-gateway.mjs');
+ const {receptionService,DAY,uuid}=require('./browser/fixtures/rm-reception-desk-service.cjs');
+ const V=receptionService(),id=V.next.id,unknown=uuid(999999),outside=uuid(999998),past=uuid(999997);
+ V.rows.push({id:outside,type:'exterieur',hotelRoom:null,date:DAY,time:'19:30',details:'[RESTOMANAGER:EXTERIEUR]'}, {id:past,type:'hotel',hotelRoom:'303',date:'2032-11-06',time:'12:00',details:'[RESTOMANAGER:HOTEL]'});
+ assert.deepEqual(await V.rpc('guest_mentions_read_v1',{p_ids:[id,id,unknown,outside,past]}),{data:[{id,revision:0,mentions:null}],error:null});
+ const a=createMentionsGateway({rpc:V.rpc});await a.load([id,unknown,outside,past]);const before=a.entry(id);assert.equal(before.known,true);assert.equal(before.revision,0);
+ const wanted={...before.mentions,vip:true};for(const missing of [unknown,outside,past]){const e=a.entry(missing);assert.equal(e.known,false);await assert.rejects(a.write(missing,e.mentions,wanted,e.known?e.revision:null),{code:'RM001'});}assert.deepEqual(V.writes(),[]);
+ // Omission même pour ID précédemment connu : une relecture ne peut pas fabriquer rev0.
+ const original=V.rows.splice(V.rows.indexOf(V.next),1)[0];await a.load([id]);assert.equal(a.entry(id).known,false);await assert.rejects(a.write(id,before.mentions,wanted,null),{code:'RM001'});assert.deepEqual(V.writes(),[]);V.rows.push(original);
+ await a.load([id]);const receipt=await a.write(id,before.mentions,wanted,a.entry(id).revision);assert.equal(receipt.revision,1);assert.deepEqual(V.writes(),['guest_mentions_write_v1']);
+ const direct=await V.rpc('guest_mentions_write_v1',{p_id:id,p_revision:0,p_mentions:null});assert.equal(direct.error.code,'RM001');
+ await a.load([id]);const now=a.entry(id);const clear=await a.write(id,now.mentions,{vip:false,regular:false,occasion:null},now.revision);assert.equal(clear.revision,2);await a.load([id]);assert.equal(a.entry(id).known,true);assert.equal(a.entry(id).revision,2);
+});
