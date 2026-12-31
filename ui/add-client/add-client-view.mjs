@@ -16,7 +16,7 @@
 //   blocked?()                     -> '' ou le motif qui interdit l'enregistrement
 //   mentions?                      -> { available: boolean|null, reason: string }
 //   submit(request)                -> Promise<{ ok: true, notice? } | { ok: false, message, suggestedTime? }>
-import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac6';
+import { alertFor, buildRequest, contextKey, createState, evaluationContext, guestsLabel, infoSummary, QUICK_GUESTS, quickDays, recap, reduce, shortDayLabel, SLOT_LEGEND, slotView, VERDICT_MAX_AGE, verdictFor, visibleSlots } from './add-client-model.mjs?v=rmac7';
 import { hasMentions } from '../live-floor/lf-guest-mentions.mjs?v=rm05b-lf382-mentions2';
 import { bindMentionsFieldset, mentionsFieldsetHTML } from '../live-floor/lf-guest-mentions-ui.mjs?v=rm05b-lf382';
 import { esc, lfxIcon } from '../live-floor/lf-icons.mjs?v=rm05b-lf382';
@@ -138,17 +138,64 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
   /**
    * Un contrôle atteint au clavier reste au-dessus du récapitulatif collé en bas. Calculé sur le recouvrement réel :
    * selon sa version, Chromium ignore `scroll-margin` quand le contrôle est déjà dans la fenêtre.
+   * Une seule correction en attente, toujours pour le contrôle actif, et sans animation : un second défilement doux
+   * remplacerait le premier. Revue quand le défilement du navigateur s'arrête et quand le récapitulatif change de taille ;
+   * terminée dès que le focus part, que la personne fait défiler elle-même ou que l'écran se ferme.
    */
-  const uncover = event => {
-    const node = event.target.closest('.rmac-cal') ?? event.target;
-    if (!event.target.matches(':focus-visible')) return;
-    win?.requestAnimationFrame?.(() => {
-      if (destroyed) return;
-      const a = node.getBoundingClientRect(), b = $('.rmac-recap').getBoundingClientRect(), over = a.bottom + 12 - b.top;
-      if (over > 0 && a.top < b.bottom && a.left < b.right && a.right > b.left) win.scrollBy({ top: over, behavior: reduceMotion(win) ? 'auto' : 'smooth' });
-    });
+  let kept = null, keptFrame = 0, tabbed = false, aimed = null, pressing = false, pressTimer = null;
+  const unkeep = () => { kept = null; win?.cancelAnimationFrame?.(keptFrame); };
+  const uncover = () => {
+    if (!kept) return;
+    if (destroyed || doc.activeElement !== kept) return unkeep();
+    const a = (kept.closest('.rmac-cal') ?? kept).getBoundingClientRect(), b = $('.rmac-recap').getBoundingClientRect();
+    if (a.top >= b.bottom || a.left >= b.right || a.right <= b.left) return;
+    // Trop grand pour la place libre : son début est calé en haut. Sinon il passe au-dessus, ou redescend s'il est coupé en haut.
+    const over = a.bottom + 12 - b.top, by = a.height + 12 > b.top ? a.top : over > 0 ? over : a.top < 0 ? Math.max(a.top - 12, over) : 0;
+    if (Math.abs(by) >= 1) win.scrollBy({ top: by, behavior: 'instant' });
   };
-  form.addEventListener('focusin', uncover);
+  const uncoverSoon = () => { if (!kept) return; win?.cancelAnimationFrame?.(keptFrame); keptFrame = win?.requestAnimationFrame?.(uncover); };
+  // Champ date atteint par Maj+Tab : Chromium n'y applique pas `:focus-visible`, la dernière touche fait foi.
+  // Champ activé au pointeur, directement ou par son libellé : il est déjà sous les yeux, même si `:focus-visible` s'y applique.
+  const keep = event => {
+    unkeep();
+    if (event.target === aimed) return;
+    aimed = null; pressing = false;
+    if (tabbed || event.target.matches(':focus-visible')) { kept = event.target; uncoverSoon(); }
+  };
+  const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
+  const TEXT = 'textarea, input:not([type="checkbox"], [type="radio"])'; // ces touches y déplacent le curseur, pas la page
+  const onKey = event => {
+    tabbed = event.key === 'Tab'; if (tabbed) { aimed = null; pressing = false; }
+    if (SCROLL_KEYS.has(event.key) && (event.key.startsWith('Page') || !event.target.matches?.(TEXT))) unkeep();
+  };
+  const onMove = event => {
+    tabbed = false; unkeep();
+    if (event.type !== 'pointerdown') return;
+    clearTimeout(pressTimer); pressing = true;
+    aimed = event.target.closest?.('label')?.control ?? event.target.closest?.('input, textarea, button') ?? null;
+  };
+  // Le marqueur ne dure que le geste, puis tant que le champ reste actif. Un libellé rend le focus juste après `click` ; sans `click` (appui long), délai court.
+  const onRelease = event => {
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { pressing = false; if (doc.activeElement !== aimed) aimed = null; }, event.type === 'pointerup' ? 500 : 0);
+  };
+  // Fenêtre quittée : le champ reste l'élément actif, le marqueur aussi.
+  const onLeave = event => { if (event.target === aimed && !pressing && doc.activeElement !== aimed) aimed = null; };
+  form.addEventListener('focusin', keep);
+  form.addEventListener('focusout', onLeave);
+  for (const name of ['pointerup', 'pointercancel', 'click']) doc.addEventListener(name, onRelease, true);
+  const recapSize = win?.ResizeObserver ? new win.ResizeObserver(uncoverSoon) : null;
+  recapSize?.observe($('.rmac-recap'), { box: 'border-box' });
+  win?.addEventListener?.('resize', uncoverSoon);
+  doc.addEventListener('scrollend', uncoverSoon);
+  for (const name of ['pointerdown', 'wheel', 'touchmove']) doc.addEventListener(name, onMove, { capture: true, passive: true });
+  doc.addEventListener('keydown', onKey, true);
+  const stopKeeping = () => {
+    unkeep(); clearTimeout(pressTimer); recapSize?.disconnect(); win?.removeEventListener?.('resize', uncoverSoon); doc.removeEventListener('scrollend', uncoverSoon);
+    for (const name of ['pointerdown', 'wheel', 'touchmove']) doc.removeEventListener(name, onMove, true);
+    for (const name of ['pointerup', 'pointercancel', 'click']) doc.removeEventListener(name, onRelease, true);
+    doc.removeEventListener('keydown', onKey, true);
+  };
 
   /** N'écrit que ce qui change : un même contenu n'est ni reconstruit, ni annoncé de nouveau. */
   const written = new Map();
@@ -534,7 +581,7 @@ export function mountAddClient(root, { adapter, today, initial = {}, onDone = ()
     destroy() {
       if (destroyed) return;
       clearInterval(heldTimer); clearTimeout(roomTimer); clearTimeout(unsureTimer);
-      request?.abort(); if (!busy) dropTable(); destroyed = true; wake(); unbindMentions();
+      request?.abort(); if (!busy) dropTable(); destroyed = true; stopKeeping(); wake(); unbindMentions();
       root.removeEventListener('click', onClick); root.removeEventListener('click', onPicker); root.removeEventListener('input', onInput); root.removeEventListener('change', onChange);
       form.removeEventListener('submit', onSubmit); media?.removeEventListener?.('change', onResize);
       root.innerHTML = ''; root.classList.remove('rmac', 'rmac-info-open');

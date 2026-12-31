@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF413-FOCUS-01 — « Ajouter un client » : focus clavier visible — CANDIDAT DEV, LOCAL (31/12/2026)
+
+- Ticket #457, reprise de #458 (`003062e1`, non fusionnable) sur DEV exact `45d2ed90`. Seul le bloc focus est reporté ; mentions, reçus, droits, moteur, maintien et réseau inchangés. Versions `rmac7`.
+- Local, données fictives : assertion d'origine en CPU×6, 8 échecs sur 10 sur DEV, 0 sur 10 ici. Sept scénarios d'origine et quatre cas mentions réussis ; `npm test` 1138 réussis, 0 échec, 2 ignorés. Aucun appareil réel, Safari ni hébergé. [Rapport](audits/LF413_FOCUS_CLAVIER_20261230.md).
+
 ### LF366 — Gestion Responsable Réception et choix du nom sur le poste — CANDIDAT DEV, INACTIF (31/12/2026)
 
 - Base #455 `9a4bf47f`. Écran Responsable (profils, droits, PIN, postes) et poste associé une seule fois : nom autorisé, PIN, changement rapide. Drapeaux éteints, non raccordé à l’application.
