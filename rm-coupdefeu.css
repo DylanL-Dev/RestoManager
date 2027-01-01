@@ -3,6 +3,7 @@
    Couche de présentation : aucune règle métier, aucune donnée modifiée.
    Toutes les règles sont préfixées par #rmExpress[data-cf27].
    ===================================================================== */
+html.rmExpressActive #rmExpress[data-cf27] { --rm-bottom-offset: 0px; }
 
 /* ---------- Jetons (clair) ---------- */
 #rmExpress[data-cf27] {

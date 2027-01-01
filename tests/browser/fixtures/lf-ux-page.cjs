@@ -24,7 +24,7 @@ async function serve(root = process.env.LF_ROOT || path.resolve(__dirname, '../.
   return { local: 'http://127.0.0.1:' + server.address().port, close: () => server.close() };
 }
 
-async function openPage(browser, local, V, { width = 1440, height = 900, theme = 'light', role = 'fb_admin', hash = '', motion = 'reduce', touch = width < 1200, scale = 1, native = true } = {}) {
+async function openPage(browser, local, V, { width = 1440, height = 900, theme = 'light', role = 'fb_admin', hash = '', motion = 'reduce', touch = width < 1200, scale = 1, native = true, clock = ops05.clock } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, deviceScaleFactor: scale, serviceWorkers: 'block', colorScheme: theme, reducedMotion: motion, timezoneId: 'Europe/Paris' });
   const page = await context.newPage(), errors = [], external = [];
   page.setDefaultTimeout(9000); page.on('pageerror', e => errors.push(e.message));
@@ -42,7 +42,7 @@ async function openPage(browser, local, V, { width = 1440, height = 900, theme =
     if (!native) Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); // iPhone : pas de plein écran natif
     if (!native) delete Element.prototype.requestFullscreen;
     try { localStorage.setItem('restomanager_v3_theme', theme); } catch { /* stockage refusé */ }
-  }, { theme, clock: ops05.clock, role, native });
+  }, { theme, clock, role, native });
   V.pages.add(page); page.on('close', () => V.pages.delete(page));
   await page.goto(ORIGIN + '/v3-connected.html' + hash);
   await page.waitForFunction(() => window.RestoSharedDataLoaded === true && window.RestoSyncState === 'ok');

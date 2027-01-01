@@ -81,6 +81,19 @@ function mentionsEditable(row) {
 function rowMentionAction(row) {
   return mentionsEditable(row) ? `<button type="button" class="lfx-btn" data-lfx-edit="${esc(row.id)}">Informations client</button>` : '';
 }
+/* Zone client de la fiche : tous les badges (allergie d'abord), la note, puis l'action secondaire. */
+function guestInfoHTML(row) {
+  const content = badgesHTML(row.mentions,{allergy:row.allergy}) + (row.note ? `<p class="note">${esc(row.note)}</p>` : '') + rowMentionAction(row);
+  return content && `<div class="lfx-guest-info">${content}</div>`;
+}
+/* Écart affiché, lu depuis l'heure du plan (T0). Le statut et son seuil viennent de state(). */
+function arrivalDelayHTML(st) {
+  if (st.r.present) return '<span><b>Client arrivé · à installer</b></span>';
+  const late = Math.floor(T0 - st.r.time);
+  if (late < 0) return `<span>Dans <b>${-late} min</b></span>`;
+  if (!late) return '<span><b>Attendu maintenant</b></span>';
+  return `<span><b${st.k === 'late' ? ' style="color:var(--over)"' : ''}>En retard de ${late} min</b></span>`;
+}
 function groupedArrivals() {
   const context = rankContext();
   const rows = S.res.map(row => {

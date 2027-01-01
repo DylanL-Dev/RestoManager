@@ -153,6 +153,31 @@
 #lfServiceToolbar #fullRoom { width: 100%; min-height: 44px; max-width: none; padding: 0 30px 0 12px; border: 0; border-radius: 14px; background: transparent; color: #fff; font-size: 14px; font-weight: 700; appearance: none; text-overflow: ellipsis; }
 #lfServiceToolbar .lfx-room::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
 #lfServiceToolbar #fullRoom option { background: #fff; color: #173c30; }
+/* Liste dessinée par le navigateur quand il sait la mettre en forme ; sinon la liste du système, ci-dessus, reste. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  #lfServiceToolbar #fullRoom, #lfServiceToolbar #fullRoom::picker(select) { appearance: base-select; }
+  #lfServiceToolbar #fullRoom { align-items: center; overflow: hidden; white-space: nowrap; }
+  #lfServiceToolbar #fullRoom::picker-icon { display: none; }
+  /* Le champ reste compact en paysage étroit (rotation 640×320) ; à partir de 768 px,
+     168 px réservent le libellé Toutes les salles et le chevron sans déplacer les commandes. */
+  @media (min-width: 768px) {
+    #lfServiceToolbar .lfx-room { min-width: 168px; }
+    /* Une police large dépasse 168 px, et le champ ne suit que le texte choisi : il bougeait d'une salle à l'autre et
+       l'arrondi au pixel coupait le libellé. L'icône native, invisible et sans hauteur, réserve donc toujours
+       « Toutes les salles » (+ 1 px d'arrondi) dans la police réellement affichée. */
+    #lfServiceToolbar #fullRoom { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
+    #lfServiceToolbar #fullRoom::picker-icon { content: "Toutes les salles"; display: block; flex: none; height: 0; margin: 0; padding-right: 1px; overflow: hidden; visibility: hidden; }
+  }
+  /* En portrait tablette, garantir la largeur du contrôle lui-même, pas seulement son label. */
+  #lfServiceToolbar .lfx-bar--host[data-layout=tablet-portrait] #fullRoom { min-width: 168px; }
+  #lfServiceToolbar #fullRoom::picker(select) { box-sizing: border-box; min-width: min(240px, calc(100vw - 16px)); max-width: min(420px, calc(100vw - 16px)); max-height: min(420px, calc(100dvh - 80px)); margin-block: 6px; padding: 6px; overflow: auto; overscroll-behavior: contain;
+    border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .55); }
+  #lfServiceToolbar #fullRoom option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 11px; background: transparent; color: var(--ink); font-size: 15px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+  #lfServiceToolbar #fullRoom option::checkmark { flex: none; color: var(--rec); }
+  #lfServiceToolbar #fullRoom option:checked { background: var(--panel-2); font-weight: 750; }
+  #lfServiceToolbar #fullRoom option:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--rec) 14%, var(--panel)); }
+  #lfServiceToolbar #fullRoom option:focus-visible { outline: 3px solid var(--rec); outline-offset: -3px; }
+}
 #lfServiceToolbar .lfx-seg { padding: 0; gap: 2px; border: 0; border-radius: 14px; background: var(--head-2); }
 #lfServiceToolbar .lfx-seg-b { padding: 0 11px; border: 0; border-radius: 14px; background: none; color: #d5e6de; font-size: 14px; }
 #lfServiceToolbar .lfx-seg-b[aria-pressed=true] { background: #fff; color: #10382f; box-shadow: none; }
@@ -189,6 +214,28 @@
 #lfServiceToolbar .lfx-bar--host[data-layout=phone-landscape] { grid-template-columns: auto minmax(0, 1fr) auto; }
 #lfServiceToolbar .lfx-bar--host[data-layout=phone-landscape]:not([data-searching]) { display: flex; justify-content: space-between; }
 .lfx-bar--host[data-layout=phone-landscape]:not([data-searching]) .lfx-bar-center { display: none; }
+
+/* Fiche d'une table : zone client aérée ; la fiche défile seule, son titre et Fermer restent en vue */
+.lf .pop { max-height: calc(100% - 70px); overflow: hidden auto; overscroll-behavior: contain; }
+.lf[data-cinema] .pop { max-height: calc(100% - var(--lf-service-bar, 56px) - 74px - env(safe-area-inset-bottom)); }
+@media (max-width: 900px) {
+  .lf:not([data-cinema]) .pop { max-height: calc(100% - 16px); }
+  .lf[data-cinema] .pop { bottom: calc(66px + env(safe-area-inset-bottom)); } /* au-dessus des commandes du plan */
+}
+.lf #pop .btn { min-height: 44px; } /* .btn.main n'est pas la zone .main, dont la hauteur minimale est nulle */
+.lf .pop h3 { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 0; padding: 14px 14px 6px; background: var(--panel); }
+.lf .pop h3 .x { flex: none; width: 44px; height: 44px; }
+.lf .pop .meta { margin-top: 0; }
+.lf .pop :is(.g, .note, .next) { overflow-wrap: anywhere; }
+.lf .pop .row { flex-wrap: wrap; gap: 4px 8px; }
+.pop .lfx-guest-info { display: grid; gap: 10px; justify-items: start; margin: 10px 0 12px; }
+.pop .lfx-guest-info > .note { margin: 0; }
+.lf :is(.lfx-guest-info, .lfx-arr) .lfx-badge { max-width: 100%; }
+.lf .lfx-guest-info .lfx-badge { padding-block: 3px; border-radius: 14px; }
+.lf .lfx-badge-t { overflow-wrap: anywhere; }
+.lf :is(.lfx-guest-info, .lfx-arr) > [data-lfx-edit] { max-width: 100%; font-size: 14px; }
+/* Réservations attendues : l'action se détache du retard, du rang et des repères */
+.lf .lfx-arr > [data-lfx-edit] { margin: 10px 4px 0; }
 
 /* Commandes du plan : à gauche le service, à droite le zoom, chacune une seule fois */
 .lf[data-cinema] .ovr { top: auto; right: auto; bottom: calc(12px + env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); gap: 8px; }
