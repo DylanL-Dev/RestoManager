@@ -4,20 +4,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8'),load=f=>import(pathToFileURL(path.join(root,f)).href);
 const DEV=['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com'];
-const FLAG=/^const RM173_DAILY_MENU_RACCORD=(true|false);$/gm,MODULES=['daily-menu-host.mjs','daily-menu.mjs','daily-menu-model.mjs','daily-menu-icons.mjs','daily-menu.css'].map(f=>'ui/daily-menu/'+f+'?v=rm173-lot2c3');
+const FLAG=/^const RM173_DAILY_MENU_RACCORD=(true|false);$/gm,MODULES=['daily-menu-host.mjs','daily-menu.mjs','daily-menu-model.mjs','daily-menu-icons.mjs','daily-menu.css'].map(f=>'ui/daily-menu/'+f+'?v='+(/host|css/.test(f)?'rm173-lot2c4':'rm173-lot2c3'));
 const START='reservation/menu-start.mjs',PARTS=['menu.css','menu.mjs','menu-model.mjs'];
 
 test('Gestion : un seul drapeau, constant et éteint ; origine, canal et rôle exacts avant tout chargement',()=>{
  const auth=read('v3-connected-auth.js');assert.deepEqual([...auth.matchAll(FLAG)].map(m=>m[1]),['false']);
  assert.equal(auth.split('ui/daily-menu/').length,2,'un seul point de chargement');assert.doesNotMatch(auth,/^import[^;]*daily-menu/m,'jamais chargé d’office');
- const at=auth.indexOf("import('./ui/daily-menu/daily-menu-host.mjs?v=rm173-lot2c3')"),from=auth.lastIndexOf('if(dailyMenuAllowed()){',at);assert.ok(at>0&&from>0&&at-from<250,'rien n’est chargé avant le contrôle complet');
+ const at=auth.indexOf("import('./ui/daily-menu/daily-menu-host.mjs?v=rm173-lot2c4')"),from=auth.lastIndexOf('if(dailyMenuAllowed()){',at);assert.ok(at>0&&from>0&&at-from<250,'rien n’est chargé avant le contrôle complet');
  const origins=/const RM173_DAILY_MENU_ORIGINS=Object\.freeze\((\[[^\]]+\])\);/.exec(auth);assert.deepEqual(JSON.parse(origins[1].replaceAll("'",'"')),DEV);
  assert.doesNotMatch(auth,/service_role/);
 });
 // Le bloc du menu, tel qu'il est livré, exécuté avec une page, une horloge et un client Auth pilotés. Seul le drapeau change.
 const ME=Object.freeze({userId:'u1',restaurantId:'r1',role:'fb_admin'}),SID='11111111-1111-4111-8111-111111111111',SID2='22222222-2222-4222-8222-222222222222';
 const token=(claims,n=1)=>['e30',Buffer.from(JSON.stringify({n,name:'Zoé Éclair ✓',...claims})).toString('base64url'),'s'].join('.');
-const signed=(id='u1',session_id=SID,n=1)=>({user:{id},access_token:token({sub:id,session_id},n)});
+const signed=(id='u1',session_id=SID,n=1,exp=Math.floor(Date.now()/1000)+3600,o={})=>({user:{id},access_token:token({sub:id,session_id,exp},n),expires_at:exp,...o});
 // Chaque session qui n'est pas exactement celle du branchement, y compris quand son identité ne peut pas être prouvée.
 const OTHERS=[['autre personne',signed('u2')],['aucune session',null],['même compte reconnecté',signed('u1',SID2)],['sans identifiant de session',{user:{id:'u1'},access_token:token({sub:'u1'})}],['identifiant de session invalide',signed('u1','x')],['jeton illisible',{user:{id:'u1'},access_token:'abc'}],['jeton absent',{user:{id:'u1'}}],['jeton d’une autre personne',{user:{id:'u1'},access_token:token({sub:'u2',session_id:SID})}]];
 function wired({on=true,origin=DEV[0],channel='dev',connect=true}={}){
@@ -111,8 +111,12 @@ test('Renouvellements en chaîne : au plus une vérification par minute, et la d
  }
 });
 // ---------- R3 : aucun évènement Auth, aucune action ----------
-const stored=x=>x===null?null:JSON.stringify(x),GONE=[['autre personne',stored(signed('u2'))],['aucune session',null],['même compte reconnecté',stored(signed('u1',SID2))]];
-const UNSURE=[['emplacement refusé',Error('accès refusé')],['contenu illisible','{coupé'],['contenu vide',''],['jeton illisible',stored({user:{id:'u1'},access_token:'abc'})],['sans identifiant de session',stored({user:{id:'u1'},access_token:token({sub:'u1'})})],['lecture différée',Promise.resolve('x')]];
+const AGO=s=>Math.floor(Date.now()/1000)-s,stored=x=>x===null?null:JSON.stringify(x),GONE=[['autre personne',stored(signed('u2'))],['aucune session',null],['même compte reconnecté',stored(signed('u1',SID2))],['autre personne, expirée',stored(signed('u2',SID2,1,AGO(86400)))],['même compte reconnecté, expirée',stored(signed('u1',SID2,1,AGO(86400)))]];
+const UNSURE=[['emplacement refusé',Error('accès refusé')],['contenu illisible','{coupé'],['contenu vide',''],['jeton illisible',stored({user:{id:'u1'},access_token:'abc'})],['sans identifiant de session',stored({user:{id:'u1'},access_token:token({sub:'u1'})})],['lecture différée',Promise.resolve('x')],
+ // R4 : bonne personne et bonne session, mais validité passée ou impossible à établir.
+ ['expirée depuis 24 h',stored(signed('u1',SID,1,AGO(86400)))],['expirée à l’instant',stored(signed('u1',SID,1,AGO(1)))],['jeton sans échéance',stored(signed('u1',SID,1,undefined,{access_token:token({sub:'u1',session_id:SID})}))],
+ ['échéance du jeton en texte',stored(signed('u1',SID,1,String(AGO(-3600)),{expires_at:AGO(-3600)}))],['échéance rangée absente',stored(signed('u1',SID,1,undefined,{expires_at:undefined}))],['échéance rangée nulle',stored(signed('u1',SID,1,undefined,{expires_at:null}))],['échéance rangée en texte',stored(signed('u1',SID,1,undefined,{expires_at:String(AGO(-3600))}))],
+ ['échéance rangée plus lointaine que celle du jeton',stored(signed('u1',SID,1,undefined,{expires_at:AGO(-7200)}))],['échéance rangée passée',stored(signed('u1',SID,1,undefined,{expires_at:AGO(60)}))]];
 const watched=async(o={})=>{const p=wired({connect:false,...o});await p.open(()=>p.page.host,ME);p.log.length=0;p.page.reads=0;return p};
 test('Réponse tardive : session échangée en silence pendant l’attente, rien n’en sort et le menu est effacé, sans attendre la minuterie',async()=>{
  for(const [why,s] of GONE)for(const failed of [false,true]){
@@ -148,6 +152,13 @@ test('Preuve impossible : menu voilé et aucun appel, rien n’est détruit ; re
   p.page.stored=s;p.emit('focus');const n=p.page.veils.length;p.page.stored=stored(signed('u1',SID2));await p.run(30000);assert.equal(p.count('purge'),1,why);assert.deepEqual(p.page.veils.slice(n),[],'aucune réapparition')}
  for(const [why,s] of [...GONE,...UNSURE]){const p=wired({connect:false});p.page.stored=s;let n=0;await p.open(()=>{n++;return p.page.host},ME);assert.equal(n,0,'ouverture : '+why)}
 });
+test('Jeton renouvelé pour la même session expirée : rendu aussitôt, hors du rappel Auth ; caché, rien n’est lu',async()=>{
+ const p=await watched();p.page.stored=stored(signed('u1',SID,1,AGO(86400)));p.emit('focus');assert.equal(p.page.veils.at(-1),'unproven');
+ // Vérification du compte déjà faite il y a moins d'une minute : la reprise ne doit pas l'attendre, ni en demander une de plus.
+ p.page.stored=undefined;await p.run(0);p.recheck();await p.run(0);const calls=p.count('recheck');p.page.stored=stored(signed('u1',SID,1,AGO(5)));p.emit('focus');assert.equal(p.page.veils.at(-1),'unproven');
+ p.page.stored=stored(signed('u1',SID,2));const reads=p.page.reads;p.recheck();assert.equal(p.page.reads,reads,'rien pendant le rappel');assert.equal(p.page.veils.at(-1),'unproven');await p.run(0);assert.equal(p.page.veils.at(-1),'');assert.equal(p.count('recheck'),calls);assert.equal(p.count('rpc'),0);assert.equal(p.count('purge'),0);
+ p.page.hidden=true;p.emit('visibilitychange');p.page.reads=0;p.recheck();await p.run(0);assert.equal(p.page.reads,0,'caché');
+});
 test('Éteint ou refusé : ni minuterie, ni écoute, ni lecture de la session',async()=>{
  for(const [why,o] of REFUSED){const p=wired({connect:false,...o});let n=0;await p.open(()=>{n++;return p.page.host},ME);p.watch();await p.run(600000);assert.deepEqual([n,p.heard.length,p.jobs.size,p.page.reads,p.log.length,p.page.veils.length],[0,0,0,0,0,0],why)}
 });
@@ -162,10 +173,10 @@ test('Gestion : aucune commande ni variable d’adresse ne peut allumer le menu'
 });
 test('Cache réuni avec #465 : chaque marqueur une seule fois, chaque suffixe daté sans repli, anciennes adresses conservées',async()=>{
  const worker=read('sw.js'),html=read('v3-connected.html'),name=/^const CACHE='([^']+)';$/m.exec(worker)[1];
- for(const mark of ['rm173off1','lf366resp1','lffiche1','lfcontrast1','lfcftouch1'])assert.equal(name.split('-').filter(x=>x===mark).length,1,mark);
+ for(const mark of ['rm173off2','lf366resp1','lffiche1','lfcontrast1','lfcftouch1'])assert.equal(name.split('-').filter(x=>x===mark).length,1,mark);
  const css=/rm-coupdefeu\.css\?v=[\w.-]+/.exec(html)[0],floor=/rm-livefloor\.js\?v=[\w.-]+/.exec(read('rm-livefloor-connection.mjs'))[0],auth=/v3-connected-auth\.js\?v=[\w.-]+/.exec(html)[0];
- assert.match(css,/-lfcontrast1-lfcftouch1$/);assert.match(floor,/-lf454fs1-lffiche1$/);assert.match(auth,/-lf366resp1-rm173off1$/);
- const dated=[css,floor,auth],kept=dated.map(x=>x.replace(/-(?:lfcftouch1|lffiche1|rm173off1)$/,''));for(const f of [...dated,...kept])assert.equal(worker.split(JSON.stringify(f)).length,2,f);
+ assert.match(css,/-lfcontrast1-lfcftouch1$/);assert.match(floor,/-lf454fs1-lffiche1$/);assert.match(auth,/-lf366resp1-rm173off2$/);
+ const dated=[css,floor,auth],kept=[...dated.map(x=>x.replace(/-(?:lfcftouch1|lffiche1|rm173off2)$/,'')),auth.replace(/off2$/,'off1')];for(const f of [...dated,...kept])assert.equal(worker.split(JSON.stringify(f)).length,2,f);
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost',on=new Map();let pending;const key=x=>new URL(typeof x==='string'?x:x.url,origin).href;
   // Hors ligne, adresse datée absente du cache, ancienne version sans date présente : une erreur, jamais l'ancien fichier.
@@ -173,10 +184,10 @@ test('Cache réuni avec #465 : chaque marqueur une seule fois, chaque suffixe da
   for(const f of [...dated,...kept]){on.get('fetch')({request:{url:origin+scope+f,method:'GET',mode:'cors'},respondWith:p=>{pending=p}});assert.equal((await pending).type,'error',f)}
  }
 });
-test('Cache : nouvelle version unique, ancienne version lf366resp1 conservée, jamais de repli sur un vieux fichier',async()=>{
+test('Cache : nouvelle version unique, anciennes versions rm173off1 et lf366resp1 conservées, jamais de repli sur un vieux fichier',async()=>{
  const html=read('v3-connected.html'),worker=read('sw.js'),refs=[...html.matchAll(/v3-connected-auth\.js\?v=[\w.-]+/g)].map(m=>m[0]);
- assert.equal(refs.length,2);assert.equal(new Set(refs).size,1);assert.match(refs[0],/-lfrecmentions1-lf366resp1-rm173off1$/);const old=refs[0].replace(/-rm173off1$/,'');
- assert.match(worker,/const CACHE='[^']*-rm173off1-/);
+ assert.equal(refs.length,2);assert.equal(new Set(refs).size,1);assert.match(refs[0],/-lfrecmentions1-lf366resp1-rm173off2$/);const olds=[refs[0].replace(/off2$/,'off1'),refs[0].replace(/-rm173off2$/,'')];
+ assert.match(worker,/const CACHE='[^']*-rm173off2-/);assert.doesNotMatch(/const CACHE='[^']*'/.exec(worker)[0],/rm173off1/,'le cache déjà publié n’est pas réécrit');
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost',on=new Map(),store=new Map();let offline=false,pending;const key=x=>new URL(typeof x==='string'?x:x.url,origin).href;
   vm.runInNewContext(worker,{URL,Response,caches:{open:async()=>({put:async(k,v)=>store.set(key(k),v)}),match:async(k,o)=>o?.cacheName?store.get(key(k)):key(k).includes('?')?undefined:{old:true}},self:{location:new URL(origin),registration:{scope:origin+scope},addEventListener:(n,f)=>on.set(n,f)},fetch:async u=>{if(offline)throw Error('offline');return {ok:true,source:key(u)}}});
@@ -184,7 +195,7 @@ test('Cache : nouvelle version unique, ancienne version lf366resp1 conservée, j
   const get=async u=>{pending=undefined;on.get('fetch')({request:{url:u,method:'GET',mode:'cors'},respondWith:p=>{pending=p}});return pending?await pending:null};
   const menu=[...store.keys()].filter(u=>u.includes('daily-menu')),lit=read('v3-connected-auth.js').includes('const RM173_DAILY_MENU_RACCORD=true;');
   assert.deepEqual(menu.sort(),lit?MODULES.map(f=>origin+scope+f).sort():[],'éteint : rien du menu n’est téléchargé ; allumé : les cinq fichiers exacts');
-  offline=true;for(const f of [refs[0],old]){const u=origin+scope+f;assert.equal((await get(u)).source,u,f);store.delete(u);assert.equal((await get(u)).type,'error',f)}
+  offline=true;for(const f of [refs[0],...olds]){const u=origin+scope+f;assert.equal((await get(u)).source,u,f);store.delete(u);assert.equal((await get(u)).type,'error',f)}
   for(const f of MODULES)if(!lit)assert.equal((await get(origin+scope+f)).type,'error','pas de version non datée : '+f);
   for(const f of ['live.html','menu-start.mjs?v=x','menu.mjs?v=x','menu.css'])assert.equal(await get(origin+scope+'reservation/'+f),null,'portail client hors du cache : '+f);
  }
@@ -227,4 +238,15 @@ test('Minuit : même contenu et même empreinte, mais « aujourd’hui » ne sur
   for(const end=midnight+180000;;){await flush();const next=[...jobs].sort((a,b)=>a[1].t-b[1].t)[0];if(!next||next[1].t>end)break;now=Math.max(now,next[1].t);jobs.delete(next[0]);next[1].f();await flush();if(now>midnight)assert.notEqual(title,'Au menu aujourd’hui',`avance ${early} : ${now-midnight} ms après minuit`)}
   assert.equal(title,'Au menu ce soir',`avance ${early}`);assert.ok(seen.some(([t,x])=>t>=midnight&&x==='Au menu ce soir'));reader.close('left');
  }
+});
+// Une adresse déjà publiée garde son contenu : changer un de ces fichiers demande une nouvelle version, partout où il est nommé.
+const FROZEN={'ui/daily-menu/daily-menu.mjs?v=rm173-lot2c3':'08746f52651056d6162fab0e9f0ad0126758797b55620b8b077d041f2c5386b1','ui/daily-menu/daily-menu-model.mjs?v=rm173-lot2c3':'e0667d2585e7bc2eb4b2e1caff98b8b7fb4d7588d4e89923d9c69dd3d9bfc584','ui/daily-menu/daily-menu-icons.mjs?v=rm173-lot2c3':'4fc0d44834042e0351bfe36a23e05cce8fd2e75216ffc3569a2ff5c85bbd8070',
+ 'ui/daily-menu/daily-menu-host.mjs?v=rm173-lot2c4':'29f73efb306a67e708de9436dec471d4c5a7150807b4fddc68e127085dff18b6','ui/daily-menu/daily-menu.css?v=rm173-lot2c4':'980d5896d696e1e8eca7d057835c0782416a0b6986fcc50f90bbf47e9c72a40d','reservation/menu-start.mjs?v=rm173off1':'cff3a3762b3eba03caa50c67ff98014bbeedfe17e2a204bdda05f7b873c3b0a6'};
+test('Versions : chaque adresse du menu garde le contenu publié sous ce nom, et aucune autre n’est demandée',()=>{
+ const sha=f=>require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex');
+ for(const [url,hash] of Object.entries(FROZEN))assert.equal(sha(url.split('?')[0]),hash,url+' : contenu modifié sans nouvelle version');
+ const asked=new Set(),from=(file,re,dir)=>{for(const [,x] of read(file).matchAll(re))asked.add(path.posix.join(dir,x))};
+ from('v3-connected-auth.js',/'(\.\/ui\/daily-menu\/[^']+\?v=[^']+)'/g,'.');from('reservation/live.html',/"(menu-start\.mjs\?v=[^"]+)"/g,'reservation');
+ for(const f of fs.readdirSync(path.join(root,'ui/daily-menu')).filter(f=>f.endsWith('.mjs')))from('ui/daily-menu/'+f,/'(\.\/daily-menu[^']+\?v=[^']+)'/g,'ui/daily-menu');
+ assert.deepEqual([...asked].sort(),Object.keys(FROZEN).sort());
 });

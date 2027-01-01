@@ -1,5 +1,12 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-173 R5 — Carte du jour : attente accessible et nouvelle version de cache — CANDIDAT LOCAL, ÉTEINT (01/01/2027)
+
+- Base `b100b5e` (#466). Toujours éteint : aucune rubrique, aucun fichier du menu, aucune requête. SQL, Edge, droits et workflows inchangés.
+- Écran d'attente lisible et refermable quand la session est à vérifier ; il reste visible sans déplacer la page ni effacer la saisie.
+- Versions `rm173off2` (page, script, cache) et `rm173-lot2c4` (module et feuille modifiés). Adresses `rm173off1` et `lf366resp1` conservées. Retour arrière après publication : nouvelle version de cache, jamais `rm173off2` pour un autre contenu.
+- Local : `npm test` 1223 réussis, 0 échec, 2 ignorés ; 64 essais dans la vraie page Gestion ; passage depuis `b100b5e` prouvé avec le vrai service worker. Ni appareil réel, ni Safari, ni hébergé.
+
 ### RM-173 — Carte du jour : raccord Gestion et page client — CANDIDAT LOCAL, ÉTEINT (01/01/2027)
 
 - Base `066f6ee`, réconcilié avec #465. Drapeaux éteints : aucune rubrique, aucun fichier du menu, aucune requête. Seul ajout visible au réseau : le démarreur de la page client, qui s'arrête aussitôt.

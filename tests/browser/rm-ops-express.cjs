@@ -1461,6 +1461,8 @@ async function testLiveFloorRelease(fixedTime=time){
   await waitFloorSource(floor,'Service réel · synchronisé');
   await floor.getByRole('button',{name:'Plan en plein écran',exact:true}).tap();
   await page.waitForFunction(()=>Boolean(document.fullscreenElement));
+  // Entering fullscreen moves focus to its exit button on the next frame; Enter sent before that would leave fullscreen.
+  await page.waitForFunction(()=>document.getElementById('rmLiveFloor').shadowRoot.activeElement?.id==='fullExit');
   await floor.getByRole('button',{name:/^T4 · .*Départ à vérifier/}).press('Enter',{timeout:6000});
   await floor.getByRole('button',{name:'Gérer l’installation'}).click();
   const release=view.getByRole('button',{name:'Libérer T4',exact:true});
