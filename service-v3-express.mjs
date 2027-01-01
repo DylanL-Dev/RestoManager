@@ -958,7 +958,116 @@ export function mountExpress(main,readPlan,{employee}={}){
   resetView();update();search.focus({preventScroll:true});
  }
 
- launch.addEventListener('click',()=>setOpen(true));
+ // LF-CDF-01 B3b — Poste de commande Responsable, LOCAL ET OFF : meta rm-manager-cdf="b3" ET window.RestoCdfB1===1
+ // (aucune des deux n'est posée par la page ; OFF = Express historique, aucun import CDF). fb_admin réel seulement
+ // (les autres rôles gardent Express). Intention capturée AU GESTE, revérifiée après chaque attente ; contexte
+ // changé ⇒ abandon. Module indisponible ⇒ rien n'est ouvert (aucun repli). Départ : quick_release_v1 seul
+ // (CAS versionné, requireAtomic), jamais le canonique statut seul. Preuve de resynchronisation appliquée : geste.
+ // B3bR1 : navigation (restomanager:screen) ou événement de contexte PENDANT l'import annule le geste ; session
+ // d'authentification lue au geste et gardée (même utilisateur, nouveau session_id ⇒ fermeture) ; resync
+ // offerte seulement si l'hôte publie le marqueur d'application (sinon refusée) ; Échap ferme le Poste.
+ const cdfManagerWanted=()=>!employee&&document.querySelector('meta[name="rm-manager-cdf"]')?.content==='b3'&&window.RestoCdfB1===1&&canOpen();
+ let cdfPost=null,cdfGesture=0,cdfQueue=Promise.resolve(),cdfStyle=null,cdfScreenEpoch=0,cdfContextEpoch=0,cdfSessionModule=null;
+ // Garde de session préchargée dès que le Poste est activable (drapeaux locaux ET fb_admin), pour lire la session
+ // au plus près du geste. OFF ou autre rôle : aucune requête.
+ const cdfPreloadSession=()=>{if(cdfManagerWanted())cdfSessionModule??=import('./ui/coupdefeu/cdf-manager-session.mjs?v=lfcdf-r1').catch(()=>{cdfSessionModule=null;return null;});return cdfSessionModule;};
+ window.addEventListener('restomanager:screen',()=>{cdfScreenEpoch++;cdfClose();document.getElementById('rmCdfNotice')?.remove();});
+ window.addEventListener('restomanager:notification-context',()=>{cdfContextEpoch++;if(cdfPost&&window.RestoNotificationContext!==cdfPost.ctx)cdfClose();cdfPreloadSession();});
+ cdfPreloadSession();
+ const cdfIntent=()=>Object.freeze({ctx:window.RestoNotificationContext,scope:currentScope(),gesture:++cdfGesture,screen:cdfScreenEpoch,context:cdfContextEpoch});
+ const cdfStillValid=c=>c.gesture===cdfGesture&&c.screen===cdfScreenEpoch&&c.context===cdfContextEpoch&&
+  window.RestoNotificationContext===c.ctx&&currentScope()===c.scope&&cdfManagerWanted()&&!open&&!cdfPost;
+ // B3bR2 : refus d'ouverture (session non vérifiable, module indisponible) signalé, jamais silencieux.
+ // B3bR3 : région DÉDIÉE dans le flux, juste après le bouton « Mode Coup de feu » (aucune superposition) ;
+ // `reason` distingue session invalide et fonction indisponible.
+ function cdfNotice(reason){
+  document.getElementById('rmCdfNotice')?.remove();
+  const box=document.createElement('p');box.id='rmCdfNotice';box.className='rmCdfNotice';box.setAttribute('role','alert');box.dataset.reason=reason;
+  box.style.cssText='margin:8px 0;padding:10px 14px;border-radius:10px;border:1px solid #c2410c;background:#fff7ed;color:#7c2d12;font:600 15px/1.4 system-ui,sans-serif;max-width:560px';
+  box.textContent=reason==='session'?CDF_SESSION_REFUSED:CDF_UNAVAILABLE;
+  // Bouton visible (barre latérale) : juste après lui ; sinon (menu mobile refermé) : en tête du contenu visible.
+  const beside=launch.isConnected&&launch.offsetParent!==null;
+  (beside?launch:main).insertAdjacentElement(beside?'afterend':'afterbegin',box);
+  box.tabIndex=-1;if(!beside)box.focus({preventScroll:false});
+ }
+ const CDF_SESSION_REFUSED='Poste de commande indisponible : la session de connexion ne peut pas être vérifiée. Reconnectez-vous ou utilisez le mode complet.';
+ const CDF_UNAVAILABLE='Poste de commande indisponible : la fonction n’a pas pu être chargée. Rien n’a été ouvert ; le mode complet reste disponible.';
+ function cdfLoadStyle(){
+  cdfStyle??=new Promise((resolve,reject)=>{
+   const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./ui/coupdefeu/cdf.css?v=lfcdf-r1',import.meta.url).href;
+   link.onload=()=>resolve();link.onerror=()=>{link.remove();cdfStyle=null;reject(Error('cdf.css'));};document.head.append(link);
+   // Pendant le Poste : l'astuce flottante du Manager ne recouvre pas la vue (présentation seule).
+   const quiet=document.createElement('style');quiet.textContent='html.rmCdfManagerActive .rm-palette-hint{display:none!important}';document.head.append(quiet);
+  });
+  return cdfStyle;
+ }
+ function cdfClose(){
+  const post=cdfPost;if(!post)return;cdfPost=null;
+  for(const node of post.inerted)node.inert=false;
+  post.guard.destroy();post.resync.destroy();post.mounted.destroy();post.host.remove();
+  for(const [name,fn] of post.listeners)window.removeEventListener(name,fn);
+  document.documentElement.classList.remove('rmCdfManagerActive');
+  launch.setAttribute('aria-expanded','false');mobileLaunch.setAttribute('aria-expanded','false');
+  post.returnFocus?.focus?.({preventScroll:true});
+ }
+ async function cdfOpenOnce(c,returnFocus){
+  if(!cdfStillValid(c))return;
+  let modules,auth,sid0=null,sessionModule;
+  try{
+   // Session du GESTE : lue avant les imports du Poste (un changement pendant l'import est ainsi détecté).
+   sessionModule=await cdfPreloadSession();
+   if(!sessionModule){if(cdfStillValid(c))cdfNotice('unavailable');return;}
+   auth=await sessionModule.hostAuth();
+   sid0=await sessionModule.readSessionId(auth);
+   if(!cdfStillValid(c))return;
+   if(!sid0){cdfNotice('session');return;}
+   modules=await Promise.all([import('./ui/coupdefeu/cdf-host-adapter.mjs?v=lfcdf-r1'),import('./ui/coupdefeu/cdf-view.mjs?v=lfcdf-r1'),
+    import('./ui/coupdefeu/cdf-manager-resync.mjs?v=lfcdf-r1'),cdfLoadStyle()]);
+  }catch(error){window.RestoErrors?.diagnostic?.('cdf-manager',error);if(cdfStillValid(c))cdfNotice('unavailable');return;}
+  if(!cdfStillValid(c))return;
+  const [{mountManagerPosteCommande,frameKey},{mountCommandView},{createManagerResync}]=modules,{createSessionGuard}=sessionModule;
+  const guard=await createSessionGuard({auth,userId:c.ctx.userId,onLost:()=>{cdfGesture++;cdfClose();}});
+  // Session illisible, autre utilisateur, ou session changée depuis le geste : rien n'est monté (fail closed).
+  if(!guard||guard.key()!==sid0||!cdfStillValid(c)){guard?.destroy();if(cdfStillValid(c))cdfNotice('session');return;}
+  const host=element('section','','rmCdfManager');host.id='rmCdfManager';host.setAttribute('aria-label','Poste de commande');
+  host.style.cssText='position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--cmd-bg,#f3f6f1)';
+  document.body.append(host);
+  let mounted=null;
+  const resync=createManagerResync({win:window,frameOf:()=>mounted?frameKey(mounted.adapter.read()):null,session:()=>guard.key()});
+  mounted=mountManagerPosteCommande(host,{win:window,readPlan,enabled:true,mountView:mountCommandView,requireAtomic:true,
+   resyncProof:resync.proof,...(resync.available()?{onResync:()=>resync.request()}:{}),onReload:()=>location.reload(),
+   // B3bR2 : chaque envoi lié à la session de connexion prouvée par la garde (sinon refus, rien n'est envoyé).
+   bindSession:()=>guard.valid()?{session:guard.key(),user:c.ctx.userId}:null,
+   nav:[{label:'Mode complet',href:'#rm-mode-complet',icon:'map'},{label:'Coup de feu',href:'#rush',icon:'zap',current:true}]});
+  // Contrôleur chargé sans garantie « chemin versionné seul » (module ancien en cache, etc.) : rien n'est monté.
+  if(mounted&&(mounted.adapter.controller.atomicOnly!==true||mounted.adapter.controller.sessionBound!==true)){mounted.destroy();mounted=null;}
+  if(!mounted){guard.destroy();resync.destroy();host.remove();cdfNotice('unavailable');return;}
+  const listeners=[
+   // Échap : ferme le Poste, sauf si une fenêtre du Poste (confirmation, tiroir) est ouverte — elle se ferme d'abord.
+   ['keydown',event=>{if(event.key!=='Escape'||event.defaultPrevented||!cdfPost||cdfPost.host.querySelector('dialog[open]'))return;event.preventDefault();cdfClose();}]
+  ];
+  for(const [name,fn] of listeners)window.addEventListener(name,fn);
+  host.addEventListener('click',event=>{if(!event.target.closest?.('a[href="#rm-mode-complet"]'))return;event.preventDefault();cdfClose();});
+  // Le Manager reste en place dessous mais hors d'atteinte (clavier, lecteur d'écran) tant que le Poste est ouvert.
+  const inerted=[...document.body.children].filter(node=>node!==host&&!node.inert&&node.tagName!=='SCRIPT');
+  for(const node of inerted)node.inert=true;
+  cdfPost={host,mounted,resync,guard,listeners,returnFocus,inerted,ctx:c.ctx};
+  // Focus initial sur la région stable « Coup de feu » (tabindex -1 ; le titre h1 est re-rendu).
+  host.querySelector('[data-cdf="cmd"]')?.focus?.({preventScroll:true});
+  document.documentElement.classList.add('rmCdfManagerActive');
+  launch.setAttribute('aria-expanded','true');mobileLaunch.setAttribute('aria-expanded','true');
+ }
+ function openFromLaunch(returnFocus){
+  if(!cdfManagerWanted()){setOpen(true,returnFocus);return;}
+  if(cdfPost)return;
+  document.getElementById('rmCdfNotice')?.remove();
+  const intent=cdfIntent();
+  cdfQueue=cdfQueue.then(()=>cdfOpenOnce(intent,returnFocus)).catch(()=>{});
+ }
+ // Élément d'origine réel (comportement #467 : setOpen capturait document.activeElement), par exemple le bouton
+ // « Coup de feu » du bureau Tables qui clique le lanceur caché ; repli sûr sur le lanceur si rien de valide.
+ const launchOpener=()=>{const a=document.activeElement;return a&&a!==document.body&&a.isConnected&&typeof a.focus==='function'?a:launch;};
+ launch.addEventListener('click',()=>openFromLaunch(launchOpener()));
  // The supplied panel takes the first simulation key. Keep a different venue's
  // fictional departure details out of the active simulation.
  window.addEventListener('click',event=>{
@@ -969,7 +1078,7 @@ export function mountExpress(main,readPlan,{employee}={}){
  mobileLaunch.addEventListener('click',()=>{
   if(!canOpen()||!styled)return;
   accountToggle?.click();
-  setOpen(true,accountToggle);
+  openFromLaunch(accountToggle);
  });
  search.addEventListener('input',()=>{if(!search.value.trim())otherDates=false;update();});
  $('[data-guests]').addEventListener('input',()=>{passageTable=null;invalidateOccupant();update();});

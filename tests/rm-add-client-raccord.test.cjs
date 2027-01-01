@@ -129,7 +129,7 @@ test('RM-ADD-CLIENT receipts: unknown stays, pending is released, orphan entry i
   assert.equal(g.store.has(g.PENDING_KEY), false); assert.match([...g.store.values()].join(), /o1[^]*o2/); assert.deepEqual([o.owns('o1'), o.owns('o2'), o.owns('o3')], [true, true, false]);
   o.acknowledge('A'); const later = quarantine(g.source); assert.deepEqual([later.pending('A'), later.pending('B')], [false, true], 'chaque compte averti une fois, original gardé');
   const html = read('v3-connected.html');
-  assert.ok(html.indexOf('ui/add-client/add-client-entry.mjs') < html.indexOf('src="v3-supabase-booking.js'), 'évalué avant booking-draft.js');
+  assert.ok(html.indexOf('ui/add-client/add-client-entry.mjs') < html.indexOf('src="lfcdfr2/v3-supabase-booking.js'), 'évalué avant booking-draft.js');
 });
 
 /** Stockage en panne : `throws` (quota, refus) ou écriture sans effet, pour toutes les clés ou seulement celles du lot. */

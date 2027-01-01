@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
-const parent='v3-supabase-booking.js?v=2027.4-minuit3-passage1-rm05c1-rm384r2-lf405-claim1-lfhold1-lfconfirm1-lfmentions1';
+const parent='lfcdfr2/v3-supabase-booking.js?v=2027.4-minuit3-passage1-rm05c1-rm384r2-lf405-claim1-lfhold1-lfconfirm1-lfmentions1-lfcdfr2';
 const child='booking-draft.js?v=20261117-rm016-readonly-rm05c1-lfhold1-lfconfirm1-lfmentions1';
 function worker(exactHit=false){
  const listeners={},fetched=[],stored=[],cacheNames=[],lookups=[];
@@ -23,7 +23,7 @@ function worker(exactHit=false){
 }
 test('connected shell imports the corrected booking module and its corrected draft dependency by exact new URLs',()=>{
  assert.ok(read('v3-connected.html').includes('src="'+parent+'"'));
- assert.ok(read('v3-supabase-booking.js').includes("'./"+child+"'"));
+ assert.ok(read('lfcdfr2/v3-supabase-booking.js').includes("'../"+child+"'")); // même module de brouillon (racine)
 });
 test('new DEV PWA shell installs both new versioned URLs and uses a unique cache generation',async()=>{
  const w=worker();let pending;

@@ -59,6 +59,6 @@ for(const scope of ['/','/RestoManager/'])test('raccord : hors ligne, version ex
   fetch:async x=>{if(offline)throw Error('offline');return {ok:true,source:key(x),clone(){return this}};}});
  listeners.get('install')({waitUntil:p=>{pending=p}});await pending;offline=true;const current=[...stores.values()][0];
  const get=async url=>{listeners.get('fetch')({request:{url,method:'GET',mode:'cors'},respondWith:p=>{pending=p},waitUntil(){}});return pending;};
- const auth='v3-connected-auth.js?v='+after('v3-connected.html').match(/v3-connected-auth\.js\?v=([\w.-]+)/)[1];
+ const auth=after('v3-connected.html').match(/((?:lfcdfr2\/)?v3-connected-auth\.js\?v=[\w.-]+)/)[1]; // raccord LF-CDF-01 : chemin neuf lfcdfr2/
  for(const ref of [...MODULES,auth]){const url=origin+scope+ref;assert.equal((await get(url))?.source,url,ref);current.delete(url);stores.set('ancien',new Map([[url.split('?')[0],{old:true}]]));assert.equal((await get(url)).type,'error',ref);stores.delete('ancien');}
 });

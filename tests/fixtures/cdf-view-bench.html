@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Banc d'essai local — Coup de feu, Poste de commande</title>
+<link rel="stylesheet" href="../../ui/coupdefeu/cdf.css">
+<style>
+  html,body{margin:0;background:#eef2ee}
+  .bench{font:12.5px/1.3 system-ui,sans-serif;background:#1d1b16;color:#f4efe3;padding:6px 12px;border-bottom:2px dashed #e5b84a}
+  .bench b{color:#f6cf6b}
+  .bench output{display:block;color:#f4efe3;min-height:1.3em}
+</style>
+<script src="../../reservation-engine.js"></script>
+</head>
+<body>
+<div class="bench" role="region" aria-label="Banc d'essai (hors produit)">
+  <b>BANC D'ESSAI LOCAL</b> · données fictives, aucun appel réseau, aucune écriture réelle.
+  <output id="bench-log" aria-live="polite"></output>
+</div>
+<div id="cdf-root"></div>
+<script type="module" src="./cdf-view-bench.mjs"></script>
+</body>
+</html>
