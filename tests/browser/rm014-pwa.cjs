@@ -81,7 +81,12 @@ async function reset(page){await page.evaluate(()=>{window.RestoPrepareNewReserv
   });
   assert.equal(designOffline,true,'Design System chargé au redémarrage hors ligne');
 
-  await page.locator('.rmdk [data-act="bell"]:visible, .serviceBell:visible').click();assert.match(await page.locator('[data-notification-id="important:sync"]').innerText(),/hors ligne/);assert.equal(await page.locator('[data-notification-id^="release:"]').count(),0);pass('Controlled PWA offline shell: explicit stale status, no fake update '+(basePath||'/'));
+  // The desk mounts after startup and hides the legacy header. Wait for its own bell: a click locked onto the
+  // legacy one would wait forever once that header disappears (same choice as rm014-dismiss).
+  const bell=page.locator('html.rmdk-on .rmdk [data-act="bell"]:visible');await bell.waitFor();
+  assert.equal(await page.locator('[data-act="bell"]:visible, .serviceBell:visible').count(),1,'exactly one visible bell');
+  await bell.click();await page.locator('#serviceReminderPanel[open]').waitFor();
+  assert.match(await page.locator('[data-notification-id="important:sync"]').innerText(),/hors ligne/);assert.equal(await page.locator('[data-notification-id^="release:"]').count(),0);pass('Controlled PWA offline shell: explicit stale status, no fake update '+(basePath||'/'));
   await context.setOffline(false);assert.deepEqual(v.errors,[]);assert.ok(!getCalls().some(c=>c.name&&c.name!=='booking_draft_v3'));await context.close();
  }
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:results.length,failed:0,results,network:'Loopback only; actual SW; in-memory bridge'},null,2));

@@ -202,6 +202,87 @@ scenario('même session, page laissée ouverte : dix relectures et cinquante ret
  // Jeton réellement renouvelé : même identifiant de session, donc rien ne bouge non plus.
  assert.equal(await p.evaluate(async()=>(await window.__client.auth.refreshSession()).error),null);await p.waitForTimeout(1500);assert.deepEqual(await field(p),KEPT);assert.equal(sid(p.bearers.at(-1)),sid(p.bearers[0]));assert.equal(await p.locator('.rmdm-dish').count(),3);await p.done();
 });
+// ---------- R4 : même session, mais expirée ; fenêtre ouverte pendant l'attente ----------
+const claimsOf=s=>JSON.parse(Buffer.from(s.access_token.split('.')[1],'base64url')),mine=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('banc-session')));
+// Vrai jeton de la même session, signé par le banc, dont l'échéance est passée de 24 h.
+const expired=s=>{const exp=Math.floor(Date.now()/1000)-86400;return {...s,access_token:b.sign({...claimsOf(s),iat:exp-3600,exp}),expires_at:exp}};
+const unseen=async(p,why)=>{assert.equal(await p.evaluate(()=>[...document.querySelectorAll('#manageDailyMenu .rmdm, #manageDailyMenu .rmdm *')].filter(x=>getComputedStyle(x).visibility!=='hidden').length),0,why+' : rien de visible');assert.doesNotMatch(await p.locator('body').ariaSnapshot(),/Omble|Velouté|Publier|Arachides|Enregistrer en brouillon/,why+' : rien pour une aide technique')};
+const shown=p=>p.waitForFunction(()=>{const m=document.querySelector('.rmdm');return m&&getComputedStyle(m).visibility==='visible'&&!document.querySelector('.rmdm-wait')});
+scenario('même session expirée depuis 24 h : voilée sans rien demander au réseau, rendue intacte après un vrai renouvellement',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open('a',{watch:300});await p.unfold();await typing(p);await calm(p);const now=await mine(p),n=p.bearers.length,auth=()=>p.asked.filter(u=>/auth\/v1/.test(u)).length,before=auth();
+ await swap(p,expired(now));await p.locator('.rmdm-wait').waitFor({timeout:3000});await unseen(p,'expirée');assert.equal(await p.box.count(),1,'rien d’effacé');
+ await p.locator('.rmdm-wait').getByRole('button',{name:'Vérifier'}).click();await p.waitForTimeout(900);await unseen(p,'après Vérifier');await quiet(p,n,'expirée');assert.equal(auth(),before,'ni renouvellement, ni lecture Auth');
+ const r=await b.api(38871,'/token?grant_type=refresh_token',{body:{refresh_token:now.refresh_token}});assert.equal(r.status,200);assert.equal(claimsOf(r.body).session_id,claimsOf(now).session_id,'même session');assert.notEqual(r.body.access_token,now.access_token);
+ await p.evaluate(()=>document.activeElement.blur());await swap(p,r.body);await shown(p);assert.deepEqual(await field(p),KEPT);await quiet(p,n,'renouvelée');assert.equal(auth(),before);await p.done();
+});
+for(const [name,who] of SWAPS)scenario('session expirée puis '+name+' : effacée sans réapparaître',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open('a',{watch:300});await p.unfold();await STATES['une fenêtre ouverte'](p);await calm(p);const n=p.bearers.length,other=who&&await session(who);await swap(p,expired(await mine(p)));await p.locator('dialog.rmdm-wait[open]').waitFor({timeout:3000});
+ await p.evaluate(()=>{window.__back=false;const m=document.querySelector('.rmdm');new MutationObserver(()=>{if(m.isConnected&&getComputedStyle(m).visibility!=='hidden')window.__back=true}).observe(m,{attributes:true})});
+ await swap(p,other&&expired(other));await p.box.waitFor({state:'detached',timeout:3000});assert.equal(await p.evaluate(()=>window.__back),false);await quiet(p,n,name);await clean(p);
+ // Plus aucune fenêtre : le reste de Gestion répond.
+ const head=p.locator('[data-screen="administration"] details:not(#manageDailyMenu) > summary.managementGroupHead:visible').first(),was=await head.evaluate(x=>x.parentElement.open);await head.click();assert.equal(await head.evaluate(x=>x.parentElement.open),!was);await p.done();
+});
+for(const [where,o] of [['téléphone, clair',{width:390,viewport:{width:390,height:520}}],['téléphone, sombre',{width:390,theme:'dark'}],['ordinateur au clavier, clair',{}],['ordinateur au clavier, sombre',{theme:'dark'}]])scenario('fenêtre ouverte et session à vérifier, '+where+' : attente lisible, Vérifier, Fermer, reste de Gestion libre, puis reprise exacte',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const touch=Boolean(o.width),p=await open('a',{watch:300,...o});await p.unfold();await STATES['une fenêtre ouverte'](p);
+ const press=async(name,key)=>{const x=p.locator('.rmdm-wait').getByRole('button',{name,exact:true});if(touch)return x.tap();if(key)return p.keyboard.press(key);await x.focus();await p.keyboard.press('Enter')};
+ // Saisie de la fenêtre, pas encore validée.
+ const boxes=p.dlg.locator('input[type=checkbox]');for(const i of [1,3])await boxes.nth(i).check();await p.evaluate(()=>{window.__d=document.querySelector('.rmdm-dlg');window.__nodes=[...window.__d.querySelectorAll('*')];window.__field=[...window.__d.querySelectorAll('input')][3];window.__field.focus();window.__d.scrollTop=40;window.__top=window.__d.scrollTop});
+ const same=()=>p.evaluate(()=>[window.__d.matches(':modal'),[...window.__d.querySelectorAll('*')].every((x,i)=>x===window.__nodes[i]),[...window.__d.querySelectorAll('input[type=checkbox]')].map((x,i)=>x.checked?i:-1).filter(i=>i>=0),document.activeElement===window.__field,window.__d.scrollTop===window.__top]),exact=[true,true,[1,3],true,true];assert.deepEqual(await same(),exact);if(o.viewport)assert.equal(await p.evaluate(()=>window.__top),40,'petit écran : la fenêtre défile');
+ await calm(p);const n=p.bearers.length,own=await mine(p),lose=()=>p.evaluate(()=>localStorage.setItem('banc-session','{coupé')),wait=p.locator('dialog.rmdm-wait[open]');
+ // 1. Preuve revenue seule : tout est rendu sans geste.
+ await lose();await p.waitForFunction(()=>getComputedStyle(document.querySelector('.rmdm')).visibility==='hidden');
+ assert.equal(await p.evaluate(()=>[...document.querySelectorAll('button,summary,a[href]')].some(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e&&(x===e||x.contains(e))})),true,'au moins une commande atteignable au doigt ou à la souris');
+ await wait.waitFor({timeout:3000});await unseen(p,'attente');await swap(p,own);await shown(p);assert.deepEqual(await same(),exact);
+ // 2. Attente : une vraie fenêtre, nommée, avec deux boutons atteignables.
+ await lose();await wait.waitFor({timeout:3000});await unseen(p,'attente');assert.equal(await wait.evaluate(x=>x.matches(':modal')&&x.contains(document.activeElement)),true);assert.equal(await p.getByRole('dialog').count(),1);await has(p.getByRole('dialog',{name:/Vérification de la session/}),/masqué/);assert.equal(await wait.getByRole('status').count(),1);
+ await shot(p,'attente-'+(touch?'tel':'pc')+'-'+(o.theme||'light'));
+ for(const name of ['Vérifier','Fermer']){const r=await wait.getByRole('button',{name,exact:true}).evaluate(x=>{const r=x.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return [r.width>=44&&r.height>=44,r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,x===e||x.contains(e)]});assert.deepEqual(r,[true,true,true],name)}
+ const ratio=await wait.evaluate(box=>{const rgb=c=>c.match(/[\d.]+/g).map(Number),l=c=>{const [r,g,b]=rgb(c).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b},bg=x=>{for(;x;x=x.parentElement){const c=getComputedStyle(x).backgroundColor;if(rgb(c)[3]!==0)return c}return 'rgb(255,255,255)'};return Math.min(...[...box.querySelectorAll('h2,p,button')].map(x=>{const [a,b]=[l(getComputedStyle(x).color),l(bg(x))].sort((a,b)=>b-a);return (a+.05)/(b+.05)}))});assert.ok(ratio>=4.5,'contraste '+ratio);
+ if(!touch){for(let i=0;i<5;i++){await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>{const a=document.activeElement;return a===document.body||Boolean(a.closest('.rmdm-wait'))}),true,'le clavier reste dans l’attente')}}
+ await press('Vérifier');await has(wait,/toujours/i);await unseen(p,'après Vérifier');await p.waitForTimeout(500);await quiet(p,n,'Vérifier');
+ // 3. Fermer ou Échap : l'attente reste dans la rubrique et le reste de Gestion répond.
+ await press('Fermer','Escape');const note=p.locator('.rmdm-wait');await has(note,/Session|session/);assert.equal(await p.evaluate(()=>document.querySelectorAll(':modal').length),0);assert.equal(await note.evaluate(x=>x.contains(document.activeElement)),true,'focus gardé dans l’attente');await unseen(p,'refermée');
+ const head=p.locator('[data-screen="administration"] details:not(#manageDailyMenu) > summary.managementGroupHead:visible').first(),was=await head.evaluate(x=>x.parentElement.open);if(touch)await head.tap();else{await head.focus();await p.keyboard.press('Enter')}assert.equal(await head.evaluate(x=>x.parentElement.open),!was,'autre rubrique utilisable');const at=await p.evaluate(()=>{window.__at=document.activeElement;return window.__at.tagName});
+ // 4. Preuve revenue alors que la personne est ailleurs : annoncée, sans ouvrir de fenêtre ni prendre le focus.
+ const ready=()=>p.waitForFunction(()=>/Session vérifiée/.test(document.querySelector('.rmdm-wait')?.textContent));await swap(p,own);await ready();assert.equal(await p.evaluate(()=>document.activeElement===window.__at),true,at);assert.equal(await p.evaluate(()=>document.querySelectorAll(':modal').length),0);await unseen(p,'vérifiée, pas encore reprise');
+ // Ouvrir une autre rubrique a replié celle-ci, comme partout dans Gestion : on y revient.
+ if(!await p.evaluate(()=>document.getElementById('manageDailyMenu').open))touch?await p.head.tap():await p.head.click();await has(note,/Session vérifiée/);await unseen(p,'rubrique rouverte');
+ // Perdue de nouveau entre-temps : « Reprendre » revérifie et ne montre rien.
+ await p.evaluate(()=>{window.__own=localStorage.getItem('banc-session');const b=document.querySelector('.rmdm-wait button');localStorage.setItem('banc-session','{coupé');b.click()});await unseen(p,'reperdue');await p.waitForFunction(()=>/toujours pas/.test(document.querySelector('.rmdm-wait').textContent));await swap(p,own);await ready();
+ await press('Reprendre la saisie');await shown(p);assert.deepEqual(await same(),exact);await quiet(p,n,'reprise');
+ // La fenêtre fonctionne encore : Échap la referme et le focus revient dans le menu.
+ await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.querySelector('.rmdm-dlg').open);await p.waitForFunction(()=>document.activeElement.closest('.rmdm')!==null,null,{timeout:2000});/* l'évènement de fermeture suit d'une tâche */await p.done();
+});
+// ---------- R5 : preuve revenue entre le geste et l'évènement « close » ; attente visible sans faire défiler ----------
+for(const [how,o] of [['Fermer au doigt',{width:390}],['Fermer au clavier',{}],['Échap',{}]])scenario('preuve revenue juste après '+how+', avant la fin de la fermeture : aucune fenêtre ne se rouvre',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open('a',{watch:600000,...o});await p.unfold();await STATES['une fenêtre ouverte'](p);await calm(p);const n=p.bearers.length,own=await mine(p);
+ await p.evaluate(()=>{localStorage.setItem('banc-session','{coupé');window.dispatchEvent(new Event('focus'))});const box=p.locator('dialog.rmdm-wait[open]');await box.waitFor();
+ // Dès que la fenêtre d'attente se ferme, et avant que la page n'en soit prévenue, la session redevient lisible et le retour de focus la fait relire.
+ await p.evaluate(own=>{const x=document.querySelector('dialog.rmdm-wait');window.__seen=[];x.addEventListener('close',()=>window.__seen.push('close'),true);const m=new MutationObserver(()=>{if(x.open&&x.isConnected)return;m.disconnect();window.__seen.push('preuve');localStorage.setItem('banc-session',JSON.stringify(own));window.dispatchEvent(new Event('focus'))});m.observe(document.getElementById('manageDailyMenu'),{subtree:true,childList:true,attributes:true,attributeFilter:['open']})},own);
+ if(how==='Échap')await p.keyboard.press('Escape');else if(o.width)await box.getByRole('button',{name:'Fermer'}).tap();else{await box.getByRole('button',{name:'Fermer'}).focus();await p.keyboard.press('Enter')}
+ await p.waitForTimeout(400);assert.equal(await p.evaluate(()=>window.__seen[0]),'preuve','la preuve est bien arrivée avant « close »');
+ assert.equal(await p.evaluate(()=>document.querySelectorAll(':modal').length),0,'aucune fenêtre rouverte');await unseen(p,'après '+how);
+ const note=p.locator('div.rmdm-wait');await has(note,/Session vérifiée/);await note.getByRole('button',{name:'Reprendre la saisie'}).click();await shown(p);assert.equal(await p.evaluate(()=>document.querySelector('.rmdm-dlg').matches(':modal')),true);await quiet(p,n,how);await p.done();
+});
+// Entièrement dans l'écran, au-dessus de la barre de navigation, et rien devant.
+const inView=p=>p.evaluate(()=>{const x=document.querySelector('div.rmdm-wait'),r=x.getBoundingClientRect(),b=x.querySelector('button').getBoundingClientRect(),hit=(a,c)=>{const e=document.elementFromPoint(a,c);return Boolean(e)&&x.contains(e)};return [r.top>=0&&r.bottom<=innerHeight,hit(r.x+r.width/2,r.y+8),hit(r.x+r.width/2,r.bottom-6),hit(b.x+b.width/2,b.y+b.height/2)]});
+for(const [where,o] of [['petit téléphone',{width:360,viewport:{width:360,height:480}}],['téléphone, sombre',{width:390,theme:'dark'}],['téléphone couché',{width:740,viewport:{width:740,height:360},isMobile:true}],['ordinateur',{viewport:{width:1280,height:600}}]])scenario('session à vérifier pendant une saisie, '+where+' : attente visible à chaque défilement, page et champ actif inchangés',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open('a',{watch:300,...o});await p.unfold();await typing(p);await calm(p);const n=p.bearers.length,own=await mine(p);
+ await p.locator('.rm-palette-hint').waitFor({state:'detached'});/* astuce du clavier, déjà en place : 12 s après le chargement */const places=await p.evaluate(()=>{const r=document.querySelector('.rmdm').getBoundingClientRect(),y=scrollY;return [r.top+y-20,r.top+y+(r.height-innerHeight)/2].map(Math.round)});assert.ok(places[1]>places[0],'contenu plus haut que l’écran');
+ for(const y of places){
+  await p.evaluate(y=>{window.__field.focus({preventScroll:true});scrollTo({top:y,behavior:'instant'})},y);const at=await p.evaluate(()=>scrollY);
+  await p.evaluate(()=>localStorage.setItem('banc-session','{coupé'));await p.locator('div.rmdm-wait').waitFor();await p.waitForTimeout(80);
+  assert.deepEqual(await inView(p),[true,true,true,true],'défilement '+y);assert.equal(await p.evaluate(()=>scrollY),at,'la page ne bouge pas');assert.equal(await p.evaluate(()=>document.activeElement===document.body),true,'le focus n’est pas pris');await unseen(p,where);
+  if(y===places[1])await shot(p,'note-'+o.width+'-'+(o.theme||'light'));
+  await swap(p,own);await shown(p);assert.equal(await p.evaluate(()=>scrollY),at,'retour au même endroit');assert.deepEqual(await field(p),KEPT);
+ }
+ await quiet(p,n,where);await p.done();
+});
+for(const [where,o] of [['petit téléphone',{width:360,viewport:{width:360,height:480}}],['téléphone couché',{width:740,viewport:{width:740,height:360},isMobile:true}]])scenario('attente refermée, '+where+' : la note reste visible, sans faire défiler la page',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open('a',{watch:300,...o});await p.unfold();await STATES['une fenêtre ouverte'](p);const own=await mine(p),at=await p.evaluate(()=>scrollY);
+ await p.evaluate(()=>localStorage.setItem('banc-session','{coupé'));await p.locator('dialog.rmdm-wait[open]').getByRole('button',{name:'Fermer'}).tap();await p.locator('div.rmdm-wait').waitFor();await p.waitForTimeout(100);
+ assert.deepEqual(await inView(p),[true,true,true,true]);assert.equal(await p.evaluate(()=>scrollY),at);await swap(p,own);await has(p.locator('div.rmdm-wait'),/Session vérifiée/);assert.deepEqual(await inView(p),[true,true,true,true]);assert.equal(await p.evaluate(()=>scrollY),at);await p.done();
+});
 // Un navigateur sans écran ne cache pas vraiment ses onglets : l'état est simulé, les évènements sont ceux du navigateur.
 const HIDE=`window.__show=v=>{for(const [k,x] of [['hidden',!v],['visibilityState',v?'visible':'hidden']])Object.defineProperty(document,k,{configurable:true,get:()=>x});document.dispatchEvent(new Event('visibilitychange'))};`;
 scenario('onglet caché puis rouvert : contenu masqué entre-temps, rendu tel quel à la même session, jamais remontré à une autre',async()=>{
@@ -237,8 +318,13 @@ scenario('même compte reconnecté dans la page : l’ancien écran est retiré 
 scenario('renouvellements rapprochés et horloge du poste en avance : une seule vérification, ni boucle ni oubli',async()=>{
  await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open();await p.unfold();let n=p.bearers.length;
  await p.evaluate(async()=>{for(let i=0;i<3;i++)await window.__client.auth.refreshSession()});await p.waitForTimeout(1000);assert.equal(p.bearers.length,n+1,'trois renouvellements');await p.done();
- const q=await open('a',{gap:3000});await q.unfold();n=q.bearers.length;await q.evaluate(()=>{const real=Date.now;Date.now=()=>real()+2*3600*1000;window.__auth.events.length=0;return window.__client.auth.refreshSession()});// Délai d'une minute ramené à 3 s ici seulement.
+ const q=await open('a',{gap:3000});await q.unfold();n=q.bearers.length;await q.evaluate(()=>{const real=Date.now;const {exp,iat}=JSON.parse(atob(JSON.parse(localStorage.getItem('banc-session')).access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));Date.now=()=>real()+(exp-iat-60)*1000;window.__auth.events.length=0;return window.__client.auth.refreshSession()});// Avance : une minute de moins que la durée d'un jeton. Le client Auth le renouvelle à chaque lecture, mais il reste valable ici. Délai d'une minute ramené à 3 s ici seulement.
  await q.waitForTimeout(8000);const seen=[q.bearers.length-n,await q.evaluate(()=>window.__auth.events.filter(e=>e==='TOKEN_REFRESHED').length)];assert.ok(seen[0]>=1&&seen[0]<=3&&seen[1]<=9,'appels, renouvellements en 8 s : '+seen);await q.done();
+});
+scenario('horloge du poste en avance de plus d’une durée de jeton : menu voilé, ni boucle, ni appel, ni perte',async()=>{
+ await b.plan('a','2027-01-11','2027-01-17',WEEK());const p=await open('a',{watch:300,gap:1000});await p.unfold();await typing(p);const n=p.bearers.length;await p.evaluate(()=>{window.__real=Date.now;Date.now=()=>window.__real()+2*3600*1000;window.__auth.events.length=0;return window.__client.auth.refreshSession()});
+ await p.locator('.rmdm-wait').waitFor();await p.waitForTimeout(4000);const seen=await p.evaluate(()=>window.__auth.events.filter(e=>e==='TOKEN_REFRESHED').length);assert.ok(seen<=3,'renouvellements : '+seen);assert.equal(p.bearers.length,n,'aucun appel');
+ await p.evaluate(()=>{Date.now=window.__real});await p.waitForFunction(()=>getComputedStyle(document.querySelector('.rmdm')).visibility==='visible');assert.deepEqual(await field(p),KEPT);await p.done();
 });
 scenario('jeton renouvelé après changement d’établissement : écran vidé, rien de l’autre établissement',async()=>{
  await b.plan('a','2027-01-11','2027-01-17',WEEK());await b.plan('b','2027-01-11','2027-01-17',[dish('Plat réservé au restaurant B')]);const p=await open();await p.unfold();await b.reassign('a',2);

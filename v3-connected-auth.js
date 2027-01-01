@@ -40,14 +40,18 @@ function verifyDailyMenuSession(session){
  closeDailyMenu();return false;
 }
 // Témoin : la session rangée par le client Auth, lue sur place. Ni réseau, ni verrou, ni renouvellement : valable hors ligne et même jeton expiré.
-// « same » : celle du branchement. « other » : absente, d'une autre personne ou d'une autre connexion. « unknown » : rien ne peut être prouvé.
+// « same » : celle du branchement, encore valable. « other » : absente, d'une autre personne ou d'une autre connexion. « unknown » : rien ne peut
+// être prouvé, ou la session est expirée.
+// Échéance du jeton et échéance rangée : deux nombres, égaux à 5 s près, et pas encore passés à l'horloge du poste.
+function dailyMenuCurrent(exp,stored){return Number.isFinite(exp)&&Number.isFinite(stored)&&Math.abs(exp-stored)<=5&&Math.min(exp,stored)*1000>Date.now()}
 function dailyMenuWitness(userId,expected){
  try{
   const {storage,storageKey}=supabase.auth,raw=storage.getItem(storageKey);
   if(raw===null)return 'other';
-  const session=JSON.parse(raw);
-  if(!dailyMenuClaims(session))return 'unknown';
-  return dailyMenuSessionId(session,userId)===expected?'same':'other';
+  const session=JSON.parse(raw),claims=dailyMenuClaims(session);
+  if(!claims)return 'unknown';
+  if(dailyMenuSessionId(session,userId)!==expected)return 'other';
+  return dailyMenuCurrent(claims.exp,session.expires_at)?'same':'unknown';
  }catch{return 'unknown'}
 }
 // Décide dans la même tâche. Autre session : menu effacé. Rien de prouvable : voilé et muet, sans rien détruire, jusqu'à la même session.
@@ -106,13 +110,14 @@ async function openDailyMenu(connect,context){
  if(!current())return;
  const {data,error}=await readDailyMenuSession(),session=error?null:dailyMenuSessionId(data.session,context.userId);
  if(session===null||!current()||dailyMenuWitness(context.userId,session)!=='same')return;
- connectDailyMenu(connect({source:window,root:document.querySelector('[data-screen="administration"]'),rpc:dailyMenuRpc,identity:{restaurantId:context.restaurantId,userId:context.userId},enabled:true}),context,session);
+ connectDailyMenu(connect({source:window,root:document.querySelector('[data-screen="administration"]'),rpc:dailyMenuRpc,identity:{restaurantId:context.restaurantId,userId:context.userId},enabled:true,verify:watchDailyMenu}),context,session);
  if(dailyMenuHost!==null){listenDailyMenu();watchDailyMenu()}
 }
 // Appelée pendant un rappel Auth : elle ne fait que noter. La vérification part ensuite, une seule à la fois, si rien n'a changé
 // et si la session relue est bien celle du branchement. Une par minute au plus : avec une horloge de poste en avance,
 // chaque lecture de session renouvelle le jeton et relancerait une vérification.
 function scheduleDailyMenuRecheck(){
+ if(dailyMenuTimer!==null){clearTimeout(dailyMenuTimer);dailyMenuTimer=setTimeout(watchDailyMenu)} // jeton renouvelé : relecture avancée, hors du rappel
  if(dailyMenuPending!==null||!dailyMenuReady())return;
  const turn=dailyMenuTurn;
  const job=dailyMenuPending=setTimeout(async()=>{
@@ -485,7 +490,7 @@ try{
  // #173 : rubrique distincte « Carte du jour ». Un échec de chargement ne doit jamais gêner Gestion.
  if(dailyMenuAllowed()){
   const context=window.RestoNotificationContext;
-  void import('./ui/daily-menu/daily-menu-host.mjs?v=rm173-lot2c3').then(({connectDailyMenuHost})=>openDailyMenu(connectDailyMenuHost,context)).catch(()=>{});
+  void import('./ui/daily-menu/daily-menu-host.mjs?v=rm173-lot2c4').then(({connectDailyMenuHost})=>openDailyMenu(connectDailyMenuHost,context)).catch(()=>{});
  }
  // RM-DESIGN-01-ROOMS-RACCORD: arrival threshold on the server's open seats for the date/service
  // (fb_admin: #395 contract; Reception: aggregated slot capacity only).
