@@ -2,7 +2,7 @@
 // LF454 — chaque référence versionnée du lot est exacte : écrite telle quelle dans le précache, servie hors ligne
 // depuis un cache neuf, et jamais remplacée par une version plus ancienne. Aucune liste recopiée : tout est relevé dans les sources.
 const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1(?:-lfexpressfocus1)?(?:-lf440future1)?(?:-lfcdfr2)?$|(?:^|-)lf414desk5$|(?:^|-)lf454fs1(?:-lffiche1)?(?:-lfcdfr1)?$|-lffiche1(?:-lfcdfr1)?$/;
+const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8'),LOT=/-lf454ux1(?:-lfexpressfocus1)?(?:-lf440future1)?(?:-lfcdfr2)?(?:-lfcdfr3)?$|(?:^|-)lf414desk5$|(?:^|-)lf454fs1(?:-lffiche1)?(?:-lfcdfr1)?$|-lffiche1(?:-lfcdfr1)?$/;
 function graph(entry){
  const refs=new Set(),seen=new Set(),queue=[entry];
  while(queue.length){
@@ -32,7 +32,7 @@ test('LF-FICHE-01 : nouvelles références et références précédentes toutes 
  assert.match(worker,/const CACHE='[^']*-rmac7-lffiche1-/);
 });
 test('LF454 : les scripts de page corrigés portent la version du lot',()=>{
- for(const name of ['fusions','report-download','portal-photo','theme','app-release','public-booking','screens'])assert.equal(refs.filter(ref=>ref.replace(/^lfcdfr2\//,'').startsWith(`service-v3-${name}.js?`)).length,1,name);
+ for(const name of ['fusions','report-download','portal-photo','theme','app-release','public-booking','screens'])assert.equal(refs.filter(ref=>ref.replace(/^lfcdfr[23]\//,'').startsWith(`service-v3-${name}.js?`)).length,1,name);
  for(const file of new Set(refs.map(ref=>ref.split('?')[0]))){
   // Une seule URL par fichier depuis la page : deux versions chargeraient deux fois le même module.
   const urls=[...read('v3-connected.html').matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]).filter(url=>url.split('?')[0]===file);assert.ok(urls.length<=1,file);
