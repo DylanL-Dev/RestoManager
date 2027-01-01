@@ -93,7 +93,7 @@ test('B3bR3 contexte, restaurant et rôle capturés transmis à l’hôte pour r
 
 test('B3bR3 raccord : message dans une région dédiée du flux (jamais position:fixed), raisons distinctes, lecture via readSessionId', () => {
   const s = fs.readFileSync(path.join(ROOT, 'service-v3-express.mjs'), 'utf8');
-  const block = s.slice(s.indexOf('LF-CDF-01 B3b'), s.indexOf("launch.addEventListener('click',()=>openFromLaunch(launch));"));
+  const block = s.slice(s.indexOf('LF-CDF-01 B3b'), s.indexOf("launch.addEventListener('click',()=>openFromLaunch(launchOpener()));"));
   const notice = block.slice(block.indexOf('function cdfNotice('), block.indexOf('const CDF_SESSION_REFUSED='));
   assert.ok(notice.length > 50); assert.doesNotMatch(notice, /position:fixed|setTimeout/);
   assert.match(block, /const beside=launch\.isConnected&&launch\.offsetParent!==null;/);

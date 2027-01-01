@@ -203,7 +203,7 @@ test('B3b adaptateur : preuve d’un autre objet de session ou d’un autre acte
 // --- Raccord hôte : OFF, périmètre, aucun fichier partagé ---------------------------------------------
 test('B3b raccord Express : OFF sauf meta rm-manager-cdf="b3" ET RestoCdfB1===1, fb_admin ; requireAtomic ; aucun statut seul', () => {
   const s = read('service-v3-express.mjs');
-  const block = s.slice(s.indexOf('LF-CDF-01 B3b'), s.indexOf("launch.addEventListener('click',()=>openFromLaunch(launch));"));
+  const block = s.slice(s.indexOf('LF-CDF-01 B3b'), s.indexOf("launch.addEventListener('click',()=>openFromLaunch(launchOpener()));"));
   assert.match(block, /meta\[name="rm-manager-cdf"\]'\)\?\.content==='b3'&&window\.RestoCdfB1===1&&canOpen\(\)/);
   assert.match(block, /!employee&&/);
   assert.match(block, /requireAtomic:true/);

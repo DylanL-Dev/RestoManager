@@ -167,7 +167,7 @@ test('P4 session : même utilisateur NOUVEAU session_id ⇒ onLost une fois ; je
 // --- 3. Raccord : navigation pendant l'import, session du geste, Échap, resync seulement avec marqueur ----
 test('P3/P4 raccord : geste annulé par navigation ou contexte pendant l’import ; session lue au geste ; Échap respecte les fenêtres ; resync seulement si marqueur', () => {
   const s = fs.readFileSync(path.join(ROOT, 'service-v3-express.mjs'), 'utf8');
-  const block = s.slice(s.indexOf('LF-CDF-01 B3b'), s.indexOf("launch.addEventListener('click',()=>openFromLaunch(launch));"));
+  const block = s.slice(s.indexOf('LF-CDF-01 B3b'), s.indexOf("launch.addEventListener('click',()=>openFromLaunch(launchOpener()));"));
   assert.match(block, /window\.addEventListener\('restomanager:screen',\(\)=>\{cdfScreenEpoch\+\+;cdfClose\(\);[^}]*\}\)/);
   assert.match(block, /c\.screen===cdfScreenEpoch&&c\.context===cdfContextEpoch/);
   // RACCORD : l'ancienne assertion comparait -1 < n (toujours vraie) ; elle exige désormais la présence de la lecture.

@@ -1064,7 +1064,10 @@ export function mountExpress(main,readPlan,{employee}={}){
   const intent=cdfIntent();
   cdfQueue=cdfQueue.then(()=>cdfOpenOnce(intent,returnFocus)).catch(()=>{});
  }
- launch.addEventListener('click',()=>openFromLaunch(launch));
+ // Élément d'origine réel (comportement #467 : setOpen capturait document.activeElement), par exemple le bouton
+ // « Coup de feu » du bureau Tables qui clique le lanceur caché ; repli sûr sur le lanceur si rien de valide.
+ const launchOpener=()=>{const a=document.activeElement;return a&&a!==document.body&&a.isConnected&&typeof a.focus==='function'?a:launch;};
+ launch.addEventListener('click',()=>openFromLaunch(launchOpener()));
  // The supplied panel takes the first simulation key. Keep a different venue's
  // fictional departure details out of the active simulation.
  window.addEventListener('click',event=>{
