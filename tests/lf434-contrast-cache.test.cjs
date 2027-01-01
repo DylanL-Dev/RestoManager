@@ -1,6 +1,6 @@
 const test=require('node:test'); const assert=require('node:assert/strict'); const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
-const css='rm-coupdefeu.css?v=2027.4-minuit3-lfcontrast1';
+const css='rm-coupdefeu.css?v=2027.4-minuit3-lfcontrast1-lfcftouch1';
 function worker(origin,scope,hit=false){
  const listeners={},fetched=[],stored=[],names=[],lookups=[]; const exact={ok:true,tag:'exact'},old={ok:true,tag:'old'};
  const response={ok:true,clone(){return this}};
@@ -11,7 +11,9 @@ test('Coup de feu: nouvelle feuille CSS versionnée dans le shell et dans le cac
  assert.ok(read('v3-connected.html').includes('href="'+css+'"'));
  for(const [origin,scope] of [['https://dev.livefloor.fr','/'],['https://restomanager-v3-supabase-integration.onrender.com','/'],['http://localhost','/RestoManager/']]){
   const w=worker(origin,scope);let pending;w.listeners.install({waitUntil(p){pending=p}});await pending;
-  assert.ok(w.fetched.includes(scope+css));assert.ok(w.stored.includes(scope+css));assert.ok(w.names.every(n=>n.includes('-lfcontrast1-')));
+  assert.ok(w.fetched.includes(scope+css));assert.ok(w.stored.includes(scope+css));assert.ok(w.names.every(n=>n.includes('-lfcontrast1-')&&n.includes('-lfcftouch1-')));
+  // Onglet déjà ouvert : son ancienne adresse reste servie hors connexion.
+  assert.ok(w.stored.includes(scope+css.replace(/-lfcftouch1$/,'')));
  }
 });
 test('Une version CSS exacte manquante ne récupère pas l’ancien style à faible contraste hors connexion',async()=>{

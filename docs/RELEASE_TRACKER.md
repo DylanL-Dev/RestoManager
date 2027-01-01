@@ -1,5 +1,10 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### LF-CF-TOUCH-01 — Coup de feu sur téléphone : la fiche ne glisse plus sous le doigt — CANDIDAT DEV, LOCAL (01/01/2027)
+
+- Base #465 `78bb6c89`, défaut identique sur DEV `38eddf53`. Une seconde après le chargement, la fiche descendait de 72 px : un tap sur la poignée pouvait actionner un autre bouton. Une règle CSS limitée à Coup de feu ; barre du bas, encoche, animations et autres écrans inchangés. Version `-lfcftouch1`.
+- Local, données fictives, vrai minuteur : 31 taps perdus sur 31 sur la base, 30 sur 30 sur R4, 0 sur 31 ici. `npm test` 1139 réussis, 0 échec, 2 ignorés. Lien avec l'échec CI de #465 très probable, non prouvé. Téléphone réel et Safari non vérifiés. [Rapport](audits/LF_CF_TOUCH_01_20270101.md).
+
 ### LF-FICHE-01 — Live Floor : fiche de table, réservations attendues, liste des salles — CANDIDAT DEV, LOCAL (31/12/2026)
 
 - Base DEV exacte `38eddf53`. Zone client aérée, écart horaire signé (« dans -14 min » supprimé), « Placer la réservation » de nouveau à 44 px, fiche défilante sur petit écran. Liste des salles mise en forme en CSS, avec repli sur celle du système. Seuils, statuts, droits, actions et serveur inchangés. Versions `-lffiche1`.
