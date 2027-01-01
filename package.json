@@ -48,6 +48,8 @@
     "test:public-connected:browser": "node tests/browser/rm015-connected.cjs",
     "prepare:production": "node scripts/prepare-rm015-production.cjs",
     "test:public-sync:supabase": "node tests/supabase/mission3.cjs --rm015",
+    "test:daily-menu:postgres": "node tests/postgres/rm-daily-menu.cjs && node tests/postgres/rm-daily-menu-auth.cjs",
+    "test:daily-menu:browser": "node tests/browser/rm-daily-menu.cjs && node tests/browser/rm-daily-menu-raccord.cjs && node tests/browser/rm-daily-menu-public.cjs",
     "test:rm-ops:postgres": "node tests/postgres/rm-ops-engine.cjs --with-proposals",
     "test:rm-ops:browser": "node tests/browser/rm-ops-live-placement.cjs && npm run test:tables-desk:browser",
     "test:tables-desk:browser": "node tests/browser/rm-tables-desk.cjs",

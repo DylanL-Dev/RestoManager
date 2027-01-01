@@ -1,0 +1,234 @@
+/* #173 lot 2 — Carte du jour dans Gestion. Tout est limité à .rmdm ; aucune règle globale. Le préfixe
+   #manageDailyMenu protège les couleurs des règles générales « html[data-theme=dark] button » de service-v3.css. */
+.rmdm{--brand:#146c55;--brand-2:#0e5241;--on:#fff;--card:#fff;--card-2:#eef4f0;--ink:#12352b;--mut:#4a6458;--line:#d8e4dc;--field:#6b8a7c;--focus:#1b7a5c;--ok:#1b6b4a;--ok-bg:#e6f6e9;--warn:#70460c;--warn-bg:#fff4df;--warn-l:#e2c99c;--bad:#842c24;--bad-bg:#fff1ed;--bad-l:#e6b8af;
+ container:rmdm/inline-size;color:var(--ink);font-size:1rem;line-height:1.5;text-align:left;min-width:0}
+html[data-theme="dark"] .rmdm{--brand:#58cf9f;--brand-2:#7adcb4;--on:#06231a;--card:#14241e;--card-2:#1a2f27;--ink:#e8f4ed;--mut:#a6c0b2;--line:#2b4539;--field:#7d9b8c;--focus:#8fe6c1;--ok:#9be5c1;--ok-bg:#17392c;--warn:#f3d08e;--warn-bg:#372b14;--warn-l:#6d5526;--bad:#ffb9b0;--bad-bg:#3a1c1a;--bad-l:#744039}
+html[data-theme="dark"] :is(.rmdm,#manageDailyMenu .rmdm-dlg,#manageDailyMenu .rmdm input){color-scheme:dark}
+html[data-theme="dark"] #manageDailyMenu .rmdm input::-webkit-calendar-picker-indicator{filter:none}
+/* Une barre collante ne tient pas dans un conteneur qui coupe : seule cette catégorie est ouverte. */
+#manageDailyMenu,#manageDailyMenu>.managementGroupBody{overflow:visible}
+#manageDailyMenu .rmdm *,#manageDailyMenu .rmdm *::before,#manageDailyMenu .rmdm *::after{box-sizing:border-box}
+#manageDailyMenu .rmdm :is(h2,h3,h4,p,ul,ol,li,fieldset,legend){margin:0;padding:0;border:0;color:inherit}
+#manageDailyMenu .rmdm :is(ul,ol){list-style:none}
+#manageDailyMenu .rmdm :is(h2,h3,h4){letter-spacing:-.025em;line-height:1.2;text-wrap:balance}
+#manageDailyMenu .rmdm :is(button,input){font:inherit;color:inherit;margin:0}
+#manageDailyMenu .rmdm button{cursor:pointer;border:0;background:none;box-shadow:none;touch-action:manipulation}
+#manageDailyMenu .rmdm button:disabled{cursor:not-allowed}
+#manageDailyMenu .rmdm[aria-busy] :is(.rmdm-btn,.rmdm-cell){cursor:progress}
+#manageDailyMenu .rmdm svg{width:20px;height:20px;flex:none}
+#manageDailyMenu .rmdm [hidden]{display:none!important}
+#manageDailyMenu .rmdm :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#manageDailyMenu .rmdm :is(.rmdm-title,#rmdm-dt):focus-visible{outline:0}
+#manageDailyMenu .rmdm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#manageDailyMenu .rmdm .rmdm-btn{min-height:48px;padding:12px 18px;border-radius:14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:9px;text-align:center;line-height:1.25;transition:background-color .14s}
+#manageDailyMenu .rmdm .rmdm-btn.main{background:var(--brand);color:var(--on)}
+#manageDailyMenu .rmdm .rmdm-btn.main:hover{background:var(--brand-2)}
+#manageDailyMenu .rmdm .rmdm-btn.sec{background:var(--card);box-shadow:inset 0 0 0 1px var(--field)}
+#manageDailyMenu .rmdm .rmdm-btn.sec:hover{background:var(--card-2)}
+#manageDailyMenu .rmdm .rmdm-btn.bad{background:#a8322b;color:#fff}
+#manageDailyMenu .rmdm .rmdm-btn.sm{min-height:44px;padding:8px 12px;font-size:.88rem;border-radius:11px}
+#manageDailyMenu .rmdm .rmdm-btn.full{width:100%;margin-top:12px}
+#manageDailyMenu .rmdm .rmdm-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mut);flex:none;padding:0}
+#manageDailyMenu .rmdm .rmdm-ico:hover{background:var(--card-2);color:var(--ink)}
+#manageDailyMenu .rmdm .flip svg{transform:scaleX(-1)}
+#manageDailyMenu .rmdm-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;font-size:.875rem;color:var(--mut)}
+#manageDailyMenu .rmdm-crumb svg{width:15px;height:15px}
+#manageDailyMenu .rmdm-crumb b{color:var(--ink);font-weight:600}
+#manageDailyMenu .rmdm .rmdm-crumb button{min-height:44px;padding:0 6px;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#manageDailyMenu .rmdm-head{padding-block:8px 18px}
+#manageDailyMenu .rmdm .rmdm-title{font-size:1.75rem;font-weight:780;letter-spacing:-.04em}
+#manageDailyMenu .rmdm .rmdm-head p{color:var(--mut);margin-top:5px;max-width:64ch}
+#manageDailyMenu .rmdm-grid,#manageDailyMenu .rmdm-egrid{display:grid;gap:14px;padding-bottom:18px}
+#manageDailyMenu .rmdm-grid>*,#manageDailyMenu .rmdm-egrid>*{min-width:0}
+#manageDailyMenu .rmdm-sect{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px}
+#manageDailyMenu .rmdm .rmdm-sect h3{font-size:1.12rem;font-weight:720;display:flex;gap:10px;align-items:center}
+#manageDailyMenu .rmdm-sect h3 svg{color:var(--brand)}
+#manageDailyMenu .rmdm-now{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+#manageDailyMenu .rmdm .rmdm-lead{color:var(--mut);margin-top:6px}
+#manageDailyMenu .rmdm .rmdm-none{color:var(--mut);font-size:.92rem;margin-top:10px}
+#manageDailyMenu .rmdm .rmdm-tiny{font-size:.84rem;color:var(--mut);line-height:1.45;margin-top:8px}
+#manageDailyMenu .rmdm .rmdm-private{display:flex;gap:8px;margin:0 0 14px}
+#manageDailyMenu .rmdm-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#manageDailyMenu .rmdm-acts .rmdm-btn{flex:1 1 auto}
+#manageDailyMenu .rmdm-acts.end{justify-content:flex-end;margin-top:18px}
+#manageDailyMenu .rmdm-acts.end .rmdm-btn{flex:0 1 auto}
+#manageDailyMenu .rmdm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0!important;border-top:1px solid var(--line)!important}
+#manageDailyMenu .rmdm-rows{margin-top:10px!important}
+#manageDailyMenu .rmdm-dn{font-weight:620;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+#manageDailyMenu .rmdm-dn small{display:block;font-weight:450;font-size:.84rem;color:var(--mut);margin-top:2px}
+#manageDailyMenu .rmdm-row.out .rmdm-dn{color:var(--mut)}
+#manageDailyMenu .rmdm-row.out small{color:var(--warn);font-weight:600}
+#manageDailyMenu .rmdm-rb{display:flex;gap:6px;flex:none}
+#manageDailyMenu .rmdm .rmdm-plan{padding:16px 0;border-top:1px solid var(--line)}
+#manageDailyMenu .rmdm .rmdm-plan:first-child{border:0}
+#manageDailyMenu .rmdm .rmdm-plan h4{font-size:1.02rem;font-weight:700;margin:9px 0 4px}
+#manageDailyMenu .rmdm-plan p{overflow-wrap:anywhere;font-size:.94rem}
+#manageDailyMenu .rmdm-tag{display:inline-flex;gap:7px;align-items:center;font-size:.84rem;font-weight:650;padding:4px 10px 4px 7px;border-radius:9px;background:var(--card-2);color:var(--mut)}
+#manageDailyMenu .rmdm .rmdm-tag svg{width:17px;height:17px}
+#manageDailyMenu .rmdm-tag.ok{background:var(--ok-bg);color:var(--ok)}
+#manageDailyMenu .rmdm-tag.warn{background:var(--warn-bg);color:var(--warn)}
+#manageDailyMenu .rmdm-state{border-radius:16px;padding:15px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 11px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);margin-bottom:16px;font-size:.94rem}
+#manageDailyMenu .rmdm-state.warn{background:var(--warn-bg);color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn-l)}
+#manageDailyMenu .rmdm-state.bad{background:var(--bad-bg);color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad-l)}
+#manageDailyMenu .rmdm-state .rmdm-acts{grid-column:2;margin-top:9px}
+#manageDailyMenu .rmdm-state .rmdm-btn{flex:0 1 auto}
+#manageDailyMenu .rmdm .rmdm-state .rmdm-btn.sec{color:var(--ink)}
+#manageDailyMenu .rmdm-when .rmdm-state{margin-top:14px}
+#manageDailyMenu .rmdm-calh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#manageDailyMenu .rmdm-calh>span{display:flex;flex:none}
+#manageDailyMenu .rmdm .rmdm-week{margin-top:10px}
+#manageDailyMenu .rmdm .rmdm-day{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+#manageDailyMenu .rmdm-wd b{display:block;font-weight:680;text-transform:capitalize;white-space:nowrap}
+#manageDailyMenu .rmdm-wd small{font-size:.75rem;color:var(--mut)}
+#manageDailyMenu .tod .rmdm-wd b{color:var(--brand)}
+#manageDailyMenu .rmdm-cells{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#manageDailyMenu .rmdm .rmdm-cell{min-height:52px;border-radius:11px;padding:6px 8px;display:flex;align-items:center;gap:7px;text-align:left;font-size:.84rem;font-weight:640;line-height:1.25;background:var(--card-2);min-width:0}
+#manageDailyMenu .rmdm-cell small{display:block;font-weight:500;font-size:.76rem}
+#manageDailyMenu .rmdm .rmdm-cell svg{width:17px;height:17px}
+#manageDailyMenu .rmdm .rmdm-cell.plan{background:var(--ok-bg);color:var(--ok)}
+#manageDailyMenu .rmdm .rmdm-cell.alt{background:var(--brand);color:var(--on)}
+#manageDailyMenu .rmdm .rmdm-cell.out{background:var(--warn-bg);color:var(--warn)}
+#manageDailyMenu .rmdm .rmdm-cell.hide{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--field)}
+#manageDailyMenu .rmdm .rmdm-cell.none{background:none;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+#manageDailyMenu .rmdm .rmdm-cell:is(.closed,.past){background:none;color:var(--mut);font-weight:500}
+#manageDailyMenu .rmdm button.rmdm-cell:hover{filter:brightness(.97)}
+#manageDailyMenu .rmdm-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:13px;background:var(--card-2);margin-top:14px}
+#manageDailyMenu .rmdm .rmdm-seg button{min-height:46px;border-radius:10px;font-weight:640;font-size:.92rem;padding:6px;line-height:1.25;color:var(--mut)}
+#manageDailyMenu .rmdm .rmdm-seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--brand)}
+#manageDailyMenu .rmdm .rmdm-seg button:disabled{opacity:.6}
+#manageDailyMenu .rmdm .four button{font-size:.88rem;padding:4px 2px}
+#manageDailyMenu .rmdm-quick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#manageDailyMenu .rmdm-quick .rmdm-seg{grid-column:1/-1;margin-bottom:6px}
+#manageDailyMenu .rmdm-quick label{display:block;min-width:0}
+#manageDailyMenu .rmdm :is(.rmdm-quick label span,.rmdm-fld>span:not(.rmdm-euro)){display:block;font-size:.8rem;color:var(--mut);margin-bottom:4px}
+#manageDailyMenu .rmdm .rmdm-fld{display:block;min-width:0}
+#manageDailyMenu .rmdm :is(.rmdm-fld,.rmdm-quick) input{width:100%;min-width:0;min-height:46px;border-radius:11px;border:1px solid var(--field);background:var(--card);padding:10px 12px;font-size:1rem;scroll-margin-block:90px calc(110px + var(--rmdm-dock,0px))}
+#manageDailyMenu .rmdm .rmdm-fld input:disabled{background:var(--card-2);border-color:var(--line);opacity:1;-webkit-text-fill-color:var(--ink)}
+#manageDailyMenu .rmdm .rmdm-fld input[aria-invalid=true]{border:2px solid var(--bad)}
+#manageDailyMenu .rmdm ::placeholder{color:var(--mut);opacity:1}
+#manageDailyMenu .rmdm .rmdm-err{color:var(--bad);font-size:.84rem;grid-column:1/-1;font-weight:600;margin-top:8px}
+#manageDailyMenu .rmdm-euro{position:relative;display:block}
+#manageDailyMenu .rmdm .rmdm-euro input{padding-right:28px;font-variant-numeric:tabular-nums}
+#manageDailyMenu .rmdm-euro i{position:absolute;right:12px;top:11px;font-style:normal;color:var(--mut)}
+#manageDailyMenu .rmdm-dish{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:10px}
+#manageDailyMenu .rmdm-dish .wide{grid-column:1/-1}
+#manageDailyMenu .rmdm-dish .rmdm-err{margin:0!important}
+#manageDailyMenu .rmdm-tools{grid-column:1/-1;display:flex;align-items:center;gap:2px}
+#manageDailyMenu .rmdm .rmdm-alg{flex:1 1 0;min-width:0;min-height:44px;text-align:left;display:flex;align-items:center;gap:8px;font-size:.88rem;font-weight:600;color:var(--brand);line-height:1.35;padding:4px 0}
+#manageDailyMenu .rmdm .rmdm-alg.no{color:var(--warn)}
+#manageDailyMenu .rmdm .rmdm-alg svg{width:18px;height:18px}
+#manageDailyMenu .rmdm-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+#manageDailyMenu .rmdm-dates>div{min-width:0}
+#manageDailyMenu .rmdm-dates input{width:100%;min-width:0}
+#manageDailyMenu .rmdm .rmdm-fr{margin-top:5px;font-weight:600}
+#manageDailyMenu .rmdm .rmdm-fr:empty{display:none}
+#manageDailyMenu .rmdm-short{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#manageDailyMenu .rmdm-short .rmdm-btn{flex:1 1 auto}
+#manageDailyMenu .rmdm-mini{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:14px;text-align:center;font-variant-numeric:tabular-nums}
+#manageDailyMenu .rmdm-mini i{font-style:normal;font-size:.78rem;color:var(--mut)}
+#manageDailyMenu .rmdm-mini span{padding:5px 0 6px;border-radius:9px;color:var(--mut);font-size:.88rem}
+#manageDailyMenu .rmdm-mini b{font-weight:500}
+#manageDailyMenu .rmdm-mini .in{background:var(--card-2);color:var(--ink)}
+#manageDailyMenu .rmdm-mini .in b{font-weight:700}
+#manageDailyMenu .rmdm-mini em{display:flex;gap:4px;justify-content:center;min-height:9px;margin-top:3px}
+#manageDailyMenu .rmdm u{text-decoration:none;width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+#manageDailyMenu .rmdm u.c{background:var(--brand)}
+#manageDailyMenu .rmdm u.e{box-shadow:inset 0 0 0 2.5px var(--warn)}
+#manageDailyMenu .rmdm u.x{height:2px;border-radius:0;background:var(--field);align-self:center}
+#manageDailyMenu .rmdm u.p{background:var(--line)}
+#manageDailyMenu .rmdm .rmdm-mleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--mut);margin:8px 0 12px}
+#manageDailyMenu .rmdm-mleg span{display:flex;align-items:center;gap:6px}
+#manageDailyMenu .rmdm .rmdm-sum{background:var(--card-2);border-radius:14px;padding:13px 15px;display:grid;gap:9px;font-size:.93rem}
+#manageDailyMenu .rmdm-sum li{display:flex;gap:10px;line-height:1.45}
+#manageDailyMenu .rmdm-sum svg{color:var(--brand)}
+#manageDailyMenu .rmdm-sum .w svg{color:var(--warn)}
+#manageDailyMenu .rmdm-sum span{min-width:0;overflow-wrap:anywhere}
+#manageDailyMenu .rmdm-sum b{font-weight:680}
+#manageDailyMenu .rmdm .rmdm-over{margin-top:12px;min-width:0}
+#manageDailyMenu .rmdm-over legend{font-weight:700}
+#manageDailyMenu .rmdm :is(.rmdm-over label,.rmdm-keepx){display:flex;gap:11px;padding:12px;border-radius:12px;background:var(--card-2);margin-top:8px;font-size:.9rem;line-height:1.4;color:var(--mut)}
+#manageDailyMenu .rmdm :is(.rmdm-over,.rmdm-keepx) b{display:block;color:var(--ink)}
+#manageDailyMenu .rmdm :is(.rmdm-over,.rmdm-keepx,.rmdm-checks) input{width:20px;height:20px;min-height:0;accent-color:var(--brand);flex:none}
+#manageDailyMenu .rmdm .rmdm-missing{display:flex;gap:9px;margin-top:14px;padding:11px 13px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:.88rem;line-height:1.45}
+#manageDailyMenu .rmdm-bar{position:sticky;bottom:var(--rmdm-dock,0px);z-index:3;background:var(--card);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+#manageDailyMenu .rmdm-bar>div{display:flex;gap:6px;align-items:center}
+#manageDailyMenu .rmdm .rmdm-bar .rmdm-btn{padding-inline:12px;gap:6px}
+#manageDailyMenu .rmdm-bar .main{flex:1}
+#manageDailyMenu .rmdm .rmdm-bar .prev{width:48px;min-width:44px;padding:0}
+#manageDailyMenu .rmdm-bar .prev span{display:none}
+#manageDailyMenu .rmdm-dlg{border:0;border-radius:22px;padding:24px;margin:auto;width:min(520px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgb(0 0 0/.35);font-size:1rem}
+#manageDailyMenu .rmdm-dlg::backdrop{background:rgb(6 24 18/.6)}
+#manageDailyMenu .rmdm .rmdm-dlg h2{font-size:1.3rem;font-weight:740;margin-bottom:8px}
+#manageDailyMenu .rmdm .rmdm-dlg>p{color:var(--mut);margin-bottom:10px}
+#manageDailyMenu .rmdm-dlg>p b{color:var(--ink)}
+#manageDailyMenu .rmdm .rmdm-aff{background:var(--card-2);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:.93rem}
+#manageDailyMenu .rmdm-aff li{padding:3px 0!important}
+#manageDailyMenu .rmdm-kept{background:var(--warn-bg);color:var(--warn);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:.9rem}
+#manageDailyMenu .rmdm-kept p b{display:block}
+#manageDailyMenu .rmdm-kept>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-weight:650}
+#manageDailyMenu .rmdm-kept>div span{flex:1 1 110px}
+#manageDailyMenu .rmdm .rmdm-kept .rmdm-btn{color:var(--ink)}
+#manageDailyMenu .rmdm-actl{display:grid;gap:8px;margin-top:12px}
+#manageDailyMenu .rmdm .rmdm-act{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;min-height:60px;padding:10px 12px;border-radius:13px;box-shadow:inset 0 0 0 1px var(--line);font-size:.88rem;line-height:1.4;color:var(--mut)}
+#manageDailyMenu .rmdm .rmdm-act:hover{background:var(--card-2)}
+#manageDailyMenu .rmdm-act b{display:block;color:var(--ink);font-size:1rem}
+#manageDailyMenu .rmdm-act svg:first-child{color:var(--brand)}
+#manageDailyMenu .rmdm-checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+#manageDailyMenu .rmdm .rmdm-checks label{min-height:46px;display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:11px;background:var(--card-2);font-size:.93rem;color:var(--ink);min-width:0}
+#manageDailyMenu .rmdm-checks label:has(:checked){box-shadow:inset 0 0 0 2px var(--brand)}
+#manageDailyMenu .rmdm-checks .nil{grid-column:1/-1}
+#manageDailyMenu .rmdm-slate{background:#10382f;color:#f2f8f4;border-radius:18px;padding:4px 18px 18px}
+#manageDailyMenu .rmdm-slate section{padding-top:16px;margin-top:16px;border-top:1px solid #2f5b4e}
+#manageDailyMenu .rmdm .rmdm-slate h3{font-size:1.02rem;color:#93e2bb}
+#manageDailyMenu .rmdm-slate li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;margin-top:12px!important;overflow-wrap:anywhere}
+#manageDailyMenu .rmdm-slate .n,#manageDailyMenu .rmdm-slate .p{font-weight:640}
+#manageDailyMenu .rmdm-slate .d{grid-column:1/-1;font-size:.875rem;color:#b9d3c6}
+#manageDailyMenu .rmdm-slate .un{color:#f3d08e}
+#manageDailyMenu .rmdm .rmdm-slate .f{display:flex;justify-content:space-between;gap:16px;margin-top:14px;padding:12px 14px;border-radius:12px;box-shadow:inset 0 0 0 1px #2f5b4e;font-weight:640}
+#manageDailyMenu .rmdm .rmdm-slate .i{display:flex;gap:9px;margin-top:18px;font-size:.84rem;color:#b9d3c6}
+#manageDailyMenu .rmdm-toast{position:fixed;left:50%;bottom:calc(92px + var(--rmdm-dock,0px));transform:translateX(-50%);background:#0b2922;color:#fff;border-radius:14px;padding:8px 10px 8px 16px;display:flex;align-items:center;gap:12px;min-height:48px;z-index:20;box-shadow:0 14px 40px rgb(0 0 0/.35);width:max-content;max-width:min(560px,calc(100% - 24px));font-size:.93rem}
+#manageDailyMenu .rmdm .rmdm-toast button{min-height:44px;padding:0 12px;font-weight:700;color:#93e2bb}
+
+@container rmdm (min-width:600px){
+ #manageDailyMenu .rmdm-sect{padding:22px}
+ #manageDailyMenu .rmdm .rmdm-cell{padding-inline:14px}
+ #manageDailyMenu .rmdm-bar>div{justify-content:flex-end}
+ #manageDailyMenu .rmdm-bar .main{flex:0 1 auto}
+ #manageDailyMenu .rmdm-bar [data-act=cancel]{margin-right:auto}
+ #manageDailyMenu .rmdm .rmdm-bar .prev{width:auto;padding-inline:14px}
+ #manageDailyMenu .rmdm-bar .prev span{display:inline}
+}
+@container rmdm (min-width:780px){
+ #manageDailyMenu .rmdm-grid{grid-template-columns:1fr 1fr;align-items:start}
+ #manageDailyMenu .rmdm-cal{grid-column:1/-1}
+ #manageDailyMenu .rmdm-egrid{grid-template-columns:1.1fr 1fr;align-items:start}
+}
+@container rmdm (min-width:920px){
+ #manageDailyMenu .rmdm-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+ #manageDailyMenu .rmdm .rmdm-day{display:block;border:0;padding:0}
+ #manageDailyMenu .rmdm-wd{display:block;min-height:50px;padding:0 4px}
+ #manageDailyMenu .rmdm-cells{grid-template-columns:1fr}
+ #manageDailyMenu .rmdm .rmdm-cell{padding-inline:9px;min-height:58px}
+}
+@container rmdm (max-width:379.9px){
+ #manageDailyMenu .rmdm .rmdm-bar .rmdm-btn{padding-inline:10px;font-size:.92rem}
+ #manageDailyMenu .rmdm-bar .main svg{display:none}
+ #manageDailyMenu .rmdm-bar>div{gap:5px}
+}
+@container rmdm (max-width:299.9px){
+ #manageDailyMenu .rmdm-sect{padding-inline:12px}
+ #manageDailyMenu .rmdm-row{gap:8px}
+ #manageDailyMenu .rmdm .rmdm-row .sm{padding-inline:9px}
+ #manageDailyMenu .rmdm .rmdm-day{grid-template-columns:50px minmax(0,1fr);gap:6px}
+ #manageDailyMenu .rmdm-wd small{font-size:.66rem;letter-spacing:-.02em}
+ #manageDailyMenu .rmdm .rmdm-cell{padding-inline:5px;gap:4px;font-size:.76rem;letter-spacing:-.01em}
+ #manageDailyMenu .rmdm button.rmdm-cell svg{display:none}
+ #manageDailyMenu .rmdm .rmdm-cell svg{width:14px;height:14px}
+ #manageDailyMenu .rmdm .rmdm-bar .rmdm-btn{padding-inline:6px;font-size:.86rem}
+ #manageDailyMenu .rmdm-quick,#manageDailyMenu .rmdm-dish,#manageDailyMenu .rmdm-dates,#manageDailyMenu .rmdm-checks{grid-template-columns:minmax(0,1fr)}
+ #manageDailyMenu .rmdm-quick>*,#manageDailyMenu .rmdm-dish>*{grid-column:1}
+ #manageDailyMenu .rmdm .rmdm-seg button{font-size:.82rem}
+}
+@media(prefers-reduced-motion:reduce){
+ #manageDailyMenu .rmdm *{transition:none!important}
+}
