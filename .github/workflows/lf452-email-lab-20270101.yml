@@ -1,0 +1,39 @@
+name: LF452 isolated runtime and candidate laboratory (QA only)
+on:
+  push:
+    branches:
+      - qa/lf452-email-lab-20270101
+permissions:
+  contents: read
+concurrency:
+  group: lf452-email-lab-20270101
+  cancel-in-progress: false
+jobs:
+  isolated:
+    # Standard hosted runner is free only while this repository stays public.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/lf452-email-lab-20270101' && github.repository == 'DylanL-Dev/RestoManager' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify exact candidate tree excluding only the laboratory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/qa/lf452-email-lab-20270101
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          idx="$RUNNER_TEMP/lf452-check-index"
+          test ! -e "$idx"
+          GIT_INDEX_FILE="$idx" git read-tree HEAD
+          GIT_INDEX_FILE="$idx" git ls-files -z -- .github/workflows/lf452-email-lab-20270101.yml qa/lf452-email-lab-20270101 | GIT_INDEX_FILE="$idx" git update-index --force-remove -z --stdin
+          candidate="$(GIT_INDEX_FILE="$idx" git write-tree)"
+          rm -- "$idx"
+          test "$candidate" = 67e7ffd923ab3d084f550a988bb8333d80da8775
+          echo "Candidate tree verified: $candidate"
+      - name: Run laboratory with anonymous pinned public images
+        shell: bash
+        run: bash qa/lf452-email-lab-20270101/run-ci.sh

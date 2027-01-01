@@ -1,6 +1,7 @@
 'use strict';
 const {start}=require(process.env.RM015_HOTEL_SCHEMA==='1'?'./rm015-hotel-support.cjs':process.env.RM015_PROFILE_SCHEMA==='1'?'./rm015-profile-support.cjs':process.env.RM015_MEDIA_SCHEMA==='1'?'./rm015-media-support.cjs':'./rm015-support.cjs'),{rid,uid}=require('./rm012-support.cjs');
 const {randomUUID,createHash}=require('node:crypto'),assert=require('node:assert/strict');
+const {nativeOptions}=require('./lf452-native-support.cjs');
 const day=offset=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts().map(x=>[x.type,x.value]));const d=new Date(`${p.year}-${p.month}-${p.day}T12:00Z`);d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)};
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const contact={firstName:'Camille',lastName:'Fictif',email:'camille@example.test',phone:'',notes:'Une poussette',accepted:true};
@@ -22,7 +23,7 @@ async function submit(h,c=contact,operation=randomUUID()){
 }
 async function test(name,fn){await reset();await fn();passed++;results.push(name);console.log('PASS '+name)}
 (async()=>{try{
- db=await start();await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
+ db=await start(await nativeOptions(process.argv.slice(2)));await db.ok("create or replace function private.rm012_now() returns timestamptz language sql volatile security invoker set search_path='' as $$select clock_timestamp()$$;");
  await test('Isolated migration applies twice; no account or existing restaurant setting is created by activation',async()=>{
   assert.equal(await db.ok("select rolbypassrls or rolsuper or rolcanlogin from pg_roles where rolname='rm015_public_writer'"),'f');
   assert.equal(await db.ok('select count(*) from auth.users'),'6');
@@ -157,7 +158,7 @@ async function test(name,fn){await reset();await fn();passed++;results.push(name
    const row=await db.json('select to_jsonb(r) from public.reservations r');assert.equal(row.guest_request_notes,notes);assert.equal(row.notes,'Note interne à conserver intégralement\n[RESTOMANAGER:EXTERIEUR]');assert.equal(r.data.contact.notes,notes);assert.ok(!JSON.stringify(r.data).includes('Note interne'));
   }
  });
- const body=db.body,preservedFunctions=db.preservedFunctions;await db.stop();db=await require('./rm012-support.cjs').start();
+ const body=db.body,preservedFunctions=db.preservedFunctions;await db.stop();db=await require('./rm012-support.cjs').start(await nativeOptions(process.argv.slice(2)));
  await db.ok('create role rm015_hosted_admin nosuperuser createrole createdb bypassrls;grant postgres to rm015_hosted_admin;');
  const injected=body.replace(/commit;\s*$/i,"do $$begin raise exception 'RM015_TEST_ROLLBACK';end$$;commit;");const rolled=await db.sql('set role rm015_hosted_admin;'+injected);assert.notEqual(rolled.code,0);assert.match(rolled.stderr,/RM015_TEST_ROLLBACK/);assert.equal(await db.ok("select to_regclass('private.rm015_requests') is null"),'t');assert.equal(await db.ok("select not exists(select 1 from information_schema.columns where table_schema='public' and table_name='reservations' and column_name='source_channel')"),'t');
  await db.ok('set role rm015_hosted_admin;'+body+'reset role;');await db.ok('set role rm015_hosted_admin;'+body+'reset role;');assert.equal(await db.ok("select has_schema_privilege('rm015_public_writer','public','CREATE') or has_schema_privilege('rm015_public_writer','private','CREATE')"),'f');const authFix=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../supabase/migrations',require('node:fs').readdirSync(require('node:path').resolve(__dirname,'../../supabase/migrations')).find(f=>f.endsWith('_rm015_backend_auth_permissions.sql'))),'utf8');await db.ok('set role rm015_hosted_admin;'+authFix+'reset role;');await db.ok('set role rm015_hosted_admin;'+authFix+'reset role;');passed++;results.push('Hosted-style non-superuser migration rollback, apply and reapply');console.log('PASS '+results.at(-1));

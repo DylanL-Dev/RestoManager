@@ -22,7 +22,8 @@ async function waitForPostgresReady({logs,probe,wait=()=>new Promise(resolve=>se
  }
  const result=await logs();throw Error('Disposable PostgreSQL did not start: '+result.stdout+'\n'+result.stderr+'\nLast read-only readiness probe: '+lastProbe)
 }
-async function start({applyMigration=true,withPolicy=false}={}){
+async function start({applyMigration=true,withPolicy=false,localCluster}={}){
+ assert.ok(!localCluster||!withPolicy,'Native local cluster does not install pg_cron');
  const container='rm012-tests-'+process.pid+'-'+Math.random().toString(16).slice(2,8),env={...process.env};
  for(const key of ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH'])delete env[key];
  async function docker(args,input='',onData){return new Promise((resolve,reject)=>{
@@ -30,12 +31,13 @@ async function start({applyMigration=true,withPolicy=false}={}){
   const timeout=setTimeout(()=>{p.kill();reject(Error('RM-012 isolated database timeout'))},45000);
   p.stdout.on('data',b=>{stdout+=b;onData?.(stdout)});p.stderr.on('data',b=>stderr+=b);p.on('error',reject);p.on('close',code=>{clearTimeout(timeout);resolve({code,stdout,stderr})});p.stdin.end(input);
  })}
- async function sql(query,onData){return docker(['exec','-i',container,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-U','postgres','-d','rm012'],query,onData)}
+ async function sql(query,onData){return localCluster?localCluster.sql(query,onData):docker(['exec','-i',container,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-U','postgres','-d','rm012'],query,onData)}
  async function ok(query){const r=await sql(query);assert.equal(r.code,0,r.stderr);return r.stdout.trim()}
  const ctx=(user,query,role='authenticated')=>`begin;set local role ${role};select set_config('request.jwt.claim.sub',${lit(uid(user))},true);${query};commit;`;
  async function json(query){return JSON.parse((await ok(query)).split('\n').at(-1))}
- const stop=()=>docker(['rm','-f',container]);
+ const stop=()=>localCluster?localCluster.stop():docker(['rm','-f',container]);
  try{
+  if(!localCluster){
   const r=await docker([withPolicy?'create':'run',...(withPolicy?[]:['-d']),'--name',container,'--network','none','--tmpfs','/var/lib/postgresql/data:rw','--label','restomanager.mission=rm012-isolated','-e','POSTGRES_HOST_AUTH_METHOD=trust','-e','POSTGRES_DB=rm012',...(withPolicy?['--mount','type=bind,src='+path.join(root,'tests/postgres/rm012-cron-init.sql')+',dst=/docker-entrypoint-initdb.d/rm012-cron.sql,readonly']:[]),image,...(withPolicy?['postgres','-c','shared_preload_libraries=pg_cron','-c','cron.database_name=rm012','-c','cron.use_background_workers=on']:[])]);assert.equal(r.code,0,r.stderr);
   if(withPolicy){
    const {execFileSync}=require('node:child_process'),folder=execFileSync('bash',[path.join(root,'tests/postgres/prepare-rm012-cron.sh')],{encoding:'utf8',env}).trim();
@@ -43,6 +45,7 @@ async function start({applyMigration=true,withPolicy=false}={}){
    const launched=await docker(['start',container]);assert.equal(launched.code,0,launched.stderr);
   }
   await waitForPostgresReady({logs:()=>docker(['logs',container]),probe:()=>sql('select 1')});
+  }
   const apply=file=>ok(fs.readFileSync(path.join(root,file),'utf8'));
   await apply('tests/postgres/fixture.sql');
   for(const file of ['mission2_reservation_edits.sql','mission3_validation_integration.sql','reception_right_size_recommendations.sql','platform_owner_foundation.sql','bug01_private_reports.sql'])await apply('supabase/scripts/'+file);

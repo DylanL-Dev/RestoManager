@@ -1,8 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {start:baseStart}=require('./rm012-support.cjs');
-async function start(){
- const base=await baseStart();
+async function start(options){
+ const base=await baseStart(options);
  const migration=fs.readdirSync(path.resolve(__dirname,'../../supabase/migrations')).find(f=>f.endsWith('_rm015_secure_public_booking.sql'));
  const body=fs.readFileSync(path.resolve(__dirname,'../../supabase/migrations',migration),'utf8');
  let preservedFunctions;
