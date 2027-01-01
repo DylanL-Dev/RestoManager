@@ -222,7 +222,9 @@ const RACCORD_SHARED = Object.freeze([
   // Cache et URL (3/3) :
   'employee-station.html', 'scripts/build-rm366-station.cjs', 'sw.js',
   // Mini-delta publication : montée des URL des trois scripts partagés (page hôte).
-  'v3-connected.html'
+  'v3-connected.html',
+  // Filtrage statique DEV : deux outils de construction explicitement ajoutés, jamais publiés.
+  'scripts/build-manager-dev.cjs', 'scripts/manager-dev-assets.json'
 ]);
 test('B3b périmètre (raccord) : fichiers partagés changés depuis #467 = liste exacte, backend jamais', () => {
   const base = process.env.B3B_BASE || '86ff70a3f61b3f5cb338fa0405d7193a3b9ff1bc';
@@ -232,4 +234,9 @@ test('B3b périmètre (raccord) : fichiers partagés changés depuis #467 = list
   const locked = f => /\.html$/.test(f) || /^sw\.js$|^package(-lock)?\.json$|^scripts\/|^supabase\/|^v3-connected|^service-v3-screens\.js$|^v3-supabase-booking\.js$|^service-sync\.js$|^supabase-service-bridge\.js$|^ui\/employee\//.test(f);
   assert.deepEqual(changed.filter(locked).sort(), [...RACCORD_SHARED].sort());
   assert.deepEqual(changed.filter(f => /^supabase\//.test(f)), [], 'aucun SQL ni Edge');
+  const buildOnly = ['scripts/build-manager-dev.cjs', 'scripts/manager-dev-assets.json', 'tests/manager-dev-build/build-manager-dev.test.cjs'];
+  const added = execFileSync('git', ['diff', '--diff-filter=A', '--name-only', base, '--'], {cwd: ROOT, encoding: 'utf8'}).split('\n').filter(Boolean);
+  assert.deepEqual(added.filter(f => buildOnly.includes(f)).sort(), buildOnly.slice().sort(), 'outils uniquement ajoutés');
+  const assets = JSON.parse(read('scripts/manager-dev-assets.json')).files.map(x => x.file);
+  assert.deepEqual(assets.filter(f => /^(?:scripts|tests)\//.test(f)), [], 'aucun outil ni test publié');
 });

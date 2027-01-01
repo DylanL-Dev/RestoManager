@@ -4,11 +4,14 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cryp
 const BASE='136a1a524d199e2a0e8738a69831ec0ee4d8184e';
 const TREE='272c10ef0569ec4da4d38dc061fe2348770f1a87';
 const ADDED=Object.freeze(['scripts/build-manager-dev.cjs','scripts/manager-dev-assets.json','tests/manager-dev-build/build-manager-dev.test.cjs']);
+const QA_TEST='tests/cdf-b3b-manager.test.cjs';
+const QA_TEST_OLD='6268638617675f0b642ee3e055aae271ccfa6b14';
+const QA_TEST_NEW='adab9cf4d698e2f086e9e7560cf041c010b66377';
 const MARKER='LF-MANAGER-DEV-BUILD-OWNED-v1\n';
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 const keys=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===k.slice().sort().join(',');
-function git(root,args,env={}){
- const r=spawnSync('git',['-C',root,...args],{env:{...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('GIT_'))),...env},maxBuffer:32*1024*1024});
+function git(root,args,env={},input){
+ const r=spawnSync('git',['-C',root,...args],{env:{...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('GIT_'))),...env},input,maxBuffer:32*1024*1024});
  if(r.status!==0)throw Error('Git source operation failed');
  return r.stdout;
 }
@@ -45,8 +48,15 @@ function validateProduct(root,head){
  const env={GIT_INDEX_FILE:path.join(dir,'index')};
  try{
   for(const f of ADDED)assert.match(git(root,['ls-tree',head,'--',f]).toString(),/^100(?:644|755) blob [a-f0-9]{40}\t/,'Build-only path absent');
+  assert.equal(git(root,['ls-tree',head,'--',QA_TEST]).toString().trim(),'100644 blob '+QA_TEST_NEW+'\t'+QA_TEST,'QA perimeter test changed');
+  // Reconstruct only the audited prior QA bytes, even in a shallow clone; never rewrite the checkout.
+  const priorQA=git(root,['show',head+':'+QA_TEST]).toString('utf8')
+    .replace("  'v3-connected.html',\n  // Filtrage statique DEV : deux outils de construction explicitement ajoutés, jamais publiés.\n  'scripts/build-manager-dev.cjs', 'scripts/manager-dev-assets.json'\n]);","  'v3-connected.html'\n]);")
+    .replace("  const buildOnly = ['scripts/build-manager-dev.cjs', 'scripts/manager-dev-assets.json', 'tests/manager-dev-build/build-manager-dev.test.cjs'];\n  const added = execFileSync('git', ['diff', '--diff-filter=A', '--name-only', base, '--'], {cwd: ROOT, encoding: 'utf8'}).split('\\n').filter(Boolean);\n  assert.deepEqual(added.filter(f => buildOnly.includes(f)).sort(), buildOnly.slice().sort(), 'outils uniquement ajoutés');\n  const assets = JSON.parse(read('scripts/manager-dev-assets.json')).files.map(x => x.file);\n  assert.deepEqual(assets.filter(f => /^(?:scripts|tests)\\//.test(f)), [], 'aucun outil ni test publié');\n",'');
+  assert.equal(git(root,['hash-object','-w','--stdin'],{},Buffer.from(priorQA)).toString().trim(),QA_TEST_OLD,'Prior QA blob mismatch');
   git(root,['read-tree',head],env);
   git(root,['update-index','--force-remove','--',...ADDED],env);
+  git(root,['update-index','--cacheinfo','100644,'+QA_TEST_OLD+','+QA_TEST],env);
   assert.equal(git(root,['write-tree'],env).toString().trim(),TREE,'Product tree changed: reconcile explicit manifest first');
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 }

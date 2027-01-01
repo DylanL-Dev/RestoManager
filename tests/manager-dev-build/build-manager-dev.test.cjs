@@ -17,9 +17,20 @@ test('refuse bad count, duplicate, extra field, unsafe path and invalid digest',
   const m=clone();mutate(m);assert.throws(()=>validateManifest(m));
  }
 });
-test('exact committed product tree accepts only three build paths, historical source alone denied',()=>{
+test('exact committed product tree accepts three additions and one pinned QA replacement, historical source alone denied',()=>{
  validateProduct(root,head);
  assert.throws(()=>validateProduct(root,spec.sourceCommit));
+});
+test('reject any mutation of the exact QA perimeter test and exclude all build-only tools',()=>{
+ fixture(tmp=>{
+  const qa='tests/cdf-b3b-manager.test.cjs',env={...process.env,GIT_INDEX_FILE:path.join(tmp,'index')};
+  function git(args,input){const r=spawnSync('git',['-C',root,...args],{env,input,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout.trim()}
+  git(['read-tree',head]);
+  const changed=git(['hash-object','-w','--stdin'],fs.readFileSync(path.join(root,qa),'utf8')+'\n');
+  git(['update-index','--cacheinfo','100644,'+changed+','+qa]);
+  assert.throws(()=>validateProduct(root,git(['write-tree'])),/QA perimeter test changed/);
+ });
+ for(const f of ['scripts/build-manager-dev.cjs','scripts/manager-dev-assets.json','tests/manager-dev-build/build-manager-dev.test.cjs','tests/cdf-b3b-manager.test.cjs'])assert.equal(allowed(f),false,f);
 });
 test('actual blob digest and mode fail closed',()=>{
  const x=spec.files[0];assert.equal(verifyBlobs(root,head,[x]).length,1);
