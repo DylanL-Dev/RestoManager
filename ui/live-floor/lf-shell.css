@@ -160,7 +160,14 @@
   #lfServiceToolbar #fullRoom::picker-icon { display: none; }
   /* Le champ reste compact en paysage étroit (rotation 640×320) ; à partir de 768 px,
      168 px réservent le libellé Toutes les salles et le chevron sans déplacer les commandes. */
-  @media (min-width: 768px) { #lfServiceToolbar .lfx-room { min-width: 168px; } }
+  @media (min-width: 768px) {
+    #lfServiceToolbar .lfx-room { min-width: 168px; }
+    /* Une police large dépasse 168 px, et le champ ne suit que le texte choisi : il bougeait d'une salle à l'autre et
+       l'arrondi au pixel coupait le libellé. L'icône native, invisible et sans hauteur, réserve donc toujours
+       « Toutes les salles » (+ 1 px d'arrondi) dans la police réellement affichée. */
+    #lfServiceToolbar #fullRoom { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
+    #lfServiceToolbar #fullRoom::picker-icon { content: "Toutes les salles"; display: block; flex: none; height: 0; margin: 0; padding-right: 1px; overflow: hidden; visibility: hidden; }
+  }
   /* En portrait tablette, garantir la largeur du contrôle lui-même, pas seulement son label. */
   #lfServiceToolbar .lfx-bar--host[data-layout=tablet-portrait] #fullRoom { min-width: 168px; }
   #lfServiceToolbar #fullRoom::picker(select) { box-sizing: border-box; min-width: min(240px, calc(100vw - 16px)); max-width: min(420px, calc(100vw - 16px)); max-height: min(420px, calc(100dvh - 80px)); margin-block: 6px; padding: 6px; overflow: auto; overscroll-behavior: contain;
