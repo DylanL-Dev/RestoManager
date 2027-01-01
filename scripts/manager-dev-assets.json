@@ -1,0 +1,2366 @@
+{
+  "sourceCommit": "5bf4886301f90225108eed1c34d44355e2c082e0",
+  "sourceTree": "f4d413dcdd239a377c95f8710fa8aaa184cc0619",
+  "files": [
+    {
+      "file": "RestoManager/index.html",
+      "sha256": "ef1d76100e76281ac463a9e8581670e7774ff9819983bdfaef81bd9bce720d1f",
+      "bytes": 335,
+      "mode": "100644",
+      "blob": "a5569ff8256a14904d21be4c33bccf58ce16746a"
+    },
+    {
+      "file": "admin-auth.js",
+      "sha256": "06e7865d480b86033bfe35213a1e6df7a8819dd2cd50337d52b5a45055eccc94",
+      "bytes": 3630,
+      "mode": "100644",
+      "blob": "88b83bb8f465a813a9a35455f2314ff836168c47"
+    },
+    {
+      "file": "app-release.json",
+      "sha256": "fbee334c6949cf7fe856117dc41054f7fbbd5da75b38e05aca121af43da997ab",
+      "bytes": 17477,
+      "mode": "100644",
+      "blob": "fc791228301cac047be6abd55dc5779e31733555"
+    },
+    {
+      "file": "asset/brand/apple-touch-icon.png",
+      "sha256": "0c6d8f69dca8148c1d5ddefe1449ebfa1d3813efafdf322c982c3ee40892829b",
+      "bytes": 3365,
+      "mode": "100644",
+      "blob": "53f56668dec6b965cf7955f4147325ec5a74c8d7"
+    },
+    {
+      "file": "asset/brand/favicon-32.png",
+      "sha256": "8335cdd1e2f672bb13b4601188310fc7fb1645c19ca4e63796dc0b3a069fc6f5",
+      "bytes": 1026,
+      "mode": "100644",
+      "blob": "4f77542eb460a78df142f1c8c5ef5e60fd769d4a"
+    },
+    {
+      "file": "asset/brand/favicon.svg",
+      "sha256": "1550d61a8816a4df30788663bc0fd355ea86d2ef722dc73b4f5842174e22b30c",
+      "bytes": 442,
+      "mode": "100644",
+      "blob": "a0ee1cce7e7918039c043f744935d46cc139096f"
+    },
+    {
+      "file": "asset/brand/icon-192.png",
+      "sha256": "393202a8ed619bbeaacc06917e64a97b2783ab393063dac23481ba5cd5134535",
+      "bytes": 5572,
+      "mode": "100644",
+      "blob": "8956ec948d969a024f876bc25cd330a8d3f47884"
+    },
+    {
+      "file": "asset/brand/icon-512.png",
+      "sha256": "810e3b89224dedc4ae3cb63cbbbd6bc04eae7f2e3242fb86456ae5f848f1dbdf",
+      "bytes": 15793,
+      "mode": "100644",
+      "blob": "ae0dd3f2f13dd86ca37c0ffe5216371a852c011e"
+    },
+    {
+      "file": "asset/brand/livefloor-horizontal-couleur-fond-clair.svg",
+      "sha256": "010fdffa49c6301fe0b90bacade5823a6e1e6721060a6fb59cf1582fbdfe79e9",
+      "bytes": 3160,
+      "mode": "100644",
+      "blob": "22fa90fa0c6a735bd906e23bcbeac01708d5e9ad"
+    },
+    {
+      "file": "asset/brand/livefloor-horizontal-couleur-fond-sombre.svg",
+      "sha256": "2df8ad54eaecafbd0a7e23d390d386d380c7fdd26bf5f9e6e97a086059c58a22",
+      "bytes": 3160,
+      "mode": "100644",
+      "blob": "368cf738bf611788596e7d032f9b4d95a6657dd6"
+    },
+    {
+      "file": "asset/brand/maskable-512.png",
+      "sha256": "66b780f7713e8a72090e287fdbbbd70568111e957f081b238eb172d8b58b0631",
+      "bytes": 8943,
+      "mode": "100644",
+      "blob": "6af94d2874ba02e230741e0bf31f4f77b52f668b"
+    },
+    {
+      "file": "asset/email/icons/bell.png",
+      "sha256": "9bf9a4cda29cbb107b6615e1325db788d686600d8bdf210783615f9944d772a3",
+      "bytes": 3244,
+      "mode": "100644",
+      "blob": "ea42de2a25ccbd5bb5ed07b8f695fff23af8e390"
+    },
+    {
+      "file": "asset/email/icons/calendar-days.png",
+      "sha256": "5a5ffb67a21836e985cd8cfa97f5f99e1d789619f305805bbd23e813f09560ae",
+      "bytes": 1950,
+      "mode": "100644",
+      "blob": "03944cfe58ac80a7f32b5e7ea3a2a8c60d3ee57f"
+    },
+    {
+      "file": "asset/email/icons/circle-check.png",
+      "sha256": "2e44434b37dd06d2755820dd7656b8b3863e31c575964ed32f85feb3df047b5d",
+      "bytes": 4779,
+      "mode": "100644",
+      "blob": "6da1ee4afb4f07abac22ba0e23d02577d713859b"
+    },
+    {
+      "file": "asset/email/icons/circle-x.png",
+      "sha256": "77d6aa0039a511ac2bf2fae15d8d2d3930ba08ff298e0f182c57374027142f2b",
+      "bytes": 4838,
+      "mode": "100644",
+      "blob": "52395b7f792458a9a6fe03493e8f33c3be4c2830"
+    },
+    {
+      "file": "asset/email/icons/clock-3.png",
+      "sha256": "eaa23d84fb00da0dc41140ff16699362e0486f8b07d1dda3eafe57ba78e90273",
+      "bytes": 4335,
+      "mode": "100644",
+      "blob": "4e41af17da188f07b76c4004fdec869ccfcb5b1b"
+    },
+    {
+      "file": "asset/email/icons/file-text.png",
+      "sha256": "b53e8e28671d4104557fcc7b2901d31f46f473c2788cd37f6cd7ac1232d6366d",
+      "bytes": 2023,
+      "mode": "100644",
+      "blob": "fa516801e4b536ab6ebbffb7bada9dd5955a493c"
+    },
+    {
+      "file": "asset/email/icons/info.png",
+      "sha256": "cd845a8bae5e73423197cdd0408029dd317035640c7bfda4c0bfddb039394357",
+      "bytes": 4411,
+      "mode": "100644",
+      "blob": "f4c3a3ffa673c5c1fd0d67bf8037b4cad483de0d"
+    },
+    {
+      "file": "asset/email/icons/map-pin.png",
+      "sha256": "00523ee106806c7b95b01e9c7f863aeb19ff64572f341f850ddf280beb3ff6f7",
+      "bytes": 4943,
+      "mode": "100644",
+      "blob": "fdf9e0726edb3df2020799ae70ed590f853a6560"
+    },
+    {
+      "file": "asset/email/icons/pencil.png",
+      "sha256": "dcf3d20dd0da2f00cafffb6654727603eadbd15b7ca818c8fe1652ad9c9eb72f",
+      "bytes": 3164,
+      "mode": "100644",
+      "blob": "0e4577df06be4da848a09dbc378cb6b1bf6574a4"
+    },
+    {
+      "file": "asset/email/icons/phone.png",
+      "sha256": "01ab58b8d208408f80f19590712a0ced9bb208c295fa5480a31e8847b9a85591",
+      "bytes": 3984,
+      "mode": "100644",
+      "blob": "5622673191698abcbd369abfc91065e15dab3554"
+    },
+    {
+      "file": "asset/email/icons/users.png",
+      "sha256": "f08fdf6093146156c05dffda6981c136d2630b73107e2411c03bf0a44ee46c97",
+      "bytes": 3472,
+      "mode": "100644",
+      "blob": "c654e2840245c04c9487908622cd89685fd8ac71"
+    },
+    {
+      "file": "asset/img/logo.png",
+      "sha256": "073a020f363b220707411adee5785962c7dd25f512f0fe273307bd8d43e2f78d",
+      "bytes": 334617,
+      "mode": "100644",
+      "blob": "eb2a9523a5c47cf47912de286ee973bf5311db66"
+    },
+    {
+      "file": "asset/img/restomanager-chef-white.svg",
+      "sha256": "bb9c0e481a8aab524eb222685658cc49c85a3f7ce91e65fd57f60010486e6300",
+      "bytes": 268,
+      "mode": "100644",
+      "blob": "eda20edde257b9ed3cd69b5dca148928d88b1577"
+    },
+    {
+      "file": "asset/licenses/lucide-1.79.0.txt",
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+      "bytes": 3208,
+      "mode": "100644",
+      "blob": "718bb3f0e44153809972abed31839375804bf652"
+    },
+    {
+      "file": "asset/licenses/lucide.txt",
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+      "bytes": 3208,
+      "mode": "100644",
+      "blob": "718bb3f0e44153809972abed31839375804bf652"
+    },
+    {
+      "file": "booking-availability.js",
+      "sha256": "cc0459443f57c64b5b5ebba19717f9097ce610ec476abf6193548f4c5760a944",
+      "bytes": 1920,
+      "mode": "100644",
+      "blob": "5405c4084e5be01ec41c581f455031a464758306"
+    },
+    {
+      "file": "booking-draft.js",
+      "sha256": "3f0ee1027a6328c6f5a817fff0a024d675d3d5ce0f3a71d76befded9893c98a5",
+      "bytes": 23648,
+      "mode": "100644",
+      "blob": "6ad31cac39c969ce3e262b424cca9bdcfe789b35"
+    },
+    {
+      "file": "cgu.html",
+      "sha256": "982315cb61c64dddac283fd82121f7bf56cdc34be44f908d88fd8685674987ce",
+      "bytes": 7862,
+      "mode": "100644",
+      "blob": "433880fd04febc382951331a673c4766354cbde7"
+    },
+    {
+      "file": "cgv.html",
+      "sha256": "de418ac255c1f8e00666d3fa5f32b5d103d3129bce3842e4c38bcb4620584ec9",
+      "bytes": 7780,
+      "mode": "100644",
+      "blob": "6460f13f093d9ce5c9d22e3d39161ef2c8d36e98"
+    },
+    {
+      "file": "confidentialite.html",
+      "sha256": "ecee80e23c48464e918daccba3f1bba1bf1641f2892bcdfd28f4df8e50271af9",
+      "bytes": 13653,
+      "mode": "100644",
+      "blob": "71d7b44f722362edc99182b09e8861bcd843559e"
+    },
+    {
+      "file": "cookies.html",
+      "sha256": "c7548547b0643884d77be26451851fbf897bec1b560ffce5d6689de4e001bbfc",
+      "bytes": 8746,
+      "mode": "100644",
+      "blob": "626001d4f0729baea8747682ce94b98cb13479a9"
+    },
+    {
+      "file": "creator-admin.js",
+      "sha256": "4d34324a3917c5d9714a17d842ff10fda2034766a9afe8f0e1e1e04a8bbdd265",
+      "bytes": 18984,
+      "mode": "100644",
+      "blob": "182ef0f7b039c445c41694d0d9be8d78b9c3e716"
+    },
+    {
+      "file": "creator-auth.js",
+      "sha256": "002e2ebd2f62a19499e7121c8da296fefe73b6759fb057ddf5bbeec83e8035aa",
+      "bytes": 6905,
+      "mode": "100644",
+      "blob": "1af5c431ad57fa957b1e70223338d862f07898ad"
+    },
+    {
+      "file": "creator-console.css",
+      "sha256": "a4838d35e7be6667487d836840a9b086003db502f35e7b6b32adf63d93815301",
+      "bytes": 26291,
+      "mode": "100644",
+      "blob": "698f2a06084a1d8ac79252053b017935e4311674"
+    },
+    {
+      "file": "creator-console.js",
+      "sha256": "742ab4124c1b9b7dddd200923388ba66e93709b7cd8c8f6b9c055ea88d4b8995",
+      "bytes": 13931,
+      "mode": "100644",
+      "blob": "18ec0ad4b5ee83112a480ab61bd8bbaca7e590d6"
+    },
+    {
+      "file": "creator-lucide.js",
+      "sha256": "3725873b32c7d0b7411a402f88d594d48e660f302efd7e0c28f51917bf82f7ea",
+      "bytes": 645,
+      "mode": "100644",
+      "blob": "2c6ccb70601d1ac0652817909e7852ccc1a4e6db"
+    },
+    {
+      "file": "creator-motion.css",
+      "sha256": "89e6ec809a87674119c0fa96faee979da2f499b8950a327df0d8b96ed062b5c6",
+      "bytes": 6093,
+      "mode": "100644",
+      "blob": "ffc19d0ba47dc20079056ad51c350241a69e5bdc"
+    },
+    {
+      "file": "creator-recovery.html",
+      "sha256": "564fc452ac9bdff56fc3d7c52b448d7ae390345ebf379a6aa3e402ede2eb06c6",
+      "bytes": 2370,
+      "mode": "100644",
+      "blob": "a6c2cb41ec3ad8364e4f6fe3bc1e67cbc03cd287"
+    },
+    {
+      "file": "creator-recovery.js",
+      "sha256": "21f3c950b3679a3605a246931bee817191b3d99498b853f73eb14f85bbb2996f",
+      "bytes": 5324,
+      "mode": "100644",
+      "blob": "2490e27643e46c089dba5d479045016cb18889f8"
+    },
+    {
+      "file": "creator-shell.css",
+      "sha256": "0b711ba3da28e31bf22a0f2ad988319e55bc82994bfc28de52837b2f1b35b711",
+      "bytes": 22447,
+      "mode": "100644",
+      "blob": "03d046adace9f6692244720ef1035093703ad11c"
+    },
+    {
+      "file": "creator-shell.js",
+      "sha256": "804b95981fced70ccdec6307267e3ea2b30bc0604fcd6a8d395b0786cebf3db7",
+      "bytes": 7782,
+      "mode": "100644",
+      "blob": "c07a3219a15360cbd6f147f0b7453e55b1aabc04"
+    },
+    {
+      "file": "creator.html",
+      "sha256": "8c097f0e69505be676fb8c6d058a1d672d1a2f8a9e5bb9aa5220f3fb65656434",
+      "bytes": 27195,
+      "mode": "100644",
+      "blob": "91fa13fc7c7aa5d85179e08bdd68a3dfcb49f535"
+    },
+    {
+      "file": "dpa.html",
+      "sha256": "981b2bee368b874f28c662fb7df75cc58d8bc4e7509fefd93c7d7b52503386d3",
+      "bytes": 13005,
+      "mode": "100644",
+      "blob": "a3d06d8a0235340ebc50b0d57c0400db187df524"
+    },
+    {
+      "file": "employee-station.html",
+      "sha256": "58d990c03e233d5f59a7ff56feaa8a066f77a445515096f14b458699033ba68f",
+      "bytes": 1899,
+      "mode": "100644",
+      "blob": "58e05e752423ddb18ca962df4854d1370149df27"
+    },
+    {
+      "file": "index.html",
+      "sha256": "54b96f1f89102e2d23aba74ad1e7ee8abccbd5d29c73111bf52743cce2730aae",
+      "bytes": 1822,
+      "mode": "100644",
+      "blob": "5ec805aaf03e72301f570ab48c39cde8920e9fc2"
+    },
+    {
+      "file": "inscription.html",
+      "sha256": "14f77bb0985fdfd43b6ef9716177263ad1284c2b099556bb13661e42532985f9",
+      "bytes": 15206,
+      "mode": "100644",
+      "blob": "14ca1c565dbc52d93892b03d0521c08c2619ce96"
+    },
+    {
+      "file": "legal.css",
+      "sha256": "70236b62fcd2e1504e7ce371e509d50aca850209e0b9b2f6bde8357edf1caac7",
+      "bytes": 7852,
+      "mode": "100644",
+      "blob": "b4e67d188acc745e1049ac5c8e7ea834f0aa7289"
+    },
+    {
+      "file": "legal.html",
+      "sha256": "dff5a1136b65fa702d3ef8b95651a23bd25e18bc63f7c0a37e423356bcacc0f7",
+      "bytes": 6022,
+      "mode": "100644",
+      "blob": "f322a3fa3d3e8feafd71f82224da1ea32166dec1"
+    },
+    {
+      "file": "lfcdfr2/service-v3-screens.js",
+      "sha256": "40ebf9c23f7844e57cdf06f51fe69c277cad6587f75a4d66f8a665d6dea66c15",
+      "bytes": 18776,
+      "mode": "100644",
+      "blob": "0aca5a47aad0e1199f5299a171aacf2f76460090"
+    },
+    {
+      "file": "lfcdfr2/v3-connected-auth.js",
+      "sha256": "55cab1f4da89eba61bf6be6b7253e572442c585c3529df72dac9e3b7747b942f",
+      "bytes": 54684,
+      "mode": "100644",
+      "blob": "3c745ff56cc862447e76943478d47794300a57bb"
+    },
+    {
+      "file": "lfcdfr2/v3-supabase-booking.js",
+      "sha256": "ce514b53f6002ebe82340b89903c651edc78a49793f33e7e93eb7e533070904a",
+      "bytes": 23332,
+      "mode": "100644",
+      "blob": "a5b85bc6eb28189d90f0131488c852374769a3e4"
+    },
+    {
+      "file": "lfcdfr3/service-v3-express.mjs",
+      "sha256": "3976b118babf8abf86c6eea8c7d8cfc9a47492b6adc94d50664334fd9f93d282",
+      "bytes": 84339,
+      "mode": "100644",
+      "blob": "1703c63426e48b0356aed2cf3db91f0fefc7a740"
+    },
+    {
+      "file": "lfcdfr3/service-v3-screens.js",
+      "sha256": "a112b42d1674409658b7d341745fc0d57560955e96fd65e62568a8420704c40f",
+      "bytes": 18783,
+      "mode": "100644",
+      "blob": "dcdc4aab6c6e0ab1dfd363a4f73385b85d1a7ca2"
+    },
+    {
+      "file": "login-environment.js",
+      "sha256": "bfe1652f79ab59cce7920babb8902f4041a324b26033580b5096aa8fe0f1314b",
+      "bytes": 951,
+      "mode": "100644",
+      "blob": "2510954b040c8c798e86bfd0e735586ef5c9612b"
+    },
+    {
+      "file": "login-ui.js",
+      "sha256": "4d58e67bffae0a9a8c1fa029d63dd687ae4fa0f31f1b21ace1bfdb3a8047308b",
+      "bytes": 1049,
+      "mode": "100644",
+      "blob": "d2a0a1867f4c0e08da9ac8416349d37cda456ab3"
+    },
+    {
+      "file": "login.html",
+      "sha256": "7b01a855c9ca7d9ee16d8f3d10a7c5ee3f93181e340b3926b347d8c810e0558b",
+      "bytes": 12524,
+      "mode": "100644",
+      "blob": "2613bf47c51c20eb2149f408c205fa984226ad59"
+    },
+    {
+      "file": "lucide-local.js",
+      "sha256": "a23f34cfc4bd326499c5efd0606d8bb40b0e1822f70e7eaa3438a9f53afa6c97",
+      "bytes": 22431,
+      "mode": "100644",
+      "blob": "89d275e697d1cbe6790197fc0aa923b1e811308f"
+    },
+    {
+      "file": "manifest.json",
+      "sha256": "26465fec0422d2ef9b291099c460e3c2ddf53759610bc714ca1261d9e42b3059",
+      "bytes": 874,
+      "mode": "100644",
+      "blob": "bde6588eeee1bc225c9c0b25b1423c29511a0a2a"
+    },
+    {
+      "file": "manifest.webmanifest",
+      "sha256": "8e3dd310e9b44a7740cfe048829543fcefb2c92c1edebdece2889412d1a4d84b",
+      "bytes": 752,
+      "mode": "100644",
+      "blob": "ef32cde0c932e24336187a44c0583bdc87b2220e"
+    },
+    {
+      "file": "mentions-legales.html",
+      "sha256": "925f65fc916f51c51617ac9c9c1e4cdaf7eef889981572bea10ebfa3c52cef39",
+      "bytes": 10165,
+      "mode": "100644",
+      "blob": "95e219e5148afb9623753bf30675d1f4a20b4b1d"
+    },
+    {
+      "file": "placement-express-adapter.mjs",
+      "sha256": "6b675c143f8ef047c2a0d9a5febca07dc9ae674f146fa7a47ad6ca1eab993e9f",
+      "bytes": 11588,
+      "mode": "100644",
+      "blob": "f63d10396175d650473fb8fd88dfa664aea00971"
+    },
+    {
+      "file": "placement-gateway.js",
+      "sha256": "ca320e354ec3f13ab9c537ba3cf4b090b9db3cf37ee233a6a2d6f26c169c00e8",
+      "bytes": 26403,
+      "mode": "100644",
+      "blob": "5f55e98e7cde5128f27fa87aadff80156bf842c0"
+    },
+    {
+      "file": "public-restaurant-profile.mjs",
+      "sha256": "c446c62535c894f874be6b8533ad97e1dba51153cc6e6e6f905860882d6c1cef",
+      "bytes": 3377,
+      "mode": "100644",
+      "blob": "9d90d558525c9d725c7980afce99e948078e4c74"
+    },
+    {
+      "file": "pwa-icon-192.png",
+      "sha256": "f442770b340a6e1cfa951938316ccd0c5ce53963078a0d716bba8351ef040bb4",
+      "bytes": 147726,
+      "mode": "100644",
+      "blob": "b7f8e13e7678271ae4696b66c9c647891244794b"
+    },
+    {
+      "file": "pwa-icon-512.png",
+      "sha256": "ab9c7ab3485ef4e6e87187cf9806382e2e593e289ea067bd128d42b0943e0904",
+      "bytes": 33366,
+      "mode": "100644",
+      "blob": "77d7348e7d13c07c8161a778d9ef0b053a739e54"
+    },
+    {
+      "file": "pwa-icon.svg",
+      "sha256": "9e46aa718915ae6c15e6cec6f54b25752d9ef86e0256a36c28aca5350cb50e6a",
+      "bytes": 521,
+      "mode": "100644",
+      "blob": "53dab29deaffccfcc66e36e1677c60b32312edbc"
+    },
+    {
+      "file": "reception-hotel-dev.html",
+      "sha256": "3695197e5a06eb572ebfa2a5fb61de522d43a088c435afeb1f94b2020ab1bf37",
+      "bytes": 1152,
+      "mode": "100644",
+      "blob": "9790fdee2293c3d88a63c82c895939c34afb5e87"
+    },
+    {
+      "file": "reception-service-overview.js",
+      "sha256": "35b203e138d56845dac1ac5d1ae14b16c62f11bfbdbcb6e2f60a60663aa9f1f6",
+      "bytes": 8324,
+      "mode": "100644",
+      "blob": "404ffd4eaed60a50d321f6654411f4b09758d4a2"
+    },
+    {
+      "file": "redirect-v3-connected.js",
+      "sha256": "1f3bb2a90003482b1f70e88e2daa551c99c70533cec0db6b308df71c4ae72406",
+      "bytes": 183,
+      "mode": "100644",
+      "blob": "25e92855f080e7135125c6da3c0e175bc2cd335b"
+    },
+    {
+      "file": "reservation-details.js",
+      "sha256": "6632c508f3030d0c5fe55934790a05b621b3098e5de49fafe09a005f27e2f657",
+      "bytes": 1224,
+      "mode": "100644",
+      "blob": "9e15f292bc6afcbdbd1f725d54a3dd8b72c6481b"
+    },
+    {
+      "file": "reservation-edit.js",
+      "sha256": "e6b40edd5a9fb6eef5bd002209089dacacdcfc47cde1995ed20d408f1c64dfe2",
+      "bytes": 2629,
+      "mode": "100644",
+      "blob": "2435a885eda8734d6699ace8a7611646009b51a6"
+    },
+    {
+      "file": "reservation-engine.js",
+      "sha256": "11c7ca6381eb22717969ca6cb1e2bcd39930b9c131ac413e28f3503f1a8c94c6",
+      "bytes": 20125,
+      "mode": "100644",
+      "blob": "dbb4b086c0c77d564dc8f4bbcd61dd475807a0fb"
+    },
+    {
+      "file": "reservation/client.mjs",
+      "sha256": "335125ad342d4c3c3915533d00313021aaf1c60577cd8ad64f21b040a60264f2",
+      "bytes": 5628,
+      "mode": "100644",
+      "blob": "cde342dae2bf5d5c9fbb9c8672f09596e0050832"
+    },
+    {
+      "file": "reservation/contact.mjs",
+      "sha256": "96878408eedfb28687703112ffaa2ceea49935e9e61ebce93717a27d486ab823",
+      "bytes": 1385,
+      "mode": "100644",
+      "blob": "b8f9a8f97a90b6489627603647f2fa77feca507e"
+    },
+    {
+      "file": "reservation/dates.mjs",
+      "sha256": "fd826041a472dbac56640c76aab94924a31e280b879e5ac4efb52fdcd67cf733",
+      "bytes": 940,
+      "mode": "100644",
+      "blob": "67875fb011279ff0ab8569a4e41f980c3719e5e5"
+    },
+    {
+      "file": "reservation/demo.js",
+      "sha256": "9ceafad70033ae75c50fa1b62b6337924d2dd6fe81fb09240d0c9e77c8acf5d4",
+      "bytes": 4227,
+      "mode": "100644",
+      "blob": "dcf0f9e7f4ccbdad8ca5750b0b473024c77c7f8a"
+    },
+    {
+      "file": "reservation/dining.svg",
+      "sha256": "88152bf170edf572a767b4ebde40e5c33d82cae0a3048c453604ac22ece23ccd",
+      "bytes": 3646,
+      "mode": "100644",
+      "blob": "81f9ee0ee279b93eb55fa19cc5059136e0560db5"
+    },
+    {
+      "file": "reservation/environment.mjs",
+      "sha256": "938beaebce992eb88245c198491b2888834820133376ad646590d5d34a157374",
+      "bytes": 2044,
+      "mode": "100644",
+      "blob": "81f0955c0dda8afd6bc1f5bc21b547caa646b9ba"
+    },
+    {
+      "file": "reservation/experience.mjs",
+      "sha256": "399af81d5836240674335ab79823a4d4ee8f942188879b5394476ac3d3f05553",
+      "bytes": 4791,
+      "mode": "100644",
+      "blob": "36ca5879d508ac08c084de9f933bb7b49a317f48"
+    },
+    {
+      "file": "reservation/guests.mjs",
+      "sha256": "9599f3fa2222b67061ad6dea7d24b3df97a8c4fa149b37615d8f41c0639c4189",
+      "bytes": 739,
+      "mode": "100644",
+      "blob": "522b69515b5c2c2e80305abaa4dfc37671e56a74"
+    },
+    {
+      "file": "reservation/index.html",
+      "sha256": "21cbf6e360e9eecbaa5bdf0789fe80801275baa8e684ed5bb73e01bbba8dadac",
+      "bytes": 5167,
+      "mode": "100644",
+      "blob": "2b18861ae8834e201a42e0d5f37068a4293ae465"
+    },
+    {
+      "file": "reservation/initial-visit.mjs",
+      "sha256": "c7f80e546ccacb1d16689ad7546e788e8dcdb91a054f73f4ad9bee70d38a4dd4",
+      "bytes": 3635,
+      "mode": "100644",
+      "blob": "fe32d1cbe9eb2eceb1cc8371c8055d994450b1af"
+    },
+    {
+      "file": "reservation/live.html",
+      "sha256": "ffe41b657c99e87a8a5716fd64a189a14dd4350d56cc808524d45592728c4921",
+      "bytes": 6341,
+      "mode": "100644",
+      "blob": "c6fc84cb63b7ee58621ed9f89acaa35af60da25a"
+    },
+    {
+      "file": "reservation/live.mjs",
+      "sha256": "673cc6c9c7f11d5d5d6e899e10d7a99a8b32778a09360cbf783ddf07fe9f9622",
+      "bytes": 34006,
+      "mode": "100644",
+      "blob": "ade8bfce11bec7d046de32ebdf9c63f20a5fb51e"
+    },
+    {
+      "file": "reservation/media.mjs",
+      "sha256": "7519c39bcd85c3c11c0a823fe039d4beeb916df2d8295abede72565e0c68bb1b",
+      "bytes": 1111,
+      "mode": "100644",
+      "blob": "1fc658fd2b2a4f67c2978b9c7dd1e24392ec7359"
+    },
+    {
+      "file": "reservation/menu-model.mjs",
+      "sha256": "0809dcb6e1e054b6bd0b92cb0f409c8261ffbcd0b01f1e81a3d87f6d3d543005",
+      "bytes": 8807,
+      "mode": "100644",
+      "blob": "1310fc7cbfae3685a5d57043b7b928e21eb18b72"
+    },
+    {
+      "file": "reservation/menu-start.mjs",
+      "sha256": "cff3a3762b3eba03caa50c67ff98014bbeedfe17e2a204bdda05f7b873c3b0a6",
+      "bytes": 1267,
+      "mode": "100644",
+      "blob": "05acda2825eb25837d4f72ee57174b3e34ff96df"
+    },
+    {
+      "file": "reservation/menu.css",
+      "sha256": "b499ff8a61817b3ed9fd7ce1e15ee48a5f08c7a1d19474549380ab5c9d078b23",
+      "bytes": 4270,
+      "mode": "100644",
+      "blob": "2574be0578cd86057eb69ca6fb0a6dac23bda8c6"
+    },
+    {
+      "file": "reservation/menu.mjs",
+      "sha256": "3840a9d611edf33c117d4786757391c5dc49a98142f0c3ec5f628fb038451f64",
+      "bytes": 7016,
+      "mode": "100644",
+      "blob": "a219c4e1fc34f0a58bd968214b28b8602414b6d0"
+    },
+    {
+      "file": "reservation/model.js",
+      "sha256": "7ceff5a7008a4f2108bc18617e2f6a61753c251a287588d093105170e73dc092",
+      "bytes": 8564,
+      "mode": "100644",
+      "blob": "1828514ff5da6bb34c160dd904e3e9507ee1bbd7"
+    },
+    {
+      "file": "reservation/portal.css",
+      "sha256": "014683bc175125a03450012f6bc9a070f723efebca289077874b7436059e0e57",
+      "bytes": 36037,
+      "mode": "100644",
+      "blob": "3517c1e74ca9a18ef4845a3a840aef3a3c820170"
+    },
+    {
+      "file": "reservation/portal.js",
+      "sha256": "8aa8851f8abceb60217612cb733081cd02a45738ead4f9ac07e9c81b17517a47",
+      "bytes": 26388,
+      "mode": "100644",
+      "blob": "aadf7ab188157bdaf15593db6f83dfc2223dde54"
+    },
+    {
+      "file": "reservation/runtime.json",
+      "sha256": "16a9482c458a50e328319bd457c5b63a3d221369d28392424053dfad1d1d81e0",
+      "bytes": 254,
+      "mode": "100644",
+      "blob": "703b930d07c0daa6164dc2da35f6467b13c2ee80"
+    },
+    {
+      "file": "reservation/tenant-links.mjs",
+      "sha256": "77796919810265758e868ed2f3e2380233662c67075efd08320b641944db7348",
+      "bytes": 445,
+      "mode": "100644",
+      "blob": "94f8c6f090437e3e008ebbe5bc43950607e13d18"
+    },
+    {
+      "file": "reservation/theme.js",
+      "sha256": "5ad061a3b0bd4864c38dcfca7b0f686573636345f250778ff8793a0ca6adc6eb",
+      "bytes": 1743,
+      "mode": "100644",
+      "blob": "4ec5c8a6dd4cc44ddccf8c9b983f746f6c675fe3"
+    },
+    {
+      "file": "reservation/turnstile.mjs",
+      "sha256": "32a1d5e3c5b9c880f474d1f1d40bc1983d520c16bd017bf05c41f7ce628b5803",
+      "bytes": 2251,
+      "mode": "100644",
+      "blob": "05d37e128ca288e86a11dcfaabae6af689c8ebe2"
+    },
+    {
+      "file": "resto-errors.js",
+      "sha256": "938182db8b9b30f07141632ec18ce8d87d624bdfa5cad3ca17334d8853e802ac",
+      "bytes": 3071,
+      "mode": "100644",
+      "blob": "ebd34c992edcb4d90e9d634fe4c9da45c7605f10"
+    },
+    {
+      "file": "restomanager-env.js",
+      "sha256": "55d2a80441a8925322e28c7ce1d724e7731b49e3e0296b90905cd68b5455e29a",
+      "bytes": 972,
+      "mode": "100644",
+      "blob": "e725680e688936da7f906bbf1b682f451c575369"
+    },
+    {
+      "file": "rm-boot.css",
+      "sha256": "c64a536898122feee6e89ce9e8310db109300826ad971c878483109e3548e936",
+      "bytes": 5764,
+      "mode": "100644",
+      "blob": "3f6c17c0bed1ff054bd554e3267dbeab8fbeccae"
+    },
+    {
+      "file": "rm-boot.js",
+      "sha256": "4c69834c7b05c90842f49efb1c8be9fb2dbe75e183594813f366bb3fd79ba691",
+      "bytes": 9613,
+      "mode": "100644",
+      "blob": "7d6aace2788645335bec21e6aa6e60e89f2df719"
+    },
+    {
+      "file": "rm-coupdefeu.css",
+      "sha256": "b7d2abf14351f229d16b9ca84fe8a9167136364742d6d25e44f9f6a170ca86bc",
+      "bytes": 80897,
+      "mode": "100644",
+      "blob": "31af824ee1b9696306582b176a9c47786a6fa8f8"
+    },
+    {
+      "file": "rm-coupdefeu.js",
+      "sha256": "e8c0c857e20fc90e4b293772840e598fac15c90060370a158cbe1b0746b30d32",
+      "bytes": 37855,
+      "mode": "100644",
+      "blob": "42703d23e6eed86fcefc0c862a30900aff84d131"
+    },
+    {
+      "file": "rm-livefloor-connection.mjs",
+      "sha256": "6efe594ed4e07a5b6812e561e98c5748203f0773b8b4052fe25f46aaa060fd1d",
+      "bytes": 20556,
+      "mode": "100644",
+      "blob": "e741e659592b9783e8bda8efec6e7c6e851b8c57"
+    },
+    {
+      "file": "rm-livefloor-data.mjs",
+      "sha256": "99c79ea7fc33e4c52dc1bd7ad62ed128aa651274cc1280157642819487dbabd9",
+      "bytes": 4267,
+      "mode": "100644",
+      "blob": "35708bdffc1a375fad21f306fed4975a2994bd06"
+    },
+    {
+      "file": "rm-livefloor.js",
+      "sha256": "24a2a4f91c30cccb0f006959a0ac28389f49691dc53ec5a53093f5c93327acf0",
+      "bytes": 309613,
+      "mode": "100644",
+      "blob": "fe85749dfcd25061bf43927f94ee32f62f4a8884"
+    },
+    {
+      "file": "rm-ux-pack.css",
+      "sha256": "38d35513d1d6097949f1a5e67f5c734ab04d8b7a69ead6f47304f6633f4e9f9f",
+      "bytes": 68257,
+      "mode": "100644",
+      "blob": "530bf4cf735cdcec2bb4cd24cb0ebd5574fb0ae9"
+    },
+    {
+      "file": "rm-ux-pack.js",
+      "sha256": "1aa8c09eb1d729d4d6e693f0721177ca92d562bfc7a9700c2a076a6a5017bf11",
+      "bytes": 67545,
+      "mode": "100644",
+      "blob": "94dfb59759f5a1c2a38033a706974cdf728b00ce"
+    },
+    {
+      "file": "rm017-register.js",
+      "sha256": "e4b59b2ae17a06727405a3aec1abde60fd5458e502ab4e29ad2d4717308c1c85",
+      "bytes": 12913,
+      "mode": "100644",
+      "blob": "4a1338804ebbba9499efd553a344b6a6965db2a3"
+    },
+    {
+      "file": "rm017-runtime.json",
+      "sha256": "18a8cb4ae072144d03bd0466518db56ac87312807a6dc4aa700c512e6c9fc22d",
+      "bytes": 425,
+      "mode": "100644",
+      "blob": "9467f473be2ea15ed1f751754651a6e93589fe44"
+    },
+    {
+      "file": "rm017-signup-model.js",
+      "sha256": "b36a675a6d0013a831b8f118b14899b91966e16308fda7aaa247c5ac75e285f9",
+      "bytes": 2732,
+      "mode": "100644",
+      "blob": "5ce942dfdc5bd5f7355cd5628d809b4e3604026f"
+    },
+    {
+      "file": "rm017-signup.css",
+      "sha256": "22d6b1d35873af9c79e954ec245a0227b26d150f6d0e6df80fb4775063e97889",
+      "bytes": 25468,
+      "mode": "100644",
+      "blob": "093ced6296c341e3401e2065cde8d215d246d882"
+    },
+    {
+      "file": "rm017-signup.js",
+      "sha256": "480ae462ad4850fbf03b0fb69dec2a522e1e15ab7fa57ee00399aebddba7a556",
+      "bytes": 7766,
+      "mode": "100644",
+      "blob": "737f80a050102a71d1974d63b289da3ab45c67f7"
+    },
+    {
+      "file": "rm0173-pilot-model.js",
+      "sha256": "49d082de3a3f7f52098b28777958aad1d29bcea9d0abafb471d1736189d2f234",
+      "bytes": 3945,
+      "mode": "100644",
+      "blob": "1a80471d967b62d172f878451fee5db5088216cb"
+    },
+    {
+      "file": "rm0173-simulation.css",
+      "sha256": "4aedb7e601d16a35c97d221df87b298e6652ead4dd4c045d3b5384b6cfc6353b",
+      "bytes": 7083,
+      "mode": "100644",
+      "blob": "f41d729e5791e4f0ae58b708671112b96a2d39d9"
+    },
+    {
+      "file": "rm0173-simulation.html",
+      "sha256": "ec1c37a9c8937206a4b6d1a301999184821612d79e9bef6eff424cb32a55a065",
+      "bytes": 10316,
+      "mode": "100644",
+      "blob": "28056d8868bf4e3fe161d7cec14bd95f7d999a71"
+    },
+    {
+      "file": "rm0173-simulation.js",
+      "sha256": "55fd98baad5dd42d301bb15208eee5a5b1912af7304978ef4d63e17de2b5594d",
+      "bytes": 5167,
+      "mode": "100644",
+      "blob": "4a1b1c2998504985c4f7c3356c4a61ab7b34036c"
+    },
+    {
+      "file": "service-connected.html",
+      "sha256": "7f18ae19a7b969b4b9a789cb1b14868372b1fc546f477d26c4d8d5da0bfd6eec",
+      "bytes": 1509,
+      "mode": "100644",
+      "blob": "5e8af17a2d97c0e42cc8571e1118fde5ab54f826"
+    },
+    {
+      "file": "service-connected.js",
+      "sha256": "7b8d8932faf857f1714aae3bf46f80c27fcee32ca4516c0ccdeda157f9c65813",
+      "bytes": 4420,
+      "mode": "100644",
+      "blob": "0668e7d911a397682af1f7c574363358eb3bcdd4"
+    },
+    {
+      "file": "service-rooms/capacity.mjs",
+      "sha256": "23516a68a6d94cd310d822f9ec243003af3d7f0723fe7cef4e502226401a0c38",
+      "bytes": 4760,
+      "mode": "100644",
+      "blob": "d4f9865364f1d80463c41fa6b39fafc780f2df5e"
+    },
+    {
+      "file": "service-rooms/employee-placement-projection.mjs",
+      "sha256": "0dd3a2f1f93af465b4da87f28ed76c7243326d403dedd0e8adf20d807673ffba",
+      "bytes": 2384,
+      "mode": "100644",
+      "blob": "de34408a4831db420251d968b91733569f105174"
+    },
+    {
+      "file": "service-rooms/placement-projection.mjs",
+      "sha256": "64c45d59f2abb7d99cd7e1f3aeb6bf5d5b8537e9dcd416592827a7f41ce1e92a",
+      "bytes": 2632,
+      "mode": "100644",
+      "blob": "ce7dcf7831aceee014df67d9da38f9c29b5b0358"
+    },
+    {
+      "file": "service-rooms/placement-scope.mjs",
+      "sha256": "5147cf3c0a2f186842c62a7fc3520ec40e7b7e31ee53fba2b0d91b17c7dc8875",
+      "bytes": 6510,
+      "mode": "100644",
+      "blob": "27e277cf2698d7aaa290389bd32166a2579fae05"
+    },
+    {
+      "file": "service-rooms/policy.mjs",
+      "sha256": "6bf57bfd26f8de1cdc6626246b3f8b0c2e49877de3435edbf4f64249f512bb83",
+      "bytes": 7374,
+      "mode": "100644",
+      "blob": "a7b05b6e11385b261256e2f6b4d2802a8f3d6914"
+    },
+    {
+      "file": "service-snapshot.js",
+      "sha256": "8840940a30f86f5712c26fdcd5bf79c4123e9bf08ffd73cb65f5a8b1b2302af8",
+      "bytes": 5278,
+      "mode": "100644",
+      "blob": "0fb97dc1c6808b070cd2c37900040d2fb7be2da2"
+    },
+    {
+      "file": "service-sync.js",
+      "sha256": "5d81e523e68680829f6e720e0ee6d6175b476e16942ed8a7a01a09aecb262be3",
+      "bytes": 7558,
+      "mode": "100644",
+      "blob": "236dab137ad179d3a0151150b38d050fd8081a3d"
+    },
+    {
+      "file": "service-v3-add-choice.js",
+      "sha256": "976d3d79bc67b6b91e88330655e37c4023f2c8728194c8888052eca747140f33",
+      "bytes": 3158,
+      "mode": "100644",
+      "blob": "3bd27f4431dbd2d2b8c0d9bfde549846cc6be5f4"
+    },
+    {
+      "file": "service-v3-app-release.js",
+      "sha256": "a54735d7ab767eadb64e2f6b16546ef6cc05f813241bd9727fbb7934f5e1878a",
+      "bytes": 8783,
+      "mode": "100644",
+      "blob": "cc919310e0576cc9e3796fe63986a0bad075634b"
+    },
+    {
+      "file": "service-v3-arrival-preview.css",
+      "sha256": "46caedfe1bdb4581b1c51c76dd1d03a8c5f246c574b6b2088d2488b87386f32c",
+      "bytes": 1115,
+      "mode": "100644",
+      "blob": "0230b845be3881c04fc467812b964037339a3c97"
+    },
+    {
+      "file": "service-v3-arrival-preview.js",
+      "sha256": "b161eb969b7f3aa8997f9d354a1e00d0d232b4ac8152cc13a1e5f6e46f75b8ee",
+      "bytes": 5359,
+      "mode": "100644",
+      "blob": "2cbb3e999d275abcd3aa22d2928c19c3f38d25b2"
+    },
+    {
+      "file": "service-v3-booking-director-choices.js",
+      "sha256": "d3b1b86c05e1e5f90545f83026b28dd76890ac4ee6ba49825ff439f48ba5755e",
+      "bytes": 28002,
+      "mode": "100644",
+      "blob": "230372f6e424303be8413b31cdfaaadb5c6a65aa"
+    },
+    {
+      "file": "service-v3-calendar-picker.css",
+      "sha256": "a240bf062829275486e48fb5b585858f0b99cef280b550a1fe28a27e7b257fa1",
+      "bytes": 5478,
+      "mode": "100644",
+      "blob": "34c988926161c773fa6b04e7cb2c29e56a60d49c"
+    },
+    {
+      "file": "service-v3-calendar-picker.js",
+      "sha256": "9a178090441cbfc824f01c2ba7984038868fa23cc39ce9a65bcdb44b4f786136",
+      "bytes": 6878,
+      "mode": "100644",
+      "blob": "56da1638b2332dfacae3bdafe723b6ef63cc2a8a"
+    },
+    {
+      "file": "service-v3-closeout-model.js",
+      "sha256": "4a5c5f2952a0047773a48b8339390f648c534aa71a4abef85a7b73e6b0ee5aba",
+      "bytes": 4942,
+      "mode": "100644",
+      "blob": "35228cddf3cdaf55f8322c9cb504537e474ce1f7"
+    },
+    {
+      "file": "service-v3-closeout.css",
+      "sha256": "4f45a3684c186425db7b93a3c4ff795d077a882401c05fbb28b4000b65ef6c11",
+      "bytes": 8447,
+      "mode": "100644",
+      "blob": "6700cf4d2a14ed09efbc5327798f5dbcd3404b18"
+    },
+    {
+      "file": "service-v3-closeout.js",
+      "sha256": "484279557f9393736cfc845a9caa21b921e50e7bd01f2cedf3d0eacae7ce8450",
+      "bytes": 22445,
+      "mode": "100644",
+      "blob": "aab8295f49d8094f7c6bc1b8e99a462e21f543d7"
+    },
+    {
+      "file": "service-v3-closure.js",
+      "sha256": "57cbbc91e5257919200edcdc800e04cb0ede225cabfcbca509110d07269c28a0",
+      "bytes": 3982,
+      "mode": "100644",
+      "blob": "1176626f8c8a12ca119287b0bc2bad5c6996926f"
+    },
+    {
+      "file": "service-v3-confirm.js",
+      "sha256": "af6746ee76139118d3781b924a024d99cc8b5a84073917095d4b9b62d12cd0d9",
+      "bytes": 9315,
+      "mode": "100644",
+      "blob": "87b9f0c511615dd9d00ed7f7a6637e92557a1adc"
+    },
+    {
+      "file": "service-v3-dialogs.js",
+      "sha256": "b073326efd698fa1ed1bf07fce1959b2275e1872f3bbbcb7d4ae440d28b6efcb",
+      "bytes": 5282,
+      "mode": "100644",
+      "blob": "8544608c52cbd86a11dfb98396de2529e42f585c"
+    },
+    {
+      "file": "service-v3-express-data.mjs",
+      "sha256": "1b69053e9de8fb8d95feef7e7c46a2d1020b0b9c54a28f65a14accbc845d755a",
+      "bytes": 11624,
+      "mode": "100644",
+      "blob": "03b6b69c81dd671ad5c9dc584765c4ab1314ac3f"
+    },
+    {
+      "file": "service-v3-express-simulation.mjs",
+      "sha256": "b940ad6d198c5972dd12957feb5b0d33cb57691a44dcdead905fbd52befc6ef3",
+      "bytes": 14656,
+      "mode": "100644",
+      "blob": "14578c643c3101391b1605eb60ceb8ef95a62c68"
+    },
+    {
+      "file": "service-v3-express.css",
+      "sha256": "4f6576a9c36e82321bc93024b8918028fcba8c14c7bb218690ea6eba0a169313",
+      "bytes": 21294,
+      "mode": "100644",
+      "blob": "8dee1a715c3759476bba21ed25a3b592194ec0d6"
+    },
+    {
+      "file": "service-v3-express.mjs",
+      "sha256": "5d9aebd7576bdde71b6ec162fa3bc1b57f5167148371cef8fe43fd386a513505",
+      "bytes": 81247,
+      "mode": "100644",
+      "blob": "8c46cd38b5d919956bb6fe34a1e21b64c03b3e8e"
+    },
+    {
+      "file": "service-v3-fb-alerts.js",
+      "sha256": "77580b74238e7de66775c45049d14c1c705881ba74a52f093cd07d9d261a1c54",
+      "bytes": 5035,
+      "mode": "100644",
+      "blob": "feb8cb031861fe301139ace7da078f459ba15e1e"
+    },
+    {
+      "file": "service-v3-feedback.js",
+      "sha256": "2b205a851d4edf586ceb807c04665789db6750c4eae9142185fcd4db3e6b9562",
+      "bytes": 7104,
+      "mode": "100644",
+      "blob": "23e941a2ec86f817ff532e2371c6882cd807dbac"
+    },
+    {
+      "file": "service-v3-fusion-builder.css",
+      "sha256": "0d71ae7d5d7e4a520db456915a35330f2f2173a652e8e78d71814ee7424dc743",
+      "bytes": 13187,
+      "mode": "100644",
+      "blob": "d18bf7a9311d7d82e19e8126b764eacd7e27e818"
+    },
+    {
+      "file": "service-v3-fusions.js",
+      "sha256": "952d947570302f998f32dbbb9c01be9f73660c4e1f2c59439e8cf2b2f032f330",
+      "bytes": 16881,
+      "mode": "100644",
+      "blob": "36e19f6e7f3adeaeea92af9fef8966d117171a43"
+    },
+    {
+      "file": "service-v3-history.js",
+      "sha256": "51395063f99f7dd88932fc51eb834051b52b65d48364e3e653772be4ff6d7ce4",
+      "bytes": 4731,
+      "mode": "100644",
+      "blob": "b971d30eb016d6d55d3827b6f5b719b74c8d0732"
+    },
+    {
+      "file": "service-v3-kpi-detail.js",
+      "sha256": "d659fa330a0b34f994bb7bcc8c83ba7f167b33f4c572593de1ff3da58568928c",
+      "bytes": 9009,
+      "mode": "100644",
+      "blob": "43a106e037441f9bf06261149c310ec099bebc17"
+    },
+    {
+      "file": "service-v3-lucide.js",
+      "sha256": "c73f98e1f7714f8ce43e1f7bde845943b06784d96fc539b958d483eec79002eb",
+      "bytes": 821,
+      "mode": "100644",
+      "blob": "d6e127016dbfeb7dff39074c56b0924ff2da3e17"
+    },
+    {
+      "file": "service-v3-management-categories.css",
+      "sha256": "bb55288a700b3cd4a86538471c5df090a80f01b9e6cbc33f32fa64ea64b8bb48",
+      "bytes": 19794,
+      "mode": "100644",
+      "blob": "d0ca7c6110cd04a33d2b593554aa3448a71be3c4"
+    },
+    {
+      "file": "service-v3-mobile-nav.js",
+      "sha256": "bd273f6d564e2b5678acf64af573f3cee2288c58249a512a386d6db6c94725e7",
+      "bytes": 926,
+      "mode": "100644",
+      "blob": "0f28e72fb837d4fd5a195b94b314052fafea6dc3"
+    },
+    {
+      "file": "service-v3-motion.js",
+      "sha256": "b74cb90ecfd90733eb9d483ccc0c597116ad3884d110f85c845ecb678033044b",
+      "bytes": 5170,
+      "mode": "100644",
+      "blob": "aad5d9dcf5d9ffc1c3e5803079cc9155518a8d6f"
+    },
+    {
+      "file": "service-v3-notification-model.js",
+      "sha256": "68b23b4d6c51c2acd9698538044fea6b0e097fe98bcae03d75c09b59248f3d44",
+      "bytes": 7371,
+      "mode": "100644",
+      "blob": "fd13500b617c47cf4dc528dea03d0a0b5046a09a"
+    },
+    {
+      "file": "service-v3-notifications.css",
+      "sha256": "4193f23a6545479f913dbcd477f4c2e30bc90c2c2b710cafe5657bf89cddc3f3",
+      "bytes": 10416,
+      "mode": "100644",
+      "blob": "7840bb8ea6487072a0edcdcb48d024fc1c91448f"
+    },
+    {
+      "file": "service-v3-passage-cards.css",
+      "sha256": "ccc2201fe076ea0b11f2803edb43631e40e75065c1ccb81662aa1f499cad58cb",
+      "bytes": 9434,
+      "mode": "100644",
+      "blob": "697c457bc6edef446b0be7d0f1f2793cab199ca3"
+    },
+    {
+      "file": "service-v3-passage-cards.js",
+      "sha256": "85e975fe688e5729c4c3e08e854c31880239120e53e73b4104e51e0a8bb2340e",
+      "bytes": 9124,
+      "mode": "100644",
+      "blob": "7753d8dc69c040766efd7d85f220774da8d2099d"
+    },
+    {
+      "file": "service-v3-portal-photo.js",
+      "sha256": "502febc06d0ee48e3882de8fa63cd8c1fd43ebc27d0854d67c16727d94ccd243",
+      "bytes": 7362,
+      "mode": "100644",
+      "blob": "c29a5932f7b395856f3053cb0747549fa1e15592"
+    },
+    {
+      "file": "service-v3-portal-profile.js",
+      "sha256": "c60504bbfc442f6591ea624b9fe5e85458f8f4c632a58904e416c09b2397fdd3",
+      "bytes": 3347,
+      "mode": "100644",
+      "blob": "65655a9804795951a912c1cf862dbf5faaabe31d"
+    },
+    {
+      "file": "service-v3-public-booking.css",
+      "sha256": "7391090edc23b63d201a7e25eb9922258142bd30ae3cecfb4bca54cad5d76010",
+      "bytes": 13339,
+      "mode": "100644",
+      "blob": "5857476edbc5f603d2ec7710d5a02f252a05a282"
+    },
+    {
+      "file": "service-v3-public-booking.js",
+      "sha256": "26cf56ec830d49e7c3b2e9f7123031d1c87deb4e9cb82ecdbfd1866148dd0730",
+      "bytes": 36258,
+      "mode": "100644",
+      "blob": "8dfa6a987ecfc4986da6b09dd08cbb44d4f9514a"
+    },
+    {
+      "file": "service-v3-publication-model.js",
+      "sha256": "c030966658ec672527ab9d1c3061667bb96f8c51ceec84b2f10d7603a0b541d9",
+      "bytes": 12185,
+      "mode": "100644",
+      "blob": "5c98b6372ae925d1845af3c6d5f7165a5304bd85"
+    },
+    {
+      "file": "service-v3-publication.js",
+      "sha256": "52e2f0ac5b2086ec7481ddefbae1a2ca6894bca355c54a75cc97a7d90222a3a3",
+      "bytes": 10022,
+      "mode": "100644",
+      "blob": "a30fe1245ee8711cfe381842589b5ae11932bdb2"
+    },
+    {
+      "file": "service-v3-quick-release.js",
+      "sha256": "df011dfd3fda874102b266dddca9b104df422737378648cd373045e1d15e9cbc",
+      "bytes": 14968,
+      "mode": "100644",
+      "blob": "035bd2153704c424b5de44991aedf0d03bbc4159"
+    },
+    {
+      "file": "service-v3-refresh.js",
+      "sha256": "5253fc7e43030c6918d1dd08a2f5061e255de26066478666cefd5a285d8fec4f",
+      "bytes": 4697,
+      "mode": "100644",
+      "blob": "a2f4fa4d9fa9286e7259e5c577ee444f2ba453c9"
+    },
+    {
+      "file": "service-v3-reminders.js",
+      "sha256": "2516f7c3d45f07f1399177052299697bd15a640857806b5f241b7e3fb850feb6",
+      "bytes": 23999,
+      "mode": "100644",
+      "blob": "1c0ecfbcd817dd2b42b955b6c967e049e77faf31"
+    },
+    {
+      "file": "service-v3-report-download.js",
+      "sha256": "56caee05ef7342af63fd2fae59ae2b8c1e8d6bf906e49ac7c0590f0259679ebf",
+      "bytes": 7360,
+      "mode": "100644",
+      "blob": "f63666cdcc1bcc77e6a0f11034343f010106c24d"
+    },
+    {
+      "file": "service-v3-report-metrics.js",
+      "sha256": "3f8764c98931a4b2d62b29d8d8591143f0e822fb81a1bc9e82d8f7844b7f3665",
+      "bytes": 2039,
+      "mode": "100644",
+      "blob": "a481c0dccc25cb26e03de7e9e0cec8b3a361a147"
+    },
+    {
+      "file": "service-v3-report-pdf.js",
+      "sha256": "c1dc7fcb1abfd120aeb30f6b70b03b059771a5fa8054c1d4b61406ea4aaff0b6",
+      "bytes": 4878,
+      "mode": "100644",
+      "blob": "b40a632ed3593c74642c87e1b1b8fb7ed18bbff5"
+    },
+    {
+      "file": "service-v3-reservation-fields.css",
+      "sha256": "bc44ace0d9c73f7d37d2d03e8e8cde1f6cee35da2caf5b7700b31c77f5556e29",
+      "bytes": 13239,
+      "mode": "100644",
+      "blob": "3d344c6e23f9416b11ac20b33b89da0f253caa82"
+    },
+    {
+      "file": "service-v3-reservation-list-rm005.css",
+      "sha256": "a43f8bf355171f0b9a4d1905f60c32e3a91405a673055a1b3fe7af5f9b8d5761",
+      "bytes": 40041,
+      "mode": "100644",
+      "blob": "1ecfaf2e832312b2f4bb336f9ee596aa7339b896"
+    },
+    {
+      "file": "service-v3-reservations.js",
+      "sha256": "c7987cb248deac7ba384314cff84d348cb27bb5995aab0e449f76c7896660b4f",
+      "bytes": 54772,
+      "mode": "100644",
+      "blob": "34715ae40f876ecf94fd5b84d3abf4db8d24ec44"
+    },
+    {
+      "file": "service-v3-room-choices.js",
+      "sha256": "9c7034bd42653102785653831555207d405ec821a27b789fb715d07ec0eec43b",
+      "bytes": 3175,
+      "mode": "100644",
+      "blob": "9a582bf43375b5d1b3afa3c512fdb025f31c5a06"
+    },
+    {
+      "file": "service-v3-rush.js",
+      "sha256": "121d07aaa033e8b2965c6fa54d3cd6a7a426e46b5996f18c20a7e701636d1605",
+      "bytes": 9872,
+      "mode": "100644",
+      "blob": "d98feb906753f3087aef878dd73f2b095c9dc929"
+    },
+    {
+      "file": "service-v3-screens.js",
+      "sha256": "3b348b194e34daa795484503801336a85923e2b572004d948bdd9bde0f3a9d98",
+      "bytes": 18767,
+      "mode": "100644",
+      "blob": "dccbac8b4b474a47dbd9585a606a29bbe9dbd893"
+    },
+    {
+      "file": "service-v3-select-picker.js",
+      "sha256": "3c2387f175e7c70e5019872ef31ee84213a118ba664b7fb33cd35bd32bd733a8",
+      "bytes": 7233,
+      "mode": "100644",
+      "blob": "e79db2f660d840e751824e96e1400a1671eaee0d"
+    },
+    {
+      "file": "service-v3-shared-closure.js",
+      "sha256": "945bbecae526bff5c7056c3e18f37dee939807eac171b1a1161fe6ed85a5ed1e",
+      "bytes": 5557,
+      "mode": "100644",
+      "blob": "f21a2948a0077da66810ae7912d9bfa3334ec3c0"
+    },
+    {
+      "file": "service-v3-shifts.js",
+      "sha256": "4a1462d2942e9cd773eaf2d63ff15fc75871f7dbd73b0043a299c5c8919188bc",
+      "bytes": 8284,
+      "mode": "100644",
+      "blob": "7eb1206e8a979e4a5a62abcfce924dfa3908e87c"
+    },
+    {
+      "file": "service-v3-slot-capacity.js",
+      "sha256": "7b1cf6e2537b9e24679b115330339c698ecb5065ea6b5e6e4fd06413e4d00aaf",
+      "bytes": 2912,
+      "mode": "100644",
+      "blob": "00809f993f9c2c95c5629014536d02d41b1c42bc"
+    },
+    {
+      "file": "service-v3-table-admin.js",
+      "sha256": "460347166ebf385cd83b2d41f887e4a3cff705cccf40b80a49ba979c4af6e8b7",
+      "bytes": 18645,
+      "mode": "100644",
+      "blob": "8db39544c1ebd3de1399714d400064520a5aca36"
+    },
+    {
+      "file": "service-v3-table-choices.js",
+      "sha256": "cce81cbdbdcf8dba589aa6c253ed62b07caba332599c6c75b694a32dfc5bfb3b",
+      "bytes": 6308,
+      "mode": "100644",
+      "blob": "34236e0837fcdcb882ae544fce04ada244177ab5"
+    },
+    {
+      "file": "service-v3-table-pressure.js",
+      "sha256": "955ef6279bb0fb47cd6c854c788e8aeac4d734e0b7d0e665b1a0b4168b82165f",
+      "bytes": 1882,
+      "mode": "100644",
+      "blob": "d4ade2e2c8f93d3e94d35fddedce2faa1a04b228"
+    },
+    {
+      "file": "service-v3-table-store.js",
+      "sha256": "f41bb3324caba6d5434b0168155244696b37557f444b9c4dc17237e39d8ce2ad",
+      "bytes": 3011,
+      "mode": "100644",
+      "blob": "b84c14a9ae40f98b3cc4d799faa4ca458cdec399"
+    },
+    {
+      "file": "service-v3-theme.js",
+      "sha256": "310799b1c28258cd018c9c60ec6f45d5920edcf3925bf7ae7ce56ec6592e8870",
+      "bytes": 2816,
+      "mode": "100644",
+      "blob": "d2b14389b81c174cb80f6325d9940af5da5522a0"
+    },
+    {
+      "file": "service-v3-time-picker.js",
+      "sha256": "a068f7e76ad243c066177a1442982c25dd54bea33687e202491bc2530c0052a9",
+      "bytes": 4968,
+      "mode": "100644",
+      "blob": "c3b661673996914eec0e5dd567f6bd2b607c1c29"
+    },
+    {
+      "file": "service-v3-tutorial-model.js",
+      "sha256": "bc495b565c667c2733c5945afddea58699d0b74b264deddd07998840a53a816c",
+      "bytes": 29080,
+      "mode": "100644",
+      "blob": "debc33d5e5303bb0d222745d9db01172a7f8ef46"
+    },
+    {
+      "file": "service-v3-tutorial-training.js",
+      "sha256": "50f5028d8dc2561c1ab5b0fc6020ede0241051f259e2db600f047fe6c4fac0e5",
+      "bytes": 13482,
+      "mode": "100644",
+      "blob": "d813d368ce472db1f8bd190152a85c6cacd7d5d2"
+    },
+    {
+      "file": "service-v3-tutorial.css",
+      "sha256": "97812fa2451fc132e88846721129f5a53909f1c77bb6ac64079d7a6407f90a98",
+      "bytes": 10589,
+      "mode": "100644",
+      "blob": "caf47d7fbc09cce54860854d2bf695cbf3a8032d"
+    },
+    {
+      "file": "service-v3-tutorial.js",
+      "sha256": "8a26311e2aed18a21504cb875b89748b9a07003be97bf77df805a3df2ee21abc",
+      "bytes": 37264,
+      "mode": "100644",
+      "blob": "36b30724b28d649421fd5259a304f80c10d30782"
+    },
+    {
+      "file": "service-v3-walkin-fast.js",
+      "sha256": "1f3a67ca956d434c44c6749e2fd85400ed6b2c0f1dc8d2e1cd359d4f69e5f97e",
+      "bytes": 11557,
+      "mode": "100644",
+      "blob": "f99161b998a33a114c2dd78b24fa6587f8bf3c4d"
+    },
+    {
+      "file": "service-v3-walkin.js",
+      "sha256": "d9af1a62706202e884f2c8591c55217189556514ae91ab3cd5815d83f02a61ed",
+      "bytes": 3406,
+      "mode": "100644",
+      "blob": "499c68f815f56e2ffe059d573fb3c8039e9129e4"
+    },
+    {
+      "file": "service-v3-weekly-schedule.css",
+      "sha256": "815e07ccbb0e0597116991b6144a9a5c27acb7ff380b425bb41db7d6afa0bf4f",
+      "bytes": 12097,
+      "mode": "100644",
+      "blob": "499374c35ee78084fc96cff6f989789d7b6f5c61"
+    },
+    {
+      "file": "service-v3-weekly-schedule.js",
+      "sha256": "31cfc011a1cb9af9ebc2cabb274b839aaa6118f4b51b89404eb070748d575712",
+      "bytes": 8982,
+      "mode": "100644",
+      "blob": "74c95092aa607c581306909e9c7e369c5b85993a"
+    },
+    {
+      "file": "service-v3.css",
+      "sha256": "134f52c5ba98741b0c4fa35344b6caeec07404db4db5c0a61a00d110142db17d",
+      "bytes": 153154,
+      "mode": "100644",
+      "blob": "dfb6bf2523852727f750395ce057f20152e88576"
+    },
+    {
+      "file": "service-v3.html",
+      "sha256": "c6e29b239a32278a8331b3684117e868c4e333afc3bd1031bd6a35c3e3009761",
+      "bytes": 1794,
+      "mode": "100644",
+      "blob": "e7c75158615b3b7b246b08fcf8fc882f4ba8fdcb"
+    },
+    {
+      "file": "service-v3.js",
+      "sha256": "f436d89f8b0d1e5a195d17eb5c7912f4dbed7cc4909a3a34970bd52edcf2bd0d",
+      "bytes": 111628,
+      "mode": "100644",
+      "blob": "136e1cc46e6b5be5673a6e630ccf7d847115f2b7"
+    },
+    {
+      "file": "smart-placement-engine.js",
+      "sha256": "183d8794a0e49c97bddfaaf29ed6690fd7c7f1a57e7203b621a3341e4892c25e",
+      "bytes": 24580,
+      "mode": "100644",
+      "blob": "0a9aa5ce93b7543e6c14b917bc053f6c17333971"
+    },
+    {
+      "file": "supabase-login.js",
+      "sha256": "84591cc4af13638f6851d400c169eb7de034454bd406eafdd31bb53b4d7b0ba7",
+      "bytes": 4896,
+      "mode": "100644",
+      "blob": "4ef73e29336d466d787ec635fc013a0c5135775d"
+    },
+    {
+      "file": "supabase-reservation-actions.js",
+      "sha256": "1c3a4c3c6a1b2688268d8eaddbbf249493ed40ef174bd0cac3550d6038a7a9bf",
+      "bytes": 1671,
+      "mode": "100644",
+      "blob": "d742650b506a184c5d983214cc9bff370824373b"
+    },
+    {
+      "file": "supabase-service-bridge.js",
+      "sha256": "36bca0c3c6e8c5ac59a7061e21cdc71201bdfeaf22e92a54cf08dcff804c61f2",
+      "bytes": 6202,
+      "mode": "100644",
+      "blob": "7dec8dcd013084116ad96fa3ef6983cdbd92846c"
+    },
+    {
+      "file": "sw.js",
+      "sha256": "54be6d4f73250568838d99709e9a340ffb5dba1c0638299c07a0155061c81847",
+      "bytes": 31720,
+      "mode": "100644",
+      "blob": "8cce3457a3b01ab9b1bf0fa7f79ceea40f566e30"
+    },
+    {
+      "file": "ui/add-client/add-client-adapter.mjs",
+      "sha256": "4e2c3f38fe8c6aba1a987ec2a4ecbfca1015f91bea7a9cc6628c2a170fec15fc",
+      "bytes": 12822,
+      "mode": "100644",
+      "blob": "066675346fcf3adfaf8104c7eef6c845fc9fb19b"
+    },
+    {
+      "file": "ui/add-client/add-client-connect.mjs",
+      "sha256": "5a685a74782b78f7b73f64c580fa31e7ca40b9da0005231efa5b19ecaee52fe8",
+      "bytes": 7269,
+      "mode": "100644",
+      "blob": "96ce24831f6dc977c2a76db1580d5e716eb13db3"
+    },
+    {
+      "file": "ui/add-client/add-client-entry.mjs",
+      "sha256": "e2e690f2ac51507707179de29f244a01fcda509212c9ac67d34c18dd37c30014",
+      "bytes": 9409,
+      "mode": "100644",
+      "blob": "29cef9a7426821ecf8335e6e14b2fe3475178074"
+    },
+    {
+      "file": "ui/add-client/add-client-model.mjs",
+      "sha256": "f6599b6784100c21c8def3d2a8ed778db3abbfa0f32c483e9ba07231d92cbe17",
+      "bytes": 14487,
+      "mode": "100644",
+      "blob": "f5e75658365afd7f486be1a27521ecedea9c513d"
+    },
+    {
+      "file": "ui/add-client/add-client-mount.mjs",
+      "sha256": "71bbaa7fd33ce3a806a2ded06b6e7f28cc1f68f71c3bfee66be9f11ba57d3b98",
+      "bytes": 9365,
+      "mode": "100644",
+      "blob": "c0e086cdb10ec0772b18312c3c740c5f80b7b675"
+    },
+    {
+      "file": "ui/add-client/add-client-view.mjs",
+      "sha256": "35426540fb631eb7137ed5b78f3b5a9a624f5fb6732d37f7a17c311f9b3dcc6c",
+      "bytes": 39585,
+      "mode": "100644",
+      "blob": "1867ce41a24bad70ea8a03de2a0b441511d0ddea"
+    },
+    {
+      "file": "ui/add-client/add-client.css",
+      "sha256": "eba4f30c3540a0b8de7455d15786057345af3048a5060acb7d269f112c2babe8",
+      "bytes": 18575,
+      "mode": "100644",
+      "blob": "42b12a219dd255be69f21e9b1f35c284dd141410"
+    },
+    {
+      "file": "ui/add-client/booking-account-guard.mjs",
+      "sha256": "7463e1267b9d4b8194e9e08ec9cfb1eb8d06b5918d399db12f86c5df173b61f9",
+      "bytes": 10170,
+      "mode": "100644",
+      "blob": "6c74ef4378544b69910f6a92af107e66d6011cbe"
+    },
+    {
+      "file": "ui/add-client/booking-form-bridge.mjs",
+      "sha256": "d2e3be071506ffd4f2384f63c6a2dfd8a7446b9ef4f1a940625b462455c667f7",
+      "bytes": 6546,
+      "mode": "100644",
+      "blob": "e3a3b7d1d55c90f5f1e8fb169b8dee47284871bd"
+    },
+    {
+      "file": "ui/add-client/booking-mentions-port.mjs",
+      "sha256": "0d4068b50e587303fe4ed7064ec1fedb98664063608b5cde2f7766ca13e98774",
+      "bytes": 2272,
+      "mode": "100644",
+      "blob": "399b2cc90c2627c9dde7bafa86b45f2284e91431"
+    },
+    {
+      "file": "ui/booking-slot-cards.css",
+      "sha256": "fd8852bc5deae4328631eb7b45265f14e4528b345d4b1cf74a064d25eeba67dd",
+      "bytes": 8678,
+      "mode": "100644",
+      "blob": "efc7725d4102895e77d1fb97e5005568ad269fe0"
+    },
+    {
+      "file": "ui/brand/livefloor-brand.css",
+      "sha256": "dc455f1ac545f5c60919c0ddd2834d7a6dbf1c48da95c6574bc3beab40caf3a4",
+      "bytes": 1630,
+      "mode": "100644",
+      "blob": "efdf02968ce610ebef87ae0eca5e93f99e9408b2"
+    },
+    {
+      "file": "ui/brand/livefloor-signup.css",
+      "sha256": "6fce793908f123fe315a52b27d527742b357de1238c377128ed0bc740990289b",
+      "bytes": 4470,
+      "mode": "100644",
+      "blob": "88617fcb1d936dfe64a16e890d55d69fc20e1fcc"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-host-adapter.mjs",
+      "sha256": "1da1bba4912f680543773f49d76dcbaef976b36eeeb4eefca53090cd2a483962",
+      "bytes": 11006,
+      "mode": "100644",
+      "blob": "8f1f2d9f62ba7d4977571758f1249680ba284cf3"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-manager-resync.mjs",
+      "sha256": "ff9b2802557f7f94f081703922937833bcb5fb36e8388b755792b1fd2f82c0da",
+      "bytes": 6738,
+      "mode": "100644",
+      "blob": "3684929bb3453e5a75d73b30015a3ee83a3f8870"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-manager-session.mjs",
+      "sha256": "48be2b62df7ea0f280e1aa07bbc492098019defd9ce74f6089b616b0bf344501",
+      "bytes": 5073,
+      "mode": "100644",
+      "blob": "6fdbeaf7b4e2016f10bc4f4a1010c85884d2acc6"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-model.mjs",
+      "sha256": "fa3527b3c47948b52814f22777e0d10365b8f1513027fc600d6e873394adfe8e",
+      "bytes": 13597,
+      "mode": "100644",
+      "blob": "e9ee27c0b990ee287e50c5309db5e183a3b167ee"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-release.mjs",
+      "sha256": "50771ff812896eb85317e4270290811eb6b6bedb5457b7d104af780b7b79b11e",
+      "bytes": 38006,
+      "mode": "100644",
+      "blob": "b5b797e0002699318bc877f57a720132aee3d9dc"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-station-adapter.mjs",
+      "sha256": "4933c93437c2fb0162ae43588d89be12c994a6ddc29c838c8255f8b13e1a9812",
+      "bytes": 14410,
+      "mode": "100644",
+      "blob": "fb7ebde2429b44f240fec5d50a2897c6dd31bc53"
+    },
+    {
+      "file": "ui/coupdefeu/cdf-view.mjs",
+      "sha256": "09c9cc7297b599c4db6de488d8732342dcec80470a6cc04d2f98adc731bc5194",
+      "bytes": 71819,
+      "mode": "100644",
+      "blob": "682a748867c15c0eb6e0e95a1e60230547db027f"
+    },
+    {
+      "file": "ui/coupdefeu/cdf.css",
+      "sha256": "4b47216289d5ebec33c2745cf2121ba7825db03a7b9ac0bacd78d406bd066dd0",
+      "bytes": 34212,
+      "mode": "100644",
+      "blob": "94f974b8386d2ce0e05a45986a65985115cc4fde"
+    },
+    {
+      "file": "ui/daily-menu/daily-menu-host.mjs",
+      "sha256": "29f73efb306a67e708de9436dec471d4c5a7150807b4fddc68e127085dff18b6",
+      "bytes": 7669,
+      "mode": "100644",
+      "blob": "6afe38d9230705b017e2ef9a118b81eead6b192c"
+    },
+    {
+      "file": "ui/daily-menu/daily-menu-icons.mjs",
+      "sha256": "4fc0d44834042e0351bfe36a23e05cce8fd2e75216ffc3569a2ff5c85bbd8070",
+      "bytes": 4157,
+      "mode": "100644",
+      "blob": "8b2bc4ac15898bad2389a7887f6a6f2cbea3ee8b"
+    },
+    {
+      "file": "ui/daily-menu/daily-menu-model.mjs",
+      "sha256": "e0667d2585e7bc2eb4b2e1caff98b8b7fb4d7588d4e89923d9c69dd3d9bfc584",
+      "bytes": 12892,
+      "mode": "100644",
+      "blob": "e39879bcf3cfff7e713f321260dc3eaff63f8e8e"
+    },
+    {
+      "file": "ui/daily-menu/daily-menu.css",
+      "sha256": "980d5896d696e1e8eca7d057835c0782416a0b6986fcc50f90bbf47e9c72a40d",
+      "bytes": 22297,
+      "mode": "100644",
+      "blob": "5b655990ba9bef25bf2ef653f0f3bfaaee937d5a"
+    },
+    {
+      "file": "ui/daily-menu/daily-menu.mjs",
+      "sha256": "08746f52651056d6162fab0e9f0ad0126758797b55620b8b077d041f2c5386b1",
+      "bytes": 55706,
+      "mode": "100644",
+      "blob": "cdf1cd85d25a84388f04cb82bacc0a3176d42413"
+    },
+    {
+      "file": "ui/employee-v2/station-plan.mjs",
+      "sha256": "02113ec5f2423f4cafefefa3f7dbac68e6a218d6aa18ff1f048fec08c08b56cf",
+      "bytes": 4556,
+      "mode": "100644",
+      "blob": "8ad927aedc10c6a45595cbb592ef74770c3ca5b4"
+    },
+    {
+      "file": "ui/employee-v2/station-v2.css",
+      "sha256": "7ee5b3ff7d02605e072eb6376f70f33dec7b36e1ff7a996b56c2580a360f1f4f",
+      "bytes": 30180,
+      "mode": "100644",
+      "blob": "faa53806c38aa2b822d7161e2fa90e18a83068cc"
+    },
+    {
+      "file": "ui/employee-v2/station-v2.mjs",
+      "sha256": "8ec875ff51d79cd0dd5582c9fa0319055030b4024508877dc7e33b977df69f69",
+      "bytes": 37005,
+      "mode": "100644",
+      "blob": "0e721998b3875aa846d1de1546c329dbc1a4515f"
+    },
+    {
+      "file": "ui/employee/rm-employee-api.mjs",
+      "sha256": "bbb5177269978195d1066c8bac806a37252f5ccca555f9a847b0f624eabf02f5",
+      "bytes": 1370,
+      "mode": "100644",
+      "blob": "06d516551c7550068328e4216b3ce782e448ae3a"
+    },
+    {
+      "file": "ui/employee/rm-employee-floor.mjs",
+      "sha256": "c9eed8943e88584486e1ded18393497f5c2eb514e5fd6afe072fc22667ddb0f6",
+      "bytes": 2661,
+      "mode": "100644",
+      "blob": "958d6fa4b7f8006c86e437c3a9d2b343acd027bb"
+    },
+    {
+      "file": "ui/employee/rm-employee-manager.css",
+      "sha256": "ee2d5a3f94e8879466204d36d09050d0b3eb79abab3847234cbde425f42bc388",
+      "bytes": 6615,
+      "mode": "100644",
+      "blob": "558594a05a006c1d254164afd446b11fb2c54d50"
+    },
+    {
+      "file": "ui/employee/rm-employee-manager.mjs",
+      "sha256": "405f3d732dece3a8b6ab6d5662c6ba314b7f230b6a003c6d79b6b081e37c80ff",
+      "bytes": 41116,
+      "mode": "100644",
+      "blob": "a952fe16af64015ba19191a28a0989c0448c19fb"
+    },
+    {
+      "file": "ui/employee/rm-employee-navigation.mjs",
+      "sha256": "75cf776971583d3c70a8663ba12f4e1a5e0c3690032961be3277532bfb52d452",
+      "bytes": 722,
+      "mode": "100644",
+      "blob": "d047d9d3a3722f7e5c1da3839ad1fb1eb59b7ba3"
+    },
+    {
+      "file": "ui/employee/rm-employee-session.mjs",
+      "sha256": "f289605e910ea12cce6f133f9d4be1cadbfd903a5550e4019ef8f1ea516b179f",
+      "bytes": 17957,
+      "mode": "100644",
+      "blob": "092a21dddd18342dae910695b3bed4028481a4b8"
+    },
+    {
+      "file": "ui/employee/rm-employee-station.css",
+      "sha256": "ed4ab0313c6c02784f63b4041c9cd219cf789a6f84e47686c43a734866bd4152",
+      "bytes": 9029,
+      "mode": "100644",
+      "blob": "fd3a1258480b3bc947c0751662cb849796b6aa68"
+    },
+    {
+      "file": "ui/employee/rm-employee-station.mjs",
+      "sha256": "5225f38ab2b01eabb520638714760df4029b4518bf0566075a71a0a6a030b247",
+      "bytes": 54049,
+      "mode": "100644",
+      "blob": "76f9e845dd0eea91c45405307aa6ef035a831940"
+    },
+    {
+      "file": "ui/employee/rm-employee-ui.css",
+      "sha256": "5a24307e3d4505a5a86be8ea0e3a94c044b5c8e244aaac426d354ed28b2e0aac",
+      "bytes": 15490,
+      "mode": "100644",
+      "blob": "9f331817af6f64304983bdaa4be3dbfcb2042729"
+    },
+    {
+      "file": "ui/employee/rm-employee-ui.mjs",
+      "sha256": "38fb59111fb8325af09eeecf530f94d1105906ed139bf9c00c01893fcd2824b0",
+      "bytes": 27609,
+      "mode": "100644",
+      "blob": "21212c1164c72590e86265bd7444967cdb43df0a"
+    },
+    {
+      "file": "ui/employee/rm-employee-work-policy.mjs",
+      "sha256": "9c893f955b01808596358c61a5beaf395bb6e5b79d97e7c31b4da682aac6b03f",
+      "bytes": 6558,
+      "mode": "100644",
+      "blob": "4040a72b312f995cc7602133befa8f5287421138"
+    },
+    {
+      "file": "ui/fullscreen-forms/rm-fullscreen-forms.css",
+      "sha256": "338385d5ad615f368a8b53d52693e086295c8099b2ede701c6770529cd2d87ef",
+      "bytes": 3701,
+      "mode": "100644",
+      "blob": "1678334b5f2c309019468989bc5fcbb9f732c216"
+    },
+    {
+      "file": "ui/fullscreen-forms/rm-fullscreen-forms.mjs",
+      "sha256": "6c0b44c793eaf720d010fb6218c791546cfb56dd67f330281d56752760796035",
+      "bytes": 6215,
+      "mode": "100644",
+      "blob": "7e6b7ece3a12d99d3430327e9c41c9c2144118ec"
+    },
+    {
+      "file": "ui/fullscreen/native-fullscreen.mjs",
+      "sha256": "e7f19dfac480d48d4a3f0e7933f6684624257abe4406f1f3de80d9a151fe803f",
+      "bytes": 9933,
+      "mode": "100644",
+      "blob": "9ae76198fce074f223b234e96376ba2eca81ebbe"
+    },
+    {
+      "file": "ui/learning/index.html",
+      "sha256": "c3f277a0f49665850bd4c0c6c38e076b18caab9cf9c1a5aa18afeb8a86d8af2a",
+      "bytes": 873,
+      "mode": "100644",
+      "blob": "884426d779b8fa10e06413a02ba6c2085f3b4465"
+    },
+    {
+      "file": "ui/learning/learning-content.mjs",
+      "sha256": "0d2ef195a8cb4b7e88db87a68df2fd468fdcba0fdb335e11da6f11ea5bc72573",
+      "bytes": 11313,
+      "mode": "100644",
+      "blob": "08de9ccf8b71601881376a251d21053a53512a2d"
+    },
+    {
+      "file": "ui/learning/learning-hub.mjs",
+      "sha256": "8882f6923273b38e62432570ad3f2cd46089336f30b654ec8bc9ea16990e8b68",
+      "bytes": 21559,
+      "mode": "100644",
+      "blob": "76db914db6511a416bcc43c329116a61b5c77213"
+    },
+    {
+      "file": "ui/learning/learning.css",
+      "sha256": "2af35fa4991a903066b25a457103676899eaa3626c9321de81c52bbbbba20db3",
+      "bytes": 13680,
+      "mode": "100644",
+      "blob": "57b0356c80d7318e2794af4fa46572c3c21a01ca"
+    },
+    {
+      "file": "ui/learning/lf-learning-content.mjs",
+      "sha256": "86194d5f81b33212a97e4b51a29b58448949a25d1982d6c9b76067bb1fec4bc4",
+      "bytes": 20839,
+      "mode": "100644",
+      "blob": "23671c0aadf37f8e140cfc42c6d472c859408c5d"
+    },
+    {
+      "file": "ui/learning/lf-learning-page.mjs",
+      "sha256": "b0eeacf0bd9acb9eaca19dd9620fcdaac2c7ef4fb5b79da47559775c572a7448",
+      "bytes": 775,
+      "mode": "100644",
+      "blob": "0466d5e23dcb0edf50ca148a2ee473086e6cb778"
+    },
+    {
+      "file": "ui/learning/lf-learning-scenes.mjs",
+      "sha256": "5a11bb2f35c7e9ebce6311be7bdc3b260b14b031c320f00ef64c954e900001e7",
+      "bytes": 13965,
+      "mode": "100644",
+      "blob": "8994fcaa5ff4ba530ab5d0120f9eee636bde6adc"
+    },
+    {
+      "file": "ui/learning/lf-learning-sim.mjs",
+      "sha256": "8d9d27358c9c5620055c6263209709b10ae49ec70d5dc688851ed471838b6aab",
+      "bytes": 13770,
+      "mode": "100644",
+      "blob": "bd0746366a76ecf0c947d48ec59c89995b40bb6f"
+    },
+    {
+      "file": "ui/learning/lf-learning-state.mjs",
+      "sha256": "2517163a81a0985270674c2449fc9cfbdf72f8b6a756c5e98c2807e6a2cce098",
+      "bytes": 4846,
+      "mode": "100644",
+      "blob": "1f6d17ecb0443b38937ec3229ea2525650a84678"
+    },
+    {
+      "file": "ui/learning/lf-learning.css",
+      "sha256": "b8beef2484b95491650951d26c32ee3b50c248db4efbacb093fe662f2d94ad43",
+      "bytes": 14013,
+      "mode": "100644",
+      "blob": "92d4df13112338b7024fd0fbafb3d2d915765fd2"
+    },
+    {
+      "file": "ui/learning/lf-learning.mjs",
+      "sha256": "11541ed76b42efb38a04a310a96218f7193ac2293c90a06caca60e0c45448b21",
+      "bytes": 14975,
+      "mode": "100644",
+      "blob": "ea5231d7507f03d759413b7cbc673e2615cde559"
+    },
+    {
+      "file": "ui/learning/milestones.mjs",
+      "sha256": "ba405a4bb007e9b2f016797a78900b91de00ae8a39242c274c4bb0a56036576b",
+      "bytes": 2215,
+      "mode": "100644",
+      "blob": "5c6b927a59d0edcd631114e58ccb6930852c6161"
+    },
+    {
+      "file": "ui/learning/practice-engine.mjs",
+      "sha256": "2b27b41b1f81754680dacd22a412abd413da90702f47c4237ba965e56758a1e5",
+      "bytes": 25798,
+      "mode": "100644",
+      "blob": "7b0d61e1bbe5f363e4c0b4622b1838bf34d0d028"
+    },
+    {
+      "file": "ui/learning/tips.mjs",
+      "sha256": "a2775fcc0b6781cc0bdb060efacf775992d1fd8aa935497710fec412e0ef4b83",
+      "bytes": 8153,
+      "mode": "100644",
+      "blob": "f12931540e1ba85c3c5ae772c8579796cfd42885"
+    },
+    {
+      "file": "ui/live-floor/lf-expected-panel.mjs",
+      "sha256": "1edec5ec414a15822feeb741b7b40d2b8375a69e3a58d1e2827eb2e9511a31ac",
+      "bytes": 6874,
+      "mode": "100644",
+      "blob": "abfaa14fa6d1bfcb91d9eaff0e376ab60eba2660"
+    },
+    {
+      "file": "ui/live-floor/lf-final.css",
+      "sha256": "6572b593552005f697bd58cd20ffa4caac8d0e64706f114d1bb3842eb6f91343",
+      "bytes": 18338,
+      "mode": "100644",
+      "blob": "b21e72bb82cb4a6cd8cbbb66f8b2353679569bf1"
+    },
+    {
+      "file": "ui/live-floor/lf-guest-mentions-ui.mjs",
+      "sha256": "ea160b794e55b757cff272b1611dd76718a4497eb37c9063008df8bed4fd463d",
+      "bytes": 5445,
+      "mode": "100644",
+      "blob": "fc80220ca7db3cfa3b2b09087008610ecf2e1b41"
+    },
+    {
+      "file": "ui/live-floor/lf-guest-mentions.mjs",
+      "sha256": "f902ce91b2c2b06ca2814706e7ac214246ef406d2eca7e6b1833acc2ad75aa21",
+      "bytes": 7118,
+      "mode": "100644",
+      "blob": "809213f57b969017afe889cb9f17ed44ac4656db"
+    },
+    {
+      "file": "ui/live-floor/lf-icons.mjs",
+      "sha256": "5fbe88132a378a5f6555a46a74b3743a3dc304243b935a8cfb4e826e781b03ad",
+      "bytes": 4976,
+      "mode": "100644",
+      "blob": "7f6557ae8ef17af97569419a0206e2119a6ffef2"
+    },
+    {
+      "file": "ui/live-floor/lf-passage.mjs",
+      "sha256": "5880c2a08582286491072a76f85a4fa4380b2f1af4bfa3bec5fa990b62dd1f87",
+      "bytes": 13630,
+      "mode": "100644",
+      "blob": "c4cc480c52bd1e84568196ea1eb7832f5f658e9c"
+    },
+    {
+      "file": "ui/live-floor/lf-shell.css",
+      "sha256": "362324dc1505212502a0e86f76f38a513d8df1ea985a858a560ee6ace6b9c299",
+      "bytes": 25128,
+      "mode": "100644",
+      "blob": "4924c9dadf3d12041da9212a2df5e5151cfb3221"
+    },
+    {
+      "file": "ui/live-floor/lf-toolbar.mjs",
+      "sha256": "0b4bd5376e00ba8563613ea2896f9eb23cfb3b92686595bb5ded4347a6bd0906",
+      "bytes": 5922,
+      "mode": "100644",
+      "blob": "58df90c9f63dc728866b017bec53a27fe3e23c58"
+    },
+    {
+      "file": "ui/reception-desk/desk-booking.mjs",
+      "sha256": "93368a073bd2f06f87766670146a7bc45d38b90776d4ef7c963dfa13c5ea5026",
+      "bytes": 10179,
+      "mode": "100644",
+      "blob": "b2b802ca6567ffdab1f01af680624bf09bd582e0"
+    },
+    {
+      "file": "ui/reception-desk/desk-host.mjs",
+      "sha256": "2ed3545a4480dc4ac41bc469e1aee492e370ad3427745a71630b5cc5213fc284",
+      "bytes": 3251,
+      "mode": "100644",
+      "blob": "8cf7e8dec6a9f4a5e9eb80472b0ad284e543a08e"
+    },
+    {
+      "file": "ui/reception-desk/desk-profiles.mjs",
+      "sha256": "194f1667db9d46c5bc451f3cb90dcd35890975f8b64f6cd8ac01487e47979026",
+      "bytes": 3777,
+      "mode": "100644",
+      "blob": "d65e3e93d8e191f63d2486bfc78e092271d697b3"
+    },
+    {
+      "file": "ui/reception-desk/reception-desk.css",
+      "sha256": "1721b8b14811b39e3a85f59651833d6e7d61ce10128bee5f3a4061ebb980cd9d",
+      "bytes": 28728,
+      "mode": "100644",
+      "blob": "54d93c79b63a99e5bb1fac4af1be10494f2b977b"
+    },
+    {
+      "file": "ui/reception-desk/reception-desk.mjs",
+      "sha256": "521293d3548658f1cda222bdbe2a3795ca6bf101d94b2b3992794c8816fab715",
+      "bytes": 58545,
+      "mode": "100644",
+      "blob": "9e6deeed9e032eb4f809aa9a11a381c7e08781ef"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-pin-identity.mjs",
+      "sha256": "e387ddf4838c3c879c1436946afdb57f5d2b6494c7152122a7a8ce9d2c157577",
+      "bytes": 3030,
+      "mode": "100644",
+      "blob": "2b0a10b56fd2154c0bf7b056df6099ab31a8da59"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-pin-station.mjs",
+      "sha256": "baea209e5ac6e0f0111bbb80d0651ecf3f742884733c0762862584cadc8943ae",
+      "bytes": 9340,
+      "mode": "100644",
+      "blob": "a5a7beb71fc01e221fd3c88b1a2beee16cc5fddb"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-post-device.mjs",
+      "sha256": "f73d79050f6e720a76a7b588f697f4cd8269b561e3852128ded78ac6c44698dd",
+      "bytes": 2309,
+      "mode": "100644",
+      "blob": "795330560c193a9859efe92c2245bddcd475a96b"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-post-names.mjs",
+      "sha256": "d0763a8ad805ede8932910d7a987de54e6f8e0f6b0f4df0ab57588203524b08a",
+      "bytes": 832,
+      "mode": "100644",
+      "blob": "2ad0b937a801b89fffbb85e726b438d630ff440d"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-booking.mjs",
+      "sha256": "9de848eb6383ec4ffaafc496c873486cadd9917b35a14291b0ee77eadd94f083",
+      "bytes": 9939,
+      "mode": "100644",
+      "blob": "a9cfa8db461ac67861195b6e53ccf46be4f6c5b8"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-desk.css",
+      "sha256": "2cdbaf343c45e09ed7fc0f1f10e00e9909c30987f0c6a485486769150e31af14",
+      "bytes": 3714,
+      "mode": "100644",
+      "blob": "3ccc6e39aa80d80913be7c70ba5c81c7b7a34941"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-desk.mjs",
+      "sha256": "39f3b9e020f435b07c64f8be4f9f190fbe7251aff6c7c5bb622ec03c1b13b6f8",
+      "bytes": 19488,
+      "mode": "100644",
+      "blob": "1d512a78309dc94c4e0e954e4de185e99f56e12e"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-dev.mjs",
+      "sha256": "5456102c44e65783824a3a70e35558034d784fe244a047aa998b5817b37dfd83",
+      "bytes": 1647,
+      "mode": "100644",
+      "blob": "abfa167220eb2b742b01b67554964c9290cd9d65"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-manager.css",
+      "sha256": "5a743f3c0a1e8cbe6d6c14866c39ad4edf8b471215ab59e1f1c394adf8c6e403",
+      "bytes": 4580,
+      "mode": "100644",
+      "blob": "17e18a166bb8bb01d052dc5dbb73df22268dc797"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-manager.mjs",
+      "sha256": "394ce8ad27550a1e810148a826c45b21749ac4c644d1a608dafa1b8d98f01cfb",
+      "bytes": 24091,
+      "mode": "100644",
+      "blob": "318b4c3ecbc98618cbf59378767b7f86c61213d0"
+    },
+    {
+      "file": "ui/reception-hotel/hotel-reception-pending.mjs",
+      "sha256": "815179e773f006519a505c3bc0d1c0ed9bf6595291e448e04bbaeb274e87d54a",
+      "bytes": 2563,
+      "mode": "100644",
+      "blob": "d022301c2723693427b229b08e9453ec42b560a4"
+    },
+    {
+      "file": "ui/reception/availability-panel.css",
+      "sha256": "4ec12dc71d07b2df2d773201a53f161f7d7c622b0d1c83b5faa70f8b0db53f8e",
+      "bytes": 633,
+      "mode": "100644",
+      "blob": "d01da4e7cebb870932110c9410a02fbf8fd79c74"
+    },
+    {
+      "file": "ui/reception/availability-panel.mjs",
+      "sha256": "f017b9a1a5661fa9e9de00f13faba3fff039f38ea640af81b19b56336969d3eb",
+      "bytes": 4093,
+      "mode": "100644",
+      "blob": "6907280c2a0262a1f30c4c25a75dfd88b6190f85"
+    },
+    {
+      "file": "ui/reception/booking-flow.mjs",
+      "sha256": "450d95573186cc1af0d2e8625202c6d8c11352e028ebdf4c7dab5a9508ae083f",
+      "bytes": 7184,
+      "mode": "100644",
+      "blob": "0ce60f8abb87b8e1dce92ab2ebd0302be0795322"
+    },
+    {
+      "file": "ui/reception/capacity-gateway.mjs",
+      "sha256": "6fbd123fd23aa85285a4888fd6d909cd1ff1623091dcd20bff820a1bdfdbf2b4",
+      "bytes": 4894,
+      "mode": "100644",
+      "blob": "b8149a0082e691184cf88c70755b08f8f033721b"
+    },
+    {
+      "file": "ui/reception/connected.mjs",
+      "sha256": "a877a46b6f7e5c3fb75d6709f12f45b00ac101da6ed393622789d86921a51605",
+      "bytes": 8655,
+      "mode": "100644",
+      "blob": "b2a68b40f6e21d324b37541ef1620726cbe71018"
+    },
+    {
+      "file": "ui/reception/engine-adapter.mjs",
+      "sha256": "60c05470c68f0c6f28d8a1e8792b2eb6e1d910e1b07ca7b9f86216a8c0d44b80",
+      "bytes": 4197,
+      "mode": "100644",
+      "blob": "94b73ce1f030f39b4102bd10abf9931f102c5a11"
+    },
+    {
+      "file": "ui/reception/mentions-gateway.mjs",
+      "sha256": "4756cb7e9a2e1fee112c10a569c7d9244b81500e3e4e95c892af610fd99f42c0",
+      "bytes": 4073,
+      "mode": "100644",
+      "blob": "161115311611c89256b06d31533fc30c5036a30d"
+    },
+    {
+      "file": "ui/reception/notifications.mjs",
+      "sha256": "f1ce74bec0f0b7ae6d5c8ff52156ad7e3e701d3a4fec6484735ba2e4630c130c",
+      "bytes": 5993,
+      "mode": "100644",
+      "blob": "47231f07ad5fac499063c6d05c5bb989bb94b69a"
+    },
+    {
+      "file": "ui/reception/reception-space.mjs",
+      "sha256": "8624871845e41e304d0001f29985caa81a4a26944eafb18498c8c066044a31d4",
+      "bytes": 52788,
+      "mode": "100644",
+      "blob": "e7212a68b434b1bf4f6d78e89b57878b50f67e3e"
+    },
+    {
+      "file": "ui/reception/reception.css",
+      "sha256": "27fe61e686541617fd48ba8730856e2bddbe1e5657da0054b4ab8c948505eb36",
+      "bytes": 26016,
+      "mode": "100644",
+      "blob": "380565a75cef6fa58191ffb75cace14c80752343"
+    },
+    {
+      "file": "ui/reception/reservations-view.mjs",
+      "sha256": "4883bf3e903ff100c0f6790e44cc5341c5942e9256a83f98bc72ce29aeeb6e53",
+      "bytes": 7791,
+      "mode": "100644",
+      "blob": "eec8fdd9c289eb3f75206335ac24b680dc2672e1"
+    },
+    {
+      "file": "ui/reception/server-gateway.mjs",
+      "sha256": "40680319062dcbc495a05e1e163e58915165da52f041fb448b5e21b966612083",
+      "bytes": 6294,
+      "mode": "100644",
+      "blob": "d9eaeaa745f53c8067a174e86baa6e77d5b737af"
+    },
+    {
+      "file": "ui/reception/service-slots.mjs",
+      "sha256": "79df60359b3d776db31e6d28489c64b4766f4629b9816304f278417d1e753d23",
+      "bytes": 3099,
+      "mode": "100644",
+      "blob": "c9a0fa1f31e70e3493492a4d9ebe2ae1364693ec"
+    },
+    {
+      "file": "ui/reception/slot-board.mjs",
+      "sha256": "f6fdd7f819ec8e4ea51d2ae0826be446c24026059c244ce10bf5cb17706ef731",
+      "bytes": 11116,
+      "mode": "100644",
+      "blob": "9af0bf6465cd1fa59dac439e1b1e16a4eabf7fe5"
+    },
+    {
+      "file": "ui/service-rooms/arrival-basis-host.mjs",
+      "sha256": "876ca83414ebfad1a73c1e4aea466572e55d1375ee891c3b6853d92fd2b692c6",
+      "bytes": 5928,
+      "mode": "100644",
+      "blob": "8dbae0f7812ae475319461e136c19a7f06354c7c"
+    },
+    {
+      "file": "ui/service-rooms/arrival-basis.mjs",
+      "sha256": "bfa9565ccde56e4e97fda3d7d8e54877300725f8588d19c4b80c32780f7baa08",
+      "bytes": 6475,
+      "mode": "100644",
+      "blob": "f3ac5ebeb214f783f8385b0cb86ce90de6992b36"
+    },
+    {
+      "file": "ui/service-rooms/room-manager-host.mjs",
+      "sha256": "3d428855d38d241b43438a4697b810c2ce3b244e9bbed37ba68ea56e3b14f84e",
+      "bytes": 11937,
+      "mode": "100644",
+      "blob": "64bf7d7e568859e6c7fd3a3429aa4b64aaabc2bd"
+    },
+    {
+      "file": "ui/service-rooms/room-manager.css",
+      "sha256": "c60c3d414b240bed662121ef4d6bcfece598dd399c93575aff56ffa955ba319d",
+      "bytes": 3433,
+      "mode": "100644",
+      "blob": "855ed8367eef2c88707287567b3942a056656e6d"
+    },
+    {
+      "file": "ui/service-rooms/room-manager.mjs",
+      "sha256": "b59a7e9a1f3ad889bc73a5df5c3fc0a18cf3682c8848462000ba4214dc627082",
+      "bytes": 11214,
+      "mode": "100644",
+      "blob": "554d11d72fc345d2b67d224f462b458520541d90"
+    },
+    {
+      "file": "ui/service-rooms/rooms-board-flag.mjs",
+      "sha256": "9e6618be20166df3930f4644f60d0a3b7471177a7f7650b182fdb4232f212f99",
+      "bytes": 969,
+      "mode": "100644",
+      "blob": "23a590daff4119d4739bed51002e9ae413290543"
+    },
+    {
+      "file": "ui/service-rooms/rooms-board-model.mjs",
+      "sha256": "67838389c742ed4d5af36bf640bf1029b6faf7a4f452dcb924449e679ed67113",
+      "bytes": 4234,
+      "mode": "100644",
+      "blob": "2a80a7e01039f9f59e3e08adaa9c0a16311ebfd9"
+    },
+    {
+      "file": "ui/service-rooms/rooms-board.css",
+      "sha256": "c633aee360cf08ec2fe24a1231c6c10e90395826505451e20d9ad3043c7eafa2",
+      "bytes": 11381,
+      "mode": "100644",
+      "blob": "369f84140426a1d4f597a1c2a70c8c91fad2b390"
+    },
+    {
+      "file": "ui/service-rooms/rooms-board.mjs",
+      "sha256": "1b30df0adc70b9029b1d08884fc687502a5bea6f59b78a30e5d05b3ddd7bfb89",
+      "bytes": 15089,
+      "mode": "100644",
+      "blob": "52847fad08b72a618144b74be598a80cfe04b97b"
+    },
+    {
+      "file": "ui/service-rooms/rooms-quick-access.mjs",
+      "sha256": "c97b1bf35c5401b9b52ab568e32d4caf83b6253a12143472ef38e74923f82e19",
+      "bytes": 7950,
+      "mode": "100644",
+      "blob": "b9966a781370fc35a5c0acf7d5a7251de6afa502"
+    },
+    {
+      "file": "ui/tables-v2/desk-actions.mjs",
+      "sha256": "9c1c687575e77af98ffcd28d108e72a5cbebe82ac97d805fcf900fdfd0b9ad6f",
+      "bytes": 12961,
+      "mode": "100644",
+      "blob": "1b6a408c628bf7ff03dc7bcb255857dfd11509de"
+    },
+    {
+      "file": "ui/tables-v2/desk-connect.mjs",
+      "sha256": "1ccd9b183ec76c8801e985d088b4f0a6da5fff2e17a92ead28b88cf9c77d908d",
+      "bytes": 9911,
+      "mode": "100644",
+      "blob": "3b010bafec4bec1d68d26d2af4850d75c6ffa70b"
+    },
+    {
+      "file": "ui/tables-v2/desk-entry.mjs",
+      "sha256": "8a197644667fda2f723b0e07184c6012d09650b6d81303e17009c6a25a1b09a7",
+      "bytes": 1227,
+      "mode": "100644",
+      "blob": "705375389b861f537fee6317218de66f01ad7bc2"
+    },
+    {
+      "file": "ui/tables-v2/desk-icons.mjs",
+      "sha256": "4fb3cd55f39d7ddea8d7c744776d136c4d2481b04e24a85a51ad28b99f8cb656",
+      "bytes": 3138,
+      "mode": "100644",
+      "blob": "51c1ef9a7c09ffce6e83d47e973e59373511e9b6"
+    },
+    {
+      "file": "ui/tables-v2/desk-ranks.mjs",
+      "sha256": "cdddc1efcc55497e8e14ecd7138f790776a571809a3ef2ad162e9e60266e758a",
+      "bytes": 2499,
+      "mode": "100644",
+      "blob": "8f024643d4db98e47aba2a6886a77daf5a702d87"
+    },
+    {
+      "file": "ui/tables-v2/desk-view.mjs",
+      "sha256": "02b3577ec6862d8a74600237e7f83aed4fe3b12db86d816ffaf167d30697f54d",
+      "bytes": 41900,
+      "mode": "100644",
+      "blob": "a97218dc54bff012e6a96e19a6d8bd7cc4c7a443"
+    },
+    {
+      "file": "ui/tables-v2/desk.css",
+      "sha256": "9247bd738035cd48c29d7331b27cdb9a7c343ce6be9d233d81006b35ba9410e1",
+      "bytes": 30139,
+      "mode": "100644",
+      "blob": "83f569b94bd4c1d207435f9f71ef72dfdbf4d9fd"
+    },
+    {
+      "file": "ui/tables-v2/tables-access.mjs",
+      "sha256": "9b154e7a6a8b37361775c1cabdddd0cc5e42056d2cc87ef4f204fa2b120ed43a",
+      "bytes": 2820,
+      "mode": "100644",
+      "blob": "96b0f587bf88d7a49969e13507353d597c50e0fb"
+    },
+    {
+      "file": "ui/tables-v2/tables-badges.mjs",
+      "sha256": "4144c19afdf0de9fd33c27e61de1312c625e27f7494e03efa2f0c4fdb88b0cfb",
+      "bytes": 791,
+      "mode": "100644",
+      "blob": "14f8971c600ebf8a8e5b6cf436a16a413b1b6137"
+    },
+    {
+      "file": "ui/tables-v2/tables-connect.mjs",
+      "sha256": "8e2b52d5579a1f5c3fe077cc1c400f97a93caa53bda02a78bc93aa814895e4e4",
+      "bytes": 4495,
+      "mode": "100644",
+      "blob": "b3451442a0933ae8bbbcb5841495e558d9ede140"
+    },
+    {
+      "file": "ui/tables-v2/tables-entry.mjs",
+      "sha256": "c740b686951072178733b3cecf5adb663af3ee743d5051660a6e1eefa0796909",
+      "bytes": 2087,
+      "mode": "100644",
+      "blob": "f445a1286e66ad4805014333fc8be3016cbf0d5b"
+    },
+    {
+      "file": "ui/tables-v2/tables-icons.mjs",
+      "sha256": "b25bf4faec373d74581f9c5dd99d7d751771c229878746efc209ed550826cb59",
+      "bytes": 2660,
+      "mode": "100644",
+      "blob": "0d5c9aa66399c1358776cf852d7b9d23e1051799"
+    },
+    {
+      "file": "ui/tables-v2/tables-model.mjs",
+      "sha256": "d5948212db4dc26055169a8f062232d2976d560c4f2a59111a5b21f9001196da",
+      "bytes": 14140,
+      "mode": "100644",
+      "blob": "ded648642b14bea05ba2fc0de72b5cb6ddce23e9"
+    },
+    {
+      "file": "ui/tables-v2/tables-mount.mjs",
+      "sha256": "1fd6c9bb850d01818bf7f125e6d97bf08bcc8826ca94e494091d77713e53b42f",
+      "bytes": 5913,
+      "mode": "100644",
+      "blob": "b03896e72501a5e742763ffc8a90d0f0a4d19cab"
+    },
+    {
+      "file": "ui/tables-v2/tables-sources.mjs",
+      "sha256": "216727d8407b38485230bd9b801d5f7562d4d8ddaba08fe0d87feccbecd492a8",
+      "bytes": 8375,
+      "mode": "100644",
+      "blob": "ca0a9d130aa35b3316cd4c0293b2f65129edc696"
+    },
+    {
+      "file": "ui/tables-v2/tables-station.mjs",
+      "sha256": "f7c7e80d1ddb38d4356481895a0885cb2c5f13db567e0ab59ccba1d8aada04e8",
+      "bytes": 2045,
+      "mode": "100644",
+      "blob": "56fb1f83d086b4524e04ab3f6b52043bc5cca12f"
+    },
+    {
+      "file": "ui/tables-v2/tables-v2.css",
+      "sha256": "acbbb630efaeb1405a593be6cb5cd1b38553c833f477f19e88dbf6e9d1baafb1",
+      "bytes": 22071,
+      "mode": "100644",
+      "blob": "66d41714e18bceca0d538957fbae2c4f4d580ca8"
+    },
+    {
+      "file": "ui/tables-v2/tables-view.mjs",
+      "sha256": "e234b7bd4dbf4ae3bea83dfe8d848e9421f4275397caa3562db06afd3efb53b4",
+      "bytes": 20086,
+      "mode": "100644",
+      "blob": "53d1633f72bce68cdc5f2036f85bcd5b95e4f2a0"
+    },
+    {
+      "file": "ui/tokens.css",
+      "sha256": "12bef32ae1e5e4be32499f701320da59bd973d5f56f5d4f87b52d78e67dcd7ea",
+      "bytes": 7127,
+      "mode": "100644",
+      "blob": "bd966f3fc83da775aab7660ef7f8c61f00c0220e"
+    },
+    {
+      "file": "v3-booking-type-visual.js",
+      "sha256": "1dfe98d3b98233917a8070325d2a96ba00e8bc3e8d05cdeb9e319eee02163787",
+      "bytes": 389,
+      "mode": "100644",
+      "blob": "dd365393fa8514d7e3196ff881b1f09a756401e3"
+    },
+    {
+      "file": "v3-connected-auth.js",
+      "sha256": "c5da43f4fb98337a47f2e052c909cc1d93cdf8fdfa09c4bc2135460ab628c0bd",
+      "bytes": 53245,
+      "mode": "100644",
+      "blob": "ebce632d5175461b91185937119170a703b3c985"
+    },
+    {
+      "file": "v3-connected.html",
+      "sha256": "9aeebf9ed458b988a3734f8422d2ba92d438a60a475f4f550b55162b7e0ba317",
+      "bytes": 123629,
+      "mode": "100644",
+      "blob": "1991c32e7f803e3e8bafdefef0d3e8091cb5ffaa"
+    },
+    {
+      "file": "v3-quick-actions.js",
+      "sha256": "5d9d5c81bde99486b7e4d15e2e5ac2fb0a354b0b8e0ab9c317a27cf85c62b8cb",
+      "bytes": 351,
+      "mode": "100644",
+      "blob": "9234e2c4717f14c8eaacc85b5c4cd2281993fb6c"
+    },
+    {
+      "file": "v3-supabase-booking.js",
+      "sha256": "8a0e61f6d013151ee01b252bf4c914edd26171a11d5a417aa742a8a30cf59c2a",
+      "bytes": 19320,
+      "mode": "100644",
+      "blob": "ea0678c37909c1c5fc0bfe7e6d001b334dfcff9e"
+    },
+    {
+      "file": "vendor/LICENSE-jspdf.txt",
+      "sha256": "2d26bfab8a36d2250602c7a7597237e180c5cd3517acc108126e3cb399f483c8",
+      "bytes": 1142,
+      "mode": "100644",
+      "blob": "4c0e111696b1a80d77ab429eda56368d1b099bfc"
+    },
+    {
+      "file": "vendor/LICENSE-qrcode-generator.txt",
+      "sha256": "d5a97b80205460ba5c41842a99d7d82ca0830faa6d4faa93cf8ab84c3f637fef",
+      "bytes": 1071,
+      "mode": "100644",
+      "blob": "03b1054d7c087119f687d0a1fdcd9edf756b569d"
+    },
+    {
+      "file": "vendor/LICENSE-supabase-js.txt",
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
+      "bytes": 1065,
+      "mode": "100644",
+      "blob": "ddeba6a00ae5ec536d5429e040bc73ef2c6a07d6"
+    },
+    {
+      "file": "vendor/jspdf-2.5.2.umd.min.js",
+      "sha256": "85ba2cc3ff858a20fa49fe6e457bec863ea40b55a9f3725e58a940e62f6f61a4",
+      "bytes": 365730,
+      "mode": "100644",
+      "blob": "5793b5aa97edb350d82b60050bcbf45a88c9f61d"
+    },
+    {
+      "file": "vendor/qrcode-generator-1.4.4.js",
+      "sha256": "18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780",
+      "bytes": 56694,
+      "mode": "100644",
+      "blob": "76889b589ec831dd9b791601f6592793356ce9cd"
+    },
+    {
+      "file": "vendor/supabase-js-2.119.0.umd.js",
+      "sha256": "a867edbcfb029370aeec7223dd6180b560b621fbe3bc64c6584fb0369d1b7bce",
+      "bytes": 219856,
+      "mode": "100644",
+      "blob": "f7b5aa6617995e6e4a9edf423f71f43624de59f4"
+    },
+    {
+      "file": "vendor/supabase-js.mjs",
+      "sha256": "6af7e6d2b542d217b4b3950cc42615db581adf77aaddb896a7b6fa14baf86275",
+      "bytes": 893,
+      "mode": "100644",
+      "blob": "0902ae88255bb8fd1417a5a682fe74f389f03bcf"
+    }
+  ],
+  "schema": 1
+}
