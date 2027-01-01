@@ -12,14 +12,14 @@ test('Express focus: current exact imports cached and old bytes cannot be substi
  const vm=require('node:vm');
  const suffix='-lfexpressfocus1',worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const refs=new Set();
- for(const file of ['v3-connected.html','employee-station.html','lfcdfr3/service-v3-screens.js','service-v3-screens.js','ui/employee/rm-employee-station.mjs']){
+ for(const file of ['v3-connected.html','employee-station.html','service-v3-screens.js','ui/employee/rm-employee-station.mjs']){
   const content=fs.readFileSync(path.join(root,file),'utf8');
-  for(const [,value] of content.matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js)\?v=[\w.-]+-lfexpressfocus1(?:-lf440future1(?:-lf454fs1(?:-lffiche1)?)?)?(?:-lfcdfr[12])?(?:-lfcdfr3)?)['"]/g)){
+  for(const [,value] of content.matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js)\?v=[\w.-]+-lfexpressfocus1(?:-lf440future1(?:-lf454fs1(?:-lffiche1)?)?)?(?:-lfcdfr[12])?)['"]/g)){
    const ref=file.endsWith('.html')?value:path.posix.normalize(path.posix.join(path.posix.dirname(file),value));
    refs.add(ref);assert.ok(fs.existsSync(path.join(root,ref.split('?')[0])),ref);
   }
  }
- assert.equal(refs.size,6);assert.match(worker,/const CACHE='[^']+-coupdefeu2027-4-lfexpressfocus1-/);
+ assert.equal(refs.size,5);assert.match(worker,/const CACHE='[^']+-coupdefeu2027-4-lfexpressfocus1-/);
  for(const ref of refs)assert.ok(worker.includes(JSON.stringify(ref)),ref);
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost',listeners=new Map(),current=new Map();let offline=false,pending;

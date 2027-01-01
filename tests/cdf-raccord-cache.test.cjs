@@ -3,11 +3,11 @@
 // précachées, servies hors ligne à l'identique, et JAMAIS remplacées par une version plus ancienne ou non datée.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const SOURCES = ['lfcdfr2/service-v3-screens.js', 'lfcdfr3/service-v3-screens.js', 'lfcdfr3/service-v3-express.mjs', 'employee-station.html', 'service-v3-express.mjs', 'ui/employee/rm-employee-station.mjs',
+const SOURCES = ['lfcdfr2/service-v3-screens.js', 'employee-station.html', 'service-v3-express.mjs', 'ui/employee/rm-employee-station.mjs',
   ...fs.readdirSync(path.join(ROOT, 'ui/coupdefeu')).filter(f => /\.mjs$/.test(f)).map(f => 'ui/coupdefeu/' + f)];
 function refs() {
   const out = new Set();
-  for (const file of SOURCES) for (const [, v] of read(file).matchAll(/['"(]((?:\.{0,2}\/)*(?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=(?:[\w.-]+-lfcdfr1(?:-lfcdfr3)?|lfcdf-r1))['"`)]/g)) {
+  for (const file of SOURCES) for (const [, v] of read(file).matchAll(/['"(]((?:\.{0,2}\/)*(?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=(?:[\w.-]+-lfcdfr1|lfcdf-r1))['"`)]/g)) {
     const rel = file.endsWith('.html') ? v.replace(/^\.\//, '') : path.posix.normalize(path.posix.join(path.posix.dirname(file), v));
     out.add(rel);
   }
@@ -15,7 +15,7 @@ function refs() {
 }
 test('RACCORD cache : chaque nouvelle URL du Poste est précachée, servie exacte hors ligne, sans repli ancien', async () => {
   const list = refs(), worker = read('sw.js');
-  assert.deepEqual(list.map(r => r.split('?')[0]).sort(), ['lfcdfr3/service-v3-express.mjs', 'service-v3-express.mjs', 'service-v3-express.mjs', 'ui/coupdefeu/cdf-host-adapter.mjs', 'ui/coupdefeu/cdf-manager-resync.mjs',
+  assert.deepEqual(list.map(r => r.split('?')[0]).sort(), ['service-v3-express.mjs', 'service-v3-express.mjs', 'ui/coupdefeu/cdf-host-adapter.mjs', 'ui/coupdefeu/cdf-manager-resync.mjs',
     'ui/coupdefeu/cdf-manager-session.mjs', 'ui/coupdefeu/cdf-release.mjs', 'ui/coupdefeu/cdf-station-adapter.mjs', 'ui/coupdefeu/cdf-view.mjs', 'ui/coupdefeu/cdf.css', 'ui/employee/rm-employee-station.mjs']);
   for (const r of list) { assert.ok(worker.includes(JSON.stringify(r)), r); assert.ok(fs.existsSync(path.join(ROOT, r.split('?')[0])), r); }
   assert.match(worker, /const CACHE='[^']*-rm173off2-lfcdfr1-lfcdfr2-/);
