@@ -1,12 +1,12 @@
 'use strict';
 // Build-only Manager DEV static artifact. No network, runtime rewrites or hosted operations.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
-const BASE='136a1a524d199e2a0e8738a69831ec0ee4d8184e';
-const TREE='272c10ef0569ec4da4d38dc061fe2348770f1a87';
+const BASE='5bf4886301f90225108eed1c34d44355e2c082e0';
+const TREE='f4d413dcdd239a377c95f8710fa8aaa184cc0619';
 const ADDED=Object.freeze(['scripts/build-manager-dev.cjs','scripts/manager-dev-assets.json','tests/manager-dev-build/build-manager-dev.test.cjs']);
 const QA_TEST='tests/cdf-b3b-manager.test.cjs';
-const QA_TEST_OLD='6268638617675f0b642ee3e055aae271ccfa6b14';
-const QA_TEST_NEW='adab9cf4d698e2f086e9e7560cf041c010b66377';
+const QA_TEST_OLD='3627b49061a1429356a14cf04f9e788a86b5713c';
+const QA_TEST_NEW='24fc55571d07f018ac57465e42eb60772bf4b0ce';
 const MARKER='LF-MANAGER-DEV-BUILD-OWNED-v1\n';
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 const keys=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===k.slice().sort().join(',');
@@ -19,6 +19,7 @@ function allowed(f){
  if(typeof f!=='string'||f.startsWith('/')||f.includes('\\')||f.split('/').some(v=>!v||v==='..'||v==='.'||v.startsWith('.')))return false;
  if(f==='RestoManager/index.html')return true;
  if(f.startsWith('lfcdfr2/'))return ["lfcdfr2/service-v3-screens.js","lfcdfr2/v3-connected-auth.js","lfcdfr2/v3-supabase-booking.js"].includes(f);
+ if(f.startsWith('lfcdfr3/'))return ["lfcdfr3/service-v3-express.mjs","lfcdfr3/service-v3-screens.js"].includes(f);
  if(/^service-rooms\//.test(f))return ['capacity.mjs','policy.mjs','placement-scope.mjs','placement-projection.mjs','employee-placement-projection.mjs'].includes(f.slice(14));
  if(f.startsWith('ui/'))return /\.(?:html|css|m?js)$/.test(f);
  if(f.startsWith('reservation/'))return f==='reservation/runtime.json'||/\.(?:html|css|m?js|svg)$/.test(f);
@@ -31,7 +32,7 @@ function allowed(f){
 function validateManifest(m){
  assert.ok(keys(m,['schema','sourceCommit','sourceTree','files']));
  assert.equal(m.schema,1);assert.equal(m.sourceCommit,BASE);assert.equal(m.sourceTree,TREE);
- assert.ok(Array.isArray(m.files)&&m.files.length===335);
+ assert.ok(Array.isArray(m.files)&&m.files.length===337);
  const seen=new Set();
  for(const x of m.files){
   assert.ok(keys(x,['file','sha256','bytes','mode','blob']));

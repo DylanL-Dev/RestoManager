@@ -7,10 +7,11 @@ const root=fs.realpathSync(path.resolve(__dirname,'../..'));
 const head=spawnSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim();
 const clone=()=>JSON.parse(JSON.stringify(spec));
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-test('exact manifest, strict asset paths and 335 count',()=>{
- assert.equal(validateManifest(spec).length,335);
+test('exact manifest, strict asset paths and 337 count',()=>{
+ assert.equal(validateManifest(spec).length,337);
  for(const p of ["lfcdfr2/service-v3-screens.js","lfcdfr2/v3-connected-auth.js","lfcdfr2/v3-supabase-booking.js"])assert.equal(allowed(p),true,p);
- for(const p of ['lfcdfr2/README.md','lfcdfr2/fake.js','lfcdfr2/nested/service-v3-screens.js','docs/guide.md','tests/check.js','supabase/proposals/x.sql','scripts/tool.js','deployment/config.json','package.json','README.md','vendor/README.md','../index.html','/index.html','.git/config','asset/.env','ui/../package.json','service-rooms/server-raccord.mjs','service-rooms/release-bundle.mjs','v3-mobile-verification-20261109.html'])assert.equal(allowed(p),false,p);
+ for(const p of ["lfcdfr3/service-v3-express.mjs","lfcdfr3/service-v3-screens.js"])assert.equal(allowed(p),true,p);
+ for(const p of ['lfcdfr3/README.md','lfcdfr3/fake.js','lfcdfr3/nested/service-v3-screens.js','lfcdfr2/README.md','lfcdfr2/fake.js','lfcdfr2/nested/service-v3-screens.js','docs/guide.md','tests/check.js','supabase/proposals/x.sql','scripts/tool.js','deployment/config.json','package.json','README.md','vendor/README.md','../index.html','/index.html','.git/config','asset/.env','ui/../package.json','service-rooms/server-raccord.mjs','service-rooms/release-bundle.mjs','v3-mobile-verification-20261109.html'])assert.equal(allowed(p),false,p);
 });
 test('refuse bad count, duplicate, extra field, unsafe path and invalid digest',()=>{
  for(const mutate of [m=>m.files.pop(),m=>m.files[1]=m.files[0],m=>m.extra=true,m=>m.files[0].file='docs/test.js',m=>m.files[0].sha256='x']){

@@ -128,7 +128,7 @@ test('B3bR2 garde de session stricte : session_id UUID, sub = utilisateur, exp f
 });
 
 test('B3bR2 raccord : bindSession câblé sur la garde, montage refusé sans sessionBound ; refus signalé ; aucune minuterie ; OFF inchangé', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'service-v3-express.mjs'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'lfcdfr3/service-v3-express.mjs'), 'utf8');
   const block = src.slice(src.indexOf('LF-CDF-01 B3b'), src.indexOf("launch.addEventListener('click',()=>openFromLaunch(launchOpener()));"));
   assert.match(block, /bindSession:\(\)=>guard\.valid\(\)\?\{session:guard\.key\(\),user:c\.ctx\.userId\}:null/);
   assert.match(block, /controller\.sessionBound!==true/);

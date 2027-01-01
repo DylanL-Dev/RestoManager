@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "136a1a524d199e2a0e8738a69831ec0ee4d8184e",
-  "sourceTree": "272c10ef0569ec4da4d38dc061fe2348770f1a87",
+  "sourceCommit": "5bf4886301f90225108eed1c34d44355e2c082e0",
+  "sourceTree": "f4d413dcdd239a377c95f8710fa8aaa184cc0619",
   "files": [
     {
       "file": "RestoManager/index.html",
@@ -365,6 +365,20 @@
       "bytes": 23332,
       "mode": "100644",
       "blob": "a5b85bc6eb28189d90f0131488c852374769a3e4"
+    },
+    {
+      "file": "lfcdfr3/service-v3-express.mjs",
+      "sha256": "3976b118babf8abf86c6eea8c7d8cfc9a47492b6adc94d50664334fd9f93d282",
+      "bytes": 84339,
+      "mode": "100644",
+      "blob": "1703c63426e48b0356aed2cf3db91f0fefc7a740"
+    },
+    {
+      "file": "lfcdfr3/service-v3-screens.js",
+      "sha256": "a112b42d1674409658b7d341745fc0d57560955e96fd65e62568a8420704c40f",
+      "bytes": 18783,
+      "mode": "100644",
+      "blob": "dcdc4aab6c6e0ab1dfd363a4f73385b85d1a7ca2"
     },
     {
       "file": "login-environment.js",
@@ -1390,10 +1404,10 @@
     },
     {
       "file": "sw.js",
-      "sha256": "f8908a9ad0cdb07f0de1244cc9ef980d111a3126c90d0ab4197bc7288257e116",
-      "bytes": 31334,
+      "sha256": "54be6d4f73250568838d99709e9a340ffb5dba1c0638299c07a0155061c81847",
+      "bytes": 31720,
       "mode": "100644",
-      "blob": "81750e0ab2c2c8dca860bfdedf9d757d1db0a538"
+      "blob": "8cce3457a3b01ab9b1bf0fa7f79ceea40f566e30"
     },
     {
       "file": "ui/add-client/add-client-adapter.mjs",
@@ -2279,10 +2293,10 @@
     },
     {
       "file": "v3-connected.html",
-      "sha256": "1d3db3d4ed1d035663515aa5cdd64ee22de71ad8a7c2ad2755eba2154a7f66c8",
-      "bytes": 123621,
+      "sha256": "9aeebf9ed458b988a3734f8422d2ba92d438a60a475f4f550b55162b7e0ba317",
+      "bytes": 123629,
       "mode": "100644",
-      "blob": "76941521e7b5bada8746e8515d2e4f7ee9dbc824"
+      "blob": "1991c32e7f803e3e8bafdefef0d3e8091cb5ffaa"
     },
     {
       "file": "v3-quick-actions.js",
