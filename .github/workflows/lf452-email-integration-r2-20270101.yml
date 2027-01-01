@@ -1,0 +1,85 @@
+name: LF452 isolated candidate TLS and synthetic PHP R2
+on:
+  push:
+    branches:
+      - qa/lf452-email-integration-r2-20270101
+permissions:
+  contents: read
+concurrency:
+  group: lf452-email-integration-r2-20270101
+  cancel-in-progress: false
+jobs:
+  isolated:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/lf452-email-integration-r2-20270101' && github.repository == 'DylanL-Dev/RestoManager' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact new QA harness
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout immutable historical candidate laboratory
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 1fe6faa5518557b27e3d7e734077b58bf61883cf
+          path: historical-r1
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify exact sources, scope, modes and nine QA files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/qa/lf452-email-integration-r2-20270101
+          test "$(git -C historical-r1 rev-parse HEAD)" = 1fe6faa5518557b27e3d7e734077b58bf61883cf
+          test "$(git -C historical-r1 rev-parse HEAD^{tree})" = 830b2feecb89c142b2f3245dd68ce623441c5387
+          cd harness
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-files -- qa/lf452-email-integration-r2 | wc -l)" = 9
+          test "$(git ls-files -- .github/workflows/lf452-email-integration-r2-20270101.yml | wc -l)" = 1
+          idx="$(mktemp "$RUNNER_TEMP/lf452-r2-index.XXXXXX")"
+          rm -- "$idx"
+          trap 'rm -f -- "$idx"' EXIT
+          GIT_INDEX_FILE="$idx" git read-tree HEAD
+          GIT_INDEX_FILE="$idx" git ls-files -z -- .github/workflows/lf452-email-integration-r2-20270101.yml qa/lf452-email-integration-r2 | GIT_INDEX_FILE="$idx" git update-index --force-remove -z --stdin
+          test "$(GIT_INDEX_FILE="$idx" git write-tree)" = 830b2feecb89c142b2f3245dd68ce623441c5387
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/native-pg17-tls.cjs | cut -d' ' -f1)" = 100644
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/candidate-tls.cjs | cut -d' ' -f1)" = 100644
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/fake-relay.php | cut -d' ' -f1)" = 100644
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/observe-spool.cjs | cut -d' ' -f1)" = 100644
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/shim-test.cjs | cut -d' ' -f1)" = 100644
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/php-runner.sh | cut -d' ' -f1)" = 100755
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/run-integrated.sh | cut -d' ' -f1)" = 100755
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/observer.test.cjs | cut -d' ' -f1)" = 100644
+          test "$(git ls-files --stage -- qa/lf452-email-integration-r2/shim-contract.test.cjs | cut -d' ' -f1)" = 100644
+          sha256sum --check --status <<'CHECKSUMS'
+          3dc5702d6c3b782138e0759ea6d750d81fb4908693d8df6b41a52bd2f8f8985f  qa/lf452-email-integration-r2/native-pg17-tls.cjs
+          6379851e7c11ec68482ebab0ddec8cf46478fdbbea43a515f1023d323908b096  qa/lf452-email-integration-r2/candidate-tls.cjs
+          ea34cd012c3ca49fed53ae2db1f77f1c44b9a6d4ec8a9d4b7970a88cdc8b0f53  qa/lf452-email-integration-r2/fake-relay.php
+          5a9607729f90920e6f4589fe02aa6708391efe5db736602ebc73fa62ce90106d  qa/lf452-email-integration-r2/observe-spool.cjs
+          7a73fa4e299318916e97cceae1fae1cb5758ef29bca2422ae3e97c2bf4e76cf5  qa/lf452-email-integration-r2/shim-test.cjs
+          7a3256616298e5362f4b2b90b42a06ae9ef263f0a4c90da02b3b949e540ffa74  qa/lf452-email-integration-r2/php-runner.sh
+          06cfc4be9cb1e8665b3dc39235f916e7e6316d0c3acbc6a7e1b7e9b338f94aff  qa/lf452-email-integration-r2/run-integrated.sh
+          9ce246b6ff755774d5eee57c695dc9c44c7b0dd460690da77adc882d42de4a99  qa/lf452-email-integration-r2/observer.test.cjs
+          c135bf229e7845777a62fe6d79dce7b15bc5fe142a74a54d14e386a97f00ca91  qa/lf452-email-integration-r2/shim-contract.test.cjs
+          CHECKSUMS
+          echo 'PASS exact source, nine QA file bytes/modes and no other tree changes'
+      - name: Check QA harness contract with synthetic fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp "$RUNNER_TEMP/lf452-r2-unit.XXXXXX")"
+          trap 'rm -f -- "$log"' EXIT
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" node --test --test-reporter=tap harness/qa/lf452-email-integration-r2/observer.test.cjs harness/qa/lf452-email-integration-r2/shim-contract.test.cjs >"$log" 2>&1 || { echo 'FAIL synthetic QA contract'; exit 1; }
+          if ! grep -qx '# pass 8' "$log" || ! grep -qx '# fail 0' "$log" || ! grep -qx '# skipped 0' "$log"; then
+            echo 'FAIL synthetic QA contract counts'
+            exit 1
+          fi
+          echo 'PASS 8/8 simulated QA contract tests, no hosted proof'
+      - name: Run isolated candidate TLS and separate synthetic PHP spool
+        shell: bash
+        run: |
+          set -euo pipefail
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" bash "$GITHUB_WORKSPACE/harness/qa/lf452-email-integration-r2/run-integrated.sh" "$GITHUB_WORKSPACE/historical-r1"
