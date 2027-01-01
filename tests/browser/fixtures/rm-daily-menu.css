@@ -1,0 +1,5 @@
+/* Hôte synthétique de test. */
+#benchLogin{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px;font:14px system-ui}#benchLogin input{min-height:36px}
+.benchMain{padding:12px;max-width:1240px;margin:auto}.benchTitle{font-size:22px;margin:8px 0 14px}.benchIn #benchLogin{display:none}
+#administrationScreen{display:block!important}
+@media(max-width:899px){.benchMain{padding-bottom:110px}}

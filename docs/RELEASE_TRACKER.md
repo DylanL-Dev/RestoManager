@@ -1,5 +1,14 @@
 # RestoManager — registre officiel des évolutions DEV → V3 → MAIN
 
+### RM-173 — Carte du jour : raccord Gestion et page client — CANDIDAT LOCAL, ÉTEINT (01/01/2027)
+
+- Base `066f6ee`, réconcilié avec #465. Drapeaux éteints : aucune rubrique, aucun fichier du menu, aucune requête. Seul ajout visible au réseau : le démarreur de la page client, qui s'arrête aussitôt.
+- Version `rm173off1`, ancienne adresse `lf366resp1` conservée. Réservation, droits, RLS et SQL inchangés. H0, G-ID, G-IP et G-CHARGE bloquent toute activation.
+- R1 : aucun appel pendant le rappel Auth au renouvellement du jeton, garde des formulaires liée au drapeau et au branchement.
+- R2 : session exacte vérifiée avant chaque appel et jeton lié à l'appel ; session changée, même sans évènement : aucun appel, menu et saisie effacés.
+- R3 : session relue sur place toutes les 20 s et au retour sur la page, sans appel ; réponse en route écartée si la session a changé ; preuve impossible : menu masqué, rien de détruit. Le serveur ne compare pas l'identifiant de session : à trancher avant activation.
+- Local : `npm test` 1221 réussis, 0 échec, 2 ignorés ; 46 essais dans la vraie page Gestion, 34 dans la page client. Ni appareil réel, ni Safari, ni hébergé. [Rapport](audits/RM173_CARTE_DU_JOUR_LOT5.md).
+
 ### LF-CF-TOUCH-01 — Coup de feu sur téléphone : la fiche ne glisse plus sous le doigt — CANDIDAT DEV, LOCAL (01/01/2027)
 
 - Base #465 `78bb6c89`, défaut identique sur DEV `38eddf53`. Une seconde après le chargement, la fiche descendait de 72 px : un tap sur la poignée pouvait actionner un autre bouton. Une règle CSS limitée à Coup de feu ; barre du bas, encoche, animations et autres écrans inchangés. Version `-lfcftouch1`.

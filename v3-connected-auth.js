@@ -6,7 +6,130 @@ import {installTutorial} from './service-v3-tutorial.js?v=20261228-lf411-lfdeskg
 import {prepareServiceSnapshot} from './service-snapshot.js?v=2027.4-minuit3-rm05c1-lf382-mentions2';
 import {canWrite,readServiceState,readEscortClaimsProjection} from './service-sync.js?v=20261108-tables-display-rm05c1-mentions2-lf405-claim1';
 import {decodeBookingDetails} from './reservation-details.js?v=20261108-tables-display';
+// #173 lot 5 — carte du jour dans Gestion, ÉTEINTE. L'allumer demande l'accord du propriétaire, une nouvelle version et les fichiers dans sw.js.
+// Éteinte, ou ailleurs que sur ces deux origines DEV exactes : rien n'est chargé, affiché ni demandé.
+const RM173_DAILY_MENU_RACCORD=false;
+const RM173_DAILY_MENU_ORIGINS=Object.freeze(['https://dev.livefloor.fr','https://restomanager-v3-supabase-integration.onrender.com']);
+const RM173_DAILY_MENU_RECHECK_GAP=60000;
+const RM173_DAILY_MENU_WATCH=20000;
+const RM173_DAILY_MENU_READ_LIMIT=8000;
+let dailyMenuHost=null,dailyMenuContext=null,dailyMenuSession=null,dailyMenuStop=null,dailyMenuFresh=null,dailyMenuTurn=0,dailyMenuPending=null,dailyMenuLast=-Infinity,dailyMenuReading=null,dailyMenuTimer=null;
+function dailyMenuAllowed(){
+ return RM173_DAILY_MENU_RACCORD&&RM173_DAILY_MENU_ORIGINS.includes(location.origin)&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'
+  &&window.RestoReception===false&&window.RestoNotificationContext?.role==='fb_admin';
+}
+// Branché, et toujours pour la personne, l'établissement et le rôle du branchement : ce contexte figé n'est jamais recréé.
+function dailyMenuReady(){return dailyMenuHost!==null&&dailyMenuAllowed()&&window.RestoNotificationContext===dailyMenuContext}
+function connectDailyMenu(host,context,session){dailyMenuHost=host;dailyMenuContext=context;dailyMenuSession=session;dailyMenuStop=new AbortController()}
+function revokeDailyMenu(){dailyMenuTurn++;dailyMenuStop?.abort();clearTimeout(dailyMenuPending);clearTimeout(dailyMenuTimer);dailyMenuPending=dailyMenuTimer=null}
+// La session n'est plus celle du branchement : rubrique, saisie et traces du menu effacées. Les autres espaces gardent leur propre règle.
+function closeDailyMenu(){const host=dailyMenuHost;revokeDailyMenu();dailyMenuHost=dailyMenuContext=dailyMenuSession=null;host?.revoke()}
+// Identifiant de la session Auth, stable d'un renouvellement à l'autre et nouveau à chaque connexion. Lu dans le jeton même qui sera envoyé :
+// le serveur en contrôle la signature. Absent, illisible ou pour une autre personne : null, donc refus.
+function dailyMenuClaims(session){
+ try{
+  const claims=JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+  return typeof claims.sub==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(claims.session_id)?claims:null;
+ }catch{return null}
+}
+function dailyMenuSessionId(session,userId){const claims=dailyMenuClaims(session);return claims&&claims.sub===userId&&session.user?.id===userId?claims.session_id:null}
+// Utilisable pendant un rappel Auth : compare la session reçue, ne demande rien.
+function verifyDailyMenuSession(session){
+ if(dailyMenuHost===null)return false;
+ if(dailyMenuSessionId(session,dailyMenuContext.userId)===dailyMenuSession)return true;
+ closeDailyMenu();return false;
+}
+// Témoin : la session rangée par le client Auth, lue sur place. Ni réseau, ni verrou, ni renouvellement : valable hors ligne et même jeton expiré.
+// « same » : celle du branchement. « other » : absente, d'une autre personne ou d'une autre connexion. « unknown » : rien ne peut être prouvé.
+function dailyMenuWitness(userId,expected){
+ try{
+  const {storage,storageKey}=supabase.auth,raw=storage.getItem(storageKey);
+  if(raw===null)return 'other';
+  const session=JSON.parse(raw);
+  if(!dailyMenuClaims(session))return 'unknown';
+  return dailyMenuSessionId(session,userId)===expected?'same':'other';
+ }catch{return 'unknown'}
+}
+// Décide dans la même tâche. Autre session : menu effacé. Rien de prouvable : voilé et muet, sans rien détruire, jusqu'à la même session.
+function proveDailyMenu(){
+ if(!dailyMenuReady())return 'other';
+ const seen=dailyMenuWitness(dailyMenuContext.userId,dailyMenuSession);
+ if(seen==='other')closeDailyMenu();else dailyMenuHost.veil(seen==='unknown'?'unproven':document.hidden?'hidden':'');
+ return seen;
+}
+// Page visible : relue toutes les 20 s, sans dépendre d'un geste, d'un appel ou d'un évènement Auth. Cachée : voilée, aucune relecture avant le retour.
+function watchDailyMenu(){
+ clearTimeout(dailyMenuTimer);dailyMenuTimer=null;
+ if(!dailyMenuReady())return;
+ if(document.hidden)return dailyMenuHost.veil('hidden');
+ if(proveDailyMenu()!=='other')dailyMenuTimer=setTimeout(watchDailyMenu,RM173_DAILY_MENU_WATCH);
+}
+function pauseDailyMenu(){clearTimeout(dailyMenuTimer);dailyMenuTimer=null;if(dailyMenuReady())dailyMenuHost.veil('hidden')}
+function listenDailyMenu(){
+ const {signal}=dailyMenuStop;
+ document.addEventListener('visibilitychange',watchDailyMenu,{signal,capture:true});
+ for(const name of ['focus','pageshow'])window.addEventListener(name,watchDailyMenu,{signal});
+ window.addEventListener('pagehide',pauseDailyMenu,{signal});
+ // Un autre onglet a changé la session : vu tout de suite, même caché.
+ window.addEventListener('storage',event=>{if(event.key===null||event.key===supabase.auth.storageKey)proveDailyMenu()},{signal});
+}
+const dailyMenuError=code=>Object.assign(Error(code),{code});
+// Lecture par le client Auth, qui peut attendre le réseau ou un verrou : une seule à la fois, et jamais plus de 8 s d'attente.
+function readDailyMenuSession(){
+ dailyMenuReading??=supabase.auth.getSession().catch(error=>({error})).finally(()=>{dailyMenuReading=null});
+ let clock;const limit=new Promise(done=>{clock=setTimeout(()=>done({error:dailyMenuError('OFFLINE')}),RM173_DAILY_MENU_READ_LIMIT)});
+ return Promise.race([dailyMenuReading,limit]).finally(()=>clearTimeout(clock));
+}
+// « OFFLINE » : rien n'est parti et la saisie reste. « GONE » : le menu est effacé.
+function requireDailyMenu(unknown){const seen=proveDailyMenu();if(seen!=='same')throw dailyMenuError(seen==='other'?'GONE':unknown)}
+// Relit la session et rend son jeton si c'est toujours celle du branchement ; sinon null, menu effacé.
+async function dailyMenuToken(){
+ if(!dailyMenuReady())return null;
+ requireDailyMenu('OFFLINE');
+ const turn=dailyMenuTurn,read=await readDailyMenuSession();
+ if(turn!==dailyMenuTurn||!dailyMenuReady())return null;
+ if(read.error)throw dailyMenuError('OFFLINE');
+ return verifyDailyMenuSession(read.data.session)?read.data.session.access_token:null;
+}
+// Seul passage des appels du menu. Le jeton vérifié est lié à l'appel : si la session change ensuite, le client ne peut pas en envoyer un autre.
+// Une fermeture entre la vérification et l'envoi annule l'appel. Au retour, la session est revérifiée avant que l'écran ne lise la réponse :
+// sinon rien n'en sort. Cela n'annule pas ce que le serveur a déjà fait ; une écriture dont la réponse est écartée reste « à vérifier ».
+async function dailyMenuRpc(name,args){
+ const turn=dailyMenuTurn,stop=dailyMenuStop,token=dailyMenuFresh??await dailyMenuToken();
+ if(token===null||turn!==dailyMenuTurn)throw dailyMenuError('GONE');
+ requireDailyMenu('OFFLINE');
+ try{return await supabase.rpc(name,args).setHeader('Authorization','Bearer '+token).abortSignal(stop.signal)}
+ finally{if(turn!==dailyMenuTurn)throw dailyMenuError('GONE');requireDailyMenu('NETWORK')}
+}
+async function openDailyMenu(connect,context){
+ const turn=dailyMenuTurn,current=()=>turn===dailyMenuTurn&&dailyMenuAllowed()&&window.RestoNotificationContext===context;
+ if(!current())return;
+ const {data,error}=await readDailyMenuSession(),session=error?null:dailyMenuSessionId(data.session,context.userId);
+ if(session===null||!current()||dailyMenuWitness(context.userId,session)!=='same')return;
+ connectDailyMenu(connect({source:window,root:document.querySelector('[data-screen="administration"]'),rpc:dailyMenuRpc,identity:{restaurantId:context.restaurantId,userId:context.userId},enabled:true}),context,session);
+ if(dailyMenuHost!==null){listenDailyMenu();watchDailyMenu()}
+}
+// Appelée pendant un rappel Auth : elle ne fait que noter. La vérification part ensuite, une seule à la fois, si rien n'a changé
+// et si la session relue est bien celle du branchement. Une par minute au plus : avec une horloge de poste en avance,
+// chaque lecture de session renouvelle le jeton et relancerait une vérification.
+function scheduleDailyMenuRecheck(){
+ if(dailyMenuPending!==null||!dailyMenuReady())return;
+ const turn=dailyMenuTurn;
+ const job=dailyMenuPending=setTimeout(async()=>{
+  let again=false;
+  try{
+   if(turn===dailyMenuTurn&&dailyMenuReady()){
+    dailyMenuLast=performance.now();const token=await dailyMenuToken();
+    // L'appel part dans la même tâche : il reprend le jeton vérifié à l'instant, sans une seconde lecture de la session.
+    if(token!==null){dailyMenuFresh=token;try{dailyMenuHost.recheck()}finally{dailyMenuFresh=null}}
+   }
+  }catch{again=true} // reportée, jamais oubliée tant que rien n'a changé
+  finally{if(dailyMenuPending===job)dailyMenuPending=null}
+  if(again&&turn===dailyMenuTurn)scheduleDailyMenuRecheck();
+ },Math.max(0,dailyMenuLast+RM173_DAILY_MENU_RECHECK_GAP-performance.now()));
+}
 function setNotificationContext(context){
+ revokeDailyMenu(); // #173 : aucune vérification du menu ne survit à un changement de contexte
  const mount=document.getElementById('liveFloorMount');
  if(mount)mount.dataset.authResolved='true';
  window.RestoNotificationContext=context;
@@ -38,6 +161,8 @@ try{
  setNotificationContext(Object.freeze({userId:authUser.id,restaurantId:profile.restaurant_id,role:profile.role}));
  supabase.auth.onAuthStateChange?.((event,session)=>{
   if(event==='SIGNED_OUT'||session?.user&&session.user.id!==authUser.id)setNotificationContext(null);
+  // Le contexte de page reste figé, mais le compte a pu changer d'établissement : le serveur tranche.
+  else if(session&&verifyDailyMenuSession(session)&&event==='TOKEN_REFRESHED')scheduleDailyMenuRecheck();
  });
  // Keep the desktop rail aligned with the real responsive header height.
  // No polling or scroll handlers: ResizeObserver reacts only to actual header resizes.
@@ -357,6 +482,11 @@ try{
   const {connectRoomsQuickAccess}=await import('./ui/service-rooms/rooms-quick-access.mjs?v=rm-design-01-raccord2-lf405-claim1');
   connectRoomsQuickAccess({source:window,tableStore:TableStore,rpc:(name,args)=>supabase.rpc(name,args),identity:{restaurantId:profile.restaurant_id,userId:authUser.id},enabled:RM384_ROOM_STATE_RACCORD});
  }
+ // #173 : rubrique distincte « Carte du jour ». Un échec de chargement ne doit jamais gêner Gestion.
+ if(dailyMenuAllowed()){
+  const context=window.RestoNotificationContext;
+  void import('./ui/daily-menu/daily-menu-host.mjs?v=rm173-lot2c3').then(({connectDailyMenuHost})=>openDailyMenu(connectDailyMenuHost,context)).catch(()=>{});
+ }
  // RM-DESIGN-01-ROOMS-RACCORD: arrival threshold on the server's open seats for the date/service
  // (fb_admin: #395 contract; Reception: aggregated slot capacity only).
  if(RM384_ROOM_STATE_RACCORD&&['fb_admin','reception'].includes(profile.role)&&document.querySelector('meta[name="restomanager-channel"]')?.content==='dev'){
@@ -399,8 +529,10 @@ try{
   const permittedWeb=!window.RestoReception&&window.RestoServiceCapabilities?.public_booking===1&&form?.id==='rm015WebSettings';
   const permittedEmployees=!window.RestoReception&&form?.dataset?.employeeOperation&&form.closest('#manageEmployees');
   const permittedHotel=!window.RestoReception&&form?.dataset?.form&&form.closest('#manageHotelReception');
-  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedEmployees||permittedHotel);
-  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees&&!permittedHotel))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
+  // Saisie rapide d'un plat : ajoute une ligne à l'écran, n'écrit rien. Chaque écriture passe ensuite par le contrôle du serveur.
+  const permittedMenu=form?.classList?.contains('rmdm-quick')&&form.closest('#manageDailyMenu')&&dailyMenuReady();
+  const permittedForm=form&&(allowedForms.includes(form.id)||permittedRoomRename||permittedCloseout||permittedWeb||permittedMenu||permittedEmployees||permittedHotel);
+  if(e.type==='submit' && form && (!permittedForm||(!window.RestoSupabaseReady&&form.id!=='reportIssueForm'&&!permittedEmployees&&!permittedHotel&&!permittedMenu))){e.preventDefault();e.stopImmediatePropagation();const message=form.id==='bookingForm'?'Connexion en cours. Patientez avant d’enregistrer.':'Cette fonction de gestion est temporairement indisponible.';const feedback=document.getElementById(form.id==='bookingForm'?'bookingFeedback':form.id==='tableAdminForm'?'tableAdminFeedback':form.id==='fusionForm'?'fusionMessage':form.id==='restaurantShiftForm'?'shiftFeedback':'reservationMessage');if(feedback)feedback.textContent=message;label.textContent=message;return;}
   if(e.type==='click'){
    const btn=target.closest?.('button');
    if(!btn||btn===logout||btn.id==='reportIssueSubmit')return;

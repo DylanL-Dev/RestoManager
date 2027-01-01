@@ -38,6 +38,7 @@
   "reservation/initial-visit.mjs",
   "reservation/live.html",
   "reservation/live.mjs",
+  "reservation/menu-start.mjs",
   "reservation/tenant-links.mjs",
   "reservation/media.mjs",
   "reservation/model.js",

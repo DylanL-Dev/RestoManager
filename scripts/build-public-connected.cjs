@@ -12,4 +12,4 @@ if(mode==='dev'){
 fs.rmSync(out,{force:true,recursive:true});fs.mkdirSync(path.join(out,'reservation'),{recursive:true});
 for(const file of assets)fs.copyFileSync(path.join(root,'reservation',file),path.join(out,'reservation',file));
 for(const file of require('./public-connected-assets.cjs').root)fs.copyFileSync(path.join(root,file),path.join(out,file));
-console.log('Public connected DEV artifact: 20 static assets, API '+mode+', emails off.');
+console.log('Public connected DEV artifact: 21 static assets, API '+mode+', emails off.');
