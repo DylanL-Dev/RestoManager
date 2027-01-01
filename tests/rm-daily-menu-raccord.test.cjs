@@ -174,9 +174,10 @@ test('Gestion : aucune commande ni variable d’adresse ne peut allumer le menu'
 test('Cache réuni avec #465 : chaque marqueur une seule fois, chaque suffixe daté sans repli, anciennes adresses conservées',async()=>{
  const worker=read('sw.js'),html=read('v3-connected.html'),name=/^const CACHE='([^']+)';$/m.exec(worker)[1];
  for(const mark of ['rm173off2','lf366resp1','lffiche1','lfcontrast1','lfcftouch1'])assert.equal(name.split('-').filter(x=>x===mark).length,1,mark);
- const css=/rm-coupdefeu\.css\?v=[\w.-]+/.exec(html)[0],floor=/rm-livefloor\.js\?v=[\w.-]+/.exec(read('rm-livefloor-connection.mjs'))[0],auth=/v3-connected-auth\.js\?v=[\w.-]+/.exec(html)[0];
- assert.match(css,/-lfcontrast1-lfcftouch1$/);assert.match(floor,/-lf454fs1-lffiche1$/);assert.match(auth,/-lf366resp1-rm173off2$/);
- const dated=[css,floor,auth],kept=[...dated.map(x=>x.replace(/-(?:lfcftouch1|lffiche1|rm173off2)$/,'')),auth.replace(/off2$/,'off1')];for(const f of [...dated,...kept])assert.equal(worker.split(JSON.stringify(f)).length,2,f);
+ const css=/rm-coupdefeu\.css\?v=[\w.-]+/.exec(html)[0],floor=/rm-livefloor\.js\?v=[\w.-]+/.exec(read('rm-livefloor-connection.mjs'))[0],auth=/(?:lfcdfr2\/)?v3-connected-auth\.js\?v=[\w.-]+/.exec(html)[0];
+ assert.match(css,/-lfcontrast1-lfcftouch1$/);assert.match(floor,/-lf454fs1-lffiche1$/);assert.match(auth,/-lf366resp1-rm173off2-lfcdfr2$/);
+ // Raccord LF-CDF-01 : l'auth #467 (…-rm173off2) est conservée telle quelle comme alias, la nouvelle porte -lfcdfr2.
+ const a467=auth.replace(/^lfcdfr2\//,'').replace(/-lfcdfr2$/,''),dated=[css,floor,auth,a467],kept=[...[css,floor,a467].map(x=>x.replace(/-(?:lfcftouch1|lffiche1|rm173off2)$/,'')),a467.replace(/off2$/,'off1')];for(const f of [...dated,...kept])assert.equal(worker.split(JSON.stringify(f)).length,2,f);
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost',on=new Map();let pending;const key=x=>new URL(typeof x==='string'?x:x.url,origin).href;
   // Hors ligne, adresse datée absente du cache, ancienne version sans date présente : une erreur, jamais l'ancien fichier.
@@ -185,8 +186,8 @@ test('Cache réuni avec #465 : chaque marqueur une seule fois, chaque suffixe da
  }
 });
 test('Cache : nouvelle version unique, anciennes versions rm173off1 et lf366resp1 conservées, jamais de repli sur un vieux fichier',async()=>{
- const html=read('v3-connected.html'),worker=read('sw.js'),refs=[...html.matchAll(/v3-connected-auth\.js\?v=[\w.-]+/g)].map(m=>m[0]);
- assert.equal(refs.length,2);assert.equal(new Set(refs).size,1);assert.match(refs[0],/-lfrecmentions1-lf366resp1-rm173off2$/);const olds=[refs[0].replace(/off2$/,'off1'),refs[0].replace(/-rm173off2$/,'')];
+ const html=read('v3-connected.html'),worker=read('sw.js'),refs=[...html.matchAll(/(?:lfcdfr2\/)?v3-connected-auth\.js\?v=[\w.-]+/g)].map(m=>m[0]);
+ assert.equal(refs.length,2);assert.equal(new Set(refs).size,1);assert.match(refs[0],/-lfrecmentions1-lf366resp1-rm173off2-lfcdfr2$/);const r467=refs[0].replace(/^lfcdfr2\//,'').replace(/-lfcdfr2$/,''),olds=[r467,r467.replace(/off2$/,'off1'),r467.replace(/-rm173off2$/,'')];
  assert.match(worker,/const CACHE='[^']*-rm173off2-/);assert.doesNotMatch(/const CACHE='[^']*'/.exec(worker)[0],/rm173off1/,'le cache déjà publié n’est pas réécrit');
  for(const scope of ['/','/RestoManager/']){
   const origin='http://localhost',on=new Map(),store=new Map();let offline=false,pending;const key=x=>new URL(typeof x==='string'?x:x.url,origin).href;

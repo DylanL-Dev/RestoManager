@@ -37,6 +37,16 @@ let tables, tablesOpen = false, sessionSeal = null;
 const skinWanted = document.querySelector('meta[name="rm-employee-ui"]')?.content === 'v2' &&
   new URLSearchParams(location.search).get('poste') !== 'classique';
 let skin = null;
+// LF-CDF-01 B3a — Poste de commande salarié, OFF : meta rm-employee-cdf="b2" ET window.RestoCdfB2 === 1
+// (aucune des deux n'est posée par la page ; OFF = aucun import CDF, aucune écriture de preuve).
+const cdfWanted = () => document.querySelector('meta[name="rm-employee-cdf"]')?.content === 'b2' && window.RestoCdfB2 === 1;
+// Preuve estampillée À L'APPLICATION de chaque instantané (contrat strict de la façade B2R2), mémoire seule.
+let cdfApplied = null, cdfApplySeq = 0;
+// B3aR1 — Époque de périmètre MONOTONE : +1 à chaque transition de périmètre (A↔B, A↔aucun, purge), même si la
+// clé revient à l'identique (A→B→A). Capturée AU GESTE avec l'intention : un retour à A ne revalide jamais une
+// ancienne demande. Une vraie demande V2 est « consommée » une seule fois (jamais relancée par un redessin).
+let scopeEpoch = 0, rushGesture = 0;
+let rushDemand = mode === 'rush';                    // V2 : intention explicite (geste, ou #rush au chargement/rechargement)
 if (skinWanted) {
   try {
     const {createStationSkin} = await import('../employee-v2/station-v2.mjs?v=stn2');
@@ -99,6 +109,8 @@ function hideFloor() {
 function clearSnapshot() {
   hideFloor();
   snapshot = null;
+  cdfApplied = null;
+  scopeEpoch++;
   snapshotRequestedAt = -Infinity;
   clearTimeout(roomExpiryTimer);
   rush?.close();
@@ -162,6 +174,7 @@ function startPin(id,{locked = false} = {}) {
       clearSnapshot();
       session = result.session.token;
       sessionSeal = crypto.randomUUID();
+      rushDemand = mode === 'rush';                  // déverrouillage PIN = reprise explicite du mode courant
       sessionStorage.setItem(tokenKey,session);
       localStorage.setItem(switchKey,crypto.randomUUID());
       lockedProfile = {...profile,locked:false};
@@ -386,6 +399,11 @@ function draw() {
   const rights = readServerRights(snapshot.rights);
   const scope = rights.defaultScope;
   if (!scope) {
+    // B3aR2 — Premier VRAI instantané sans périmètre (preuve non autorisée) : la demande initiale (#rush, PIN)
+    // est ANNULÉE, jamais reportée sur un rang attribué plus tard ; V2 revient au Live Floor. Un périmètre
+    // encore inconnu (aucun instantané : chargement, service indisponible) ne passe pas ici et la conserve.
+    rushDemand = false;
+    if (skin && mode === 'rush') {mode = 'floor';history.replaceState(null,'','#floor');}
     paint((skin?.notice ?? renderNotice)({title:'Votre périmètre de service reste à définir.',
       text:'Votre espace personnel est ouvert. Le responsable définit vos accès dans Gestion → Mon établissement → Équipe et accès.',
       online:online(),theme,message,
@@ -401,6 +419,8 @@ function draw() {
     `<button class="rmemp-btn" type="button" data-rmemp-action="mode" data-mode="${key}" ${mode === key ? 'aria-current="page"' : ''}>${title}</button>`).join('')}</nav>`;
   const arrivalHtml = arrival ? renderAccompanyPanel({arrival,rights,scope,
     extraAction: mode === 'floor' && employeeOperationAllowed(rights,'reassignment') && !arrival.walkIn ? tableChangePanel(arrival) : ''}) : renderArrivalsPanel({arrivals,rights,scope});
+  // Hors présentation V2 (contrat serveur ancien) : aucune ouverture automatique, la demande est consommée.
+  if (!(skin && rights.workPolicy === 1)) rushDemand = false;
   if (skin && rights.workPolicy === 1) {
     lastMarkup = null;
     skin.service({
@@ -412,7 +432,10 @@ function draw() {
       walkin:{allowed:snapshot.rights?.can?.walkinExterior === true,pending:snapshot.rights?.can?.reconcileWalkin === true,
         result:walkinResult?.outcome ?? null,table:walkinTable,guests:walkinGuests}
     });
-    if (mode === 'rush' && !skin.rushOpen) startRush();
+    // Ouverture seulement sur demande explicite non encore consommée : un rafraîchissement ou un redessin
+    // (skin.rushOpen faux après fermeture) ne relance JAMAIS Coup de feu sans geste.
+    if (mode === 'rush' && skin.rushOpen) rushDemand = false;
+    else if (mode === 'rush' && rushDemand) {rushDemand = false;startRush();}
     return;
   }
   const visiblePassages = current.reservations.filter(row=>row.walkIn && row.status === 'seated');
@@ -445,6 +468,7 @@ function draw() {
 }
 
 function repaintSnapshot() {
+  rush?.update?.();
   draw();
   if (floorOpen || tablesOpen || rush) window.dispatchEvent(new Event('restomanager:employee-snapshot'));
 }
@@ -474,6 +498,9 @@ async function refresh() {
     }
     const before = employeeWorkScopeKey(snapshot);
     snapshot = value;
+    if (employeeWorkScopeKey(value) !== before) scopeEpoch++;   // toute transition, y compris vers/depuis aucun
+    // B3a : l'hôte lie l'instantané appliqué à la session et au périmètre EXACTS de ce moment (ON seulement).
+    if (cdfWanted()) cdfApplied = sessionSeal ? Object.freeze({seal:sessionSeal,scopeKey:employeeWorkScopeKey(value),generation:++cdfApplySeq}) : null;
     snapshotRequestedAt = started;
     clearTimeout(roomExpiryTimer);
     roomExpiryTimer = setTimeout(repaintSnapshot, ROOM_PROJECTION_LIFETIME - (performance.now() - started) + 1);
@@ -643,11 +670,8 @@ async function runCard(id,ref) {
   if (!snapshot || seal !== sessionSeal || scope !== employeeWorkScopeKey(snapshot)) return;
   if (!tablesAllowed(id,ref) || !openReservation(ref.reservationId)) {message = 'Action non confirmée. Vérifiez l’état de la table.';draw();}
 }
-let rushStarting = false;
 function startRush() {
-  if (rushStarting) return;
-  rushStarting = true;
-  void openRush().catch(()=>{message='Coup de feu indisponible.';if (skin) mode = 'floor';draw();}).finally(()=>{rushStarting = false;});
+  void openRush().catch(()=>{message='Coup de feu indisponible.';if (skin) mode = 'floor';draw();});
 }
 async function openTables() {
   const expected = generation, seal = sessionSeal;
@@ -671,21 +695,126 @@ const emptyRush = ()=>({
   scope:null,loaded:false,fresh:false,rooms:[],tables:[],reservations:[],now:parisTime(new Date())
 });
 
-async function openRush() {
-  const expected = generation;
-  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1-lf366-policy1-lfexpressfocus1');
-  if (olderResponse(expected) || !employeeWorkScopeKey(snapshot) || !readServerRights(snapshot?.rights).defaultScope || mode !== 'rush') return;
-  rush ??= mountExpress(document.body,null,{employee:{
+// Lecture commune au Coup de feu Express et au Poste de commande (extraite telle quelle d'openRush),
+// plus la preuve d'application (ignorée par Express).
+function rushRead() {
+  const scope=employeeWorkScopeKey(snapshot),rights=readServerRights(snapshot?.rights);
+  if (!scope||!rights.defaultScope) return emptyRush();
+  return {...model(snapshot),
+    scope,scopeLabel:rights.defaultScope==='all'?'Tout le service':'Mon rang',
+    counts:snapshot.counts,notifications:snapshot.notifications,loaded:true,fresh:escortFresh(),escortHold:snapshot.escort_hold,
+    employeeRights:readServerRights(snapshot.rights),
+    ...(cdfApplied ? {applied:cdfApplied} : {}),
+    updatedAt:Date.parse(snapshot.at),employeeScope:{start:Date.parse(snapshot.service.from),end:Date.parse(snapshot.service.to)}};
+}
+
+// Lecture du Poste de commande : celle d'Express + le service au format du modèle CDF (heures Paris).
+function cdfRead() {
+  const value = rushRead();
+  if (!value.loaded || !snapshot?.service) return value;
+  const at = iso=>parisTime(new Date(iso)).time;
+  return {...value,service:{key:snapshot.service.key ?? null,start:at(snapshot.service.from),end:at(snapshot.service.to)}};
+}
+
+// Contexte EXACT capturé avant chaque attente : sceau, clé de périmètre, génération, drapeau.
+// Un rafraîchissement réel peut changer employeeWorkScopeKey SANS changer generation : on compare la clé
+// exacte, jamais une simple présence.
+function rushContext() {
+  return Object.freeze({seal:sessionSeal,scope:employeeWorkScopeKey(snapshot),generation,cdf:cdfWanted(),
+    epoch:scopeEpoch,gesture:++rushGesture});
+}
+function intentStillValid(c) {
+  return typeof c.seal === 'string' && c.seal !== '' && sessionSeal === c.seal &&
+    typeof c.scope === 'string' && c.scope !== '' && employeeWorkScopeKey(snapshot) === c.scope && scopeEpoch === c.epoch &&
+    !olderResponse(c.generation) && Boolean(readServerRights(snapshot?.rights).defaultScope) && mode === 'rush' &&
+    cdfWanted() === c.cdf;
+}
+const sameRushContext = c => intentStillValid(c) && !rush;
+// Demande périmée abandonnée : en V2, le mode Coup de feu ne reste pas « ouvert » sans rien monté (sinon un
+// redessin relancerait). Une demande plus récente (nouveau geste) n'est jamais annulée par une ancienne.
+function abandonRush(c) {
+  if (!skin || rush || c.gesture !== rushGesture || !snapshot || mode !== 'rush') return;
+  mode = 'floor';history.replaceState(null,'','#floor');draw();
+}
+
+// Poste de commande : 'mounted' | 'abandon' (contexte changé : RIEN n'est ouvert, pas de repli) |
+// 'unavailable' (module ou façade indisponible : repli Express autorisé après nouvelle vérification).
+// Feuille de style du Poste de commande, chargée UNE fois et seulement à l'ouverture ON (même origine).
+let cdfStyle = null;
+function loadCdfStyle() {
+  cdfStyle ??= new Promise((resolve,reject)=>{
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('../coupdefeu/cdf.css?v=lfcdf-r1',import.meta.url).href;
+    link.onload = ()=>resolve();
+    link.onerror = ()=>{link.remove();cdfStyle = null;reject(Error('cdf.css'));};
+    document.head.append(link);
+  });
+  return cdfStyle;
+}
+async function openCommandPost(c) {
+  let modules;
+  try {
+    modules = await Promise.all([import('../coupdefeu/cdf-station-adapter.mjs?v=lfcdf-r1'),import('../coupdefeu/cdf-view.mjs?v=lfcdf-r1'),loadCdfStyle()]);
+  } catch { return sameRushContext(c) ? 'unavailable' : 'abandon'; }
+  if (!sameRushContext(c)) return 'abandon';
+  const [{mountStationPosteCommande},{mountCommandView}] = modules;
+  const host = document.createElement('div');
+  host.className = 'rmemp-cdf';
+  document.body.append(host);
+  // Fermeture unique. `internal` : la vue choisit elle-même le mode suivant. Sinon (rafraîchissement A→B/aucun,
+  // purge, changement de mode) : V2 revient au Live Floor comme Express (visibility), classique garde son mode.
+  let closed = false;
+  const close = (internal = false)=>{
+    if (closed) return;
+    closed = true;
+    mounted?.destroy();host.remove();root.hidden = false;
+    if (rush === handle) rush = null;
+    skin?.rush(false);
+    if (!internal && skin && snapshot && mode === 'rush') {mode = 'floor';history.replaceState(null,'','#floor');draw();}
+  };
+  // Retour au Live Floor par la navigation de la vue (même effet que l'onglet « Live Floor » de la station).
+  host.addEventListener('click',event=>{
+    if (!event.target.closest?.('a[href="#floor"]')) return;
+    event.preventDefault();
+    close(true);mode = 'floor';selected = release = reassignment = null;history.replaceState(null,'','#floor');draw();
+  });
+  const mounted = mountStationPosteCommande(host,{win:window,enabled:true,mountView:mountCommandView,
+    nav:[{label:'Live Floor',href:'#floor',icon:'map'},{label:'Coup de feu',href:'#rush',icon:'zap',current:true}],station:{
+    read:cdfRead,
+    escortDecision:row=>escortDecision(row),
+    // Même ordre que l'hôte Express (L1089) : fermer, puis la fiche existante de la station.
+    openReservation:id=>{close(true);mode = 'floor';history.replaceState(null,'','#floor');return openReservation(id);},
+    session:()=>sessionSeal,
+    context:()=>({seal:sessionSeal,scopeKey:employeeWorkScopeKey(snapshot),generation:cdfApplySeq}),
+    scopeState:()=>!snapshot ? 'loading' : readServerRights(snapshot.rights).defaultScope ? 'ok' : 'none',
+    walkinExterior:()=>roomProjectionFresh() && snapshot?.rights?.can?.walkinExterior===true,
+    openPassage:()=>{close(true);mode = 'passage';selected = release = reassignment = null;history.replaceState(null,'','#passage');draw();return true;}
+  }});
+  if (!mounted) {host.remove();return 'unavailable';}
+  // skin.rushOpen synchronisé (V2) : ouvert ⇒ vrai, fermé ⇒ faux. update() ne remonte jamais.
+  const handle = {open:()=>{host.hidden = false;root.hidden = true;skin?.rush(true);},close:()=>close(false),update:()=>mounted.update()};
+  rush = handle;
+  rush.open();
+  return 'mounted';
+}
+
+// c = intention capturée AU GESTE (openRush). Une intention périmée (A alors que le contexte est B) est
+// rejetée : elle n'ouvre jamais B sans nouveau geste.
+async function openRushOnce(c) {
+  if (!intentStillValid(c)) { abandonRush(c); return; }
+  if (rush) { rush.open(); return; }
+  if (c.cdf) {
+    const outcome = await openCommandPost(c);
+    if (outcome === 'mounted') return;
+    if (outcome === 'abandon' || !sameRushContext(c)) { abandonRush(c); return; }   // aucun repli
+  }
+  const {mountExpress} = await import('../../service-v3-express.mjs?v=2027.4-ops051-lf19-passage3-menu1-arr1-cfux1-emp1-rm05c1-lf382-rm384r2-lf405-claim1-lf366-policy1-lfexpressfocus1-lfcdfr1');
+  // Repli (ou chemin historique) : même contexte exact qu'avant CHAQUE attente, aucun montage existant.
+  if (!sameRushContext(c)) { abandonRush(c); return; }
+  rush = mountExpress(document.body,null,{employee:{
     empty:emptyRush,
-    read:()=>{
-      const scope=employeeWorkScopeKey(snapshot),rights=readServerRights(snapshot?.rights);
-      if (!scope||!rights.defaultScope) return emptyRush();
-      return {...model(snapshot),
-        scope,scopeLabel:rights.defaultScope==='all'?'Tout le service':'Mon rang',
-        counts:snapshot.counts,notifications:snapshot.notifications,loaded:true,fresh:escortFresh(),escortHold:snapshot.escort_hold,
-        employeeRights:readServerRights(snapshot.rights),
-        updatedAt:Date.parse(snapshot.at),employeeScope:{start:Date.parse(snapshot.service.from),end:Date.parse(snapshot.service.to)}};
-    },
+    read:rushRead,
     visibility:open=>{
       if (!skin) {root.hidden = open;return;}
       skin.rush(open);
@@ -696,6 +825,18 @@ async function openRush() {
     openReservation
   }});
   rush.open();
+}
+
+// Exclusivité : les ouvertures sont SÉRIALISÉES (startRush, action open-rush, changement de mode) ; chacune
+// porte l'intention capturée à SON geste. Deux ouvertures de la même génération ⇒ un seul montage ; A→B,
+// perte de périmètre ou déconnexion pendant un import ⇒ l'ouverture en cours ET celles en file (intention A)
+// abandonnent ; seule une nouvelle demande faite sous B ouvre B.
+let rushQueue = Promise.resolve();
+function openRush() {
+  const intent = rushContext();                      // capturée au geste, avant toute attente
+  const next = rushQueue.then(()=>openRushOnce(intent));
+  rushQueue = next.catch(()=>{});
+  return next;
 }
 
 if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
@@ -839,7 +980,7 @@ if (isHistoricOrigin || !stationOriginAllowed(document,location)) {
       mode = next;
       reassignment = null;
       selected = release = null;
-      if (skin) {message = '';if (next !== 'rush') rush?.close();}
+      if (skin) {message = '';if (next !== 'rush') rush?.close();else rushDemand = true;}
       history.replaceState(null,'','#'+mode);
       draw();
       if (mode === 'rush' && !(skin && readServerRights(snapshot?.rights).workPolicy === 1)) void openRush().catch(()=>{message='Coup de feu indisponible.';draw();});

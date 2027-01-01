@@ -60,10 +60,10 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
  const html=read('v3-connected.html'),worker=read('sw.js'),auth=read('v3-connected-auth.js');
  assert.match(worker,/const CACHE='[^']+-occ1-rec1-boot27v1-focus1-lf382-recsuite1-rm384-raccord4-mentions2-refresh1-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lot0fix1-lfhold1-lfconfirm1'/);
  for(const name of ['v3-connected-auth.js','service-v3-screens.js','service-v3-notification-model.js']){
-  const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.startsWith(name+'?v='));
+  const refs=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]).filter(value=>value.replace(/^lfcdfr2\//,'').startsWith(name+'?v='));
   assert.ok(refs.length, name);
   assert.equal(new Set(refs).size,1,name+' : preload et import doivent rester alignés');
-  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk3-lfrecdoc1-lfrecmentions1-lf366resp1-rm173off2$/:/-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1-lfexpressfocus1$/);
+  assert.match(refs[0],name==='service-v3-notification-model.js'?/-rec1$/:name==='v3-connected-auth.js'?/-rec1-lf382-rm384r4-roomsraccord2-rm406rec1-rm366-nav1-hours-save1-lf405-claim1-lf366-policy1-lf411-lfrecfix1-lfdeskguide1-lf391desk3-lfrecdoc1-lfrecmentions1-lf366resp1-rm173off2-lfcdfr2$/:/-rec1-lf382-rm384r2-lf405-claim1-lf366-policy1-lf454ux1-lfexpressfocus1-lfcdfr2$/);
   assert.ok(worker.includes('"'+refs[0]+'"'),refs[0]);
  }
  assert.match(auth,/\.\/ui\/reception\/connected\.mjs\?v=recux2/);
@@ -76,7 +76,8 @@ test('Réception DEV : le cache sert le shell, le parcours et leurs versions exa
 });
 
 test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion',async()=>{
- const names=['service-v3.js','v3-connected-auth.js','service-v3-screens.js','service-snapshot.js',
+ // Raccord LF-CDF-01 : la page charge auth et écrans sous leurs chemins neufs lfcdfr2/ (octets #467 conservés à la racine).
+ const names=['service-v3.js','lfcdfr2/v3-connected-auth.js','lfcdfr2/service-v3-screens.js','service-snapshot.js',
   'service-v3-express.mjs','service-v3-express-data.mjs','rm-livefloor-connection.mjs',
   'rm-livefloor.js','rm-livefloor-data.mjs','ui/live-floor/lf-final.css',
   ...['toolbar','expected-panel','passage','guest-mentions','guest-mentions-ui','icons'].map(name=>'ui/live-floor/lf-'+name+'.mjs')];
@@ -86,7 +87,7 @@ test('Live Floor DEV : les imports du nouveau lot restent exacts hors connexion'
  for(const file of sources){
   for(const [,value] of read(file).matchAll(/['"]((?:[\w.-]+\/)*[\w.-]+\.(?:mjs|js|css)\?v=[\w.-]+)['"]/g)){
    const joined=file.endsWith('.html')?value:path.posix.normalize(path.posix.join(path.posix.dirname(file),value));
-   const oldLot=joined.replace(/-lffiche1$/,'').replace(/-lf454fs1$/,'').replace(/-lf440future1$/,'').replace(/-rm173off2$/,'').replace(/-lf366resp1$/,'').replace(/-lfexpressfocus1$/,'').replace(/-lfrecmentions1$/,'').replace(/-lf454ux1$/,'').replace(/-lfrecdoc1$/,'').replace(/-lf391desk3$/,'').replace(/-lfdeskguide1$/,'').replace(/-lfrecfix1$/,'').replace(/-lf411$/,'').replace(/-lfdash1$/,'').replace(/-lot0fix1$/,'').replace(/-lf405-claim1(?:-lf366-policy1)?$/,'');
+   const oldLot=joined.replace(/-lfcdfr2$/,'').replace(/-lfcdfr1$/,'').replace(/-lffiche1$/,'').replace(/-lf454fs1$/,'').replace(/-lf440future1$/,'').replace(/-rm173off2$/,'').replace(/-lf366resp1$/,'').replace(/-lfexpressfocus1$/,'').replace(/-lfrecmentions1$/,'').replace(/-lf454ux1$/,'').replace(/-lfrecdoc1$/,'').replace(/-lf391desk3$/,'').replace(/-lfdeskguide1$/,'').replace(/-lfrecfix1$/,'').replace(/-lf411$/,'').replace(/-lfdash1$/,'').replace(/-lot0fix1$/,'').replace(/-lf405-claim1(?:-lf366-policy1)?$/,'');
    if(!oldLot.endsWith('-lf382')&&!oldLot.endsWith('-lf382-rm384r2')&&!oldLot.endsWith('-lf382-rm384r3')&&!oldLot.endsWith('-lf382-rm384r4')&&!oldLot.endsWith('-lf382-mentions2')&&!oldLot.endsWith('-roomsraccord2')&&!oldLot.endsWith('-roomsraccord2-rm406rec1-rm366-nav1-hours-save1'))continue;
    const name=joined.split('?')[0];
    assert.ok(names.includes(name),name);
@@ -169,7 +170,7 @@ test('RM406: every connected room asset is cached by exact version, with no stal
  assert.match(html,/<meta name="restomanager-arrival-basis" content="required">/);
  assert.equal(JSON.parse(read('app-release.json')).currentVersion,html.match(/<meta name="restomanager-version" content="([^"]+)">/)[1]);
  const roomFiles=['room-manager-host.mjs','rooms-board-flag.mjs','rooms-quick-access.mjs','arrival-basis-host.mjs','arrival-basis.mjs','rooms-board.mjs','rooms-board-model.mjs','rooms-board.css','room-manager.mjs','room-manager.css'].map(f=>'ui/service-rooms/'+f+'?v=rm-design-01-raccord2'+(f==='arrival-basis-host.mjs'?'-rec1':'')+(['room-manager-host.mjs','rooms-quick-access.mjs'].includes(f)?'-lf405-claim1':''));
- const entries=[...new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-roomsraccord2(?:-rm406rec1-rm366-nav1-hours-save1)?(?:-lf405-claim1(?:-lf366-policy1)?)?(?:-lot0fix1)?(?:-lfdash1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk3(?:-lfrecdoc1)?(?:-lfrecmentions1(?:-lf366resp1(?:-rm173off2)?)?)?)?)?(?:-lf454ux1)?(?:-lf440future1(?:-lf454fs1(?:-lffiche1)?)?)?)"/g)].map(m=>m[1])),read('rm-livefloor-connection.mjs').match(/\.\/(rm-livefloor\.js\?v=[^']+-roomsraccord2-lf405-claim1-lf366-policy1(?:-lf454ux1)?(?:-lf440future1(?:-lf454fs1(?:-lffiche1)?)?)?)/)[1],...roomFiles,'ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk3-lfrecmentions1'];
+ const entries=[...new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+-roomsraccord2(?:-rm406rec1-rm366-nav1-hours-save1)?(?:-lf405-claim1(?:-lf366-policy1)?)?(?:-lot0fix1)?(?:-lfdash1)?(?:-lf411)?(?:-lfrecfix1(?:-lfdeskguide1)?(?:-lf391desk3(?:-lfrecdoc1)?(?:-lfrecmentions1(?:-lf366resp1(?:-rm173off2(?:-lfcdfr2)?)?)?)?)?)?(?:-lf454ux1)?(?:-lf440future1(?:-lf454fs1(?:-lffiche1)?)?)?)"/g)].map(m=>m[1])),read('rm-livefloor-connection.mjs').match(/\.\/(rm-livefloor\.js\?v=[^']+-roomsraccord2-lf405-claim1-lf366-policy1(?:-lf454ux1)?(?:-lf440future1(?:-lf454fs1(?:-lffiche1)?)?)?)/)[1],...roomFiles,'ui/reception/connected.mjs?v=recux2-recsuite1-rm384r4-rm406rec1-lfrecfix1-lf391desk3-lfrecmentions1'];
  assert.equal(entries.length,15);
  for(const p of entries){assert.ok(worker.includes('"'+p+'"'),p);assert.ok(fs.existsSync(path.join(root,p.split('?')[0])),p)}
  for(const scope of ['/','/RestoManager/']){

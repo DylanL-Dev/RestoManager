@@ -127,9 +127,12 @@ export function renderNetwork(online) {
     : `<span class="rmst-net off" role="status">${svg('wifiOff')}<span>Hors ligne</span></span>`;
 }
 
+// B3aR1 — Marque VISIBLE du poste classique alignée sur LiveFloor (même marque que le poste V2) ; aucun nom
+// interne (classes rmst-*, clés restomanager.*) n'est renommé.
+const LF_MARK = '<svg width="36" height="36" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect width="256" height="256" rx="56" fill="#0B2A23"/><g transform="translate(2.56 2.56) scale(0.98)"><path fill="#F3F6F1" d="M44 32H74A12 12 0 0 1 86 44V88A82 82 0 0 0 168 170H212A12 12 0 0 1 224 182V212A12 12 0 0 1 212 224H104A72 72 0 0 1 32 152V44A12 12 0 0 1 44 32z"/><circle fill="#3DDC97" cx="168" cy="88" r="56"/></g></svg>';
 function renderTop({online, theme, trailing = ''}) {
   return `<header class="rmst-top">
-    <span class="rmst-brand"><span class="rmst-logo" aria-hidden="true">RM</span><span><b>RestoManager</b><small>Poste du service</small></span></span>
+    <span class="rmst-brand"><span class="rmst-logo" aria-hidden="true">${LF_MARK}</span><span><b>Live</b>Floor<small>Poste du service</small></span></span>
     <span class="rmst-sp"></span>${renderNetwork(online)}${renderThemeButton(theme)}${trailing}
   </header>`;
 }

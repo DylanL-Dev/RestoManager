@@ -3,11 +3,12 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {ASSETS,stationOrigin,buildStation}=require('../scripts/build-rm366-station.cjs');
 const root=path.resolve(__dirname,'..');
 const candidate='https://station-livefloor-dev.example.invalid';
-test('exclusive station package: exact origin and 43 assets, no manager login, SW, or secrets',()=>{
+test('exclusive station package: exact origin and 48 assets, no manager login, SW, or secrets',()=>{
  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'rm366-station-test-')),out=path.join(scratch,'dist');
  try{
   const result=buildStation({source:root,output:out,origin:candidate});
-  assert.equal(ASSETS.length,43);assert.equal(result.files.length,44);
+  // LF-CDF-01 raccord : +5 modules du Poste (station OFF, importés à la demande) ⇒ 48.
+  assert.equal(ASSETS.length,48);assert.equal(result.files.length,49);
   assert.deepEqual(result.files.map(x=>x.path).sort(),[...ASSETS,'robots.txt'].sort());
   assert.equal(result.requiredHeaders['Cache-Control'],'no-store');
   assert.match(result.requiredHeaders['Content-Security-Policy'],/frame-ancestors 'none'/);
