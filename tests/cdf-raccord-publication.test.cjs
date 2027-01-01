@@ -10,25 +10,28 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
 const ROOT = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const FILES = ['v3-connected-auth.js', 'v3-supabase-booking.js', 'service-v3-screens.js'], DIR = 'lfcdfr2/', T = '-lfcdfr2';
+// Mini-delta Manager : écrans (et l'Express du Manager) sous lfcdfr3/ ; auth et booking inchangés sous lfcdfr2/.
+const dirOf = f => f === 'service-v3-screens.js' ? 'lfcdfr3/' : DIR, rootOf = u => u.replace(/^lfcdfr[23]\//, '').replace(/-lfcdfr2(?:-lfcdfr3)?$/, '');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 // Octets #467 (86ff70a) des trois scripts à la RACINE : conservés pour les anciens onglets et les anciens alias.
 const ROOT467 = {'v3-connected-auth.js': 'c5da43f4fb98337a47f2e052c909cc1d93cdf8fdfa09c4bc2135460ab628c0bd',
   'v3-supabase-booking.js': '8a0e61f6d013151ee01b252bf4c914edd26171a11d5a417aa742a8a30cf59c2a', 'service-v3-screens.js': '3b348b194e34daa795484503801336a85923e2b572004d948bdd9bde0f3a9d98'};
 // Workers RÉELLEMENT publiés / revus, copiés à l'octet (tests/fixtures) : 86ff70a (#467) et b74384d (raccord).
 const OLD_SW = {'86ff70a': ['tests/fixtures/sw-86ff70a.js', '0fd7b882fab365a2a76e33fa1b654d56e9c8260293a8ba79c13a6fee82452835'],
+  '136a1a5': ['tests/fixtures/sw-136a1a5.js', 'f8908a9ad0cdb07f0de1244cc9ef980d111a3126c90d0ab4197bc7288257e116'],
   'b74384d': ['tests/fixtures/sw-b74384d.js', '43e2ec3e8b0e7d883afdd295011c6fb387d87acd5e2164755dc25915178bc9f4']};
-const pageRefs = f => [...read('v3-connected.html').matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(u => u.replace(/^lfcdfr2\//, '').startsWith(f + '?v='));
+const pageRefs = f => [...read('v3-connected.html').matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(u => u.startsWith(dirOf(f) + f + '?v=') || u.startsWith(f + '?v='));
 
 test('PUBLICATION : la page charge les trois scripts sous des CHEMINS neufs (lfcdfr2/), anciens chemins = octets #467 exacts', () => {
   for (const f of FILES) {
     const refs = pageRefs(f);
     assert.equal(refs.length, f === 'v3-connected-auth.js' ? 2 : 1, f); assert.equal(new Set(refs).size, 1, f + ' : préchargement et script alignés');
-    assert.ok(refs[0].startsWith(DIR + f + '?v=') && refs[0].endsWith(T), refs[0]);
+    assert.ok(refs[0].startsWith(dirOf(f) + f + '?v=') && refs[0].endsWith(dirOf(f) === DIR ? T : T + '-lfcdfr3'), refs[0]);
     assert.equal(sha(fs.readFileSync(path.join(ROOT, f))), ROOT467[f], f + ' : racine inchangée depuis #467');
     // Copie : mêmes octets que la version raccordée, seuls les spécificateurs de module passent de ./ à ../ (même cible).
-    const copy = read(DIR + f), specs = [...copy.matchAll(/(['"`])(\.\.?\/[^'"`]+)\1/g)].map(m => m[2]);
-    assert.ok(specs.length > 0 && specs.every(x => x.startsWith('../')), f + ' : imports relatifs réécrits');
-    for (const x of specs) assert.ok(fs.existsSync(path.join(ROOT, DIR, x.split('?')[0])), f + ' → ' + x);
+    const copy = read(dirOf(f) + f), specs = [...copy.matchAll(/(['"`])(\.\.?\/[^'"`]+)\1/g)].map(m => m[2]);
+    assert.ok(specs.length > 0 && specs.every(x => x.startsWith('../') || x.startsWith('./service-v3-express.mjs?v=') && dirOf(f) === 'lfcdfr3/'), f + ' : imports relatifs réécrits');
+    for (const x of specs) assert.ok(fs.existsSync(path.join(ROOT, dirOf(f), x.split('?')[0])), f + ' → ' + x);
   }
   // Aucun autre importeur (station, Express) ; le pont Auth reste la MÊME URL absolue (une instance du SDK).
   for (const f of ['employee-station.html', 'ui/employee/rm-employee-station.mjs', 'service-v3-express.mjs'])
@@ -47,7 +50,7 @@ test('PUBLICATION : nouveau SW (identifiant unique) précache les chemins neufs 
   const sw = read('sw.js'), name = /^const CACHE='([^']+)';$/m.exec(sw)[1];
   assert.equal(name.split('-').filter(x => x === 'lfcdfr2').length, 1);
   for (const f of FILES) {
-    const now = pageRefs(f)[0], old = now.slice(DIR.length, -T.length);
+    const now = pageRefs(f)[0], old = rootOf(now);
     for (const u of [now, old, f]) assert.equal(sw.split(JSON.stringify(u)).length, 2, u);
   }
   assert.doesNotMatch(sw, /\.navigate\(|location\.reload|sessionStorage|localStorage|indexedDB/, 'aucun rechargement imposé, brouillon jamais touché');
@@ -70,22 +73,24 @@ function harness(source, tabs = []) {
 const NEW_REFS = () => FILES.map(f => pageRefs(f)[0]);
 for (const [rev, [file, digest]] of Object.entries(OLD_SW)) {
   test(`RÉEL ancien SW ${rev} (octets exacts) : HTML neuf en ligne, panne avant les 3 scripts ⇒ jamais les anciens octets ; retour réseau ; ancien onglet`, async () => {
+    // #468 publie déjà auth et booking (octets inchangés) : seuls les écrans changent d’URL ensuite.
+    const CHANGED = () => rev === '136a1a5' ? NEW_REFS().filter(u => u.startsWith('lfcdfr3/')) : NEW_REFS();
     const src = fs.readFileSync(path.join(ROOT, file)); assert.equal(sha(src), digest, 'worker ' + rev + ' exact');
     const w = harness(src.toString('utf8'));
     await w.run('install', {});                                                            // ancien déploiement précaché
     w.net = 'neuf';
     assert.equal((await w.get('v3-connected.html', 'navigate')).source, 'neuf:/v3-connected.html', 'navigation network-first : HTML neuf');
     w.net = 'coupé';
-    for (const u of NEW_REFS()) {
+    for (const u of CHANGED()) {
       const r = await w.get(u);
       assert.ok(!String(r?.source ?? '').startsWith('ancien'), `${rev} : ${u} servi par l’ancien contenu (${r?.source})`);
       assert.equal(r?.type, 'error', `${rev} : échec sûr (rm-boot affiche l’échec), aucun ancien octet`);
     }
     w.net = 'neuf';
-    for (const u of NEW_REFS()) assert.equal((await w.get(u)).source, 'neuf:/' + u.split('?')[0], 'retour réseau : nouveaux octets');
+    for (const u of CHANGED()) assert.equal((await w.get(u)).source, 'neuf:/' + u.split('?')[0], 'retour réseau : nouveaux octets');
     w.net = 'coupé';
-    for (const u of NEW_REFS()) assert.equal((await w.get(u)).source, 'neuf:/' + u.split('?')[0], 'hors ligne ensuite : copie exacte de la nouvelle URL');
-    for (const f of FILES) { const old = pageRefs(f)[0].slice(DIR.length, -T.length);                  // ancien onglet (#467)
+    for (const u of CHANGED()) assert.equal((await w.get(u)).source, 'neuf:/' + u.split('?')[0], 'hors ligne ensuite : copie exacte de la nouvelle URL');
+    for (const f of FILES) { const old = rootOf(pageRefs(f)[0]);                  // ancien onglet (#467)
       const r = await w.get(old); assert.ok(r && r.type !== 'error', `${rev} : ancien onglet servi (${old})`); }
     assert.ok(w.seen.every(u => u.startsWith('http://localhost/')), 'aucun appel hors origine (ni métier ni hébergé)');
   });
@@ -94,7 +99,7 @@ test('NOUVEAU SW : nouvelles URL exactes seulement (jamais la racine #467 ni la 
   const w = harness(read('sw.js')); w.net = 'neuf'; await w.run('install', {});
   const name = /^const CACHE='([^']+)';$/m.exec(read('sw.js'))[1], c = w.caches.get(name); w.net = 'coupé';
   for (const u of NEW_REFS()) { assert.equal((await w.get(u)).source, 'neuf:/' + u.split('?')[0]); c.delete('http://localhost/' + u); assert.equal((await w.get(u)).type, 'error', u); }
-  for (const f of FILES) assert.equal((await w.get(pageRefs(f)[0].slice(DIR.length, -T.length))).source, 'neuf:/' + f, 'ancien alias : chemin racine (octets #467)');
+  for (const f of FILES) assert.equal((await w.get(rootOf(pageRefs(f)[0]))).source, 'neuf:/' + f, 'ancien alias : chemin racine (octets #467)');
   const child = read(DIR + 'v3-supabase-booking.js').match(/from '\.\.\/(booking-draft\.js\?v=[^']+)'/)[1];
   assert.equal(child, 'booking-draft.js?v=20261117-rm016-readonly-rm05c1-lfhold1-lfconfirm1-lfmentions1', 'même module de brouillon (même URL absolue, mêmes clés sessionStorage)');
   assert.equal(read('v3-supabase-booking.js').match(/from '\.\/(booking-draft\.js\?v=[^']+)'/)[1], child, 'ancien et nouveau booking partagent le brouillon');
